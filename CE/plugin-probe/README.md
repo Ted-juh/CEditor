@@ -444,10 +444,13 @@ codesign --verify --strict build/au-test/plugins/QA08.component
 2. Run `auval -v aumu E5rD MdOp`. If it is missing, log out and back in and retry.
    Save the first failing section and the macOS version.
 3. If validation permits, open Logic or GarageBand, add a software instrument track
-   and choose Modus Operandi → QA08. Play a few MIDI notes and remove the instance.
+   and choose Modus Operandi → QA08. Play a few MIDI notes.
    This external-device panel produces silent stereo audio.
+
+4. In the generic host view, change a toggle and Cutoff. Save and reopen the project.
+   Check that both values return and that a second fresh instance keeps its defaults.
 
 The source exporter accepts an explicit `formats: ['au']` on macOS and prints the
 matching auval command at link time. This draft covers registration, short MIDI input
-and rendering. Host parameters, state and the Cocoa view are pending. Full validation
-has yet to run on a Mac.
+and rendering, immediate host parameter changes and project state. Sample-offset
+automation and the Cocoa view are pending. Full validation has yet to run on a Mac.

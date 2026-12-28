@@ -428,3 +428,53 @@ bool restorePlayerSession (const clap_plugin_t* p, std::string_view json)
    #endif
 }
 #endif
+
+#ifdef PANEL_AU
+#include "AuPlayer.h"
+namespace au
+{
+bool change (const clap_plugin_t* p, clap_id id, double value)
+{
+    auto& self = baked::instance (p);
+    auto* param = self.find (id);
+    if (!param || !std::isfinite (value)) return false;
+    auto next = param->constrain (value);
+    if (param->value.exchange (next) != next)
+    {
+        param->pending.store (true);
+        if (!param->changed.exchange (true)) self.host->request_callback (self.host);
+    }
+    return true;
+}
+
+// Reuse the complete project stream including script storage and control
+// values. Only these non-render operations synchronize with mainThread().
+bool save (const clap_plugin_t* p, std::string& data)
+{
+   #ifdef PANEL_ENGINES
+    std::lock_guard guard (baked::instance (p).sessionLock);
+   #endif
+    data.clear();
+    clap_ostream_t stream { &data, [] (const clap_ostream_t* s, const void* src, uint64_t n) -> int64_t {
+        try { static_cast<std::string*> (s->ctx)->append (static_cast<const char*> (src), n); }
+        catch (...) { return -1; }
+        return int64_t (n);
+    } };
+    return baked::state.save (p, &stream);
+}
+
+bool restore (const clap_plugin_t* p, std::string_view data)
+{
+   #ifdef PANEL_ENGINES
+    std::lock_guard guard (baked::instance (p).sessionLock);
+   #endif
+    clap_istream_t stream { &data, [] (const clap_istream_t* s, void* dst, uint64_t n) -> int64_t {
+        auto& bytes = *static_cast<std::string_view*> (s->ctx);
+        auto count = bytes.copy (static_cast<char*> (dst), n);
+        bytes.remove_prefix (count);
+        return int64_t (count);
+    } };
+    return baked::state.load (p, &stream);
+}
+}
+#endif

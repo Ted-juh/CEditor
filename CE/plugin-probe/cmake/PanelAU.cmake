@@ -2,6 +2,7 @@
 set(PANEL_AU_SUBTYPE "" CACHE STRING "Panel AU subtype")
 set(PANEL_AU_MANUFACTURER "" CACHE STRING "Panel AU manufacturer")
 set(au_contents "${CMAKE_BINARY_DIR}/plugins/${PANEL_NAME}.component/Contents")
+target_compile_definitions(probe-core PRIVATE PANEL_AU=1)
 add_library(PanelAU MODULE src/AudioUnit.cpp)
 target_link_libraries(PanelAU PRIVATE probe-core "-framework AudioToolbox" "-framework CoreFoundation")
 set_target_properties(PanelAU PROPERTIES PREFIX "" SUFFIX ""

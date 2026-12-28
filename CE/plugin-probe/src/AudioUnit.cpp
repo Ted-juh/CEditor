@@ -1,7 +1,9 @@
 // AUv2 instrument front end for the baked player. The panel controls external
 // devices, so its audio input is silence and the host receives silent stereo.
 #include <AudioToolbox/AudioToolbox.h>
-#include <clap/clap.h>
+#include "AuPlayer.h"
+#include <algorithm>
+#include <cstdio>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -16,6 +18,9 @@ namespace
 struct Unit : AudioComponentPlugInInterface
 {
     const clap_plugin_t* player = nullptr;
+    AudioComponentDescription identity {};
+    const clap_plugin_params_t* params = nullptr;
+    std::vector<clap_param_info_t> controls;
     std::atomic<bool> callback {};
     CFRunLoopTimerRef timer = nullptr;
     clap_host_t host {
@@ -42,6 +47,12 @@ struct Unit : AudioComponentPlugInInterface
         u.player = f->create_plugin (f, &u.host, d->id);
         if (!u.player || !u.player->init (u.player)) return kAudioUnitErr_FailedInitialization;
         CFRunLoopTimerContext context { 0, ptr, nullptr, nullptr, nullptr };
+        u.params = static_cast<const clap_plugin_params_t*> (u.player->get_extension (u.player, CLAP_EXT_PARAMS));
+        if (!u.params) return kAudioUnitErr_FailedInitialization;
+        try { u.controls.resize (u.params->count (u.player)); }
+        catch (...) { return memFullErr; }
+        for (UInt32 i = 0; i < u.controls.size(); ++i)
+            if (!u.params->get_info (u.player, i, &u.controls[i])) return kAudioUnitErr_FailedInitialization;
         u.timer = CFRunLoopTimerCreate (nullptr, CFAbsoluteTimeGetCurrent(), 1.0 / 30, 0, 0,
             [] (CFRunLoopTimerRef, void* data) {
                 auto& unit = *static_cast<Unit*> (data);
@@ -92,13 +103,96 @@ struct Unit : AudioComponentPlugInInterface
                  4, 1, 4, 2, 32, 0 };
     }
 
-    static OSStatus info (Unit*, UInt32 key, UInt32 scope, UInt32 element, UInt32* size, Boolean* writable)
+    static OSStatus readParameter (Unit* u, UInt32 id, UInt32 scope, UInt32 element, Float32* value)
     {
+        if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
         if (element) return kAudioUnitErr_InvalidElement;
+        if (!value) return paramErr;
+        double current;
+        if (!u->params->get_value (u->player, id, &current)) return kAudioUnitErr_InvalidParameter;
+        *value = Float32 (current);
+        return noErr;
+    }
+
+    // Immediate changes only. Do not advertise ramp scheduling.
+    static OSStatus writeParameter (Unit* u, UInt32 id, UInt32 scope, UInt32 element, Float32 value, UInt32)
+    {
+        if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+        if (element) return kAudioUnitErr_InvalidElement;
+        return au::change (u->player, id, value) ? noErr : kAudioUnitErr_InvalidParameter;
+    }
+
+    auto control (UInt32 id) const
+    {
+        return std::find_if (controls.begin(), controls.end(), [id] (const auto& c) { return c.id == id; });
+    }
+
+    OSStatus savePreset (CFPropertyListRef* result)
+    {
+        std::string bytes;
+        if (!au::save (player, bytes)) return kAudioUnitErr_InvalidPropertyValue;
+        auto dict = CFDictionaryCreateMutable (nullptr, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                &kCFTypeDictionaryValueCallBacks);
+        if (!dict) return memFullErr;
+        auto number = [dict] (CFStringRef key, SInt32 value) {
+            auto n = CFNumberCreate (nullptr, kCFNumberSInt32Type, &value);
+            if (!n) return false;
+            CFDictionarySetValue (dict, key, n);
+            CFRelease (n);
+            return true;
+        };
+        if (!number (CFSTR ("version"), 0) || !number (CFSTR ("type"), identity.componentType)
+            || !number (CFSTR ("subtype"), identity.componentSubType)
+            || !number (CFSTR ("manufacturer"), identity.componentManufacturer))
+        {
+            CFRelease (dict);
+            return memFullErr;
+        }
+        auto data = CFDataCreate (nullptr, reinterpret_cast<const UInt8*> (bytes.data()), bytes.size());
+        if (!data) { CFRelease (dict); return memFullErr; }
+        CFDictionarySetValue (dict, CFSTR ("data"), data);
+        CFRelease (data);
+        *result = dict;
+        return noErr;
+    }
+
+    bool loadPreset (CFPropertyListRef value)
+    {
+        if (!value || CFGetTypeID (value) != CFDictionaryGetTypeID()) return false;
+        auto dict = static_cast<CFDictionaryRef> (value);
+        auto matches = [dict] (CFStringRef key, UInt32 expected) {
+            auto n = static_cast<CFNumberRef> (CFDictionaryGetValue (dict, key));
+            SInt32 v;
+            return n && CFGetTypeID (n) == CFNumberGetTypeID()
+                && CFNumberGetValue (n, kCFNumberSInt32Type, &v) && UInt32 (v) == expected;
+        };
+        auto data = static_cast<CFDataRef> (CFDictionaryGetValue (dict, CFSTR ("data")));
+        return matches (CFSTR ("version"), 0) && matches (CFSTR ("type"), identity.componentType)
+            && matches (CFSTR ("subtype"), identity.componentSubType)
+            && matches (CFSTR ("manufacturer"), identity.componentManufacturer)
+            && data && CFGetTypeID (data) == CFDataGetTypeID() && CFDataGetLength (data) > 0
+            && au::restore (player, { reinterpret_cast<const char*> (CFDataGetBytePtr (data)),
+                                      size_t (CFDataGetLength (data)) });
+    }
+
+    static OSStatus info (Unit* u, UInt32 key, UInt32 scope, UInt32 element, UInt32* size, Boolean* writable)
+    {
+        if (element && key != kAudioUnitProperty_ParameterInfo) return kAudioUnitErr_InvalidElement;
         UInt32 bytes = sizeof (UInt32);
         bool canSet = false;
         switch (key)
         {
+            case kAudioUnitProperty_ParameterList:
+                bytes = scope == kAudioUnitScope_Global ? UInt32 (u->controls.size() * sizeof (UInt32)) : 0;
+                break;
+            case kAudioUnitProperty_ParameterInfo:
+                if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+                if (u->control (element) == u->controls.end()) return kAudioUnitErr_InvalidParameter;
+                bytes = sizeof (AudioUnitParameterInfo);
+                break;
+            case kAudioUnitProperty_ClassInfo:
+                if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+                bytes = sizeof (CFPropertyListRef); canSet = true; break;
             case kAudioUnitProperty_ElementCount: break;
             case kAudioUnitProperty_MaximumFramesPerSlice: canSet = true; break;
             case kAudioUnitProperty_SampleRate: bytes = sizeof (double); canSet = true; break;
@@ -118,10 +212,31 @@ struct Unit : AudioComponentPlugInInterface
     {
         UInt32 bytes;
         if (auto err = info (u, key, scope, element, &bytes, nullptr)) return err;
-        if (!out || !size || *size < bytes) return paramErr;
+        if (!size || *size < bytes || (bytes && !out)) return paramErr;
         *size = bytes;
         switch (key)
         {
+            case kAudioUnitProperty_ClassInfo: return u->savePreset (static_cast<CFPropertyListRef*> (out));
+            case kAudioUnitProperty_ParameterList:
+                if (bytes)
+                {
+                    auto ids = static_cast<UInt32*> (out);
+                    for (const auto& c : u->controls) *ids++ = c.id;
+                }
+                break;
+            case kAudioUnitProperty_ParameterInfo:
+            {
+                const auto& c = *u->control (element);
+                auto& param = *static_cast<AudioUnitParameterInfo*> (out);
+                param = {};
+                std::snprintf (param.name, sizeof param.name, "%s", c.name);
+                param.unit = kAudioUnitParameterUnit_Generic;
+                param.minValue = Float32 (c.min_value);
+                param.maxValue = Float32 (c.max_value);
+                param.defaultValue = Float32 (c.default_value);
+                param.flags = kAudioUnitParameterFlag_IsReadable | kAudioUnitParameterFlag_IsWritable;
+                break;
+            }
             case kAudioUnitProperty_ElementCount: *static_cast<UInt32*> (out) = scope == kAudioUnitScope_Input ? 0 : 1; break;
             case kAudioUnitProperty_MaximumFramesPerSlice: *static_cast<UInt32*> (out) = u->limit; break;
             case kAudioUnitProperty_StreamFormat: *static_cast<AudioStreamBasicDescription*> (out) = u->format(); break;
@@ -137,6 +252,8 @@ struct Unit : AudioComponentPlugInInterface
         if (auto err = info (u, key, scope, element, &bytes, &writable)) return err;
         if (!writable) return kAudioUnitErr_PropertyNotWritable;
         if (!data || size != bytes) return paramErr;
+        if (key == kAudioUnitProperty_ClassInfo)
+            return u->loadPreset (*static_cast<const CFPropertyListRef*> (data)) ? noErr : kAudioUnitErr_InvalidPropertyValue;
         if (u->active) return kAudioUnitErr_Initialized;
         if (key == kAudioUnitProperty_MaximumFramesPerSlice)
         {
@@ -214,6 +331,8 @@ struct Unit : AudioComponentPlugInInterface
             case kAudioUnitGetPropertyInfoSelect: return reinterpret_cast<AudioComponentMethod> (info);
             case kAudioUnitGetPropertySelect: return reinterpret_cast<AudioComponentMethod> (get);
             case kAudioUnitSetPropertySelect: return reinterpret_cast<AudioComponentMethod> (set);
+            case kAudioUnitGetParameterSelect: return reinterpret_cast<AudioComponentMethod> (readParameter);
+            case kAudioUnitSetParameterSelect: return reinterpret_cast<AudioComponentMethod> (writeParameter);
             case kMusicDeviceMIDIEventSelect: return reinterpret_cast<AudioComponentMethod> (message);
             case kAudioUnitRenderSelect: return reinterpret_cast<AudioComponentMethod> (render);
             default: return nullptr;
@@ -226,5 +345,7 @@ extern "C" __attribute__((visibility("default")))
 void* PanelAUFactory (const AudioComponentDescription* desc)
 {
     if (!desc || desc->componentType != kAudioUnitType_MusicDevice) return nullptr;
-    return new (std::nothrow) Unit;
+    auto* unit = new (std::nothrow) Unit;
+    if (unit) unit->identity = *desc;
+    return unit;
 }
