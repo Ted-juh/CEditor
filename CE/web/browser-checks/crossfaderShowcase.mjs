@@ -182,12 +182,28 @@ try {
   }
 
   if (want('handle')) {
+    await page.clock.install();
     ids = await open('Handle');
     await kit.preview(true);
     await kit.settle(400);
-    const run = await sample([ids.DetentSnap, ids.ScratchTrail], 5600, 20);
+    // A slow frame can miss the tick or the shudder at the end of a spring.
+    // Start recording before release so the spring cannot finish between calls.
+    async function sampleHandle(controls, ms, act = () => {}) {
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      try {
+        const recording = sample(controls, ms, 16);
+        await act();
+        await page.clock.runFor(ms + 16);
+        return await recording;
+      } finally {
+        await page.clock.resume();
+      }
+    }
+    const run = await sampleHandle([ids.DetentSnap, ids.ScratchTrail], 5600);
     check('Handle: a tick of light as it passes the centre; ghosts where it just was', () => {
-      assert.ok(run[0].some((s) => s.snap > 0.3) && run[0].some((s) => s.snap === 0), 'the tick comes and goes');
+      const glow = run[0].map((s) => s.snap);
+      assert.ok(glow.some((v) => v > 0.3), `the tick appears: ${glow.join(' ')}`);
+      assert.ok(glow.includes(0), `the tick goes dark: ${glow.join(' ')}`);
       assert.ok(run[1].some((s) => s.trail >= 2), `${Math.max(...run[1].map((s) => s.trail))} ghosts`);
     });
     await drag(ids.Lift, 0.5, 0.2, { release: false });
@@ -200,8 +216,8 @@ try {
       assert.ok(lifted[0].every((s) => s.held && /scale\(1\.1[78]/.test(s.lift)), lifted[0][0].lift);
       assert.ok(down[0].every((s) => !s.held && s.lift === ''), down[0][0].lift);
     });
-    await drag(ids.Settle, 0.5, 0.9);
-    const settling = await sample([ids.Settle], 1200, 12);
+    await drag(ids.Settle, 0.5, 0.9, { release: false });
+    const settling = await sampleHandle([ids.Settle], 1200, () => page.mouse.up());
     const rest = settling[0].filter((s) => Math.abs(s.v - 0.5) < 0.004);
     await shot('crossfader-2-handle');
     check('Handle: let go, it springs back to the centre and shudders as it arrives', () => {
