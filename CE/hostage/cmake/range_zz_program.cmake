@@ -15,6 +15,11 @@ endif()
 
 add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
 target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_link)
+if (MSVC)
+    # main(), not WinMain(), in a program without a console window: MinGW accepts that, MSVC's
+    # linker needs to be told where to start (as CONspire, INFOrmant and the rest do).
+    target_link_options (HoSTage PRIVATE /ENTRY:mainCRTStartup)
+endif()
 if (TARGET hostage_pipewire)
     target_link_libraries (HoSTage PRIVATE hostage_pipewire)
     target_compile_definitions (hostage_shell PRIVATE HOSTAGE_PIPEWIRE_LISTEN=1)
