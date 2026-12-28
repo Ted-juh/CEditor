@@ -1,7 +1,7 @@
 // Keep the exporter payload byte-for-byte and split literals for MSVC's string limit.
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-const [, , input, output, id, name, profileDir] = process.argv;
+const [, , input, output, id, name, profileDir, vendor, version] = process.argv;
 const json = readFileSync(input, 'utf8');
 const panel = JSON.parse(json);
 if (panel.documentForm !== 'export' || !Array.isArray(panel.exportParameters))
@@ -9,6 +9,8 @@ if (panel.documentForm !== 'export' || !Array.isArray(panel.exportParameters))
 const literal = s => JSON.stringify(s);
 const lines = ['#include <string>', 'namespace baked {',
   'extern const char id[] = ' + literal(id) + ';',
+  'extern const char vendor[] = ' + literal(vendor) + ';',
+  'extern const char version[] = ' + literal(version) + ';',
   'extern const char name[] = ' + literal(name) + ';',
 ];
 function embed(fn, json) {

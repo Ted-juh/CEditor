@@ -1,20 +1,11 @@
-// export-panel-template.mjs — compiler-free panel export.
+// Source exports build the baked player. An installed copy with an explicit
+// --templates directory retains the compiler-free sidecar workflow.
 //
 //   node tools/scripts/export-panel-template.mjs <panel.conspire> <guid> [--templates <dir>] [--out <dir>]
 //
-// WHAT THIS IS INSTEAD OF. `export-panel-vst3.mjs` relinks the player for every panel, because the
-// VST3 FUID is derived from PLUGIN_CODE + MANUFACTURER_CODE and those are #defines. That is the
-// only reason a full export needed a C++ toolchain on the user's machine, and it is why "export
-// runs from a source checkout" was a product limitation rather than a preference.
-//
-// A template player (cmake -DCONSPIRE_TEMPLATE_PLAYER=ON) takes its identity AND its panel from the
-// single .conspire sitting beside it, so exporting is a copy: take a prebuilt binary, put the panel
-// inside it, done. No compiler, no CMake, no source tree. Only VST3 currently adopts this identity;
-// its ids match the relinking path -- see CE/src/Export/PanelIdentitySidecar.h, and
-// CE/tests/PanelIdentitySidecarTests.cpp which asserts it against JUCE's own convertJucePluginId.
-//
-// The compiling exporter is untouched and stays the default. This is the path for a machine that
-// has no build environment, which after this is most of them.
+// Installed templates read the panel beside the binary and use the legacy
+// identity scheme. The compiled player derives its IDs from the persistent
+// panel GUID. Session compatibility between the two is unverified.
 
 import { existsSync, mkdirSync, mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -87,36 +78,10 @@ async function identityFor(panelDoc, guid, panelFile) {
   return { identity, productName: inputs.productName };
 }
 
-/**
- * Drop the stale VST3 manifest, or regenerate it.
- *
- * THE TRAP, and it is the one that would have made this whole approach quietly wrong. JUCE runs
- * juce_vst3_helper after linking to write Contents/Resources/moduleinfo.json, and that file lists
- * the plugin's classes INCLUDING THEIR CIDs. The template was built with no panel beside it, so its
- * manifest records the fallback identity -- and a host that trusts the manifest would then see
- * every exported panel claiming the template's single FUID. That is precisely the Ctrlr collision
- * the compile-per-panel design existed to prevent, reintroduced through a cache file.
- *
- * Regenerating is the better fix and is still compiler-free: the helper is a prebuilt executable
- * that loads the module and asks its factory, and by this point the panel is already in place, so
- * the factory answers with the panel's identity. Where the helper is unavailable the manifest is
- * deleted instead -- it is a discovery optimisation a host can live without, and an absent manifest
- * is merely slower to scan whereas a wrong one loads the wrong plugin.
- */
-function fixVst3Manifest(bundleRoot, helperExe, log) {
+// A copied template's cached class IDs describe the empty template. Let the
+// host query the panel-specific factory directly instead.
+function fixVst3Manifest(bundleRoot, log) {
   const manifest = path.join(bundleRoot, 'Contents', 'Resources', 'moduleinfo.json');
-
-  if (helperExe && existsSync(helperExe)) {
-    try {
-      execFileSync(helperExe, ['-create', '-version', '1.0.0', '-path', bundleRoot, '-output', manifest],
-        { stdio: 'pipe' });
-      log(`  moduleinfo.json regenerated from the placed panel`);
-      return;
-    } catch (error) {
-      log(`  moduleinfo.json could not be regenerated (${String(error.message).split('\n')[0]}) — removing it instead`);
-    }
-  }
-
   if (existsSync(manifest)) {
     rmSync(manifest);
     log('  moduleinfo.json removed (it recorded the template\'s identity, not this panel\'s)');
@@ -213,6 +178,10 @@ function writeLv2Manifests(bundle, lv2Helper, log) {
 }
 
 export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir, formats, log = console.log }) {
+  if (!templatesDir) {
+    const { compilePanel } = await import('./export-panel-vst3.mjs');
+    return compilePanel({ panelFile, guid, outDir, formats, log });
+  }
   let panelDoc = JSON.parse(readFileSync(panelFile, 'utf8'));
   // A saved .conspire passed by hand from a source checkout is made into the payload as the app makes
   // it (lib/exportDocument.mjs). An installation has no editor source to do that with, and needs
@@ -276,10 +245,6 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
     formats = formats.filter((format) => format.id !== 'lv2');
   }
   mkdirSync(outDir, { recursive: true });
-  const helperExe = ['juce_vst3_helper.exe', 'juce_vst3_helper']
-    .flatMap((n) => [path.join(REPO, 'tools/bin', n), path.join(REPO, 'JUCE/bin/JUCE-8.0.7', n)])
-    .find((p) => existsSync(p));
-
   const written = [];
   for (const format of formats) {
     const template = findTemplate(templatesDir, format);
@@ -354,7 +319,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
         }
       }
 
-      if (format.id === 'vst3') fixVst3Manifest(dest, helperExe, log);
+      if (format.id === 'vst3') fixVst3Manifest(dest, log);
       if (format.id === 'lv2') writeLv2Manifests(dest, lv2Helper, log);
 
       const size = format.bundle || format.folder ? dirSize(root) : statSync(root).size;
@@ -421,7 +386,7 @@ async function main() {
   await exportFromTemplate({
     panelFile: path.resolve(panelFile),
     guid,
-    templatesDir: path.resolve(flag('templates', path.join(REPO, 'templates'))),
+    templatesDir: flag('templates') ? path.resolve(flag('templates')) : undefined,
     outDir: path.resolve(flag('out', path.join(REPO, 'export-out'))),
   });
 }

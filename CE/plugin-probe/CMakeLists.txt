@@ -21,6 +21,9 @@ add_library(probe-core STATIC src/Plugin.cpp)
 target_include_directories(probe-core PUBLIC src)
 target_link_libraries(probe-core PUBLIC clap)
 set(CE_VST_PANEL_PATH "" CACHE FILEPATH "Baked export-form .conspire document")
+set(PANEL_VENDOR "Modus Operandi" CACHE STRING "Panel publisher")
+set(PANEL_VERSION "1.0.0" CACHE STRING "Panel version")
+option(PANEL_REQUIRE_ENGINES "Require scripting, device profiles and MIDI for production exports" OFF)
 set(PANEL_NAME "Panel Probe" CACHE STRING "Product name")
 set(PANEL_ID "org.tedjuh.panel-probe" CACHE STRING "Permanent plug-in identifier")
 if(CE_VST_PANEL_PATH)
@@ -35,6 +38,9 @@ if(CE_VST_PANEL_PATH)
         target_sources(probe-core PRIVATE src/PanelEngines.cpp)
         target_compile_definitions(probe-core PRIVATE PANEL_ENGINES=1)
     else()
+        if(PANEL_REQUIRE_ENGINES)
+            message(FATAL_ERROR "Missing shared scripting and device profile engines under ${PANEL_CORE_DIR}")
+        endif()
         message(WARNING "Shared engines absent, only direct MIDI bindings will run")
     endif()
     set(PANEL_PROFILE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../profiles/test" CACHE PATH "Device profiles for this export")
@@ -42,6 +48,7 @@ if(CE_VST_PANEL_PATH)
     add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp"
         COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.mjs"
                 "${CE_VST_PANEL_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp" "${PANEL_ID}" "${PANEL_NAME}" "${PANEL_PROFILE_DIR}"
+                "${PANEL_VENDOR}" "${PANEL_VERSION}"
         DEPENDS "${CE_VST_PANEL_PATH}" ${profile_files} cmake/embed.mjs VERBATIM)
     target_sources(probe-core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp")
     target_compile_definitions(probe-core PRIVATE BAKED_PANEL=1)
@@ -52,7 +59,7 @@ make_clapfirst_plugins(
     OUTPUT_NAME "${PANEL_NAME}"
     ENTRY_SOURCE "src/Entry.cpp"
     BUNDLE_IDENTIFIER "${PANEL_ID}"
-    BUNDLE_VERSION ${PROJECT_VERSION}
+    BUNDLE_VERSION ${PANEL_VERSION}
     COPY_AFTER_BUILD FALSE
     WINDOWS_FOLDER_VST3 TRUE
     PLUGIN_FORMATS CLAP VST3

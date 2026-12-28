@@ -212,7 +212,6 @@ function Stage-ExportPipeline([string]$RepoRoot, [string]$StageDir) {
 
     $binDst = Join-Path $toolsDst "bin"
     New-Item -ItemType Directory -Path $binDst -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $RepoRoot "JUCE\bin\JUCE-8.0.7\juce_vst3_helper.exe") -Destination $binDst -Force
     # The LV2 helper writes a copied template's manifests per export (export-panel-template.mjs).
     Copy-Item -LiteralPath (Join-Path $RepoRoot "JUCE\bin\JUCE-8.0.7\juce_lv2_helper.exe") -Destination $binDst -Force
 

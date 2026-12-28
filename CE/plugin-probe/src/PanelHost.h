@@ -20,12 +20,12 @@
 
 namespace baked
 {
-extern const char id[], name[];
+extern const char id[], name[], vendor[], version[];
 std::string document();
 
 inline const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
 inline const clap_plugin_descriptor_t descriptor {
-    CLAP_VERSION, id, name, "Modus Operandi", "https://github.com/Ted-juh/CEditor", "", "", "1.0.0",
+    CLAP_VERSION, id, name, vendor, "https://github.com/Ted-juh/CEditor", "", "", version,
     "Exported MIDI panel", features
 };
 

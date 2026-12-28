@@ -116,3 +116,19 @@ same role mapping and connection behaviour as the editor's player. The
 standalone routes device events directly through DeviceService. No DAW or
 local web server is required. Use a virtual MIDI port when checking a panel
 that sends startup requests.
+
+## Export a panel from source
+
+From the repository root, run
+`node tools/scripts/export-panel-template.mjs my.conspire <guid> --out export-out`
+with the panel's persistent GUID. The build needs Ninja, the SDKs above,
+the web dependencies and the shared scripting, device profile and MIDI
+sources. To use an existing configured build with external SDKs, set
+`CONSPIRE_PLAYER_BUILD_DIR` to its directory. Use a separate directory for
+each concurrent export.
+
+This builds VST3, standalone and optionally CLAP. LV2 is excluded. The
+wrapper derives the VST3 class ID from the GUID-based CLAP identifier.
+Reusing a GUID for a different panel will cause a collision. Compatibility
+with legacy template IDs has not been verified. Passing an explicit
+`--templates` selects the installed sidecar workflow.
