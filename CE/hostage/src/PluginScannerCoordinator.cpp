@@ -1,7 +1,9 @@
 #include "PluginScannerCoordinator.h"
+#include "AudioUnitModule.h"
 #include "ChildProcess.h"
 #include "MiniXml.h"
 #include "PluginSnapshotPath.h"
+#include "WorkerHash.h"
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -183,7 +185,9 @@ PluginScannerCoordinator::ScanOutcome PluginScannerCoordinator::scanModules (con
         // The architecture check (§17.1) happens before the fingerprint check, because it must
         // also run on a module that has not changed: what changed may be the host. It reads the
         // module's own files and never loads them, so it costs a directory walk and a header.
-        const auto architectures = PluginCatalog::architecturesOf (cb::pathFromUtf8 (path));
+        // A module the system is asked for (the Audio Units) has no file to read: nothing declared.
+        const auto architectures = txt::contains (systemModules(), path)
+                                 ? StringList() : PluginCatalog::architecturesOf (cb::pathFromUtf8 (path));
         catalog.recordArchitectures (path, architectures);
 
         if (const auto* checked = catalog.findModule (path);
@@ -194,7 +198,7 @@ PluginScannerCoordinator::ScanOutcome PluginScannerCoordinator::scanModules (con
             continue;
         }
 
-        const auto fingerprint = PluginCatalog::fingerprintFor (cb::pathFromUtf8 (path));
+        const auto fingerprint = fingerprintOf (path);
         if (! catalog.needsRescan (path, fingerprint))
         {
             ++outcome.skippedUnchanged;
@@ -293,6 +297,45 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
     std::sort (found.begin(), found.end());
     found.erase (std::unique (found.begin(), found.end()), found.end());
     return found;
+}
+
+StringList PluginScannerCoordinator::systemModules()
+{
+   #if defined (__APPLE__)
+    return { audioUnitModule };
+   #else
+    return {};
+   #endif
+}
+
+std::string PluginScannerCoordinator::fingerprintOf (const std::string& modulePath)
+{
+    if (modulePath != audioUnitModule)
+        return PluginCatalog::fingerprintFor (cb::pathFromUtf8 (modulePath));
+
+    // Every entry directly in the folders components are installed in, with its time: a unit
+    // added, removed or updated changes it. Not their insides: a component's bundle is replaced
+    // whole when it is updated, and its folder's time changes with it.
+    std::vector<fs::path> folders { "/Library/Audio/Plug-Ins/Components", "/System/Library/Components",
+                                    "/Applications" };
+    const auto home = cb::pathFromEnvironment ("HOME");
+    if (! home.empty())
+        folders.push_back (home / "Library/Audio/Plug-Ins/Components");
+    StringList lines;
+    for (const auto& folder : folders)
+    {
+        std::error_code error;
+        for (fs::directory_iterator it (folder, fs::directory_options::skip_permission_denied, error), end;
+             ! error && it != end; it.increment (error))
+        {
+            std::error_code timeError;
+            const auto time = fs::last_write_time (it->path(), timeError);
+            lines.push_back (pathText (it->path()) + "|"
+                             + std::to_string (timeError ? 0 : static_cast<long long> (time.time_since_epoch().count())));
+        }
+    }
+    std::sort (lines.begin(), lines.end());
+    return workerHashHex (txt::join (lines, "\n"));
 }
 
 std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()

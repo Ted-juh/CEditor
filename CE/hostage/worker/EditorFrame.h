@@ -5,6 +5,8 @@
 // an HWND on Windows. It is made as a CHILD of the window HoSTage names (its pane or its floating
 // window, which belong to another process), as the old worker's editor frame was; given no parent,
 // or one that is gone, it is a top-level window of its own. The plug-in's view goes inside it.
+// On macOS (EditorFrameMac.mm) it is always a window of the worker's own, since no process's view
+// can hold another's; its handle is the window's content view, an NSView.
 //
 // Message thread only.
 

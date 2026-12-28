@@ -6,7 +6,8 @@
 # The plug-in formats are hosted on their own interface headers and nothing else: Steinberg's
 # pluginterfaces (CE/thirdparty/vst3sdk, MIT), CLAP's headers (CE/thirdparty/clap, MIT) and LV2's
 # (CE/thirdparty/lv2, ISC). No source of any SDK is compiled in; the hosting is ours (worker/), and
-# so is the Turtle reader LV2's bundles are read with (worker/Turtle.cpp).
+# so is the Turtle reader LV2's bundles are read with (worker/Turtle.cpp). On macOS, Audio Units are
+# hosted on Apple's own system frameworks (below, if APPLE).
 
 set (HOSTAGE_WORKER_DIR "${CMAKE_CURRENT_LIST_DIR}/../worker")
 set (HOSTAGE_THIRDPARTY "${CMAKE_CURRENT_LIST_DIR}/../../thirdparty")
@@ -39,6 +40,23 @@ if (UNIX AND NOT APPLE)
     target_link_libraries (hostage_plugin_hosting PUBLIC ${X11_LIBRARIES})
 elseif (WIN32)
     target_link_libraries (hostage_plugin_hosting PUBLIC user32 ole32)
+elseif (APPLE)
+    # Audio Units (version 2), hosted on Apple's own frameworks and nothing else: AudioToolbox's C
+    # interface for the unit (worker/AuHost.cpp), Cocoa for its view (worker/AuEditor.mm, the unit's
+    # own or CoreAudioKit's generic one) and for the worker's message loop (MessageLoopMac.mm).
+    # Objective-C++ with ARC. Only here: the Linux and Windows builds are as they were.
+    enable_language (OBJCXX)
+    set (CMAKE_OBJCXX_STANDARD 20)
+    set (CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    target_sources (hostage_plugin_hosting PRIVATE
+        "${HOSTAGE_WORKER_DIR}/AuHost.cpp"
+        "${HOSTAGE_WORKER_DIR}/AuEditor.mm"
+        "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm")
+    set_source_files_properties ("${HOSTAGE_WORKER_DIR}/AuEditor.mm" "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm"
+                                 PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries (hostage_plugin_hosting PUBLIC
+        "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreAudioKit"
+        "-framework CoreFoundation" "-framework CoreMIDI" "-framework AppKit" "-framework Foundation")
 endif()
 
 add_executable (HoSTagePluginWorker
@@ -46,6 +64,11 @@ add_executable (HoSTagePluginWorker
     "${HOSTAGE_WORKER_DIR}/PluginWorkerCrashReporter.cpp"
     "${HOSTAGE_WORKER_DIR}/EditorFrame.cpp")
 target_link_libraries (HoSTagePluginWorker PRIVATE hostage_plugin_hosting)
+if (APPLE)
+    # The editor's window: a Cocoa window of the worker's own (no process's view can hold another's).
+    target_sources (HoSTagePluginWorker PRIVATE "${HOSTAGE_WORKER_DIR}/EditorFrameMac.mm")
+    set_source_files_properties ("${HOSTAGE_WORKER_DIR}/EditorFrameMac.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endif()
 if (WIN32)
     # The live worker's minidumps; Hostage itself never links DbgHelp.
     target_link_libraries (HoSTagePluginWorker PRIVATE dbghelp)
@@ -56,9 +79,11 @@ target_link_libraries (HoSTagePluginScanner PRIVATE hostage_plugin_hosting)
 
 if (HOSTAGE_TESTS)
     # The one check that they work: a real plug-in scanned, loaded, played and its state read.
-    # Name one with HOSTAGE_TEST_PLUGIN (a .vst3, .clap or .lv2) when configuring; without it, it
-    # skips. HOSTAGE_TEST_PLUGIN_CLASS picks a class of a module that holds several (its name or
-    # id; an LV2 URI). An effect is fed a tone; an instrument is played a note.
+    # Name one with HOSTAGE_TEST_PLUGIN (a .vst3, .clap or .lv2; on macOS AudioUnit:system, given
+    # as :STRING so it is not made a path) when configuring; without it, it skips.
+    # HOSTAGE_TEST_PLUGIN_CLASS picks a class of a module that holds several (its name or id; an LV2
+    # URI; an Audio Unit's ceId, "AU-aumu-dls -appl"). An effect is fed a tone; an instrument is
+    # played a note.
     add_executable (HoSTageWorkerProgramsTests "${CMAKE_CURRENT_LIST_DIR}/../tests/WorkerProgramsWork.cpp")
     target_link_libraries (HoSTageWorkerProgramsTests PRIVATE hostage_core)
     add_dependencies (HoSTageWorkerProgramsTests HoSTagePluginWorker HoSTagePluginScanner)

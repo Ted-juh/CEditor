@@ -6,8 +6,8 @@
 // that thread. This is what turns it: work posted from the control thread, timers (a CLAP
 // plug-in's, a VST3 run loop's), file descriptors a plug-in asks to be told about (the Linux VST3
 // run loop, CLAP's POSIX fd support), and the platform's own window events (X11 on Linux, the
-// thread's message queue on Windows). One turn, runFor (ms), does all of it once and waits at most
-// `ms` for something to do.
+// thread's message queue on Windows, Cocoa's events and the main run loop on macOS). One turn,
+// runFor (ms), does all of it once and waits at most `ms` for something to do.
 //
 // Everything but post() is for the message thread only. A handler may add or remove timers and
 // descriptors while it runs, its own included.

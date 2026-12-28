@@ -7,6 +7,8 @@
 //     HoSTagePluginScanner --scan <module>
 //         prints <SCANRESULT module="..."><PLUGIN .../>...</SCANRESULT>, or an <ERROR message=.../>
 //         inside it and a nonzero exit, on stdout.
+//     HoSTagePluginScanner --scan AudioUnit:system
+//         the same, for every Audio Unit the system has registered (macOS; audioUnitModule, AudioUnitModule.h).
 //     HoSTagePluginScanner --audition <job.json>
 //         loads the job's plug-in once and plays every preset in it through the sonic probe,
 //         printing one line per event (SonicAnalysisJob.h), so a preset that kills the process
@@ -16,7 +18,8 @@
 // format's interface headers and CLAP on its own, on every platform the program builds for (the
 // old one scanned CLAP on Linux only). LV2 bundles are read by our own Turtle reader, without running
 // the plug-in (Lv2World.h). The PLUGIN element carries what the catalogue reads, by the same names
-// (Description.cpp).
+// (Description.cpp). Audio Units are components the system knows, not files, so they are one
+// "module" of their own, scanned by asking the system (AuHost.cpp).
 
 #include "HostedPlugin.h"
 #include "MessageLoop.h"
@@ -83,6 +86,21 @@ int runScan (const std::string& modulePath)
         out.children.push_back (std::move (error));
     };
 
+    std::string error;
+    if (modulePath == audioUnitModule)
+    {
+       #if defined (__APPLE__)
+        for (const auto& found : worker::scanAudioUnits (error))
+            if (auto element = xml::parse (worker::descriptionXml (found)))
+                out.children.push_back (std::move (*element));
+       #else
+        error = "Audio Units are hosted on macOS only";
+       #endif
+        if (! error.empty()) addError (error);
+        print (out);
+        return error.empty() ? 0 : 2;
+    }
+
     const auto moduleFile = cb::pathFromUtf8 (modulePath);
     std::error_code fileError;
     if (! fs::exists (moduleFile, fileError))
@@ -92,7 +110,6 @@ int runScan (const std::string& modulePath)
         return 2;
     }
 
-    std::string error;
     const auto extension = cb::lowerExtension (moduleFile);
     if (extension == "clap")
     {
@@ -311,6 +328,7 @@ int main (int argc, char* argv[])
         return runAudition (cb::pathFromUtf8 (argv[2]));
 
     std::cerr << "usage: HoSTagePluginScanner --scan <path-to-module>" << std::endl;
+    std::cerr << "       HoSTagePluginScanner --scan " << audioUnitModule << "   (every Audio Unit, macOS)" << std::endl;
     std::cerr << "       HoSTagePluginScanner --audition <path-to-job-json>" << std::endl;
     return 64;
 }

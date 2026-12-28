@@ -16,7 +16,7 @@ set (pattern "[Jj][Uu][Cc][Ee]")
 set (found "")
 
 file (GLOB_RECURSE own LIST_DIRECTORIES false
-      "${SOURCES}/*.h" "${SOURCES}/*.hpp" "${SOURCES}/*.cpp" "${SOURCES}/*.txt" "${SOURCES}/*.cmake" "${SOURCES}/*.cmd"
+      "${SOURCES}/*.h" "${SOURCES}/*.hpp" "${SOURCES}/*.cpp" "${SOURCES}/*.mm" "${SOURCES}/*.txt" "${SOURCES}/*.cmake" "${SOURCES}/*.cmd"
       "${SOURCES}/*.in" "${SOURCES}/*.desktop" "${SOURCES}/*.svg"
       )
 foreach (file IN LISTS own)
