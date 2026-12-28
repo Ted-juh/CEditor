@@ -5,9 +5,12 @@
 #include "Identity.h"
 #include "MidiCi.h"
 #include "Request.h"
+#include "SimulatedSynth.h"
 #include <cv/Json.h>
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <ctime>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -61,6 +64,40 @@ const Object& lookup (const Object& o, std::string_view list, std::string_view i
     for (const auto& v : required (o, list).asArray())
         if (text (v.asObject(), "id") == id) return v.asObject();
     throw Error ("Unknown " + std::string (list) + " id: " + std::string (id));
+}
+
+std::string isoNow()
+{
+    using namespace std::chrono;
+    auto now = system_clock::now();
+    auto ms = duration_cast<milliseconds> (now.time_since_epoch()).count() % 1000;
+    auto t = system_clock::to_time_t (now);
+    std::tm utc {};
+   #if defined(_WIN32)
+    gmtime_s (&utc, &t);
+   #else
+    gmtime_r (&t, &utc);
+   #endif
+    char text[64];
+    std::snprintf (text, sizeof (text), "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", utc.tm_year + 1900, utc.tm_mon + 1,
+                   utc.tm_mday, utc.tm_hour, utc.tm_min, utc.tm_sec, int (ms));
+    return text;
+}
+
+std::string messageType (View bytes)
+{
+    if (bytes.empty()) return "unknown";
+    switch (bytes.front() >> 4)
+    {
+        case 8: return "noteOff";
+        case 9: return "noteOn";
+        case 10: return "polyPressure";
+        case 11: return "cc";
+        case 12: return "programChange";
+        case 13: return "channelPressure";
+        case 14: return "pitchBend";
+        default: return bytes.front() == 240 ? "sysex" : "system";
+    }
 }
 
 std::string hex (View bytes)
@@ -153,6 +190,8 @@ struct Mapping
     std::shared_ptr<Inbox> inbox = std::make_shared<Inbox>();
     std::unique_ptr<cm::MidiSystem::Input> input;
     std::unique_ptr<cm::MidiSystem::Output> output;
+    // The "Simulated synth" destination: what is sent to it is answered into the inbox.
+    std::unique_ptr<SimulatedSynth> simulator;
     Clock::time_point deadline {};
 };
 
@@ -200,6 +239,8 @@ struct DeviceService::Impl
     std::map<std::string, Mapping> roles;
     Array monitor, issues;
     int serial = 0;
+    bool monitorChanged = false;
+    std::map<fs::path, fs::file_time_type> seen; // the user folder's files, as last read
 
     // MIDI-CI: one session a role, kept from one Discovery to the next, so the app keeps its MUID and
     // a device's subscriptions to it, and replies are heard whenever they come. Declared after the
@@ -257,6 +298,31 @@ struct DeviceService::Impl
         if (!file) throw Error ("Cannot write profile");
         fs::rename (temp, path);
         profiles[id] = value;
+        std::error_code ignored;
+        seen[path] = fs::last_write_time (path, ignored);
+    }
+
+    // A profile saved by another program into the user folder is seen at the next listing: each
+    // file directly in the folder is read again only when it changed.
+    void rescan()
+    {
+        std::error_code error;
+        if (folder.empty() || !fs::is_directory (folder, error)) return;
+        for (auto& entry : fs::directory_iterator (folder, fs::directory_options::skip_permission_denied, error))
+        {
+            if (!entry.is_regular_file (error) || !entry.path().filename().u8string().ends_with (u8".mo-device.json")) continue;
+            auto time = entry.last_write_time (error);
+            if (auto it = seen.find (entry.path()); it != seen.end() && it->second == time) continue;
+            seen[entry.path()] = time;
+            try
+            {
+                std::ifstream in (entry.path(), std::ios::binary);
+                auto value = cv::parse (std::string {std::istreambuf_iterator<char> (in), {}});
+                auto id = validate (value.asObject());
+                profiles[id] = std::move (value);
+            }
+            catch (const std::exception& e) { issues.emplace_back (entry.path().string() + ": " + e.what()); }
+        }
     }
 
     Object edit (std::string_view event, const Object& p, const std::string& id, Object result)
@@ -329,6 +395,11 @@ struct DeviceService::Impl
         next.settings = p;
         std::string error;
         auto& destination = sub (p, "midiDestination");
+        if (text (destination, "type") == "simulatedDevice")
+        {
+            if (id.empty()) throw Error ("The simulated synth needs a profile");
+            next.simulator = std::make_unique<SimulatedSynth> (get (id));
+        }
         if (text (destination, "type") == "hardwareOutput")
         {
             next.output = midi.openOutput (selectPort (midi.outputs(), destination), error);
@@ -350,10 +421,12 @@ struct DeviceService::Impl
     void record (std::string_view role, std::string_view direction, View bytes, std::string_view semantic = {}, std::string_view status = {})
     {
         if (monitor.size() >= 500) monitor.erase (monitor.begin());
-        auto entry = fields ({{"id", ++serial}, {"deviceRole", role}, {"direction", direction}, {"hex", hex (bytes)}});
+        auto entry = fields ({{"id", ++serial}, {"eventId", serial}, {"timestamp", isoNow()}, {"deviceRole", role},
+            {"direction", direction}, {"messageType", messageType (bytes)}, {"hex", hex (bytes)},
+            {"status", status.empty() ? std::string ("ok") : std::string (status)}});
         if (! semantic.empty()) entry.set ("semantic", semantic);
-        if (! status.empty()) entry.set ("status", status);
         monitor.emplace_back (entry);
+        monitorChanged = true;
     }
 
     Object monitorSnapshot() const { return fields ({{"full", true}, {"events", monitor}}); }
@@ -641,12 +714,18 @@ struct DeviceService::Impl
     Object transmit (const std::string& role, const std::string& id, const Packets& packets, bool dry)
     {
         auto& m = roles[role];
-        if (!dry && (m.profile != id || !m.output)) throw Error ("No matching MIDI output mapped");
+        if (!dry && (m.profile != id || (!m.output && !m.simulator))) throw Error ("No matching MIDI output mapped");
         Array messages;
         for (const auto& bytes : packets)
         {
             if (bytes.empty() || bytes.front() < 128) throw Error ("Expected MIDI status byte");
-            if (!dry)
+            if (!dry && m.simulator)
+            {
+                record (role, "out", bytes);
+                std::lock_guard guard (m.inbox->lock);
+                for (auto& reply : m.simulator->receive (bytes)) m.inbox->packets.push_back (std::move (reply));
+            }
+            else if (!dry)
             {
                 auto error = m.output->send (bytes);
                 if (!error.empty()) throw Error (error);
@@ -699,7 +778,7 @@ struct DeviceService::Impl
     {
         auto& m = roles[role];
         if (text (m.scan, "status") == "running") throw Error ("Scan already active");
-        if (!dry && (!m.input || !m.output || id != m.profile)) throw Error ("Scan needs mapped MIDI input and output");
+        if (!dry && (((!m.input || !m.output) && !m.simulator) || id != m.profile)) throw Error ("Scan needs mapped MIDI input and output");
         auto& profile = get (id);
         auto& browser = sub (profile, "presetBrowser");
         auto name = text (p, "request", text (p, "deviceRequestId", text (browser, "request", text (browser, "nameRequest"))));
@@ -768,7 +847,11 @@ struct DeviceService::Impl
         if (id.empty() && roles.contains (role) && event != "setDeviceRoleMapping") id = roles.at (role).profile;
         auto result = fields ({{"ok", true}, {"deviceRole", role}, {"profileId", id},
                                {"requestId", text (p, "correlationId", text (p, "requestId"))}});
-        if (event == "listDeviceProfiles") return catalogue();
+        if (event == "listDeviceProfiles")
+        {
+            rescan();
+            return catalogue();
+        }
         if (event == "getDeviceRuntimeState") return state (false);
         if (event == "getDeviceSessionState") return state (true);
         if (event == "getDeviceDiagnostics") return fields ({{"issues", issues}});
@@ -779,6 +862,9 @@ struct DeviceService::Impl
             Array ports;
             ports.emplace_back (fields ({{"type", input ? "none" : "previewOnly"}, {"id", ""},
                 {"name", input ? "None" : "Preview only"}, {input ? "canReceive" : "canSend", false}}));
+            if (!input)
+                ports.emplace_back (fields ({{"type", "simulatedDevice"}, {"id", "simulatedDevice"},
+                    {"name", "Simulated synth"}, {"canSend", true}}));
             for (auto& port : input ? midi.inputs() : midi.outputs())
                 ports.emplace_back (fields ({{"type", input ? "hardwareInput" : "hardwareOutput"}, {"id", port.handle},
                     {"name", port.name.displayName}, {input ? "canReceive" : "canSend", true}}));
@@ -925,9 +1011,13 @@ bool DeviceService::handle (std::string_view event, const Value& payload)
     }
     if (event == "saveDeviceProfileSource" || event == "importDeviceProfile") impl->emit ("deviceProfilesListed", impl->catalogue());
     if (event == "overrideDeviceIdentityMismatch") impl->emit ("deviceSessionState", impl->state (true));
-    if (event == "overrideDeviceIdentityMismatch" || event == "requestMidiCiDiscovery" || event == "setMidiCiProfile")
-        impl->emit ("midiMonitorEvents", impl->monitorSnapshot());
     if (event == "requestMidiCiDiscovery") impl->emit ("deviceSessionState", impl->state (true));
+    // The monitor is pushed whole whenever it grew, as the page's monitor expects.
+    if (impl->monitorChanged)
+    {
+        impl->monitorChanged = false;
+        impl->emit ("midiMonitorEvents", fields ({{"full", true}, {"events", impl->monitor}}));
+    }
     return true;
 }
 
@@ -948,6 +1038,10 @@ void DeviceService::poll()
                 if (auto* s = impl->session (role)) s->receive (bytes);
                 continue;
             }
+            // What came in, as the page's learn, capture and note input read it; then decoded.
+            auto seconds = std::chrono::duration<double> (Clock::now().time_since_epoch()).count();
+            impl->emit ("midiInputMessage", fields ({{"ok", true}, {"deviceRole", role}, {"messageType", messageType (bytes)},
+                {"hex", hex (bytes)}, {"timestampSeconds", seconds}}));
             handle ("ingestIncomingMidiMessage", fields ({{"deviceRole", role}, {"hex", hex (bytes)}}));
         }
         if (text (m.scan, "status") == "running" && Clock::now() >= m.deadline)
