@@ -60,7 +60,7 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
         throw new Error('A different file or folder already occupies ' + dest);
       cpSync(src, temp, { recursive: format === 'vst3' });
       if (format === 'vst3') await prepareVst3(temp, stage);
-      files.push({ temp, dest });
+      files.push({ format, temp, dest });
     }
     try {
       for (const { temp, dest } of files) {
@@ -84,7 +84,8 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
       throw error;
     }
     for (const file of placed) log('EXPORTED: ' + file);
-    return { written: placed, identity: { ...identity, clapId: id }, productName: name };
+    const paths = Object.fromEntries(files.map(({ format, dest }) => [format, dest]));
+    return { written: placed, paths, outDir: path.resolve(outDir), identity: { ...identity, clapId: id }, productName: name };
   } finally {
     rmSync(lock, { recursive: true });
     if (stage && !keepStage) rmSync(assertExportChild(outDir, stage), { recursive: true, force: true });

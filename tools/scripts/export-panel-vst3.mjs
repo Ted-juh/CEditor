@@ -301,7 +301,7 @@ export async function compilePanel({ panelFile: panel, guid, productName: produc
   }
 
   const ep = await import(pathToFileURL(path.join(repo, 'CE/web/src/CE_Application/utils/exportParameters.js')).href);
-  panelDoc.exportParameters = ep.deriveExportParameters(panelDoc);
+  panelDoc.exportParameters = ep.collectExportParameters(panelDoc);
   {
     const { exportSizeReport, formatExportSizeReport } = await import('./lib/exportSizeReport.mjs');
     for (const line of formatExportSizeReport(exportSizeReport(panelDoc))) console.log(line);
@@ -401,5 +401,7 @@ export async function compilePanel({ panelFile: panel, guid, productName: produc
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [panelFile, guid, productName] = process.argv.slice(2);
   if (!panelFile || !guid) throw new Error('Usage: node export-panel-vst3.mjs <panel.conspire> <guid> [productName]');
-  await compilePanel({ panelFile, guid, productName });
+  const { outDir, paths } = await compilePanel({ panelFile, guid, productName });
+  // CONspire consumes this final line separately from build progress.
+  console.log('EXPORT-RESULT ' + JSON.stringify({ ok: true, outDir, ...paths }));
 }
