@@ -60,7 +60,8 @@ struct Counted
 
 // Where main-thread work runs: Windows a message window, macOS the main queue, Linux the host's
 // IRunLoop (from the host context, else from the editor's frame) and, with neither, a thread of ours
-// that stands in for the main thread while no editor is open (the owner serialises it).
+// that stands in for the main thread for the plug-in's own work: posted callbacks, timers and file
+// descriptors, under the plug-in's main lock. That thread never calls the host (onHostThread).
 class Loop
 {
 public:
@@ -80,11 +81,14 @@ public:
     bool addDescriptor (int fd, clap_posix_fd_flags_t);
     bool modifyDescriptor (int fd, clap_posix_fd_flags_t);
     bool removeDescriptor (int fd);
+    // The plug-in's main thread: the host's, or on Linux our stand-in.
     bool isMain() const;
-    // Linux: the run loop the host offers (nullptr to give it back), and whether an editor exists.
+    // The host's own thread, where its interfaces may be called.
+    bool onHostThread() const;
+    // Linux: the run loop the host offers (nullptr to give it back), and whether one serves now.
     void useHostLoop (Linux::IRunLoop*);
     void useFrameLoop (Linux::IRunLoop*);
-    void editorExists (bool);
+    bool served() const;
     struct Impl;
 private:
     std::unique_ptr<Impl> impl;
@@ -146,6 +150,8 @@ public:
 
     // For the view.
     const clap_plugin_t* clap() const { return plugin; }
+    // On the host's thread, tell it what the plug-in did meanwhile (edits, restarts, dirty, size).
+    void catchUp();
     const clap_plugin_gui_t* gui = nullptr;
     View* view = nullptr;
     Loop& loop() { return *mainLoop; }
@@ -213,8 +219,10 @@ private:
     bool output (const clap_event_header_t*);
     bool mainOutput (const clap_event_header_t*);
     void send (const Edit&);
-    void drainEdits();
-    void flushOnMain();
+    void collectEdits();
+    bool flushOnMain();
+    void flushLater();
+    void deliverHost();
     bool beginExclusive (bool wait);
     void endExclusive() { exclusive.clear (std::memory_order_release); }
     void ensureTransport (const Vst::ProcessContext&);
@@ -269,6 +277,8 @@ private:
     std::unique_ptr<Edit[]> edits;
     static constexpr uint32_t editCapacity = 4096;
     std::atomic<uint32_t> editWrite { 0 }, editRead { 0 };
+    std::vector<Edit> held;    // main lock: edits read and not yet sent to the host, in order
+    clap_id retryTimer = 0;    // main lock: retries a flush the host's last block was too close to
 
     std::atomic<bool> callbackPending { false }, flushPending { false };
     std::atomic<int32> restartPending { 0 };

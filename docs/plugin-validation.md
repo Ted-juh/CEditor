@@ -108,6 +108,16 @@ panel-document constructor), and the exporter copies only those (`copyPanelProfi
 `tools/scripts/export-panel-template.mjs`). The same `descriptor-consistency` test went from 9.6 s
 to 0.17 s, and the three formats validate in 41 s. pluginval's longer timeout had hidden it for the VST3 and the LV2.
 
+## VST3 class IDs changed (beta break)
+
+The VST3 is made by our own adapter since step 17 of the plan
+([CE/plugin-probe/README.md](../CE/plugin-probe/README.md#the-vst3-adapter)). Its class ID is a
+name-based UUID of the CLAP id, which is not the ID the library before it derived. To a host, an
+export from before the change and the same panel exported now are different plug-ins, so an
+existing project will not open the new export in place of the old one. Keep the old exported
+binaries installed for existing projects, and use new exports for new ones. The validators do not
+see this: each checks one build on its own.
+
 ## What it does not cover
 
 - **Other platforms.** Repeat on each target OS. Record which validators ran

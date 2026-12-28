@@ -103,8 +103,9 @@ Plugin::Plugin (const clap_plugin_descriptor_t& d) : desc (d)
              [] (const clap_host_t* h) { from (h).restart (Vst::kReloadComponent); },
              [] (const clap_host_t* h)
              {
+                 // Kept until a block or a flush on the main thread serves it: the host may stop
+                 // calling process() at any moment, the next block included.
                  auto& self = from (h);
-                 if (self.processing.load() && milliseconds() - self.lastBlock.load() < quietBlocks) return;
                  self.flushPending.store (true);
                  if (self.mainLoop) self.mainLoop->post();
              },
@@ -171,6 +172,8 @@ tresult PLUGIN_API Plugin::terminate()
     Guard guard (lock);
     if (!initialised || --initialised) return kResultOk;
     destroyPlugin();
+    retryTimer = 0;
+    held.clear();
     mainLoop.reset();
     if (handler2) handler2->release();
     if (handler) handler->release();
@@ -338,17 +341,49 @@ void Plugin::pump()
     Guard guard (lock);
     if (!plugin) return;
     if (callbackPending.exchange (false)) plugin->on_main_thread (plugin);
-    drainEdits();
-    if (flushPending.exchange (false)) flushOnMain();
+    if (flushPending.load() && !flushOnMain()) flushLater();
+    if (mainLoop->onHostThread()) deliverHost();
+}
+
+// What the host hears, on its own thread only. A Linux host that lent us no run loop hears it when
+// it next calls in there (catchUp): our stand-in thread may not call it.
+void Plugin::deliverHost()
+{
+    collectEdits();
+    auto out = std::move (held);
+    held.clear();
+    for (const auto& edit : out) send (edit);
     if (auto size = pendingResize.exchange (0); size && view) view->requestResize (uint32_t (size >> 32), uint32_t (size));
     if (dirtyPending.exchange (false) && handler2) handler2->setDirty (true);
     if (auto flags = restartPending.exchange (0); flags && handler) handler->restartComponent (flags);
 }
 
+void Plugin::catchUp()
+{
+    Guard guard (lock);
+    if (plugin && mainLoop && mainLoop->onHostThread()) deliverHost();
+}
+
 void Plugin::timer (clap_id id)
 {
     Guard guard (lock);
-    if (plugin && timers) timers->on_timer (plugin, id);
+    if (!plugin) return;
+    if (retryTimer && id == retryTimer)
+    {
+        if (flushPending.load() && !flushOnMain()) return;
+        mainLoop->removeTimer (retryTimer);
+        retryTimer = 0;
+        if (mainLoop->onHostThread()) deliverHost();
+        return;
+    }
+    if (timers) timers->on_timer (plugin, id);
+}
+
+// A flush the last block was too recent for: try again until a block or a quiet spell serves it.
+void Plugin::flushLater()
+{
+    if (retryTimer || !mainLoop) return;
+    if (!mainLoop->addTimer (uint32_t (quietBlocks / 2), retryTimer)) retryTimer = 0;
 }
 
 void Plugin::fdReady (int fd, clap_posix_fd_flags_t flags)
@@ -385,11 +420,12 @@ void Plugin::send (const Edit& edit)
     }
 }
 
-void Plugin::drainEdits()
+// The audio thread's edits join the held ones in the order they were made (main lock).
+void Plugin::collectEdits()
 {
     for (auto read = editRead.load (std::memory_order_relaxed); read != editWrite.load (std::memory_order_acquire); ++read)
     {
-        send (edits[read % editCapacity]);
+        held.push_back (edits[read % editCapacity]);
         editRead.store (read + 1, std::memory_order_release);
     }
 }
@@ -406,12 +442,19 @@ bool Plugin::beginExclusive (bool wait)
 
 // The plug-in asked to send its edits and the host is not calling process(): flush here. CLAP has
 // an active plug-in flushed on the audio thread; a host that stopped processing has none, so the
-// main thread takes its place, never at the same time as process().
-void Plugin::flushOnMain()
+// main thread takes its place, never at the same time as process(). False: not now, try later.
+// The edits are only collected here; the host hears them after process() may run again.
+bool Plugin::flushOnMain()
 {
-    if (!params) return;
-    if (processing.load() && milliseconds() - lastBlock.load() < quietBlocks) return;
-    if (!beginExclusive (false)) return;
+    if (!params)
+    {
+        flushPending.store (false);
+        return true;
+    }
+    if (processing.load() && milliseconds() - lastBlock.load() < quietBlocks) return false;
+    if (!beginExclusive (false)) return false;
+    flushPending.store (false);
+    collectEdits();
     clap_input_events_t in { this, [] (const clap_input_events_t*) -> uint32_t { return 0; },
                              [] (const clap_input_events_t*, uint32_t) -> const clap_event_header_t* { return nullptr; } };
     clap_output_events_t out { this, [] (const clap_output_events_t* list, const clap_event_header_t* h)
@@ -420,6 +463,7 @@ void Plugin::flushOnMain()
     } };
     params->flush (plugin, &in, &out);
     endExclusive();
+    return true;
 }
 
 bool Plugin::mainOutput (const clap_event_header_t* h)
@@ -428,13 +472,13 @@ bool Plugin::mainOutput (const clap_event_header_t* h)
     if (h->type == CLAP_EVENT_PARAM_VALUE && h->size >= sizeof (clap_event_param_value_t))
     {
         auto& e = *reinterpret_cast<const clap_event_param_value_t*> (h);
-        send ({ CLAP_EVENT_PARAM_VALUE, e.param_id, e.value });
+        held.push_back ({ CLAP_EVENT_PARAM_VALUE, e.param_id, e.value });
         return true;
     }
     if ((h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN || h->type == CLAP_EVENT_PARAM_GESTURE_END)
         && h->size >= sizeof (clap_event_param_gesture_t))
     {
-        send ({ h->type, reinterpret_cast<const clap_event_param_gesture_t*> (h)->param_id, 0 });
+        held.push_back ({ h->type, reinterpret_cast<const clap_event_param_gesture_t*> (h)->param_id, 0 });
         return true;
     }
     // MIDI needs a block to travel in; refusing it keeps it in the plug-in for the next one.
@@ -496,7 +540,7 @@ const void* CLAP_ABI Plugin::hostExtension (const clap_host_t*, const char* id)
         {
             auto& self = from (h);
             if (!self.view || !self.mainLoop) return false;
-            if (self.mainLoop->isMain())
+            if (self.mainLoop->onHostThread())
             {
                 Guard guard (self.lock);
                 return self.view->requestResize (width, height);
@@ -611,6 +655,7 @@ tresult PLUGIN_API Plugin::setActive (TBool on)
 {
     Guard guard (lock);
     if (!plugin) return kNotInitialized;
+    catchUp();
     if (bool (on) == active) return kResultOk;
     if (on)
     {
@@ -682,6 +727,7 @@ tresult PLUGIN_API Plugin::setState (IBStream* stream)
     Reader reader { stream };
     if (!state->load (plugin, &reader.clap)) return kResultFalse;
     readValues();
+    catchUp();
     return kResultOk;
 }
 
@@ -690,6 +736,7 @@ tresult PLUGIN_API Plugin::getState (IBStream* stream)
     Guard guard (lock);
     if (!stream) return kInvalidArgument;
     if (!plugin || !state) return kNotInitialized;
+    catchUp();
     Writer writer { stream };
     return state->save (plugin, &writer.clap) ? kResultOk : kResultFalse;
 }
@@ -747,6 +794,8 @@ tresult PLUGIN_API Plugin::setProcessing (TBool on)
         beginExclusive (true);
         if (started.exchange (false)) plugin->stop_processing (plugin);
         endExclusive();
+        // A flush the last blocks left waiting is the main thread's now.
+        if (flushPending.load() && mainLoop) mainLoop->post();
     }
     return kResultOk;
 }
@@ -784,7 +833,7 @@ void Plugin::collect (Vst::ProcessData& data, uint32_t frames)
                 if (midi)
                 {
                     uint8_t m[3] { uint8_t (0xb0 | channel), uint8_t (controller), seven (value) };
-                    if (controller == Vst::kAfterTouch) { m[0] = uint8_t (0xd0 | channel); m[1] = seven (value); }
+                    if (controller == Vst::kAfterTouch) { m[0] = uint8_t (0xd0 | channel); m[1] = seven (value); m[2] = 0; }
                     else if (controller == Vst::kPitchBend)
                     {
                         const auto bend = int (std::lround (std::clamp (value, 0.0, 1.0) * 16383));
@@ -1011,6 +1060,7 @@ tresult PLUGIN_API Plugin::process (Vst::ProcessData& data)
     AudioScope scope;
     beginExclusive (true);
     lastBlock.store (milliseconds());
+    flushPending.store (false); // this block serves any flush asked for before it
     if (!started.load() && frames) started.store (plugin->start_processing (plugin));
     block = &data;
     sysexUsed = 0;
@@ -1088,6 +1138,7 @@ tresult PLUGIN_API Plugin::setComponentState (IBStream*)
     // The component face already loaded these bytes into the one plug-in; only re-read its values.
     Guard guard (lock);
     if (plugin && params) readValues();
+    catchUp();
     return kResultOk;
 }
 
@@ -1214,6 +1265,7 @@ tresult PLUGIN_API Plugin::setComponentHandler (Vst::IComponentHandler* next)
         if (handler->queryInterface (Vst::IComponentHandler2_iid, &second) == kResultOk)
             handler2 = static_cast<Vst::IComponentHandler2*> (second);
     }
+    catchUp();
     return kResultOk;
 }
 

@@ -1,6 +1,7 @@
 // The editor: VST3's IPlugView around the CLAP plug-in's embedded window.
 #include "Vst3.h"
 #include <algorithm>
+#include <cstdio>
 
 namespace vst3
 {
@@ -25,13 +26,9 @@ View::View (Plugin& plugin, const char* windowApi) : owner (plugin), api (window
     owner.addRef();
     auto* gui = owner.gui;
     if (!gui->is_api_supported (owner.clap(), api, false)) return;
-    // The plug-in registers its timers while it creates its window; on Linux they wait for the frame's run loop.
-    owner.loop().editorExists (true);
-    if (!gui->create (owner.clap(), api, false))
-    {
-        owner.loop().editorExists (false);
-        return;
-    }
+    // The plug-in may register timers as it creates its window. On Linux they run on our stand-in
+    // thread until the frame's run loop arrives; the plug-in drives its window only on its own thread.
+    if (!gui->create (owner.clap(), api, false)) return;
     ready = true;
     owner.view = this;
 }
@@ -54,7 +51,6 @@ void View::shutdown()
     owner.gui->destroy (owner.clap());
     owner.view = nullptr;
     owner.loop().useFrameLoop (nullptr);
-    owner.loop().editorExists (false);
     frame = nullptr;
 }
 
@@ -89,6 +85,14 @@ tresult PLUGIN_API View::attached (void* parent, FIDString type)
         owner.loop().useFrameLoop (static_cast<Linux::IRunLoop*> (runLoop));
         static_cast<Linux::IRunLoop*> (runLoop)->release();
     }
+    // Without one, nothing would run the window's events on the host's thread: refuse plainly
+    // rather than show a window that never updates. Every Linux host should offer it (IPlugFrame).
+    if (!owner.loop().served())
+    {
+        std::fprintf (stderr, "[vst3] The host offers no IRunLoop (not on the editor's frame, not in its context), "
+                              "so the editor cannot run on its thread and is not opened.\n");
+        return kResultFalse;
+    }
 #endif
     if (scale > 0 && std::strcmp (api, CLAP_WINDOW_API_COCOA)) gui->set_scale (plugin, scale);
     clap_window_t window {};
@@ -102,6 +106,7 @@ tresult PLUGIN_API View::attached (void* parent, FIDString type)
 #endif
     if (!gui->set_parent (plugin, &window)) return kResultFalse;
     shown = gui->show (plugin);
+    owner.catchUp();
     return kResultOk;
 }
 
@@ -111,7 +116,7 @@ tresult PLUGIN_API View::removed()
     if (!ready) return kResultFalse;
     if (shown) owner.gui->hide (owner.clap());
     shown = false;
-    // The frame's loop may go with its window; the editor's timers wait for the next one.
+    // The frame's loop may go with its window; until the next one, the stand-in thread runs timers.
     owner.loop().useFrameLoop (nullptr);
     return kResultOk;
 }

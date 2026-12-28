@@ -15,7 +15,10 @@
  #include <dispatch/dispatch.h>
  #include <pthread.h>
 #else
- #include <condition_variable>
+ #include <cerrno>
+ #include <chrono>
+ #include <mutex>
+ #include <vector>
  #include <poll.h>
  #include <sys/eventfd.h>
  #include <unistd.h>
@@ -104,9 +107,10 @@ bool Loop::addDescriptor (int, clap_posix_fd_flags_t) { return false; }
 bool Loop::modifyDescriptor (int, clap_posix_fd_flags_t) { return false; }
 bool Loop::removeDescriptor (int) { return false; }
 bool Loop::isMain() const { return GetCurrentThreadId() == impl->thread; }
+bool Loop::onHostThread() const { return isMain(); }
 void Loop::useHostLoop (Linux::IRunLoop*) {}
 void Loop::useFrameLoop (Linux::IRunLoop*) {}
-void Loop::editorExists (bool) {}
+bool Loop::served() const { return true; }
 
 #elif defined(__APPLE__)
 // The main dispatch queue for posted work, and timers on the main run loop.
@@ -185,9 +189,10 @@ bool Loop::addDescriptor (int, clap_posix_fd_flags_t) { return false; }
 bool Loop::modifyDescriptor (int, clap_posix_fd_flags_t) { return false; }
 bool Loop::removeDescriptor (int) { return false; }
 bool Loop::isMain() const { return pthread_main_np() != 0; }
+bool Loop::onHostThread() const { return isMain(); }
 void Loop::useHostLoop (Linux::IRunLoop*) {}
 void Loop::useFrameLoop (Linux::IRunLoop*) {}
-void Loop::editorExists (bool) {}
+bool Loop::served() const { return true; }
 
 #else
 namespace
@@ -213,7 +218,13 @@ struct TimerHandler final : Linux::ITimerHandler
     }
     uint32 PLUGIN_API addRef() override { return counter.retain(); }
     uint32 PLUGIN_API release() override { return counter.drop (this); }
-    void PLUGIN_API onTimer() override { if (call) call(); }
+    // The call may remove its own timer: keep the handler and the function alive until it returns.
+    void PLUGIN_API onTimer() override
+    {
+        addRef();
+        if (auto c = call) c();
+        release();
+    }
 };
 
 struct EventHandler final : Linux::IEventHandler
@@ -234,12 +245,18 @@ struct EventHandler final : Linux::IEventHandler
     }
     uint32 PLUGIN_API addRef() override { return counter.retain(); }
     uint32 PLUGIN_API release() override { return counter.drop (this); }
-    void PLUGIN_API onFDIsSet (Linux::FileDescriptor fd) override { if (call) call (fd); }
+    void PLUGIN_API onFDIsSet (Linux::FileDescriptor fd) override
+    {
+        addRef();
+        if (auto c = call) c (fd);
+        release();
+    }
 };
 
 // Linux has no main loop of its own to lend: the host's IRunLoop serves, from the host context or
-// the editor's frame. With neither, and no editor open, a thread of ours stands in for the main
-// thread, under the plug-in's main lock, for posted work and timers alike.
+// the editor's frame. With neither, a thread of ours stands in for the main thread: it polls the
+// wake descriptor, the plug-in's descriptors and its timers, and runs them under the plug-in's main
+// lock. It runs only the plug-in's own work; the host hears what came of it on its own thread.
 struct Loop::Impl
 {
     struct Timer
@@ -252,6 +269,7 @@ struct Loop::Impl
     {
         clap_posix_fd_flags_t flags;
         EventHandler* handler;
+        bool closed = false; // poll() said the descriptor is not open: told once, then left alone
     };
 
     Client& client;
@@ -259,26 +277,25 @@ struct Loop::Impl
     Linux::IRunLoop* hostLoop = nullptr;
     Linux::IRunLoop* frameLoop = nullptr;
     Linux::IRunLoop* attached = nullptr;
-    bool editor = false;
-    int wake = -1;
+    int wake = -1, nudger = -1;
     EventHandler* waker = nullptr;
     std::atomic<bool> pending { false };
+
+    // Shared with the stand-in thread, which may also be the one changing them.
+    std::recursive_mutex mutex;
     std::map<clap_id, Timer> timers;
     std::map<int, Descriptor> descriptors;
     clap_id next = 1;
-
-    std::mutex mutex; // the worker's view of the above
-    std::condition_variable signal;
-    bool stop = false, standIn = true, nudged = false;
+    bool stop = false, standIn = true;
     std::thread worker;
 
     explicit Impl (Client& c) : client (c)
     {
         wake = eventfd (0, EFD_NONBLOCK | EFD_CLOEXEC);
+        nudger = eventfd (0, EFD_NONBLOCK | EFD_CLOEXEC);
         waker = new EventHandler ([this] (int)
         {
-            uint64_t count;
-            while (read (wake, &count, sizeof count) > 0) {}
+            drain (wake);
             if (pending.exchange (false)) client.pump();
         });
         worker = std::thread ([this] { run(); });
@@ -290,7 +307,7 @@ struct Loop::Impl
             std::lock_guard guard (mutex);
             stop = true;
         }
-        signal.notify_all();
+        nudge();
         worker.join();
         rehome (nullptr);
         for (auto& [id, t] : timers) { t.handler->call = {}; t.handler->release(); }
@@ -300,39 +317,43 @@ struct Loop::Impl
         if (hostLoop) hostLoop->release();
         if (frameLoop) frameLoop->release();
         if (wake >= 0) close (wake);
+        if (nudger >= 0) close (nudger);
+    }
+
+    static void drain (int fd)
+    {
+        uint64_t count;
+        while (read (fd, &count, sizeof count) > 0) {}
     }
 
     void nudge()
     {
-        {
-            std::lock_guard guard (mutex);
-            nudged = true;
-        }
-        signal.notify_all();
+        const uint64_t one = 1;
+        if (nudger >= 0) (void) !write (nudger, &one, sizeof one);
     }
 
     // Move the wake descriptor, the timers and the descriptors onto the loop that serves now.
     void rehome (Linux::IRunLoop* loop)
     {
-        if (loop != attached)
-        {
-            if (attached)
-            {
-                attached->unregisterEventHandler (waker);
-                for (auto& [id, t] : timers) attached->unregisterTimer (t.handler);
-                for (auto& [fd, d] : descriptors) attached->unregisterEventHandler (d.handler);
-            }
-            attached = loop;
-            if (attached)
-            {
-                attached->registerEventHandler (waker, wake);
-                for (auto& [id, t] : timers) attached->registerTimer (t.handler, t.ms);
-                for (auto& [fd, d] : descriptors) attached->registerEventHandler (d.handler, fd);
-            }
-        }
         {
             std::lock_guard guard (mutex);
-            standIn = !attached && !editor;
+            if (loop != attached)
+            {
+                if (attached)
+                {
+                    attached->unregisterEventHandler (waker);
+                    for (auto& [id, t] : timers) attached->unregisterTimer (t.handler);
+                    for (auto& [fd, d] : descriptors) attached->unregisterEventHandler (d.handler);
+                }
+                attached = loop;
+                if (attached)
+                {
+                    attached->registerEventHandler (waker, wake);
+                    for (auto& [id, t] : timers) attached->registerTimer (t.handler, t.ms);
+                    for (auto& [fd, d] : descriptors) attached->registerEventHandler (d.handler, fd);
+                }
+            }
+            standIn = !attached;
             auto now = std::chrono::steady_clock::now();
             for (auto& [id, t] : timers) t.due = now + std::chrono::milliseconds (t.ms);
         }
@@ -341,47 +362,105 @@ struct Loop::Impl
 
     void choose() { rehome (hostLoop ? hostLoop : frameLoop); }
 
+    static short events (clap_posix_fd_flags_t flags)
+    {
+        return short ((flags & CLAP_POSIX_FD_READ ? POLLIN : 0) | (flags & CLAP_POSIX_FD_WRITE ? POLLOUT : 0));
+    }
+
+    static clap_posix_fd_flags_t flagsOf (short revents)
+    {
+        clap_posix_fd_flags_t flags = 0;
+        if (revents & POLLIN) flags |= CLAP_POSIX_FD_READ;
+        if (revents & POLLOUT) flags |= CLAP_POSIX_FD_WRITE;
+        if (revents & (POLLERR | POLLHUP | POLLNVAL)) flags |= CLAP_POSIX_FD_ERROR;
+        return flags;
+    }
+
     void run()
     {
-        std::unique_lock guard (mutex);
-        while (!stop)
+        using namespace std::chrono;
+        std::vector<pollfd> fds;
+        for (;;)
         {
-            auto due = std::chrono::steady_clock::time_point::max();
-            if (standIn)
-                for (auto& [id, t] : timers) due = std::min (due, t.due);
-            // post() may come from the audio thread and does not take this mutex; a short wait
-            // catches the wake it could slip past.
-            if (standIn) due = std::min (due, std::chrono::steady_clock::now() + std::chrono::milliseconds (20));
-            signal.wait_until (guard, due, [&] { return stop || nudged || (standIn && pending.load()); });
-            nudged = false;
-            if (stop || !standIn) continue;
-            std::vector<clap_id> fire;
-            auto now = std::chrono::steady_clock::now();
-            for (auto& [id, t] : timers)
-                if (t.due <= now)
-                {
-                    fire.push_back (id);
-                    t.due = now + std::chrono::milliseconds (std::max<uint32_t> (t.ms, 1));
-                }
-            if (fire.empty() && !pending.load()) continue;
-            guard.unlock();
+            int timeout = -1;
+            fds.assign (1, pollfd { nudger, POLLIN, 0 });
             {
-                // The main lock is the plug-in's; never wait on it while being asked to stop.
-                std::unique_lock main (client.mainLock(), std::defer_lock);
-                while (!main.try_lock())
+                std::lock_guard guard (mutex);
+                if (stop) return;
+                if (standIn)
                 {
+                    fds.push_back ({ wake, POLLIN, 0 });
+                    for (auto& [fd, d] : descriptors)
+                        if (!d.closed) fds.push_back ({ fd, events (d.flags), 0 });
+                    const auto now = steady_clock::now();
+                    for (auto& [id, t] : timers)
                     {
-                        std::lock_guard check (mutex);
-                        if (stop) return;
+                        const auto left = int (std::max<int64_t> (0, duration_cast<milliseconds> (t.due - now).count() + 1));
+                        timeout = timeout < 0 ? left : std::min (timeout, left);
                     }
-                    std::this_thread::sleep_for (std::chrono::milliseconds (1));
                 }
-                standingIn = true;
-                if (pending.exchange (false)) client.pump();
-                for (auto id : fire) client.timer (id);
-                standingIn = false;
             }
-            guard.lock();
+            if (poll (fds.data(), nfds_t (fds.size()), timeout) < 0 && errno != EINTR)
+                std::this_thread::sleep_for (milliseconds (10));
+            if (fds[0].revents) drain (nudger);
+
+            bool posted = false;
+            std::vector<clap_id> fire;
+            std::vector<std::pair<int, clap_posix_fd_flags_t>> ready;
+            {
+                std::lock_guard guard (mutex);
+                if (stop) return;
+                if (!standIn) continue;
+                if (fds.size() > 1 && fds[1].revents) drain (wake);
+                posted = pending.exchange (false);
+                const auto now = steady_clock::now();
+                for (auto& [id, t] : timers)
+                    if (t.due <= now)
+                    {
+                        fire.push_back (id);
+                        t.due = now + milliseconds (std::max<uint32_t> (t.ms, 1));
+                    }
+                for (size_t i = 2; i < fds.size(); ++i)
+                {
+                    auto it = descriptors.find (fds[i].fd);
+                    if (!fds[i].revents || it == descriptors.end()) continue;
+                    if (fds[i].revents & POLLNVAL) it->second.closed = true;
+                    ready.emplace_back (fds[i].fd, flagsOf (fds[i].revents));
+                }
+            }
+            if (!posted && fire.empty() && ready.empty()) continue;
+
+            // The main lock is the plug-in's; never wait on it while being asked to stop.
+            std::unique_lock main (client.mainLock(), std::defer_lock);
+            while (!main.try_lock())
+            {
+                {
+                    std::lock_guard check (mutex);
+                    if (stop) return;
+                }
+                std::this_thread::sleep_for (milliseconds (1));
+            }
+            standingIn = true;
+            if (posted) client.pump();
+            for (auto id : fire)
+            {
+                bool still;
+                {
+                    std::lock_guard guard (mutex);
+                    still = timers.contains (id);
+                }
+                if (still) client.timer (id);
+            }
+            for (auto [fd, flags] : ready)
+            {
+                bool still;
+                {
+                    std::lock_guard guard (mutex);
+                    still = descriptors.contains (fd);
+                }
+                if (still) client.fdReady (fd, flags);
+            }
+            standingIn = false;
         }
     }
 };
@@ -391,17 +470,14 @@ void Loop::post()
     if (impl->pending.exchange (true)) return;
     const uint64_t one = 1;
     if (impl->wake >= 0) (void) !write (impl->wake, &one, sizeof one);
-    impl->signal.notify_all();
 }
 
 bool Loop::addTimer (uint32_t ms, clap_id& id)
 {
+    std::lock_guard guard (impl->mutex);
     id = impl->next++;
     auto* handler = new TimerHandler ([this, id] { impl->client.timer (id); });
-    {
-        std::lock_guard guard (impl->mutex);
-        impl->timers[id] = { ms, handler, std::chrono::steady_clock::now() + std::chrono::milliseconds (ms) };
-    }
+    impl->timers[id] = { ms, handler, std::chrono::steady_clock::now() + std::chrono::milliseconds (ms) };
     if (impl->attached) impl->attached->registerTimer (handler, ms);
     impl->nudge();
     return true;
@@ -409,14 +485,11 @@ bool Loop::addTimer (uint32_t ms, clap_id& id)
 
 bool Loop::removeTimer (clap_id id)
 {
-    TimerHandler* handler = nullptr;
-    {
-        std::lock_guard guard (impl->mutex);
-        auto it = impl->timers.find (id);
-        if (it == impl->timers.end()) return false;
-        handler = it->second.handler;
-        impl->timers.erase (it);
-    }
+    std::lock_guard guard (impl->mutex);
+    auto it = impl->timers.find (id);
+    if (it == impl->timers.end()) return false;
+    auto* handler = it->second.handler;
+    impl->timers.erase (it);
     if (impl->attached) impl->attached->unregisterTimer (handler);
     handler->call = {};
     handler->release();
@@ -425,37 +498,52 @@ bool Loop::removeTimer (clap_id id)
 
 bool Loop::addDescriptor (int fd, clap_posix_fd_flags_t flags)
 {
-    if (impl->descriptors.contains (fd)) return false;
+    std::lock_guard guard (impl->mutex);
+    if (fd < 0 || impl->descriptors.contains (fd)) return false;
     auto* handler = new EventHandler ([this] (int ready)
     {
-        auto it = impl->descriptors.find (ready);
-        if (it != impl->descriptors.end()) impl->client.fdReady (ready, it->second.flags & CLAP_POSIX_FD_READ ? CLAP_POSIX_FD_READ : it->second.flags);
+        clap_posix_fd_flags_t flags = 0;
+        {
+            std::lock_guard guard (impl->mutex);
+            auto it = impl->descriptors.find (ready);
+            if (it == impl->descriptors.end()) return;
+            // IEventHandler says only that the descriptor is ready: for reading, if it was asked.
+            flags = it->second.flags & CLAP_POSIX_FD_READ ? CLAP_POSIX_FD_READ : it->second.flags;
+        }
+        impl->client.fdReady (ready, flags);
     });
     impl->descriptors[fd] = { flags, handler };
     if (impl->attached) impl->attached->registerEventHandler (handler, fd);
+    impl->nudge();
     return true;
 }
 
 bool Loop::modifyDescriptor (int fd, clap_posix_fd_flags_t flags)
 {
+    std::lock_guard guard (impl->mutex);
     auto it = impl->descriptors.find (fd);
     if (it == impl->descriptors.end()) return false;
     it->second.flags = flags;
+    it->second.closed = false;
+    impl->nudge();
     return true;
 }
 
 bool Loop::removeDescriptor (int fd)
 {
+    std::lock_guard guard (impl->mutex);
     auto it = impl->descriptors.find (fd);
     if (it == impl->descriptors.end()) return false;
     if (impl->attached) impl->attached->unregisterEventHandler (it->second.handler);
     it->second.handler->call = {};
     it->second.handler->release();
     impl->descriptors.erase (it);
+    impl->nudge();
     return true;
 }
 
 bool Loop::isMain() const { return standingIn || std::this_thread::get_id() == impl->main; }
+bool Loop::onHostThread() const { return !standingIn && std::this_thread::get_id() == impl->main; }
 
 void Loop::useHostLoop (Linux::IRunLoop* loop)
 {
@@ -475,11 +563,7 @@ void Loop::useFrameLoop (Linux::IRunLoop* loop)
     if (old) old->release();
 }
 
-void Loop::editorExists (bool exists)
-{
-    impl->editor = exists;
-    impl->choose();
-}
+bool Loop::served() const { return impl->attached != nullptr; }
 #endif
 
 Loop::Loop (Client& client) : impl (std::make_unique<Impl> (client)) {}

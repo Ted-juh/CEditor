@@ -181,6 +181,23 @@ add_test(NAME Dependencies COMMAND "${CMAKE_COMMAND}"
     "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}" "-DCACHE_FILE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
     "-DCLAP_FILE=$<TARGET_FILE:PanelProbe_clap>" "-DVST3_FILE=$<TARGET_FILE:PanelProbe_vst3>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
+# The adapter's own tests: a CLAP fixture built into a VST3 with it, and a host that drives it.
+add_library(vst3-fixture MODULE tests/Vst3Fixture.cpp src/vst3/Vst3Module.cpp src/vst3/Vst3Plugin.cpp
+                                src/vst3/Vst3View.cpp src/vst3/Vst3Loop.cpp)
+target_include_directories(vst3-fixture PRIVATE "${VST3_SDK_ROOT}")
+target_link_libraries(vst3-fixture PRIVATE clap Threads::Threads ${CMAKE_DL_LIBS})
+set_target_properties(vst3-fixture PROPERTIES PREFIX "")
+if(WIN32)
+    set_target_properties(vst3-fixture PROPERTIES SUFFIX ".vst3")
+elseif(APPLE)
+    target_link_libraries(vst3-fixture PRIVATE "-framework CoreFoundation")
+endif()
+add_executable(vst3-fixture-test tests/Vst3FixtureTest.cpp)
+target_include_directories(vst3-fixture-test PRIVATE "${VST3_SDK_ROOT}")
+target_link_libraries(vst3-fixture-test PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+add_dependencies(vst3-fixture-test vst3-fixture)
+add_test(NAME VST3Adapter COMMAND vst3-fixture-test "$<TARGET_FILE:vst3-fixture>")
+set_tests_properties(VST3Adapter PROPERTIES TIMEOUT 60)
 # The VST3 is our own adapter: nothing outside CE/thirdparty may name the wrapper library again.
 add_test(NAME NoClapWrapper COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}/../.."
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoClapWrapper.cmake")
