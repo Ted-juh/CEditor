@@ -28,6 +28,8 @@ add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/osc" co_osc)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/licensing" cl_licensing)
 add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/deviceprofile" device_profile)
+add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/rack" cr_rack)
+add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/audio" ca_audio)
 
 # SQLite: the sound library's database (LibraryStore). Vendored, public domain, not the old
 # framework's; CE/thirdparty/sqlite/VENDORED.md says where it came from. The same options as the
@@ -68,7 +70,7 @@ add_library (hostage_core STATIC
     src/SpecialFolders.cpp)
 target_include_directories (hostage_core PUBLIC src)
 target_link_libraries (hostage_core PUBLIC cv_value cb_base co_osc cm_midi cl_licensing hostage_sqlite
-                                           conspire_device_profile)
+                                           conspire_device_profile cr_rack ca_audio)
 if (WIN32)
     # PlatformMatrix.cpp's readiness rows (notification state, Windows Update's COM) and
     # SpecialFolders.cpp's known folders and registry.
