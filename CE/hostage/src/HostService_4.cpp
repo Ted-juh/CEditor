@@ -4,6 +4,7 @@
 // learn, interface connections, feedback finder, talkback, audio devices and preferences, the
 // loopback probe, MIDI outputs and port learn.
 
+#include <chrono>
 #include "HostServiceAll.h"
 #include <array>
 #include <thread>
@@ -3231,12 +3232,15 @@ public:
     void aboutToStart (const ca::StreamInfo& info) override
     {
         messageCollector.reset (info.sampleRate);
+        sampleRate = info.sampleRate > 0 ? info.sampleRate : 48000.0;
+        smoothedLoad.store (0.0, std::memory_order_relaxed);
         if (auto* g = graph.load())
             g->prepareToPlay (info.sampleRate, info.bufferSize, (int) info.activeInputs.size());
     }
 
     void process (const float* const* in, int numIn, float* const* out, int numOut, int numFrames) override
     {
+        const auto began = std::chrono::steady_clock::now();
         const ScopedNoDenormals noDenormals;
         messageCollector.removeNextBlockOfMessages (midi, numFrames);
         if (auto* g = graph.load())
@@ -3244,9 +3248,25 @@ public:
         else
             for (int ch = 0; ch < numOut; ++ch)
                 if (out[ch] != nullptr) std::fill (out[ch], out[ch] + numFrames, 0.0f);
+
+        // The DSP load: time spent on this block against the time the block lasts, smoothed so
+        // the readout does not jump with every block (about a fifth of a second to settle).
+        if (numFrames > 0)
+        {
+            const auto spent = std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count();
+            const auto lasts = numFrames / sampleRate;
+            const auto now = spent / lasts;
+            const auto weight = std::min (1.0, lasts / 0.2);
+            const auto previous = smoothedLoad.load (std::memory_order_relaxed);
+            smoothedLoad.store (previous + (now - previous) * weight, std::memory_order_relaxed);
+        }
     }
 
+    double load() const noexcept { return smoothedLoad.load (std::memory_order_relaxed); }
+
 private:
+    double sampleRate = 48000.0;
+    std::atomic<double> smoothedLoad { 0.0 };
     std::atomic<cr::Graph*> graph { nullptr };
     MidiMessageCollector messageCollector;
     cr::MidiEvents midi = MidiMessageCollector::makeBlockEvents();
@@ -3298,6 +3318,13 @@ void setPlayerGraph (ca::AudioCallback& player, cr::Graph* graph)
 {
     if (auto* rackPlayer = dynamic_cast<RackPlayer*> (&player))
         rackPlayer->setGraph (graph);
+}
+
+double playerLoad (const ca::AudioCallback& player)
+{
+    if (auto* rackPlayer = dynamic_cast<const RackPlayer*> (&player))
+        return rackPlayer->load();
+    return 0.0;
 }
 
 MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player)

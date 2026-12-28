@@ -4333,8 +4333,8 @@ cv::Value InstrumentHostService::buildStatePayload()
     audio.set ("inputChannels", device != nullptr ? (int) device->info().activeInputs.size() : 0);
     // §18.7.11's resource visibility, in the simplest honest form the device layer offers:
     // whole-engine DSP load and the xrun count. Zeros while audio is off.
-    // PORT: needs a DSP load measure — the ca device layer does not report one; 0 until it does.
-    audio.set ("cpu",   0.0);
+    // The rack player measures its own blocks (playerLoad).
+    audio.set ("cpu",   audioRunning && device != nullptr && player != nullptr ? playerLoad (*player) : 0.0);
     audio.set ("waitingForInterface",waitingForInterface);
     audio.set ("expectedDevice",expectedAudioSetup->outputName);
     audio.set ("xruns", audioRunning && device != nullptr ? device->xruns() : 0);
