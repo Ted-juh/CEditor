@@ -1,3 +1,4 @@
+#include <optional>
 #include "PanelHost.h"
 #include "BridgeScriptHost.h"
 #include "TimerManager.h"
@@ -292,6 +293,29 @@ struct Player final : Engines
         return nullptr;
     }
 
+    static std::optional<double> controlValue (const Parameter& p, const cv::Value& value,
+                                               const std::string& form)
+    {
+        double v = doubleOf (value);
+        if (form == "normalizedValue") v = p.info.min_value + v * (p.info.max_value - p.info.min_value);
+        else if (value.isString())
+        {
+            const auto& text = value.asString();
+            auto label = std::find (p.labels.begin(), p.labels.end(), text);
+            if (label != p.labels.end()) v = p.info.min_value + (label - p.labels.begin());
+            else if (text == "on" || text == "true") v = p.info.max_value;
+            else if (text == "off" || text == "false") v = p.info.min_value;
+            else
+            {
+                auto end = text.data() + text.size();
+                auto parsed = std::from_chars (text.data(), end, v);
+                if (parsed.ec != std::errc{} || parsed.ptr != end) return {};
+            }
+        }
+        if (!std::isfinite (v)) return {};
+        return p.constrain (v);
+    }
+
     void receiveDump (const std::vector<int>& raw)
     {
         auto* profile = devices.find ("mainSynth");
@@ -307,6 +331,20 @@ struct Player final : Engines
         {
             // Unrelated SysEx and failed checksums still reach onSysexIn.
             return;
+        }
+        // Make the whole dump visible to get() before handlers run. Only
+        // request a host rescan. Marking a host edit would echo the dump.
+        for (auto& p : params)
+        {
+            if (p.role != "mainSynth" || p.deviceKey.empty()) continue;
+            auto* value = values.find (p.deviceKey);
+            if (!value || !(value->isNumber() || value->isBool() || value->isString())) continue;
+            auto next = controlValue (p, *value, {});
+            if (!next) continue;
+            auto previous = p.value.load();
+            // A pending or concurrent automation change takes precedence.
+            if (previous != *next && !p.changed.load() && p.value.compare_exchange_strong (previous, *next))
+                scriptWrite = true;
         }
         InboundScope inbound (runtime);
         cv::Object info;
@@ -611,24 +649,9 @@ struct Player final : Engines
             auto* target = resolve (path);
             if (!target) return;
             auto& p = *target;
-            double v = doubleOf (value);
-            if (form == "normalizedValue") v = p.info.min_value + v * (p.info.max_value - p.info.min_value);
-            else if (value.isString())
-            {
-                const auto& text = value.asString();
-                auto label = std::find (p.labels.begin(), p.labels.end(), text);
-                if (label != p.labels.end()) v = p.info.min_value + (label - p.labels.begin());
-                else if (text == "on" || text == "true") v = p.info.max_value;
-                else if (text == "off" || text == "false") v = p.info.min_value;
-                else
-                {
-                    auto end = text.data() + text.size();
-                    auto parsed = std::from_chars (text.data(), end, v);
-                    if (parsed.ec != std::errc{} || parsed.ptr != end) return;
-                }
-            }
-            if (!std::isfinite (v)) return;
-            v = p.constrain (v);
+            auto next = controlValue (p, value, form);
+            if (!next) return;
+            double v = *next;
             if (p.value.exchange (v) != v) scriptWrite = true;
             if (transmit) { p.pending.store (true); outputReady = true; profileWrite (p, p.value.load()); }
         };

@@ -247,4 +247,7 @@ the shared profile decoder runs after `onSysexIn`. A match dispatches
 `onDumpReceived` with the role, dump ID and values, then `onParameterReceived`
 for each value. A request callback can match a different dump ID through
 `response.dump` or `expectedDump`. Unmatched messages do not complete requests.
-Updating mapped controls automatically from these values is still pending.
+Before dump handlers run, decoded values update exported mainSynth controls
+with a matching `deviceParameterId`. Scripts can read the new values with
+`get()`. The player requests a host parameter rescan without transmitting
+the values back to the synth. Pending automation takes precedence.
