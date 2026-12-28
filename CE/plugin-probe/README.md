@@ -69,3 +69,20 @@ routing limitations with each result. Use a fresh project and a MIDI monitor dow
 
 Distribute THIRD_PARTY_NOTICES.txt with test builds. The SDK origins, versions and file selections
 are recorded under each library's VENDORED.md.
+
+## Baked player (step 12, in progress)
+
+Give each product a permanent ID. Use the prepared export document so the
+plug-in sees the parameters authored in the editor.
+
+```sh
+node tools/scripts/prepare-export-panel.mjs saved.conspire baked.conspire
+cmake -S CE/plugin-probe -B build/player -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCE_VST_PANEL_PATH="$PWD/baked.conspire" -DPANEL_NAME=Drive -DPANEL_ID=org.example.drive
+cmake --build build/player --target PanelProbe_clap PanelProbe_vst3
+```
+
+In this mode the host supplies the parameter UI. A control with a 0–1 range,
+channel 3 and CC 21 should send B2 15 5F at 0.75. The wrapper exposes that
+as a legacy MIDI CC event in VST3. The plug-in stores parameter values by
+authored ID. The player page, scripts and profile bindings are still pending.

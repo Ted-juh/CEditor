@@ -8,8 +8,15 @@
 #include <cstring>
 #include <new>
 
+#ifdef BAKED_PANEL
+ #include "PanelHost.h"
+#endif
+
 namespace
 {
+#ifdef BAKED_PANEL
+using namespace baked;
+#else
 using probe::Knob;
 constexpr clap_id cutoff = 1;
 const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
@@ -163,6 +170,8 @@ const clap_plugin_state_t state {
     }
 };
 
+#endif
+
 const clap_plugin_note_ports_t notes {
     [] (const clap_plugin_t*, bool input) -> uint32_t { return input ? 0 : 1; },
     [] (const clap_plugin_t*, uint32_t index, bool input, clap_note_port_info_t* info)
@@ -279,7 +288,9 @@ const clap_plugin_factory_t factory {
     [] (const clap_plugin_factory_t*, const clap_host_t* host, const char* id) -> const clap_plugin_t*
     {
         if (!host || !clap_version_is_compatible (host->clap_version) || std::strcmp (id, descriptor.id)) return nullptr;
-        auto* self = new (std::nothrow) Instance;
+        Instance* self = nullptr;
+        try { self = new Instance; }
+        catch (...) { return nullptr; }
         if (!self) return nullptr;
         self->host = host;
         self->plugin = {

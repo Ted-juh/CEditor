@@ -20,12 +20,26 @@ add_subdirectory("${SDK_DIR}/clap-wrapper" wrapper)
 add_library(probe-core STATIC src/Plugin.cpp)
 target_include_directories(probe-core PUBLIC src)
 target_link_libraries(probe-core PUBLIC clap)
+set(CE_VST_PANEL_PATH "" CACHE FILEPATH "Baked export-form .conspire document")
+set(PANEL_NAME "Panel Probe" CACHE STRING "Product name")
+set(PANEL_ID "org.tedjuh.panel-probe" CACHE STRING "Permanent plug-in identifier")
+if(CE_VST_PANEL_PATH)
+    find_program(NODE node REQUIRED)
+    add_subdirectory(../core/value value)
+    target_link_libraries(probe-core PRIVATE cv_value)
+    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp"
+        COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.mjs"
+                "${CE_VST_PANEL_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp" "${PANEL_ID}" "${PANEL_NAME}"
+        DEPENDS "${CE_VST_PANEL_PATH}" cmake/embed.mjs VERBATIM)
+    target_sources(probe-core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/PanelData.cpp")
+    target_compile_definitions(probe-core PRIVATE BAKED_PANEL=1)
+endif()
 make_clapfirst_plugins(
     TARGET_NAME PanelProbe
     IMPL_TARGET probe-core
-    OUTPUT_NAME "Panel Probe"
+    OUTPUT_NAME "${PANEL_NAME}"
     ENTRY_SOURCE "src/Entry.cpp"
-    BUNDLE_IDENTIFIER "org.tedjuh.panel-probe"
+    BUNDLE_IDENTIFIER "${PANEL_ID}"
     BUNDLE_VERSION ${PROJECT_VERSION}
     COPY_AFTER_BUILD FALSE
     WINDOWS_FOLDER_VST3 TRUE
@@ -37,6 +51,9 @@ if(MINGW)
     set_target_properties(PanelProbe_vst3 PROPERTIES PREFIX "")
 endif()
 
+if(CE_VST_PANEL_PATH)
+    return()
+endif()
 enable_testing()
 add_executable(knob-test tests/KnobTest.cpp)
 target_include_directories(knob-test PRIVATE src)
