@@ -1,5 +1,15 @@
 # Panel Probe
 
+## One Mac session for the player and HoSTage
+
+Use the integrated branch `claude/mo-juce-removal` once it includes both changes.
+Follow the [HoSTage checklist](../hostage/docs/au-mac-checklist.md) for tools
+and host checks. Stay on the integrated checkout and include its web build in
+step 3. Then run the [QA-08 component check](#auv2-on-apple-silicon-first-draft)
+below. Save the first compiler or host error for each build.
+
+## The probe
+
 Step 4 of the Modus Operandi plan. This experimental stereo effect passes audio through unchanged.
 Automating Cutoff in a host sends MIDI CC 74 on channel 1. Each instance saves its own value (0–127).
 The fixed 340 × 340 editor uses choc and requires host timer support. It sends the latest knob
@@ -13,7 +23,7 @@ On Windows use a Visual Studio 2022 x64 Developer shell with Ninja on the path a
 WebView2 Runtime. On Linux install pkg-config, GTK 3 with X11 support and WebKitGTK 4.1 development
 packages. The editor embeds through X11. In a Wayland session it picks XWayland by itself, unless
 the host has already started GTK on Wayland: then start the host with GDK_BACKEND=x11.
-Other platforms omit the editor.
+The macOS editor is enabled for baked panels.
 
 ```
 cmake -S CE/plugin-probe -B build/probe -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -446,11 +456,12 @@ codesign --verify --strict build/au-test/plugins/QA08.component
 3. If validation permits, open Logic or GarageBand, add a software instrument track
    and choose Modus Operandi → QA08. Play a few MIDI notes.
    This external-device panel produces silent stereo audio.
-
-4. In the generic host view, change a toggle and Cutoff. Save and reopen the project.
+4. Check that the custom panel appears. Change a toggle and Cutoff, then switch
+   to the generic controls and confirm the same values. Change Cutoff there and
+   reopen the custom panel. Check that it follows. Save and reopen the project.
    Check that both values return and that a second fresh instance keeps its defaults.
 
 The source exporter accepts an explicit `formats: ['au']` on macOS and prints the
 matching auval command at link time. This draft covers registration, short MIDI input
-and rendering, immediate host parameter changes and project state. Sample-offset
-automation and the Cocoa view are pending. Full validation has yet to run on a Mac.
+and rendering, immediate host parameter changes, project state and the Cocoa panel.
+Sample-offset automation is pending. Full validation has yet to run on a Mac.
