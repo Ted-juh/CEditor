@@ -36,7 +36,9 @@ export function playerDeviceTarget(panel) {
   const mostBound = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const deviceRole = String(required?.role || mostBound || DEFAULT_DEVICE_ROLE);
   const profileId = String(required?.profileId
+    || panel?.deviceSession?.roleMappings?.[deviceRole]?.profileId
     || panel?.deviceSession?.[deviceRole]?.profileId
+    || panel?.deviceSession?.roleMappings?.[DEFAULT_DEVICE_ROLE]?.profileId
     || panel?.deviceSession?.[DEFAULT_DEVICE_ROLE]?.profileId
     || LEGACY_PROFILE_ID);
   return { deviceRole, profileId };

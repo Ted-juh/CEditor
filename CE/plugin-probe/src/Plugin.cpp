@@ -8,8 +8,15 @@
 #include <cstring>
 #include <new>
 
+#ifdef BAKED_PANEL
+ #include "PanelHost.h"
+#endif
+
 namespace
 {
+#ifdef BAKED_PANEL
+using namespace baked;
+#else
 using probe::Knob;
 constexpr clap_id cutoff = 1;
 const char* const features[] = { CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr };
@@ -22,6 +29,8 @@ struct Instance
 {
     clap_plugin_t plugin {};
     const clap_host_t* host;
+    unsigned width = 340, height = 340;
+    bool endGestures() { return edits.finish(); }
     Knob knob;
     probe::Edits edits;
 #ifdef PROBE_EDITOR
@@ -163,6 +172,8 @@ const clap_plugin_state_t state {
     }
 };
 
+#endif
+
 const clap_plugin_note_ports_t notes {
     [] (const clap_plugin_t*, bool input) -> uint32_t { return input ? 0 : 1; },
     [] (const clap_plugin_t*, uint32_t index, bool input, clap_note_port_info_t* info)
@@ -220,9 +231,16 @@ const clap_plugin_gui_t gui {
     {
         auto& self = instance (p);
         if (self.editor || !Editor::supports (api, floating)) return false;
+       #ifdef BAKED_PANEL
+        try { self.editor = Editor::create (self); }
+       #else
         try { self.editor = Editor::create (self.host, self.knob, self.edits); }
+       #endif
         catch (...) { return false; }
         if (self.editor) self.guiThread.store (&threadToken);
+       #ifdef PANEL_ENGINES
+        if (self.editor) self.stopClock();
+       #endif
         return self.editor != nullptr;
     },
     [] (const clap_plugin_t* p)
@@ -230,14 +248,19 @@ const clap_plugin_gui_t gui {
         auto& self = instance (p);
         self.guiThread.store (nullptr);
         self.editor.reset();
-        if (self.edits.finish()) p->on_main_thread (p);
+       #ifdef PANEL_ENGINES
+        self.endGestures();
+        p->on_main_thread (p);
+       #else
+        if (self.endGestures()) p->on_main_thread (p);
+       #endif
     },
     [] (const clap_plugin_t*, double) { return false; },
-    [] (const clap_plugin_t*, uint32_t* w, uint32_t* h) { *w = *h = Editor::size; return true; },
+    [] (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { *w = instance (p).width; *h = instance (p).height; return true; },
     [] (const clap_plugin_t*) { return false; },
     [] (const clap_plugin_t*, clap_gui_resize_hints_t*) { return false; },
     [] (const clap_plugin_t*, uint32_t*, uint32_t*) { return false; },
-    [] (const clap_plugin_t*, uint32_t w, uint32_t h) { return w == Editor::size && h == Editor::size; },
+    [] (const clap_plugin_t* p, uint32_t w, uint32_t h) { return w == instance (p).width && h == instance (p).height; },
     [] (const clap_plugin_t* p, const clap_window_t* parent)
     {
         auto& editor = instance (p).editor;
@@ -253,6 +276,9 @@ const clap_plugin_timer_support_t timers {
     [] (const clap_plugin_t* p, clap_id id)
     {
         auto& self = instance (p);
+       #ifdef PANEL_ENGINES
+        if (id != CLAP_INVALID_ID && id == self.scriptTimer.load()) { self.requestTick(); return; }
+       #endif
         if (self.guiThread.load() != &threadToken) return;
         if (auto& editor = self.editor)
             editor->tick (id);
@@ -273,18 +299,37 @@ const void* CLAP_ABI extension (const clap_plugin_t*, const char* id)
     return nullptr;
 }
 
+const clap_plugin_descriptor_t* description() noexcept
+{
+   #ifdef PANEL_SIDECAR
+    return sidecarDescriptor();
+   #else
+    return &descriptor;
+   #endif
+}
+
 const clap_plugin_factory_t factory {
-    [] (const clap_plugin_factory_t*) -> uint32_t { return 1; },
-    [] (const clap_plugin_factory_t*, uint32_t i) { return i == 0 ? &descriptor : nullptr; },
+    [] (const clap_plugin_factory_t*) -> uint32_t { return description() ? 1 : 0; },
+    [] (const clap_plugin_factory_t*, uint32_t i) { return i == 0 ? description() : nullptr; },
     [] (const clap_plugin_factory_t*, const clap_host_t* host, const char* id) -> const clap_plugin_t*
     {
-        if (!host || !clap_version_is_compatible (host->clap_version) || std::strcmp (id, descriptor.id)) return nullptr;
-        auto* self = new (std::nothrow) Instance;
+        if (!host || !clap_version_is_compatible (host->clap_version) || !description() || std::strcmp (id, description()->id)) return nullptr;
+        Instance* self = nullptr;
+        try { self = new Instance; }
+        catch (...) { return nullptr; }
         if (!self) return nullptr;
         self->host = host;
         self->plugin = {
-            &descriptor, self,
+            description(), self,
+           #ifdef PANEL_ENGINES
+            [] (const clap_plugin_t* p)
+            {
+                try { instance (p).syncClock(); return true; }
+                catch (...) { return false; }
+            },
+           #else
             [] (const clap_plugin_t*) { return true; },
+           #endif
             [] (const clap_plugin_t* p) { delete &instance (p); },
             [] (const clap_plugin_t*, double, uint32_t, uint32_t) { return true; },
             [] (const clap_plugin_t*) {},
@@ -293,10 +338,13 @@ const clap_plugin_factory_t factory {
             [] (const clap_plugin_t*) {},
             process, extension, [] (const clap_plugin_t* p)
             {
+               #ifdef BAKED_PANEL
+                instance (p).mainThread();
+               #endif
                 auto* h = instance (p).host;
                 if (auto* ext = static_cast<const clap_host_params_t*> (h->get_extension (h, CLAP_EXT_PARAMS)))
                     ext->request_flush (h);
-                else
+                else if (h->request_process)
                     h->request_process (h);
             }
         };

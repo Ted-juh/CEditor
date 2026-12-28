@@ -1,17 +1,22 @@
 #pragma once
 #include <clap/clap.h>
 #include <atomic>
+#include <bit>
+#include <optional>
 
 namespace probe
 {
-// The UI publishes a gesture number and its latest 7-bit position together.
+// The UI publishes a gesture number and its latest floating-point position together.
 // Only process/flush touch the in-flight gesture and retry a full host queue.
 struct Edits
 {
     static_assert (std::atomic<uint32_t>::is_always_lock_free);
-    std::atomic<uint32_t> latest {}, dragging {}, revision {};
+    static_assert (std::atomic<uint64_t>::is_always_lock_free);
+    std::atomic<uint64_t> latest {};
+    std::atomic<uint32_t> dragging {}, revision {};
     uint32_t serial = 0; // UI thread
-    uint32_t held = 0, active = 0, seen = 0; // process/flush thread
+    uint64_t held = 0;
+    uint32_t active = 0, seen = 0; // process/flush thread
 
     uint32_t next() noexcept
     {
@@ -21,10 +26,10 @@ struct Edits
 
     void begin() noexcept { dragging.store (next()); }
     bool finish() noexcept { return dragging.exchange (0) != 0; }
-    void publish (int value) noexcept
+    void publish (double value) noexcept
     {
         const auto id = dragging.load();
-        latest.store (((id ? id : next()) << 7) | static_cast<uint32_t> (value));
+        latest.store ((uint64_t (id ? id : next()) << 32) | std::bit_cast<uint32_t> (float (value)));
     }
 
     void cancel() noexcept
@@ -41,7 +46,12 @@ struct Edits
 
     int emit (const clap_output_events_t* out, clap_id id) noexcept
     {
-        if (!out) return -1;
+        return int (emitValue (out, id).value_or (-1));
+    }
+
+    std::optional<double> emitValue (const clap_output_events_t* out, clap_id id) noexcept
+    {
+        if (!out) return {};
         const auto version = revision.load();
         if (seen != version)
         {
@@ -58,24 +68,24 @@ struct Edits
             active = 0;
             return true;
         };
-        const auto group = held >> 7;
-        if (active && active != group && (held || dragging.load() != active) && !close()) return -1;
-        if (!held) return -1;
+        const auto group = uint32_t (held >> 32);
+        if (active && active != group && (held || dragging.load() != active) && !close()) return {};
+        if (!held) return {};
         if (!active)
         {
             gesture.header.type = CLAP_EVENT_PARAM_GESTURE_BEGIN;
-            if (!out->try_push (out, &gesture.header)) return -1;
+            if (!out->try_push (out, &gesture.header)) return {};
             active = group;
         }
         clap_event_param_value_t change {};
         change.header = { sizeof change, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_IS_LIVE };
         change.param_id = id;
         change.note_id = change.port_index = change.channel = change.key = -1;
-        const auto value = static_cast<int> (held & 127);
+        const auto value = std::bit_cast<float> (uint32_t (held));
         change.value = value;
-        if (!out->try_push (out, &change.header)) return -1;
+        if (!out->try_push (out, &change.header)) return {};
         held = 0;
-        if (dragging.load() != active && (latest.load() >> 7) != active) close();
+        if (dragging.load() != active && (latest.load() >> 32) != active) close();
         return value;
     }
 };

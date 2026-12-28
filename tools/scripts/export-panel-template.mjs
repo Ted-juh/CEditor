@@ -1,21 +1,10 @@
-// export-panel-template.mjs — compiler-free panel export.
+// Source exports build the baked player. An installed copy with an explicit
+// --templates directory retains the compiler-free sidecar workflow.
 //
 //   node tools/scripts/export-panel-template.mjs <panel.conspire> <guid> [--templates <dir>] [--out <dir>]
 //
-// WHAT THIS IS INSTEAD OF. `export-panel-vst3.mjs` relinks the player for every panel, because the
-// VST3 FUID is derived from PLUGIN_CODE + MANUFACTURER_CODE and those are #defines. That is the
-// only reason a full export needed a C++ toolchain on the user's machine, and it is why "export
-// runs from a source checkout" was a product limitation rather than a preference.
-//
-// A template player (cmake -DCONSPIRE_TEMPLATE_PLAYER=ON) takes its identity AND its panel from the
-// single .conspire sitting beside it, so exporting is a copy: take a prebuilt binary, put the panel
-// inside it, done. No compiler, no CMake, no source tree. Only VST3 currently adopts this identity;
-// its ids match the relinking path -- see CE/src/Export/PanelIdentitySidecar.h, and
-// CE/tests/PanelIdentitySidecarTests.cpp which asserts it against JUCE's own convertJucePluginId.
-//
-// The compiling exporter is untouched and stays the default. This is the path for a machine that
-// has no build environment, which after this is most of them.
-
+// Both export paths use the persistent panel GUID for host identity.
+import { panelId, playerProfiles } from './lib/playerData.mjs';
 import { existsSync, mkdirSync, mkdtempSync, cpSync, rmSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -36,7 +25,7 @@ export const TEMPLATE_FORMATS = [
   {
     id: 'vst3',
     // A Windows/Linux VST3 is a bundle directory. Contents/Resources is the SDK's own place for
-    // things that are not the binary, and CE/src/Export/PanelIdentitySidecar.h searches it.
+    // sidecars read by CE/plugin-probe/src/Sidecar.cpp.
     ext: '.vst3',
     bundle: true,
     panelDir: (root) => path.join(root, 'Contents', 'Resources'),
@@ -46,11 +35,17 @@ export const TEMPLATE_FORMATS = [
     // A Windows/Linux CLAP is one file, and the CLAP folder is shared by every CLAP installed, so a
     // panel loose beside it would be ambiguous. Each export gets a folder of its own —
     // <Name>/<Name>.clap beside panel.conspire and the device profiles — which hosts find because
-    // the CLAP spec has them search CLAP folders recursively. CE/src/Export/ClapSidecarIdentity.h
-    // is the other end.
+    // the CLAP spec has them search CLAP folders recursively.
     ext: '.clap',
     bundle: false,
     folder: true,
+    panelDir: (root) => path.dirname(root),
+  },
+  {
+    id: 'standalone',
+    ext: process.platform === 'win32' ? '.exe' : '',
+    folder: true,
+    bundle: false,
     panelDir: (root) => path.dirname(root),
   },
   {
@@ -87,36 +82,10 @@ async function identityFor(panelDoc, guid, panelFile) {
   return { identity, productName: inputs.productName };
 }
 
-/**
- * Drop the stale VST3 manifest, or regenerate it.
- *
- * THE TRAP, and it is the one that would have made this whole approach quietly wrong. JUCE runs
- * juce_vst3_helper after linking to write Contents/Resources/moduleinfo.json, and that file lists
- * the plugin's classes INCLUDING THEIR CIDs. The template was built with no panel beside it, so its
- * manifest records the fallback identity -- and a host that trusts the manifest would then see
- * every exported panel claiming the template's single FUID. That is precisely the Ctrlr collision
- * the compile-per-panel design existed to prevent, reintroduced through a cache file.
- *
- * Regenerating is the better fix and is still compiler-free: the helper is a prebuilt executable
- * that loads the module and asks its factory, and by this point the panel is already in place, so
- * the factory answers with the panel's identity. Where the helper is unavailable the manifest is
- * deleted instead -- it is a discovery optimisation a host can live without, and an absent manifest
- * is merely slower to scan whereas a wrong one loads the wrong plugin.
- */
-function fixVst3Manifest(bundleRoot, helperExe, log) {
+// A copied template's cached class IDs describe the empty template. Let the
+// host query the panel-specific factory directly instead.
+function fixVst3Manifest(bundleRoot, log) {
   const manifest = path.join(bundleRoot, 'Contents', 'Resources', 'moduleinfo.json');
-
-  if (helperExe && existsSync(helperExe)) {
-    try {
-      execFileSync(helperExe, ['-create', '-version', '1.0.0', '-path', bundleRoot, '-output', manifest],
-        { stdio: 'pipe' });
-      log(`  moduleinfo.json regenerated from the placed panel`);
-      return;
-    } catch (error) {
-      log(`  moduleinfo.json could not be regenerated (${String(error.message).split('\n')[0]}) — removing it instead`);
-    }
-  }
-
   if (existsSync(manifest)) {
     rmSync(manifest);
     log('  moduleinfo.json removed (it recorded the template\'s identity, not this panel\'s)');
@@ -165,6 +134,9 @@ export function copyPanelProfiles(panelDoc, from, to) {
 
 export function findTemplate(templatesDir, format) {
   if (!existsSync(templatesDir)) return null;
+  const current = path.join(templatesDir, 'ConspireTemplate' + format.ext);
+  if (existsSync(current)) return current;
+  if (format.id === 'standalone') return null;
   const match = readdirSync(templatesDir).find((entry) => entry.toLowerCase().endsWith(format.ext));
   return match ? path.join(templatesDir, match) : null;
 }
@@ -213,6 +185,10 @@ function writeLv2Manifests(bundle, lv2Helper, log) {
 }
 
 export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir, formats, log = console.log }) {
+  if (!templatesDir) {
+    const { compilePanel } = await import('./export-panel-vst3.mjs');
+    return compilePanel({ panelFile, guid, outDir, formats, log });
+  }
   let panelDoc = JSON.parse(readFileSync(panelFile, 'utf8'));
   // A saved .conspire passed by hand from a source checkout is made into the payload as the app makes
   // it (lib/exportDocument.mjs). An installation has no editor source to do that with, and needs
@@ -228,12 +204,12 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
     for (const line of formatExportSizeReport(exportSizeReport(panelDoc))) log(line);
   }
   const explicitFormats = formats !== undefined;
-  // VST3 always; CLAP unless turned off (it was a factory default); LV2 only when turned on, as the
-  // compiling exporter reads it.
-  formats ??= TEMPLATE_FORMATS.filter((format) =>
-    format.id === 'vst3' || (format.id === 'clap'
-      ? panelDoc.exportSettings?.exportClap !== false
-      : panelDoc.exportSettings?.exportLv2 === true));
+  // Automatic exports use only the new templates. Keep the legacy LV2
+  // utility available to explicit API callers pending the format decision.
+  if (!explicitFormats && panelDoc.exportSettings?.exportLv2)
+    log('LV2 is pending a format decision and is excluded from this build.');
+  formats ??= TEMPLATE_FORMATS.filter(f => f.id !== 'lv2'
+    && (f.id !== 'clap' || panelDoc.exportSettings?.exportClap !== false));
   validateTemplateScripting(panelDoc);
   if (panelDoc.controls?.length && !Array.isArray(panelDoc.exportParameters)) {
     throw new Error('This panel has not been prepared for plugin export. Open it in CONspire and use Build → Export Plugin to prepare its automation parameters and embedded assets.');
@@ -248,6 +224,8 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   // does not come from it -- that is derived from the GUID inside the document -- so renaming an
   // exported plugin cannot change what a host thinks it is.
   const safeName = exportFileName(productName);
+  if (formats.some(f => f.id !== 'lv2')) identity.clapId = panelId(identity.guid);
+  panelDoc.panelGuid = identity.guid;
 
   log(`Template export: ${safeName}`);
   log(`  identity: pluginCode=${identity.pluginCode} auSubtype=${identity.auSubtype}`);
@@ -256,7 +234,9 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   // Refuse an incomplete format set before replacing any previous export. A format the panel's
   // settings ask for, with no template installed for it (an install from before CLAP templates
   // shipped), is skipped and said; one the caller asked for by name is not.
-  let missingFormats = formats.filter((format) => !findTemplate(templatesDir, format));
+  let missingFormats = formats.filter(format => explicitFormats
+    ? !findTemplate(templatesDir, format)
+    : !existsSync(path.join(templatesDir, 'ConspireTemplate' + format.ext)));
   if (missingFormats.length && !explicitFormats && missingFormats.length < formats.length) {
     log(`Warning: ${missingFormats.map((format) => format.id.toUpperCase()).join(' and ')} skipped: no player template for it is installed in ${templatesDir}.`);
     formats = formats.filter((format) => !missingFormats.includes(format));
@@ -268,7 +248,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   // An LV2 bundle's Turtle files are written by juce_lv2_helper over the copied binary. Without the
   // helper the bundle would be a binary with no manifest, which a host does not see, so the format
   // is refused by name and skipped when it was only implied.
-  const lv2Helper = findLv2Helper();
+  const lv2Helper = formats.some(f => f.id === 'lv2') && findLv2Helper();
   if (!lv2Helper && formats.some((format) => format.id === 'lv2')) {
     const message = 'juce_lv2_helper was not found (it writes the bundle\'s manifest, dsp and ui Turtle files)';
     if (explicitFormats) throw new Error(`LV2 cannot be exported: ${message}.`);
@@ -276,11 +256,10 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
     formats = formats.filter((format) => format.id !== 'lv2');
   }
   mkdirSync(outDir, { recursive: true });
-  const helperExe = ['juce_vst3_helper.exe', 'juce_vst3_helper']
-    .flatMap((n) => [path.join(REPO, 'tools/bin', n), path.join(REPO, 'JUCE/bin/JUCE-8.0.7', n)])
-    .find((p) => existsSync(p));
-
   const written = [];
+  const paths = {};
+  const profiles = path.join(REPO, 'CE/profiles/test');
+  const roleProfiles = JSON.stringify(playerProfiles(panelDoc, profiles));
   for (const format of formats) {
     const template = findTemplate(templatesDir, format);
     if (!template) {
@@ -289,8 +268,10 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
     }
 
     // What the export is: the bundle itself, or for CLAP the folder that holds the plugin.
-    const output = format.folder ? path.join(outDir, safeName) : path.join(outDir, safeName + format.ext);
+    const output = path.join(outDir, safeName + (format.id === 'standalone' ? ' Standalone' : format.folder ? '' : format.ext));
     assertExportChild(outDir, output);
+    if (existsSync(output) && !statSync(output).isDirectory())
+      throw new Error('A file already occupies the export folder: ' + output);
     const staging = mkdtempSync(path.join(outDir, '.conspire-export-'));
     try {
       const root = path.join(staging, path.basename(output));
@@ -341,26 +322,22 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       // 94 MB where the compact one is 28 MB, and the load parses it three times.
       writeFileSync(path.join(panelDir, 'panel.conspire'), JSON.stringify(panelDoc));
 
-      // The native MIDI service needs its codecs on a machine without CONspire's checkout. It looks
-      // in the module's directory and the one above (DeviceProfileServiceInternal.h, sourceRoot):
-      // Contents for a VST3, whose module sits in Contents/<arch>; the export's folder for a CLAP.
-      // Only the panel's profiles and the fallbacks (copyPanelProfiles): the plug-in reads no others.
-      const profiles = path.join(REPO, 'CE/profiles/test');
-      const profilesTo = format.id === 'vst3' ? path.join(dest, 'Contents/CE/profiles/test')
-        : format.id === 'clap' || format.id === 'lv2' ? path.join(root, 'CE/profiles/test') : null;
-      if (profilesTo && existsSync(profiles)) {
-        for (const id of copyPanelProfiles(panelDoc, profiles, profilesTo)) {
-          log(`  device profile ${id}: the panel names it, and CE/profiles/test has no ${id}.mo-device.json`);
-        }
+      if (format.id !== 'lv2') {
+        writeFileSync(path.join(panelDir, 'identity.json'), JSON.stringify(identity));
+        writeFileSync(path.join(panelDir, 'profiles.json'), roleProfiles);
+      } else if (existsSync(profiles)) {
+        copyPanelProfiles(panelDoc, profiles, path.join(root, 'CE/profiles/test'));
       }
 
-      if (format.id === 'vst3') fixVst3Manifest(dest, helperExe, log);
+      if (format.id === 'vst3') fixVst3Manifest(dest, log);
       if (format.id === 'lv2') writeLv2Manifests(dest, lv2Helper, log);
 
       const size = format.bundle || format.folder ? dirSize(root) : statSync(root).size;
       // Finish copying and validating before touching an existing export. Keep a
       // backup until the completed bundle has taken its place.
       assertExportChild(outDir, output);
+    if (existsSync(output) && !statSync(output).isDirectory())
+      throw new Error('A file already occupies the export folder: ' + output);
       const backup = path.join(staging, 'previous');
       if (existsSync(output)) renameSync(output, backup);
       try { renameSync(root, output); } catch (error) {
@@ -375,8 +352,9 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       assertExportChild(staging, backup);
       rmSync(backup, { recursive: true, force: true });
       log(`  ${format.id}: ${path.relative(REPO, output)} (${(size / 1048576).toFixed(1)} MB)`);
-      if (format.folder) log(`  ${format.id}: install the whole "${safeName}" folder into your CLAP folder; the plugin needs the panel beside it.`);
+      if (format.id === 'clap') log(`  ${format.id}: install the whole "${safeName}" folder into your CLAP folder; the plugin needs the panel beside it.`);
       if (format.id === 'lv2') log(`  ${format.id}: install the whole "${safeName}.lv2" folder into your LV2 path; the plugin needs the panel beside it.`);
+      paths[format.id] = path.resolve(format.folder ? path.join(output, safeName + format.ext) : output);
       written.push(output);
     } finally {
       // A failed rollback leaves its backup for recovery.
@@ -389,9 +367,9 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
 
   if (written.length === 0) {
     throw new Error(`No templates found in ${templatesDir}. Build one with:\n`
-      + '  cmake -B build/template -DCONSPIRE_BUILD_APP=ON -DCONSPIRE_TEMPLATE_PLAYER=ON -DCE_VST_GENERIC_PLAYER=ON');
+      + '  cmake -S CE/plugin-probe -B build/template -G Ninja -DCONSPIRE_TEMPLATE_PLAYER=ON');
   }
-  return { written, identity, productName: safeName };
+  return { written, paths, outDir: path.resolve(outDir), identity, productName: safeName };
 }
 
 function dirSize(dir) {
@@ -418,12 +396,13 @@ async function main() {
     return;
   }
 
-  await exportFromTemplate({
+  const result = await exportFromTemplate({
     panelFile: path.resolve(panelFile),
     guid,
-    templatesDir: path.resolve(flag('templates', path.join(REPO, 'templates'))),
+    templatesDir: flag('templates') ? path.resolve(flag('templates')) : undefined,
     outDir: path.resolve(flag('out', path.join(REPO, 'export-out'))),
   });
+  if (result.paths) console.log('EXPORT-RESULT ' + JSON.stringify({ ok: true, outDir: result.outDir, ...result.paths }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main();

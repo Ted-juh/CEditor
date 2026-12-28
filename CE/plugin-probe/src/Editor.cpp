@@ -1,5 +1,10 @@
 #include "Editor.h"
-#include "Page.h"
+#ifdef BAKED_PANEL
+ #include "PanelHost.h"
+ namespace baked { std::string asset (std::string_view, std::string&); }
+#else
+ #include "Page.h"
+#endif
 #ifdef _WIN32
  // Give choc the SDK loader declarations before its DynamicLibrary fallback.
  #ifndef NOMINMAX
@@ -34,22 +39,35 @@ namespace
 struct Window final : Editor
 {
     const clap_host_t* host;
+#ifdef BAKED_PANEL
+    baked::Instance& player;
+    bool sendDocument = false;
+    std::map<clap_id, double> displayed, own;
+    unsigned width, height;
+#else
+    int displayed = -1;
+    static constexpr auto width = size, height = size;
     const Knob& knob;
     Edits& edits;
+#endif
     const clap_host_timer_support_t* timers;
     clap_id timer = CLAP_INVALID_ID;
     std::unique_ptr<choc::ui::WebView> view;
     bool ready = false;
-    int displayed = -1;
 #ifdef _WIN32
     HWND child = nullptr;
 #else
     GtkWidget* child = nullptr;
 #endif
 
+#ifdef BAKED_PANEL
+    explicit Window (baked::Instance& p)
+        : host (p.host), player (p), width (p.width), height (p.height),
+#else
     Window (const clap_host_t* h, const Knob& k, Edits& e)
         : host (h), knob (k), edits (e),
-          timers (static_cast<const clap_host_timer_support_t*> (h->get_extension (h, CLAP_EXT_TIMER_SUPPORT))) {}
+#endif
+          timers (static_cast<const clap_host_timer_support_t*> (host->get_extension (host, CLAP_EXT_TIMER_SUPPORT))) {}
 
     ~Window() override
     {
@@ -77,7 +95,7 @@ struct Window final : Editor
         SetLastError (ERROR_SUCCESS);
         if (!SetParent (handle, static_cast<HWND> (parent.win32)) && GetLastError() != ERROR_SUCCESS) return false;
         child = handle;
-        return MoveWindow (child, 0, 0, size, size, TRUE) != 0;
+        return MoveWindow (child, 0, 0, width, height, TRUE) != 0;
 #else
         if (!parent.x11 || !GDK_IS_X11_DISPLAY (gdk_display_get_default())) return false;
         if (child)
@@ -90,7 +108,7 @@ struct Window final : Editor
         child = gtk_plug_new (parent.x11);
         if (!child) return false;
         g_object_ref_sink (child);
-        gtk_widget_set_size_request (child, size, size);
+        gtk_widget_set_size_request (child, width, height);
         gtk_container_add (GTK_CONTAINER (child), GTK_WIDGET (view->getViewHandle()));
         return true;
 #endif
@@ -119,6 +137,132 @@ struct Window final : Editor
             host->request_process (host);
     }
 
+#ifdef BAKED_PANEL
+    void resetDrag() override
+    {
+        if (player.endGestures()) requestFlush();
+    }
+
+    void markDirty()
+    {
+        if (auto* state = static_cast<const clap_host_state_t*> (host->get_extension (host, CLAP_EXT_STATE)))
+            state->mark_dirty (host);
+    }
+
+    void load (choc::ui::WebView& browser)
+    {
+        using namespace choc::value;
+        if (!browser.bind ("panelEvent", [this] (const ValueView& args) -> Value
+        {
+            if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
+            const auto event = args[0].getString();
+            if (event == "playerReady") { sendDocument = true; return {}; }
+            if (event == "requestParamSync") { ready = true; displayed.clear(); return {}; }
+            try
+            {
+                const auto data = cv::parse (args[1].getString());
+               #ifdef _WIN32
+                if (event == "hostKey" && child)
+                {
+                    auto code = baked::number (data, "keyCode");
+                    bool up = baked::field (data, "type") == "up";
+                    if (code > 0 && code < 256)
+                        if (auto parent = GetParent (child))
+                            PostMessageW (parent, up ? WM_KEYUP : WM_KEYDOWN, WPARAM (code),
+                                          1 | (MapVirtualKeyW (UINT (code), MAPVK_VK_TO_VSC) << 16)
+                                            | (up ? 0xc0000000u : 0u));
+                    return {};
+                }
+               #endif
+                if (event == "dawCommand")
+                {
+                    auto op = baked::field (data, "op");
+                    if (op == "beginGesture" || op == "endGesture")
+                    {
+                        for (auto& param : player.parameters)
+                            if (param.path == baked::field (data, "path"))
+                            {
+                                if (op == "beginGesture") param.edits.begin();
+                                else if (param.edits.finish()) requestFlush();
+                                break;
+                            }
+                    }
+                    else if (op == "markChanged") markDirty();
+                    return {};
+                }
+                if (event != "paramGesture" && event != "paramChanged")
+                {
+                   #ifdef PANEL_ENGINES
+                    player.engines->receive (event, data);
+                    if (event == "triggerRawMidiAction")
+                    {
+                        if (host->request_process) host->request_process (host);
+                    }
+                    else if (event == "scriptSetting" || event == "scriptDawState") markDirty();
+                   #endif
+                    return {};
+                }
+                auto key = baked::field (data, "id");
+                for (auto& param : player.parameters)
+                {
+                    if (key != param.key) continue;
+                    if (event == "paramGesture")
+                    {
+                        if (baked::field (data, "phase") == "begin") param.edits.begin();
+                        else if (param.edits.finish()) requestFlush();
+                    }
+                    else if (auto* field = data.find ("value"))
+                    {
+                        const double value = field->isBool() ? double (field->asBool()) : field->asNumber();
+                        if (!std::isfinite (value)) return {};
+                        auto sent = float (param.constrain (value));
+                        own[param.info.id] = param.constrain (sent);
+                        param.edits.publish (sent);
+                        requestFlush();
+                    }
+                    break;
+                }
+            }
+            catch (const std::exception&) { return {}; }
+            return {};
+        })) return;
+        // The initial navigation can precede the host bindings on WebView2.
+        browser.navigate ({});
+    }
+
+    void refresh()
+    {
+        if (!view) return;
+        if (sendDocument)
+        {
+            sendDocument = false;
+            ready = false;
+            own.clear();
+            std::string init;
+           #ifdef PANEL_ENGINES
+            init = "window.__CE_PLAYER_SESSION__=" + cv::write (player.engines->session()) + ";";
+           #endif
+            cv::Object info;
+            if (auto* params = player.panel.find ("exportParameters")) info.set ("parameters", *params);
+            view->evaluateJavascript (init + "window.panelReceive('dawInfo'," + cv::write (info)
+                                      + ");window.panelReceive('loadPanel'," + cv::write (baked::document()) + ")");
+        }
+        if (!ready) return;
+        std::string script;
+        for (auto& param : player.parameters)
+        {
+            if (param.edits.latest.load() || param.edits.dragging.load()) continue;
+            auto value = param.value.load();
+            const auto sent = own.extract (param.info.id);
+            const bool echo = !sent.empty() && sent.mapped() == value;
+            if (auto it = displayed.find (param.info.id); it != displayed.end() && it->second == value) continue;
+            displayed[param.info.id] = value;
+            script += "window.panelReceive('paramSync',{id:" + cv::write (param.key)
+                    + ",value:" + cv::write (value) + (echo ? ",host:false});" : "});");
+        }
+        if (!script.empty() && !view->evaluateJavascript (script)) displayed.clear();
+    }
+#else
     void resetDrag() override
     {
         displayed = -1;
@@ -169,6 +313,7 @@ struct Window final : Editor
             displayed = value;
     }
 
+#endif
     void tick (clap_id id) override
     {
         if (timer != id || !view) return;
@@ -182,9 +327,16 @@ struct Window final : Editor
 };
 }
 
+#ifdef BAKED_PANEL
+std::unique_ptr<Editor> Editor::create (baked::Instance& player)
+{
+    auto result = std::make_unique<Window> (player);
+    auto* host = player.host;
+#else
 std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& knob, Edits& edits)
 {
     auto result = std::make_unique<Window> (host, knob, edits);
+#endif
     if (!result->timers) return {};
 #ifdef __linux__
     // The view embeds through GtkPlug, which needs X11. When the host has not started GTK,
@@ -195,6 +347,16 @@ std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& kno
         gdk_set_allowed_backends ("x11");
 #endif
     choc::ui::WebView::Options options;
+#ifdef BAKED_PANEL
+    using Resource = choc::ui::WebView::Options::Resource;
+    options.fetchResource = [] (const std::string& path) -> std::optional<Resource>
+    {
+        std::string type;
+        auto data = baked::asset (path == "/" ? "/player.html" : path, type);
+        if (type.empty()) return {};
+        return Resource (data, type);
+    };
+#endif
     // GTK calls this during construction, WebView2 calls it asynchronously.
     options.webviewIsReady = [window = result.get()] (auto& browser) { window->load (browser); };
     result->view = std::make_unique<choc::ui::WebView> (options);

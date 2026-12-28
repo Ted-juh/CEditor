@@ -69,3 +69,101 @@ routing limitations with each result. Use a fresh project and a MIDI monitor dow
 
 Distribute THIRD_PARTY_NOTICES.txt with test builds. The SDK origins, versions and file selections
 are recorded under each library's VENDORED.md.
+
+## Baked player (step 12, in progress)
+
+Give each product a permanent ID. Use the prepared export document so the
+plug-in sees the parameters authored in the editor.
+
+```sh
+npm --prefix CE/web run build
+node tools/scripts/prepare-export-panel.mjs saved.conspire baked.conspire
+cmake -S CE/plugin-probe -B build/player -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCE_VST_PANEL_PATH="$PWD/baked.conspire" -DPANEL_NAME=Drive -DPANEL_ID=org.example.drive
+cmake --build build/player --target PanelProbe_clap PanelProbe_vst3
+```
+
+The plug-in serves player.html and its assets from the binary via choc.
+Set PANEL_WEB_DIST to use a different built web directory. The editor needs
+host timer support. The plug-in stores parameter values by authored ID.
+
+Raw bindings use MIDI units. For example, channel 3 CC 21 at 95 sends
+B2 15 5F. The VST3 wrapper converts a host position of 0.75 to 95.25
+for a 0–127 parameter, so this also sends B2 15 5F. For a 0–1 parameter
+the same position sends B2 15 01. Program change and channel pressure
+use one data byte. RPN and NRPN support 7-bit and 14-bit data entry.
+
+The build uses scripting and deviceprofile under PANEL_CORE_DIR (default CE/core).
+Until both are available, CMake warns and builds direct MIDI bindings only.
+PANEL_PROFILE_DIR defaults to CE/profiles/test. The build embeds the profiles
+named by requiredProfiles and deviceSession.roleMappings. The host must service CLAP main-thread
+callbacks for profile encoding and closed-window script changes. Changes to
+one parameter are coalesced until that callback. MIDI leaves in a later audio
+block. Script reads and writes currently cover exported parameter paths.
+
+## Standalone
+
+With the shared MIDI and device engines present, build the same prepared
+panel as a desktop application on Windows or Linux:
+
+```sh
+cmake --build build/player --target PanelPlayer
+```
+
+The executable in the build's plugins directory opens the embedded player
+using choc. The page lists the MIDI ports from cm::MidiSystem and uses the
+same role mapping and connection behaviour as the editor's player. The
+standalone routes device events directly through DeviceService. No DAW or
+local web server is required. Use a virtual MIDI port when checking a panel
+that sends startup requests.
+
+## Export a panel from source
+
+From the repository root, run
+`node tools/scripts/export-panel-template.mjs my.conspire <guid> --out export-out`
+with the panel's persistent GUID. The build needs Ninja, the SDKs above,
+the web dependencies and the shared scripting, device profile and MIDI
+sources. To use an existing configured build with external SDKs, set
+`CONSPIRE_PLAYER_BUILD_DIR` to its directory. Use a separate directory for
+each concurrent export.
+
+This builds VST3, standalone and optionally CLAP. LV2 is excluded. The
+wrapper derives the VST3 class ID from the GUID-based CLAP identifier.
+Reusing a GUID for a different panel will cause a collision. Compatibility
+with legacy template IDs has not been verified. Passing an explicit
+`--templates` selects the installed sidecar workflow.
+
+## Build installed templates
+
+Use a separate Ninja build directory with the same SDK and engine dependencies
+as a source export, and build the player web assets first.
+
+```sh
+cmake -S CE/plugin-probe -B build/templates -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONSPIRE_TEMPLATE_PLAYER=ON
+cmake --build build/templates --target PanelProbe_clap PanelProbe_vst3 PanelPlayer
+node tools/scripts/export-panel-template.mjs prepared.conspire GUID --templates build/templates/plugins --out exports
+```
+
+Ship the three ConspireTemplate products in the installation's templates
+directory. The last command only needs Node, the installed scripts and shared
+identity helpers, the templates, the device profiles and a prepared export
+document. Give it a writable output directory separate from source exports.
+It prints a final EXPORT-RESULT line with absolute paths.
+
+Move the whole VST3 bundle, CLAP folder or standalone folder. Each needs
+panel.conspire, identity.json and profiles.json together. The VST3 stores
+these in Contents/Resources. The other two read them beside the binary.
+The source and installed paths derive the same plug-in IDs from the GUID.
+
+## Script timers
+
+When the editor is closed, each instance shares one host timer across its
+named script timers. The shared TimerManager schedules onTimer events. The
+host timer requests the plug-in's main-thread callback so script code stays
+off the audio thread. If the host declines timer registration, a sleeping
+thread requests that same callback. The effective resolution depends on
+the host. The VST3 wrapper clamps timer periods to at least 30 ms.
+
+Opening the editor stops the native clock so the page handles its own
+timers. On close, elapsed native intervals coalesce into one event per
+due timer. Stopping the last timer releases the clock.
