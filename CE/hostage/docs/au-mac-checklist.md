@@ -34,12 +34,15 @@ brew install cmake ninja node   # with Homebrew (https://brew.sh)
 ```bash
 git clone https://github.com/Ted-juh/CEditor.git
 cd CEditor
-git checkout claude/mo-hostage-au
+git checkout conspire
 ```
 
-(Already have a clone: `git fetch origin && git checkout claude/mo-hostage-au && git pull`.)
+(Already have a clone: `git fetch origin && git checkout conspire && git pull`.) Everything is on
+`conspire`: HoSTage's AU hosting and the exported panel's AU (CE/plugin-probe/README.md).
 
-## 3. The page (only needed to run HoSTage itself, not for the checks in 5 to 8)
+## 3. The pages
+
+HoSTage's page, and the page an exported panel shows in its AU view:
 
 ```bash
 (cd CE/web && npm ci && npm run build)
