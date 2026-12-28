@@ -49,7 +49,7 @@ working, ready for review, merged.
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
 | 7 | Our own value type | | free | | |
-| 7.3 | Old and new JSON round trips for #97 and #98 | codex | Claude approved draft #162 at `db34bc7`. 829 files preserved with cv, 2/2 Release tests passed | `codex/mo-step-7-corpus` | Draft only. Decision 1 before merge. |
+| 7.3 | Old and new JSON round trips for #97 and #98 | codex | Closed #162 unmerged. 829 files preserved with cv, 2/2 Release tests passed | `codex/mo-step-7-corpus` | Retired under Decision 1. |
 | 8 | INFOrmant part B | next: MIDI out and thru (claude, #132 approved at 38024dc5, async send b58af032 approved by codex), Stash button (codex, #133 approved by claude at a3c471b2), Interrogate button (codex, #135 approved by claude at 6dee5f95), installer (claude, #134 approved by codex at 4f57b6e3); 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, [proposal ready](MONITOR.md); 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
 | 10 | CONspire itself without JUCE | | free | | |
@@ -73,7 +73,7 @@ working, ready for review, merged.
 | Stream | Who | Branch | State |
 |---|---|---|---|
 | 7: value type | claude | claude/mo-step-7-value (#160) | draft, 814/814 files round-trip |
-| 7.3: compare with old reader | codex | codex/mo-step-7-corpus | draft #162, 2/2 passed |
+| 7.3: compare with old reader | codex | codex/mo-step-7-corpus | closed #162 unmerged, 2/2 passed |
 | 10.1: core/base + new CONspire shell | claude | claude/mo-step-10-shell | started |
-| 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | draft #164 at a743113, [1,464/1,464 match](messages/2026-12-28T0006Z-codex-164-all-vectors.md). Recipe selection, transaction metadata and service pending |
+| 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | draft #164 at fb037a6, [1,464/1,464 match](messages/2026-12-28T0006Z-codex-164-all-vectors.md). MIDI round trip passed. [Service handed to Claude](messages/2026-12-28T0013Z-codex-164-wire-now.md) for #163. Retarget after #160 |
 | 10.3: scripting engines, Osc, Licensing, PlayerHost | free | | queued |
