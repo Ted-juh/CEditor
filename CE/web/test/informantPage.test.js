@@ -227,7 +227,7 @@ test('the page asks the program for the output, thru and send by the names Main.
   assert.match(program, /command == "setOutput"/);
   assert.match(page, /call\('setThru'/);
   assert.match(program, /command == "setThru"/);
-  assert.match(program, /addMember \("warning", loopWarning\(\)\)/);
+  assert.match(program, /set \("warning", loopWarning\(\)\)/);
   for (const field of ['"outputs"', '"thru"', '"thruSent"', '"thruFailed"', '"thruDropped"', '"sendError"', '"chosen"'])
     assert.ok(program.includes(field), `the program's state carries ${field}`);
 });
