@@ -79,7 +79,7 @@ fs::path findWebRoot()
     std::error_code error;
     for (auto folder = cb::programFolder(); ! folder.empty(); folder = folder.parent_path())
     {
-        for (auto candidate : { folder / "web" / "dist", folder / "CE" / "web" / "dist" })
+        for (auto candidate : { folder / "Resources" / "web" / "dist", folder / "web" / "dist", folder / "CE" / "web" / "dist" })
             if (fs::is_regular_file (candidate / "host.html", error))
                 return candidate;
         if (folder == folder.parent_path())

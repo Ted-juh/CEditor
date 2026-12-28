@@ -2,7 +2,7 @@
 
 ## One Mac session for the player and HoSTage
 
-Use the integrated branch `claude/mo-juce-removal` once it includes both changes.
+Start with the [suite checklist](../../docs/mac-checklist.md) on `conspire`.
 Follow the [HoSTage checklist](../hostage/docs/au-mac-checklist.md) for tools
 and host checks. Stay on the integrated checkout and include its web build in
 step 3. Then run the [QA-08 component check](#auv2-on-apple-silicon-first-draft)

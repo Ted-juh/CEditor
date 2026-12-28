@@ -85,3 +85,8 @@ if (CONSPIRE_TESTS)
                       "-DPROGRAM=$<TARGET_FILE:CONspire>" "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (CONspire org.conspire.conspire web/dist profiles)
+endif ()
