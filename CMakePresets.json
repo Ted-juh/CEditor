@@ -2,7 +2,7 @@
   "version": 6,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 24,
+    "minor": 25,
     "patch": 0
   },
   "configurePresets": [
@@ -21,84 +21,7 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       },
-      "binaryDir": "${sourceDir}/build/hostage-windows",
-      "cacheVariables": {
-        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
-        "CONSPIRE_DEV_MODE": "OFF",
-        "CONSPIRE_BUILD_APP": "ON",
-        "HOSTAGE_SCANNER_WORKER": "ON",
-        "CE_VST_GENERIC_PLAYER": "ON",
-        "HOSTAGE_PLUGIN_WORKER": "ON"
-      }
-    },
-    {
-      "name": "hostage-macos-intel",
-      "displayName": "HoSTage macOS intel preview",
-      "inherits": "native",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Darwin"
-      },
-      "binaryDir": "${sourceDir}/build/hostage-macos-intel",
-      "cacheVariables": {
-        "CMAKE_OSX_ARCHITECTURES": "x86_64",
-        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
-        "CONSPIRE_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
-        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
-        "CONSPIRE_BUILD_APP": "ON",
-        "CONSPIRE_DEV_MODE": "OFF",
-        "HOSTAGE_SCANNER_WORKER": "ON",
-        "CE_VST_GENERIC_PLAYER": "ON",
-        "HOSTAGE_PLUGIN_WORKER": "ON",
-        "HOSTAGE_REAL_VST_SMOKE": "ON"
-      }
-    },
-    {
-      "name": "hostage-macos-universal",
-      "displayName": "HoSTage macOS universal preview",
-      "inherits": "native",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Darwin"
-      },
-      "binaryDir": "${sourceDir}/build/hostage-macos-universal",
-      "cacheVariables": {
-        "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
-        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
-        "CONSPIRE_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
-        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
-        "CONSPIRE_BUILD_APP": "ON",
-        "CONSPIRE_DEV_MODE": "OFF",
-        "HOSTAGE_SCANNER_WORKER": "ON",
-        "CE_VST_GENERIC_PLAYER": "ON",
-        "HOSTAGE_PLUGIN_WORKER": "ON",
-        "HOSTAGE_REAL_VST_SMOKE": "ON"
-      }
-    },
-    {
-      "name": "hostage-macos-arm64",
-      "displayName": "HoSTage macOS Apple Silicon preview",
-      "inherits": "native",
-      "condition": {
-        "type": "equals",
-        "lhs": "${hostSystemName}",
-        "rhs": "Darwin"
-      },
-      "binaryDir": "${sourceDir}/build/hostage-macos-arm64",
-      "cacheVariables": {
-        "CMAKE_OSX_ARCHITECTURES": "arm64",
-        "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
-        "CONSPIRE_JUCE_HELPER_DIR": "${sourceDir}/build/macos-tools/bin",
-        "CE_HOST_PRODUCT_MANIFEST": "${sourceDir}/tools/installer/hostage-windows.json",
-        "CONSPIRE_BUILD_APP": "ON",
-        "CONSPIRE_DEV_MODE": "OFF",
-        "HOSTAGE_SCANNER_WORKER": "ON",
-        "CE_VST_GENERIC_PLAYER": "ON",
-        "HOSTAGE_PLUGIN_WORKER": "ON",
-        "HOSTAGE_REAL_VST_SMOKE": "ON"
-      }
+      "binaryDir": "${sourceDir}/build/hostage-windows"
     }
   ],
   "buildPresets": [
@@ -117,35 +40,18 @@
       "configurePreset": "hostage-windows",
       "configuration": "Release",
       "targets": [
-        "HoSTageWindows"
+        "HoSTage",
+        "HoSTagePluginScanner",
+        "HoSTagePluginWorker"
       ]
-    },
+    }
+  ],
+  "testPresets": [
     {
-      "name": "hostage-macos-intel-release",
-      "configurePreset": "hostage-macos-intel",
+      "name": "native-release",
+      "configurePreset": "native",
       "configuration": "Release",
-      "targets": [
-        "HoSTageMac"
-      ],
-      "jobs": 2
-    },
-    {
-      "name": "hostage-macos-universal-release",
-      "configurePreset": "hostage-macos-universal",
-      "configuration": "Release",
-      "targets": [
-        "HoSTageMac"
-      ],
-      "jobs": 2
-    },
-    {
-      "name": "hostage-macos-arm64-release",
-      "configurePreset": "hostage-macos-arm64",
-      "configuration": "Release",
-      "targets": [
-        "HoSTageMac"
-      ],
-      "jobs": 2
+      "output": { "outputOnFailure": true }
     }
   ]
 }

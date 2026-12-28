@@ -46,10 +46,14 @@ set (LIBREMIDI_DOWNLOAD_CPPWINRT OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_TESTS OFF CACHE BOOL "" FORCE)
 set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
-add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
+if (NOT TARGET libremidi)
+    add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
+endif()
 
 # The MIDI seam shared with CONspire (CE/core/midi); it finds the libremidi above.
-add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+if (NOT TARGET cm_midi)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+endif()
 
 # ---------------------------------------------------------------------------------------------
 # The window and the web view: choc, header-only.
