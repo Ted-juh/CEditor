@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 
 import { attr, findAll, parseXml } from '../src/CE_Application/ctrlrImport/xml.js';
 import { classifyLuaMethod, decodePanelBytes, messageTypeName, readCtrlrPanel } from '../src/CE_Application/ctrlrImport/read.js';
-import { decodeJuceBase64, findEmbeddedPanel, parseValueTree, pictureSize } from '../src/CE_Application/ctrlrImport/binary.js';
+import { decodeCtrlrBase64, findEmbeddedPanel, parseValueTree, pictureSize } from '../src/CE_Application/ctrlrImport/binary.js';
 import { compileForwardExpression, isIdentityExpression } from '../src/CE_Application/ctrlrImport/expression.js';
 import {
   classifySysexToken, harvestProfile, readMultiList, readSysexFormula, readValueList,
@@ -376,7 +376,7 @@ test('a picture knob draws the panel\'s own frames, and they follow the value', 
   assert.deepEqual([image.frameCount, image.frameWidth, image.frameHeight, image.orientation], [2, 4, 8, 'vertical']);
   assert.equal(knob._children.Bindings._children.frame.target, 'Parts.frames.Image.frameIndex');
   assert.equal(knob._children.DeviceBindings.bindings[0].port, 'mainValue');
-  const picture = decodeJuceBase64(read().resources[0].data);
+  const picture = decodeCtrlrBase64(read().resources[0].data);
   assert.deepEqual(pictureSize(picture), { width: 4, height: 16 });
 });
 

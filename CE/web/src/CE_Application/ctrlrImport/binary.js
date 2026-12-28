@@ -208,7 +208,7 @@ const CTRLR_DIGIT = new Map([...CTRLR_BASE64].map((c, i) => [c, i]));
  * own 64-character alphabet (not RFC 4648's) packed six bits at a time, low bit first. This is how a
  * `.bpanelz` carries its pictures (`resourceData`). Returns the bytes, or null if it is not that.
  */
-export function decodeJuceBase64(text) {
+export function decodeCtrlrBase64(text) {
   const source = String(text ?? '');
   const dot = source.indexOf('.');
   if (dot <= 0) return null;

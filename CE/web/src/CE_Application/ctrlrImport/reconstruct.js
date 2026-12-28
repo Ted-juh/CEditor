@@ -26,7 +26,7 @@
 
 import { attr, attrNumber } from './xml.js';
 import { componentValueList } from './harvest.js';
-import { decodeJuceBase64, pictureSize, pictureType } from './binary.js';
+import { decodeCtrlrBase64, pictureSize, pictureType } from './binary.js';
 import { PRODUCT_NAME } from '../product.js';
 
 const NO_RESOURCE = new Set(['', '-- None', '--None', 'None']);
@@ -135,7 +135,7 @@ function pictureLibrary(read) {
     if (!resource) {
       entry = { name, missing: 'the panel lists no picture by that name' };
     } else {
-      const bytes = resource.blob ?? (resource.data ? decodeJuceBase64(resource.data) : null);
+      const bytes = resource.blob ?? (resource.data ? decodeCtrlrBase64(resource.data) : null);
       const mime = bytes ? pictureType(bytes) : '';
       entry = bytes && mime
         ? { name, bytes, mime, size: pictureSize(bytes), file: resource.file }
