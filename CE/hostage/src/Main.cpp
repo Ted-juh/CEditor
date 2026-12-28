@@ -302,6 +302,16 @@ public:
         window->setResizable (true);
         window->setMinimumSize (800, 500);
         window->windowClosed = [this] { requestClose(); };
+       #if defined(__linux__)
+        // choc clears the GtkWindow before windowClosed runs. Read its bounds while
+        // GTK still has it, then let the normal destroy and rack-close path run.
+        if (auto* native = handle())
+            g_signal_connect (native, "delete-event", G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer data) -> gboolean
+            {
+                static_cast<App*> (data)->saveWindowBounds();
+                return FALSE;
+            }), this);
+       #endif
         darkTitleBar (window->getWindowHandle());
 
         choc::ui::WebView::Options webOptions;
@@ -339,8 +349,7 @@ public:
 
     ~App()
     {
-        if (window)
-            cb::writeFileAtomically (windowStateFile, boundsText (window->getBounds()));
+        saveWindowBounds();
         bridge.pageGone();
         // The editors go while their plug-ins are still there (the service closes only the
         // floating ones on its way out).
@@ -388,6 +397,12 @@ private:
         {
             answer (conspire::askYesNo (handle(), title, question, yes, no));
         });
+    }
+
+    void saveWindowBounds()
+    {
+        if (handle() != nullptr)
+            cb::writeFileAtomically (windowStateFile, boundsText (window->getBounds()));
     }
 
     // The window's X: a rack with changes asks first, as before. The system's two-button question
