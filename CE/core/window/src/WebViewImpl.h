@@ -45,8 +45,8 @@ struct WebView::Impl
     // A message the page sent: {"id":n,"name":"...","args":[...]}.
     void receive (const std::string& message);
 
-    // The answer to call `id`, as JSON text.
-    void settle (std::int64_t id, bool ok, const std::string& json);
+    // The answer to call `id` of the document whose token is `document`, as JSON text.
+    void settle (const std::string& document, std::int64_t id, bool ok, const std::string& json);
 
     // Whether this is the view's own thread; says so on stderr, once, when it is not.
     bool onOwnerThread() const;

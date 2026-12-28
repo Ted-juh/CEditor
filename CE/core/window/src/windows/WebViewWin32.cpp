@@ -21,8 +21,12 @@
 #include <shlwapi.h>
 #include <WebView2.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdio>
+#include <cstring>
 #include <cwchar>
+#include <string>
 #include <type_traits>
 
 namespace cw
@@ -99,9 +103,11 @@ HRESULT withHandler (REFIID iid, std::type_identity_t<std::function<HRESULT (Arg
 //
 // Builds that cannot link Microsoft's static loader (MinGW) carry the DLL's bytes inside the
 // program (WebView2LoaderData.cpp, made by CMake), so a program or a plug-in stays one file: the
-// exporter copies a CLAP or a standalone as a single file. A WebView2Loader.dll beside the module
-// wins, so a newer loader can be dropped in; otherwise the carried copy is written once, under
-// %LOCALAPPDATA%\CONspire\WebView2\Loader\<size>-<hash>, and loaded from there.
+// exporter copies a CLAP or a standalone as a single file. The carried copy is written once, under
+// %LOCALAPPDATA%\CONspire\WebView2\Loader\<size>-<hash>, and loaded from there by its full path,
+// so no other WebView2Loader.dll (beside the program, on the search path) is ever taken. Before it
+// is loaded, the file is held open against writers and compared byte for byte with the copy
+// carried; a file that differs (another program's, half written, changed on disk) is not loaded.
 
 using CreateEnvironmentFunction = HRESULT (STDAPICALLTYPE*) (PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions*,
                                                               ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler*);
@@ -111,6 +117,7 @@ struct Loader
 {
     CreateEnvironmentFunction createEnvironment = nullptr;
     VersionFunction version = nullptr;
+    std::string problem;   // why there is none
 };
 
 #if ! defined (CW_WEBVIEW2_STATIC)
@@ -123,23 +130,45 @@ namespace cw
 namespace
 {
 
-HMODULE besideModule()
+// Opens `file` for reading with writers and deleters kept out, and keeps it so only when it holds
+// exactly the carried bytes.
+HANDLE openIfSame (const std::wstring& file)
 {
-    wchar_t path[MAX_PATH] {};
-    if (GetModuleFileNameW (win32::thisModule(), path, MAX_PATH) == 0)
+    HANDLE in = CreateFileW (file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (in == INVALID_HANDLE_VALUE)
         return nullptr;
-    PathRemoveFileSpecW (path);
-    PathAppendW (path, L"WebView2Loader.dll");
-    return GetFileAttributesW (path) == INVALID_FILE_ATTRIBUTES ? nullptr : LoadLibraryW (path);
+    LARGE_INTEGER size {};
+    bool same = GetFileSizeEx (in, &size) && static_cast<unsigned long long> (size.QuadPart) == cwWebView2LoaderSize;
+    unsigned char buffer[16384];
+    for (unsigned long long done = 0; same && done < cwWebView2LoaderSize;)
+    {
+        const auto want = static_cast<DWORD> (std::min<unsigned long long> (sizeof (buffer), cwWebView2LoaderSize - done));
+        DWORD got = 0;
+        same = ReadFile (in, buffer, want, &got, nullptr) && got == want
+               && std::memcmp (buffer, cwWebView2Loader + done, want) == 0;
+        done += got;
+    }
+    if (! same)
+    {
+        CloseHandle (in);
+        return nullptr;
+    }
+    return in;
 }
 
-HMODULE carriedCopy()
+HMODULE carriedCopy (std::string& problem)
 {
     if (cwWebView2LoaderSize == 0)
+    {
+        problem = "this build carries no WebView2 loader";
         return nullptr;
+    }
     wchar_t localData[MAX_PATH] {};
     if (GetEnvironmentVariableW (L"LOCALAPPDATA", localData, MAX_PATH) == 0)
+    {
+        problem = "LOCALAPPDATA is not set, so the WebView2 loader has nowhere to go";
         return nullptr;
+    }
     // FNV-1a of the bytes: a different loader gets a folder of its own.
     unsigned long long hash = 14695981039346656037ull;
     for (unsigned long long i = 0; i < cwWebView2LoaderSize; ++i)
@@ -149,25 +178,37 @@ HMODULE carriedCopy()
     const std::wstring folder = std::wstring (localData) + L"\\CONspire\\WebView2\\Loader\\" + name;
     const std::wstring file = folder + L"\\WebView2Loader.dll";
 
-    WIN32_FILE_ATTRIBUTE_DATA there {};
-    const bool present = GetFileAttributesExW (file.c_str(), GetFileExInfoStandard, &there)
-                         && ((static_cast<unsigned long long> (there.nFileSizeHigh) << 32) | there.nFileSizeLow) == cwWebView2LoaderSize;
-    if (! present)
+    HANDLE held = openIfSame (file);
+    if (held == nullptr)
     {
+        // Missing or different: write it beside, then move it into place. Another process may be
+        // doing the same; whichever file ends up there is compared again below.
         SHCreateDirectoryExW (nullptr, folder.c_str(), nullptr);
-        // Written beside, then moved into place: another process may be loading it at the same time.
         const std::wstring partial = file + L"." + std::to_wstring (GetCurrentProcessId()) + L".part";
         HANDLE out = CreateFileW (partial.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (out == INVALID_HANDLE_VALUE)
-            return nullptr;
-        DWORD written = 0;
-        const bool ok = WriteFile (out, cwWebView2Loader, static_cast<DWORD> (cwWebView2LoaderSize), &written, nullptr)
-                        && written == cwWebView2LoaderSize;
-        CloseHandle (out);
-        if (! ok || ! MoveFileExW (partial.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING))
-            DeleteFileW (partial.c_str());
+        if (out != INVALID_HANDLE_VALUE)
+        {
+            DWORD written = 0;
+            const bool ok = WriteFile (out, cwWebView2Loader, static_cast<DWORD> (cwWebView2LoaderSize), &written, nullptr)
+                            && written == cwWebView2LoaderSize;
+            CloseHandle (out);
+            if (! ok || ! MoveFileExW (partial.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                DeleteFileW (partial.c_str());
+        }
+        held = openIfSame (file);
     }
-    return LoadLibraryW (file.c_str());
+    if (held == nullptr)
+    {
+        problem = "the WebView2 loader under " + win32::narrow (folder.c_str()) + " could not be written, or is not the one this program carries";
+        return nullptr;
+    }
+    // Held open, so nobody can change it between the comparison and the load; an absolute path
+    // means this file and no other.
+    HMODULE library = LoadLibraryExW (file.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    CloseHandle (held);
+    if (library == nullptr)
+        problem = "the WebView2 loader under " + win32::narrow (folder.c_str()) + " did not load (error " + std::to_string (GetLastError()) + ")";
+    return library;
 }
 #endif
 
@@ -180,16 +221,21 @@ const Loader& loader()
         l.createEnvironment = &CreateCoreWebView2EnvironmentWithOptions;
         l.version = &GetAvailableCoreWebView2BrowserVersionString;
        #else
-        HMODULE library = besideModule();
-        if (library == nullptr)
-            library = carriedCopy();
-        if (library != nullptr)
+        if (HMODULE library = carriedCopy (l.problem))
         {
             l.createEnvironment = reinterpret_cast<CreateEnvironmentFunction> (
                 reinterpret_cast<void*> (GetProcAddress (library, "CreateCoreWebView2EnvironmentWithOptions")));
             l.version = reinterpret_cast<VersionFunction> (
                 reinterpret_cast<void*> (GetProcAddress (library, "GetAvailableCoreWebView2BrowserVersionString")));
+            if (l.createEnvironment == nullptr || l.version == nullptr)
+            {
+                l.createEnvironment = nullptr;
+                l.version = nullptr;
+                l.problem = "the WebView2 loader lacks its functions";
+            }
         }
+        if (! l.problem.empty())
+            std::fprintf (stderr, "cw::WebView: %s.\n", l.problem.c_str());
        #endif
         return l;
     }();

@@ -4,6 +4,7 @@
 //     (one answered later), a rejected call, a script run with its result, and the keyboard focus
 //     on the page once the window is in front;
 //  2. a view closed before it was ready (or before its script's result came): nothing arrives after;
+//     and an answer to a page the view has left is not taken by the page it went to;
 //  3. two EmbeddedViews in windows they do not own, at once, one of them moved to another parent
 //     without being hidden first.
 // Exits 77 when there is no display (or, on Windows, no WebView2 Runtime) to do it on.
@@ -59,6 +60,67 @@ void runFor (int milliseconds)
 {
     cw::Timer stop (milliseconds, [] { cw::stop(); return false; });
     cw::run();
+}
+
+// A page calls, the view moves to another page that makes the same call, and the first call is
+// answered only then: the answer must not be taken by the second page, whose call has the same id.
+void answerAfterNavigation()
+{
+    cw::AppWindow window ({ 140, 140, 400, 300 });
+    cw::WebView::Options options;
+    options.fetchResource = [] (const std::string& path) -> std::optional<cw::Resource>
+    {
+        if (path != "/" && path != "/second") return std::nullopt;
+        return cw::Resource { "<!doctype html><body>page<script>"
+                              "window.waitForHost().then(function (t) { window.observed(t); });</script>", "text/html" };
+    };
+    cw::WebView view (options);
+    std::vector<cw::WebView::Reply> replies;
+    std::vector<std::string> observed;
+    int badCalls = 0;
+    bool goodCalled = false;
+    view.bind ("bad", [&] (const cv::Value&) { ++badCalls; return cv::Value(); });
+    view.bind ("good", [&] (const cv::Value&) { goodCalled = true; return cv::Value(); });
+    view.bindAsync ("waitForHost", [&] (const cv::Value&, cw::WebView::Reply reply)
+    {
+        replies.push_back (reply);
+        if (replies.size() == 1)
+            view.navigate ("/second");
+        else if (replies.size() == 2)
+        {
+            replies[0] (cv::Value ("first"));    // its page has gone
+            replies[1] (cv::Value ("second"));
+            // Calls whose ids are not whole numbers from 1 to 2^53 - 1 are dropped; the last is fine.
+           #ifdef _WIN32
+            const std::string post = "window.chrome.webview.postMessage";
+           #else
+            const std::string post = "window.webkit.messageHandlers.cw.postMessage";
+           #endif
+            std::string script;
+            for (const char* id : { "1e300", "-1", "0", "1.5", "9007199254740992", "\"7\"" })
+                script += post + "('{\"doc\":\"x\",\"id\":" + id + ",\"name\":\"bad\",\"args\":[]}');";
+            script += post + "('{\"doc\":\"x\",\"id\":9007199254740991,\"name\":\"good\",\"args\":[]}');";
+            view.evaluateJavascript (script);
+        }
+    });
+    view.bind ("observed", [&] (const cv::Value& args)
+    {
+        observed.push_back (args.asArray().at (0).asString());
+        cw::after (500, [] { cw::stop(); });   // time for a wrong answer to show as well
+        return cv::Value();
+    });
+    window.setContent (view);
+    window.setVisible (true);
+    view.navigate ("");
+
+    cw::Timer timeout (60000, [] { cw::stop(); return false; });
+    cw::run();
+    timeout.clear();
+    std::string seen;
+    for (auto& o : observed) seen += (seen.empty() ? "" : ", ") + o;
+    std::printf ("     (the second page received: %s)\n", seen.c_str());
+    check (observed == std::vector<std::string> { "second" }, "an answer to a page that has gone does not reach the next one");
+    check (badCalls == 0 && goodCalled, "a call whose id is not a safe whole number is dropped");
 }
 
 void closedEarly (const cw::WebView::Options& options)
@@ -270,6 +332,7 @@ int main()
     check (b.width > 0 && b.height > 0, "the window has bounds");
 
     closedEarly (options);
+    answerAfterNavigation();
     twoEmbedded();
     std::printf ("%s\n", failures == 0 ? "all passed" : "failed");
     return failures == 0 ? 0 : 1;

@@ -4,6 +4,7 @@
 
 #include <cv/Json.h>
 
+#include <cmath>
 #include <cstdio>
 #include <exception>
 
@@ -24,6 +25,28 @@ bool isIdentifier (const std::string& name)
         if (! letter && ! (digit && i > 0))
             return false;
     }
+    return true;
+}
+
+// A call's id: a whole number from 1 to 2^53 - 1, the integers JavaScript holds exactly. Checked
+// before any conversion, so a double out of range is never cast.
+bool callId (const cv::Value& v, std::int64_t& id)
+{
+    constexpr std::int64_t maxSafe = (std::int64_t (1) << 53) - 1;
+    if (v.isInt())
+    {
+        const auto i = v.asInt();
+        if (i < 1 || i > maxSafe)
+            return false;
+        id = i;
+        return true;
+    }
+    if (! v.isNumber())
+        return false;
+    const double d = v.asDouble();
+    if (! std::isfinite (d) || d < 1.0 || d > static_cast<double> (maxSafe) || std::floor (d) != d)
+        return false;
+    id = static_cast<std::int64_t> (d);
     return true;
 }
 
@@ -79,6 +102,7 @@ struct WebView::Reply::State
 {
     WebView::Impl* view = nullptr;
     std::shared_ptr<bool> alive;   // the view's lifetime token
+    std::string document;          // the token of the page that called
     std::int64_t id = 0;
     bool answered = false;
 
@@ -87,7 +111,7 @@ struct WebView::Reply::State
         if (answered || ! *alive || ! view->onOwnerThread())
             return;
         answered = true;
-        view->settle (id, ok, json);
+        view->settle (document, id, ok, json);
     }
 };
 
@@ -96,27 +120,35 @@ void WebView::Reply::fail (const std::string& error) const { state->answer (fals
 
 void WebView::Impl::receive (const std::string& message)
 {
+    // A call is {"doc":"<the page's token>","id":n,"name":"...","args":[...]}. Anything else is not
+    // one of ours, and has nowhere to be answered: it is dropped.
     std::int64_t id = 0;
-    std::string name;
+    std::string document, name;
     cv::Value arguments { cv::Array {} };
     try
     {
         const auto parsed = cv::parse (message);
-        if (auto* v = parsed.find ("id"); v != nullptr && v->isNumber())
-            id = v->isInt() ? v->asInt() : static_cast<std::int64_t> (v->asDouble());
-        if (auto* v = parsed.find ("name"); v != nullptr && v->isString())
-            name = v->asString();
-        if (auto* v = parsed.find ("args"); v != nullptr && v->isArray())
-            arguments = *v;
+        const auto* v = parsed.find ("id");
+        if (v == nullptr || ! callId (*v, id))
+            return;
+        v = parsed.find ("doc");
+        if (v == nullptr || ! v->isString() || v->asString().empty() || v->asString().size() > 64)
+            return;
+        document = v->asString();
+        if (auto* n = parsed.find ("name"); n != nullptr && n->isString())
+            name = n->asString();
+        if (auto* a = parsed.find ("args"); a != nullptr && a->isArray())
+            arguments = *a;
     }
     catch (const std::exception&)
     {
-        return;   // not one of ours
+        return;
     }
 
     auto state = std::make_shared<Reply::State>();
     state->view = this;
     state->alive = alive;
+    state->document = std::move (document);
     state->id = id;
     Reply reply (state);
 
@@ -141,11 +173,14 @@ void WebView::Impl::receive (const std::string& message)
     }
 }
 
-void WebView::Impl::settle (std::int64_t id, bool ok, const std::string& json)
+void WebView::Impl::settle (const std::string& document, std::int64_t id, bool ok, const std::string& json)
 {
-    whenReady ([this, id, ok, json]
+    // The page that called may have gone (a navigation, a reload): the page there now checks the
+    // token, and an answer meant for another document is not taken.
+    whenReady ([this, document, id, ok, json]
     {
-        run ("window.__cw__&&window.__cw__.settle(" + std::to_string (id) + "," + (ok ? "true" : "false") + "," + json + ");", {});
+        run ("window.__cw__&&window.__cw__.settle(" + jsonOf (cv::Value (document)) + "," + std::to_string (id) + ","
+                 + (ok ? "true" : "false") + "," + json + ");", {});
     });
 }
 
@@ -166,18 +201,21 @@ std::string WebView::Impl::bootstrapScript (const std::string& post)
 {
     return R"JS((function(){
 if(window.__cw__)return;
-var waiting=new Map(),next=1;
+var waiting=new Map(),next=1,doc='';
+try{var r=new Uint32Array(4);crypto.getRandomValues(r);for(var i=0;i<4;i++)doc+=('0000000'+r[i].toString(16)).slice(-8);}
+catch(e){doc=Date.now().toString(16)+Math.random().toString(16).slice(2)+Math.random().toString(16).slice(2);}
 var send=function(text){)JS" + post + R"JS(;};
 window.__cw__={
 call:function(name,args){
 return new Promise(function(resolve,reject){
 var id=next++;
 waiting.set(id,{resolve:resolve,reject:reject});
-try{send(JSON.stringify({id:id,name:name,args:args}));}
+try{send(JSON.stringify({doc:doc,id:id,name:name,args:args}));}
 catch(e){waiting.delete(id);reject(e);}
 });
 },
-settle:function(id,ok,value){
+settle:function(d,id,ok,value){
+if(d!==doc)return;
 var w=waiting.get(id);
 if(!w)return;
 waiting.delete(id);
