@@ -1,0 +1,38 @@
+#include "DeviceService.h"
+#include <cm/TestMidiSystem.h>
+#include <cv/Json.h>
+#include <fstream>
+#include <iostream>
+#include <map>
+
+int main (int argc, char** argv)
+{
+    if (argc != 2) return 1;
+    auto world = cm::test::TestMidiWorld::make();
+    auto input = world->addSource ({"Synth", "In", "Test"});
+    auto output = world->addDestination ({"Synth", "Out", "Test"});
+    std::string error;
+    auto midi = world->factory() (0, "Test", {}, error);
+    std::map<std::string, cv::Value> replies;
+    conspire::device::DeviceService service (*midi, [&] (auto& name, auto& value)
+    {
+        if (auto* problem = value.find ("error")) throw std::runtime_error (problem->asString());
+        replies[name] = value;
+    });
+    std::ifstream in (argv[1]);
+    service.addProfile (cv::parse (std::string {std::istreambuf_iterator<char> (in), {}}));
+    service.handle ("listMidiInputs", {});
+    service.handle ("listMidiDestinations", {});
+    cv::Object mapping;
+    mapping.set ("profileId", "test-sysex-synth");
+    mapping.set ("midiInput", replies.at ("midiInputsListed").find ("inputs")->asArray().at (1));
+    mapping.set ("midiDestination", replies.at ("midiDestinationsListed").find ("destinations")->asArray().at (1));
+    service.handle ("setDeviceRoleMapping", mapping);
+    service.handle ("setDeviceParameter", cv::parse (R"({"parameterId":"filter.cutoff","value":64,"dryRun":false})"));
+    if (world->heard (output).at (0) != std::vector<uint8_t>{0xf0,0x7d,0x10,0x20,0x40,0x60,0xf7}) return 2;
+    world->play (input, {0xf0,0x7d,0x10,1,0x40,2,0x43,0xf7});
+    service.poll();
+    auto& runtime = replies.at ("deviceRuntimeState");
+    std::cout << cv::write (runtime) << '\n';
+    return runtime.find ("mainSynth")->find ("osc.waveform")->asString() == "triangle" ? 0 : 3;
+}
