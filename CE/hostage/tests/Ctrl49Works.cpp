@@ -1,0 +1,94 @@
+// The CTRL49 port, once: the page and graphics our own embed wrote are whole, byte for byte the
+// files in tools/, and (once the whole service links) a broker whose discovery finds no keyboard
+// idles in `searching` without touching anything.
+#include "Ctrl49EmbeddedAssets.h"
+
+#if HOSTAGE_CTRL49_BROKER_TEST
+ #include "Ctrl49SurfaceBroker.h"
+ #include "PlayerCreator.h" // the service's Options holds a player template
+ #include <chrono>
+ #include <filesystem>
+ #include <thread>
+#endif
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace assets = conspire::ctrl49::assets;
+
+namespace
+{
+int failures = 0;
+
+void expect (bool ok, const std::string& what)
+{
+    if (! ok)
+    {
+        std::printf ("FAIL: %s\n", what.c_str());
+        ++failures;
+    }
+}
+
+void sameAsFile (const unsigned char* bytes, unsigned int size, const char* relative)
+{
+    const std::string path = std::string (HOSTAGE_CTRL49_ASSET_DIR) + "/" + relative;
+    std::ifstream in (path, std::ios::binary);
+    const std::vector<char> file ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    expect (! file.empty() && file.size() == size, std::string (relative) + " has its size embedded");
+    expect (file.size() == size && std::memcmp (file.data(), bytes, size) == 0,
+            std::string (relative) + " is embedded byte for byte");
+}
+}
+
+int main()
+{
+    // The sizes the old build's binary data had, and the files themselves.
+    expect (assets::kHostagePageLuaSize == 116239, "page Lua size");
+    expect (assets::kKnobStripPngSize == 7219, "knob strip size");
+    expect (assets::kLiveKnobsPngSize == 149392, "live knobs size");
+    expect (assets::kLiveNeonPngSize == 42389, "live neon size");
+    expect (assets::kHostageLogoPngSize == 7029, "logo size");
+    sameAsFile (assets::kHostagePageLua, assets::kHostagePageLuaSize, "ctrl49/Hostage_MultiKnob.lua");
+    sameAsFile (assets::kKnobStripPng, assets::kKnobStripPngSize, "ctrl49/knob_strip.png");
+    sameAsFile (assets::kLiveKnobsPng, assets::kLiveKnobsPngSize, "ctrl49/live_knobs.png");
+    sameAsFile (assets::kLiveNeonPng, assets::kLiveNeonPngSize, "ctrl49/live_neon.png");
+    sameAsFile (assets::kHostageLogoPng, assets::kHostageLogoPngSize, "ctrl49/hostage_logo.png");
+    sameAsFile (assets::kHostageIconSvg, assets::kHostageIconSvgSize, "installer/hostage.svg");
+
+#if HOSTAGE_CTRL49_BROKER_TEST
+    {
+        namespace host = conspire::host;
+        namespace ctrl49 = conspire::ctrl49;
+        const auto data = std::filesystem::temp_directory_path() / "hostage-ctrl49-test";
+        std::filesystem::remove_all (data);
+        host::InstrumentHostService::Options serviceOptions;
+        serviceOptions.dataDirectory = data;
+        serviceOptions.auditionOutOfProcess = false;
+        host::InstrumentHostService service (serviceOptions);
+
+        int looked = 0;
+        double clock = 0.0;
+        ctrl49::Ctrl49SurfaceBroker::Options options;
+        options.discover = [&] { ++looked; return std::unique_ptr<ctrl49::Ctrl49SurfaceEndpoints>(); };
+        options.now = [&] { return clock; };
+        ctrl49::Ctrl49SurfaceBroker broker (service, options);
+        for (int i = 0; i < 90; ++i)
+        {
+            broker.tick();
+            clock += 1000.0 / 30.0;
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+        expect (broker.state() == ctrl49::Ctrl49SurfaceBroker::State::searching, "no keyboard: searching");
+        expect (looked >= 1, "no keyboard: it looked");
+        std::filesystem::remove_all (data);
+    }
+#endif
+
+    if (failures == 0)
+        std::printf ("Ctrl49Works: all good\n");
+    return failures == 0 ? 0 : 1;
+}

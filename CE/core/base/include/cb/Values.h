@@ -1,6 +1,7 @@
 #pragma once
 //
-// Values.h — the loose reads the scripting code makes of a cv::Value.
+// cb/Values.h — the loose reads our programs make of a cv::Value (the scripting runtime first,
+// HoSTage since). Header-only; a target that includes it links cv_value.
 //
 // cv::Value is strict: asInt() of text throws. The scripting code reads what scripts send, which is
 // often not the type it wants, and has always read it leniently: a number from text that holds one,
@@ -17,7 +18,7 @@
 // Each of those was measured on the old program's own value type on 2026-12-27, so a script that
 // relied on how its values used to read keeps reading them that way.
 
-#include "Text.h"
+#include "cb/Text.h"
 
 #include <cv/Json.h>
 #include <cv/Value.h>
@@ -31,7 +32,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace conspire::scripting
+namespace conspire::values
 {
 
 using cv::Value;
@@ -295,4 +296,7 @@ inline void appendAll (std::vector<T>& to, const std::vector<T>& from) { to.inse
 template <typename... Ts>
 inline void unused (const Ts&...) {}
 
-} // namespace conspire::scripting
+} // namespace conspire::values
+
+// The scripting runtime had these first and reads them as its own.
+namespace conspire::scripting { using namespace conspire::values; }

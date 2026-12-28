@@ -1,0 +1,127 @@
+// The catalogue and the worker channel work: a catalogue of plug-ins is saved and read back, and
+// one message crosses the control pipe and one block's signal the shared mapping, each way, with a
+// thread playing the worker.
+#include "PluginCatalog.h"
+#include "PluginWorkerControlChannel.h"
+#include "PluginWorkerSharedMemory.h"
+
+#include <cstdio>
+#include <thread>
+
+using namespace conspire::host;
+using namespace conspire::host::plugin_worker;
+
+namespace
+{
+int failures = 0;
+void check (bool condition, const char* what)
+{
+    std::printf ("%s  %s\n", condition ? "ok  " : "FAIL", what);
+    if (! condition) ++failures;
+}
+}
+
+int main()
+{
+    // -- the catalogue --------------------------------------------------------------------------
+    {
+        const auto folder = fs::temp_directory_path() / ("hostage-worker-test-" + cb::uuidHex());
+        fs::create_directories (folder);
+        const auto file = folder / "plugin-catalog.json";
+
+        PluginClassRecord synth;
+        synth.ceId = "VST3-stub-synth-1";
+        synth.name = "Stub Synth";
+        synth.vendor = "Stub Audio";
+        synth.version = "1.2.3";
+        synth.category = "Instrument";
+        synth.isInstrument = true;
+        synth.descriptionXml = "<PLUGIN name=\"Stub Synth\" isInstrument=\"1\"/>";
+        PluginClassRecord verb = synth;
+        verb.ceId = "VST3-stub-verb-1";
+        verb.name = "Stub Verb";
+        verb.category = "Fx";
+        verb.isInstrument = false;
+
+        PluginCatalog written;
+        written.commitScanResult ({ "/plugins/Stub.vst3", "fp-1", { synth, verb } });
+        check (written.saveTo (file), "the catalogue saves");
+
+        PluginCatalog read;
+        check (read.loadFrom (file), "the catalogue loads");
+        const auto* module = read.findModule ("/plugins/Stub.vst3");
+        check (module != nullptr && module->classes.size() == 2
+                   && module->classes[0].name == "Stub Synth"
+                   && module->classes[1].ceId == "VST3-stub-verb-1"
+                   && module->classes[0].descriptionXml == synth.descriptionXml
+                   && module->fingerprint == "fp-1",
+               "the plug-ins come back as they were written");
+        check (read.instrumentClasses().size() == 1 && read.effectClasses().size() == 1,
+               "an instrument and an effect");
+        std::error_code ignored;
+        fs::remove_all (folder, ignored);
+    }
+
+    // -- the control pipe -----------------------------------------------------------------------
+    {
+        const auto names = SharedMemoryNames::createUnique();
+        PluginWorkerControlChannel host;
+        std::string error;
+        check (host.createHost (names.controlPipe, error), "the host makes the control pipe");
+
+        std::thread worker ([&]
+        {
+            PluginWorkerControlChannel side;
+            std::string workerError;
+            if (! side.openWorker (names.controlPipe, workerError))
+                return;
+            const auto request = side.receive (5000);
+            if (! request)
+                return;
+            auto reply = makeJsonMessage (MessageType::createReply, request.message.generation,
+                                          request.message.requestId,
+                                          cv::Value (cv::Object { { "ok", true }, { "name", "Stub Synth" } }));
+            side.send (reply, 5000, workerError);
+            // Held open until the host has read the reply.
+            std::this_thread::sleep_for (std::chrono::milliseconds (200));
+        });
+
+        Message request;
+        request.type = MessageType::getState;
+        request.generation = 77;
+        request.requestId = 5;
+        request.payload = { 1, 2, 3 };
+        check (host.send (request, 5000, error), "the host sends");
+        const auto reply = host.receive (5000);
+        std::string jsonError;
+        const auto json = reply ? decodeJsonPayload (reply.message, jsonError) : cv::Value();
+        check (reply && reply.message.type == MessageType::createReply
+                   && belongsToGeneration (reply.message, 77) && reply.message.requestId == 5
+                   && textOf (prop (json, "name")) == "Stub Synth",
+               "the worker's reply comes back whole");
+        worker.join();
+
+        // -- the shared mapping's signals ---------------------------------------------------------
+        DataPlaneConfig config;
+        config.maxFrames = 512;
+        config.maxInputChannels = 2;
+        config.maxOutputChannels = 2;
+        config.maxParameterEvents = 64;
+        config.maxMidiBytes = 1024;
+        SharedDataPlaneMapping hostMapping, workerMapping;
+        check (hostMapping.createHost (names, config, 77, error), "the host maps the data plane");
+        if (! error.empty()) std::printf ("      %s\n", error.c_str());
+        check (workerMapping.openWorker (names, error), "the worker maps it");
+        std::thread audio ([&]
+        {
+            if (workerMapping.waitForInput (5000) == WaitResult::signalled)
+                workerMapping.signalOutputReady();
+        });
+        hostMapping.signalInputReady();
+        check (hostMapping.waitForOutput (5000) == WaitResult::signalled, "a block's signal goes there and back");
+        audio.join();
+    }
+
+    std::printf (failures == 0 ? "all passed\n" : "%d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}

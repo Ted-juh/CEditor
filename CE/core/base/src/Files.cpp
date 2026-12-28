@@ -79,13 +79,15 @@ fs::path profilesFolder()
     return dataFolder ("Profiles");
 }
 
-fs::path programFolder()
+fs::path programFolder() { return programFile().parent_path(); }
+
+fs::path programFile()
 {
    #if defined(_WIN32)
     std::wstring buffer (32768, L'\0');
     const auto length = GetModuleFileNameW (nullptr, buffer.data(), DWORD (buffer.size()));
     buffer.resize (length);
-    return fs::path (buffer).parent_path();
+    return fs::path (buffer);
    #elif defined(__APPLE__)
     uint32_t size = 0;
     _NSGetExecutablePath (nullptr, &size);
@@ -93,10 +95,10 @@ fs::path programFolder()
     if (_NSGetExecutablePath (buffer.data(), &size) != 0)
         return {};
     std::error_code error;
-    return fs::canonical (fs::path (buffer.c_str()), error).parent_path();
+    return fs::canonical (fs::path (buffer.c_str()), error);
    #else
     std::error_code error;
-    return fs::read_symlink ("/proc/self/exe", error).parent_path();
+    return fs::read_symlink ("/proc/self/exe", error);
    #endif
 }
 

@@ -1,0 +1,65 @@
+#pragma once
+
+// EditorFrame — the native window the live worker shows a plug-in's editor in, ours (Modus
+// Operandi plan, step 14). An X11 window on Linux (on the worker's own connection, MessageLoop),
+// an HWND on Windows. It is made as a CHILD of the window HoSTage names (its pane or its floating
+// window, which belong to another process), as the old worker's editor frame was; given no parent,
+// or one that is gone, it is a top-level window of its own. The plug-in's view goes inside it.
+//
+// Message thread only.
+
+#include <cstdint>
+#include <string>
+
+namespace conspire::host::worker
+{
+
+/** One input event forwarded from HoSTage (the proxy's sendEditorInput): the fields its JSON
+    carries. `kind` is down, up, drag, move, wheel, keyDown or keyUp; x and y are in the frame. */
+struct EditorInputEvent
+{
+    std::string kind;
+    double x = 0.0, y = 0.0;
+    double dx = 0.0, dy = 0.0;
+    bool right = false;
+    int clicks = 1;
+    std::string text;
+    int keyCode = 0;
+};
+
+/** X11: an error on any connection of this process (the plug-in's own included) is noted and
+    ignored rather than ending the process, as Xlib's default handler does. A vendor editor on a
+    display with no window manager asks for atoms that are not there; that must not kill the
+    worker. Elsewhere it does nothing. Called once, before the plug-in is loaded. */
+void keepWindowSystemErrorsQuiet();
+
+class EditorFrame
+{
+public:
+    EditorFrame() = default;
+    ~EditorFrame() { destroy(); }
+    EditorFrame (const EditorFrame&) = delete;
+    EditorFrame& operator= (const EditorFrame&) = delete;
+
+    /** Makes the window, `width` x `height`, inside `parent` (0: a top-level window). */
+    bool create (std::uintptr_t parent, int width, int height, const std::string& title);
+    void destroy();
+
+    bool isValid() const;
+    std::uintptr_t handle() const noexcept { return window; }
+
+    /** Moves the window into another parent (0: parks it, out of sight, keeping the editor). */
+    bool setParent (std::uintptr_t parent);
+    void setSize (int width, int height);
+    void setVisible (bool visible);
+    /** Off screen until HoSTage places it (Windows; elsewhere nothing). */
+    void moveOffscreen();
+
+    /** Delivers an input event to the window under its point, inside the plug-in's view. */
+    void sendInput (const EditorInputEvent& event);
+
+private:
+    std::uintptr_t window = 0;
+};
+
+} // namespace conspire::host::worker
