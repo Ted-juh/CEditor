@@ -8,7 +8,7 @@
 // one, and refused or misread most of them:
 //
 //   .panel     XML.
-//   .bpanelz   JUCE's binary ValueTree, zlib-compressed. NOT compressed XML (binary.js).
+//   .bpanelz   Ctrlr's binary value tree, zlib-compressed. NOT compressed XML (binary.js).
 //   .bpanel    the same binary tree, uncompressed.
 //   a program  an editor Ctrlr exported — a Windows, Linux or macOS program or plug-in — carries its
 //              panel inside, compressed. Several of the best editors are published only that way.
@@ -36,7 +36,7 @@ const NO_METHOD = new Set(['', '-- None', '--None', 'None']);
 export const LUA_CLASS = {
   shimmable: 'shimmable',   // value/MIDI logic — maps onto things ce.* already does
   port: 'port',             // panel orchestration — portable in principle, panel-specific in practice
-  paint: 'paint',           // immediate-mode JUCE drawing; no mapping exists
+  paint: 'paint',           // immediate-mode Ctrlr drawing; no mapping exists
 };
 
 const PAINT_HOOKS = new Set(['luaPanelPaintBackground', 'uiCustomPaintCallback', 'uiCustomPaintOverChildrenCallback']);
@@ -89,7 +89,7 @@ export function decodePanelBytes(bytes) {
     const text = new TextDecoder('utf-8').decode(data.subarray(0, Math.min(data.length, 1 << 22)));
     if (/<\s*panel[\s>]/i.test(text.slice(0, 4096)) || (/^\s*<\?xml/i.test(text) && /<\s*panel[\s>]/i.test(text))) {
       const whole = data.length > (1 << 22) ? new TextDecoder('utf-8').decode(data) : text;
-      // Ctrlr reads the text as a JUCE String, which ends at the first NUL. Some saved panels
+      // Ctrlr reads the text as a C string, which ends at the first NUL. Some saved panels
       // carry one after </panel> (the terminator written out with the text), and Ctrlr opens them.
       const end = whole.indexOf('\0');
       return { ok: true, encoding, format: 'xml', text: end >= 0 ? whole.slice(0, end) : whole };
@@ -251,7 +251,7 @@ export function readCtrlrPanel(bytes) {
     type: attr(node, 'resourceType') || attr(node, 'type'),
     file: attr(node, 'resourceFile'),
     bytes: attrNumber(node, 'resourceSize', 0),
-    // The picture itself, when the file carries it: JUCE base64 text, or raw bytes in a few.
+    // The picture itself, when the file carries it: Ctrlr's base64 text, or raw bytes in a few.
     data: attr(node, 'resourceData', ''),
     blob: node.blobs?.resourceData ?? null,
   }));

@@ -14,7 +14,7 @@
 // ready, or where WebGL2 is not available, the part draws its plain fill.
 //
 // The owner's decision (2026-11-03): live in the editor, baked into the plug-in at export, so the
-// plug-in needs no WebGL and Linux, whose webview has no GPU, needs no JUCE patch.
+// plug-in needs no WebGL and Linux, whose webview has no GPU, needs no webview patch.
 //
 // The shader began as the prototype of the Blender mock-up (scratchpad, 2026-11-02). It lives in
 // utils/renderedLookCore.js with the specs and the drawing, with no imports, so the export tools can

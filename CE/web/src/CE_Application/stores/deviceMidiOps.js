@@ -1,6 +1,6 @@
 // Outbound device operations: parameter preview/commit sends, device sync (pull/push/live),
 // identity-mismatch override and dump parse/collection entry points. Falls back to the local
-// engine when the JUCE bridge is unavailable or a draft source is being edited.
+// engine when the program's bridge is unavailable or a draft source is being edited.
 import { get } from 'svelte/store';
 import { recordDeviceParameterValue } from './deviceParameterValues.js';
 import { parameterTable, requestParameterTable } from './deviceParameterTable.js';

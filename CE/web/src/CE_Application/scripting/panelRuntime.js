@@ -1166,7 +1166,7 @@ export function readWatch(path) {
 // script-drawn highlight sits a shade off the one beside it.
 //
 // One accepted input, three forms out, and the difference matters. The app STORES colours as
-// AARRGGBB (JUCE's order — '66FFFFFF' is a 40%-opaque white in every panel document). CSS and SVG
+// AARRGGBB (alpha first — '66FFFFFF' is a 40%-opaque white in every panel document). CSS and SVG
 // want #RRGGBB or #RRGGBBAA — the SAME four bytes in a DIFFERENT order, which is the trap this
 // pair of formats sets. So: everything takes what a colour property takes, everything returns
 // "#RRGGBB" which both CSS and a panel property accept, and ONE verb — alpha() — returns the
@@ -2656,8 +2656,8 @@ helpers.to14Bit = helpers.to14bit;
 // @module ce.midi
 /* ------------------------------------------------------------------- MIDI out (real) */
 // Scripts emit MIDI through the same device bridge the player/DPD use: raw bytes go via
-// triggerRawMidiAction (needs a hardware output selected on the 'mainSynth' role). With no JUCE
-// host (e.g. a plain browser tab) the call is a no-op and we trace what *would* have gone out.
+// triggerRawMidiAction (needs a hardware output selected on the 'mainSynth' role). With no program
+// to send it (e.g. a plain browser tab) the call is a no-op and we trace what *would* have gone out.
 // Origin/transmit gating for shipped panels is owned by the C++ runtime (Model 2).
 
 const DEFAULT_ROLE = DEFAULT_DEVICE_ROLE;
@@ -2733,7 +2733,7 @@ function toHexMessage(bytes) {
 }
 
 /* ------------------------------------------------------------------- byte lists */
-// What JUCE's MemoryBlock does, over the plain lists scripts already pass bytes in
+// What a block of bytes offers, over the plain lists scripts already pass bytes in
 // (docs/design/script-bytes.md): bit fields and multi-byte values read and written at an offset, a
 // pattern found, a run cut out or written in, and a list turned into hex or base64 text and back.
 // Lists rather than a block object, because only plain data crosses between scripts and languages
@@ -3179,7 +3179,7 @@ function sendRawMidi(bytes, actionId) {
     triggerRawMidiAction({ deviceRole: role, actionId, message, dryRun: false });
     addScriptTrace('midi', '', `→ ${actionId}: ${message}${role === DEFAULT_ROLE ? '' : `  [${role}]`}`);
   } else {
-    addScriptTrace('midi', '', `→ ${actionId}: ${message}  (no JUCE host — not sent)`);
+    addScriptTrace('midi', '', `→ ${actionId}: ${message}  (no program to send it — not sent)`);
   }
 }
 
@@ -9851,9 +9851,9 @@ function storageScopeOf(opts, scriptId, verb) {
 /** The key a scope actually stores under. Script scope carries the owner in the key; the prefix is
  *  chosen to be one a hand-written key could not collide with by accident.
  *
- *  U+0001 rather than U+0000, and the same in all four runtimes: the C++ engines pass a key through
- *  juce::String, which is NUL-terminated, so a NUL in a key would truncate it there and the editor
- *  and the export would disagree about what a private key is even called.
+ *  U+0001 rather than U+0000, and the same in all four runtimes: a key may pass through C strings on
+ *  the C++ side, which end at a NUL, so a NUL in a key could truncate it there and the editor and
+ *  the export would disagree about what a private key is even called.
  */
 const SCRIPT_KEY_PREFIX = '\u0001script:';
 

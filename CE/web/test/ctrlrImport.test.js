@@ -36,7 +36,7 @@ const FIXTURE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixt
 const read = () => readCtrlrPanel(FIXTURE);
 const hex = (bytes) => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 
-// --- JUCE's binary ValueTree, written the way ValueTree::writeToStream writes it -----------------
+// --- Ctrlr's binary value tree, written the way Ctrlr writes it ------------------------------------
 
 function compressedInt(value) {
   const magnitude = Math.abs(value);
@@ -98,7 +98,7 @@ test('Lua: the code is in luaMethodCode, and every attribute naming a method cou
   assert.equal(luaMethods.find((m) => m.name === 'onLoad').classification, 'port');
 });
 
-test('a .bpanelz is JUCE\'s binary tree, compressed — and reads exactly as the XML does', () => {
+test('a .bpanelz is Ctrlr\'s binary tree, compressed — and reads exactly as the XML does', () => {
   const xml = read();
   for (const [bytes, encoding] of [[deflateSync(binaryOf(FIXTURE)), 'zlib'], [binaryOf(FIXTURE), 'plain'], [gzipSync(binaryOf(FIXTURE)), 'gzip']]) {
     const binary = readCtrlrPanel(bytes);
@@ -113,7 +113,7 @@ test('a .bpanelz is JUCE\'s binary tree, compressed — and reads exactly as the
 });
 
 test('an XML .bpanelz with a NUL after </panel> reads, as Ctrlr reads it', () => {
-  // Ctrlr reads the text as a JUCE String, which ends at the first NUL; some saved panels carry one.
+  // Ctrlr reads the text as a C string, which ends at the first NUL; some saved panels carry one.
   const withNul = deflateSync(Buffer.concat([Buffer.from(FIXTURE), Buffer.from('\r\n\0')]));
   const result = readCtrlrPanel(withNul);
   assert.equal(result.ok, true, result.error);
@@ -320,10 +320,10 @@ function built() {
   return { plan, panel, all, byName };
 }
 
-test('colours, fonts and rectangles as JUCE reads them', () => {
+test('colours, fonts and rectangles as Ctrlr reads them', () => {
   assert.equal(readColour('0xffff0000'), 'FFFF0000');
   assert.equal(readColour('ffff0000'), 'FFFF0000');
-  assert.equal(readColour('fad3d'), '000FAD3D', 'five digits: a transparent colour, as JUCE has it');
+  assert.equal(readColour('fad3d'), '000FAD3D', 'five digits: a transparent colour, as Ctrlr has it');
   assert.equal(readColour('', 'X'), 'X');
   assert.deepEqual(readFont('<Sans-Serif>;12;1;0;0;0;1;3'), { family: 'sans-serif', generic: true, size: 12, bold: true, italic: false, underline: false });
   assert.deepEqual(readRectangle('10,20,60,60'), { x: 10, y: 20, width: 60, height: 60 });

@@ -3,7 +3,7 @@
 // The aim is a panel a Ctrlr user recognises at once and can edit straight away: every control where
 // it was, the type it was, with the caption, words, colours and pictures it had, bound to the
 // parameter its modulator became (harvest.js). Fonts and drawing will not match pixel for pixel —
-// JUCE's look-and-feel is not CONspire's — and Lua paint callbacks cannot come across at all; the
+// Ctrlr's look-and-feel is not CONspire's — and Lua paint callbacks cannot come across at all; the
 // notes say both.
 //
 // HOW CTRLR LAYS A PANEL OUT, from 482 public panels (design record, "What real panels showed"):
@@ -18,7 +18,7 @@
 //   componentLabelHeight at the top (or the bottom, or a width at the side) and the control draws in
 //   what is left. So each such control becomes a caption Label attached to it and the control below.
 //
-//   Colours are JUCE's Colour::fromString: every hex digit in the text, the low 32 bits as ARGB —
+//   Colours are read as Ctrlr reads them: every hex digit in the text, the low 32 bits as ARGB —
 //   "0xffff0000", "ffff0000" and the occasional "fad3d" (transparent) alike.
 //
 // This module stays a pure translation of the document: it imports nothing from the editor's model.
@@ -31,7 +31,7 @@ import { PRODUCT_NAME } from '../product.js';
 
 const NO_RESOURCE = new Set(['', '-- None', '--None', 'None']);
 
-/** JUCE's Colour::fromString, as 'AARRGGBB', or `fallback` when there is nothing to read. */
+/** A colour as Ctrlr reads it, as 'AARRGGBB', or `fallback` when there is nothing to read. */
 export function readColour(text, fallback = '') {
   const source = String(text ?? '').trim();
   if (!source) return fallback;
@@ -416,7 +416,7 @@ export function planReconstruction(read, { profileId = '', deviceRole = 'primary
   const strips = placed.filter((entry) => entry.picture?.kind === 'strip').length;
   const painted = placed.filter((entry) => entry.customPaint).length;
   const unknown = placed.filter((entry) => entry.unknownType);
-  notes.push(`Fonts and drawing follow ${PRODUCT_NAME}, not JUCE: the panel is laid out as it was and will look close, not identical.`);
+  notes.push(`Fonts and drawing follow ${PRODUCT_NAME}, not Ctrlr: the panel is laid out as it was and will look close, not identical.`);
   if (strips) notes.push(`${strips} picture control(s) use the panel's own frames.`);
   if (missingPictures.size) {
     notes.push(`${missingPictures.size} picture(s) are not in the file, so their controls are drawn plainly: `

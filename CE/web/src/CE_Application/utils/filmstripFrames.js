@@ -2,7 +2,7 @@
  * filmstripFrames.js — what each frame of a control's filmstrip shows.
  *
  * A filmstrip is one picture holding every position of a control, one frame after another: the
- * format JUCE's LookAndFeel, HISE and KnobMan read a knob or a switch from. Frame i of n is the
+ * format plug-in frameworks, HISE and KnobMan read a knob or a switch from. Frame i of n is the
  * control at i/(n-1) of its travel, which is how those readers pick a frame for a value; a channel
  * with a curve (utils/channelCurves.js) is therefore stepped by its travel, as the control is drawn,
  * not by its value.

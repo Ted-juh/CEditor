@@ -44,7 +44,7 @@ test('the editor page reaches none of HoSTage\'s own modules', () => {
 
 test('the CMake guard reads every block that gives CONspire sources, and the variables in them', () => {
   const forbidden = '"${CE_ROOT}/src/InstrumentHost/RackModel.cpp"';
-  const base = 'juce_add_gui_app(CONspire\n    PRODUCT_NAME "CONspire")\ntarget_sources(CONspire PRIVATE\n    "a.cpp"\n    )\n';
+  const base = 'add_executable(CONspire\n    "main.cpp")\ntarget_sources(CONspire PRIVATE\n    "a.cpp"\n    )\n';
   const leaks = (cmake) => cmakeSourcesOf(cmake, 'CONspire').some((b) => b.includes('InstrumentHost/'));
   assert.equal(leaks(base), false);
   assert.equal(leaks(`${base}target_sources(CONspire PRIVATE ${forbidden})\n`), true, 'a second block');
@@ -61,7 +61,7 @@ test('host.html still reaches them', () => {
     assert.equal(host.has(file), true, `${path.relative(web, file)} is still HoSTage's page`);
 });
 
-// Every call that gives CONspire sources (juce_add_gui_app, add_executable, each target_sources),
+// Every call that gives CONspire sources (add_executable, each target_sources),
 // with the variables they name expanded from their set() and list(APPEND) calls.
 export function cmakeSourcesOf(cmake, target) {
   const callsTo = (pattern) => {
@@ -76,7 +76,7 @@ export function cmakeSourcesOf(cmake, target) {
     return out;
   };
   const name = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const blocks = callsTo(new RegExp(`\\b(?:juce_add_gui_app|add_executable|target_sources)\\s*\\(\\s*${name}(?=[\\s)])`, 'g'));
+  const blocks = callsTo(new RegExp(`\\b(?:add_executable|target_sources)\\s*\\(\\s*${name}(?=[\\s)])`, 'g'));
   const seen = new Set();
   const expand = (text) => {
     for (const [, variable] of text.matchAll(/\$\{(\w+)\}/g)) {

@@ -3,7 +3,7 @@
 // The implementation is split into focused modules; this file re-exports the exact same API
 // it always had, so consumers keep importing from './deviceProfiles.js':
 //   deviceProfileStores.js      — all writable stores + MIDI-CI discovery entry points
-//   deviceProfileLocalEngine.js — local compile/parse/validate engine (JUCE-less fallback)
+//   deviceProfileLocalEngine.js — local compile/parse/validate engine (fallback with no program)
 //   deviceMidiRuntime.js        — echo suppression, runtime origins/conflicts, send queue
 //   deviceProfileSession.js     — bridge listener wiring, session persistence, role mapping
 //   deviceProfileCatalog.js     — profile drafts, import, source save/validate, test runs

@@ -1,6 +1,6 @@
 // binary.js — the two forms a Ctrlr panel takes that are not XML.
 //
-// A `.bpanelz` is not compressed XML. It is JUCE's binary ValueTree (ValueTree::writeToStream),
+// A `.bpanelz` is not compressed XML. It is Ctrlr's binary value tree,
 // zlib-compressed: of 482 public panels surveyed (docs/design/ctrlr-import-plan.md, "What real
 // panels showed"), 187 are in this form, and the reader that only knew XML refused every one. A
 // `.bpanel` is the same tree uncompressed. And the panels of Ctrlr's best-known editors are not
@@ -11,7 +11,7 @@
 // attribute a string, as the XML form writes it — so nothing downstream knows which form it read.
 // A binary value (a picture's bytes, in a few panels) stays bytes, in `node.blobs[name]`.
 //
-// THE FORMAT, from JUCE's ValueTree::readFromStream and var::readFromStream:
+// THE FORMAT, Ctrlr's binary value-tree format, as Ctrlr writes and reads it:
 //
 //   tree     := name\0  compressedInt(numProperties)  property*  compressedInt(numChildren)  tree*
 //   property := name\0  var
@@ -178,7 +178,7 @@ export function findEmbeddedPanel(bytes) {
     const head = probeZlib(data, at);
     if (!head) continue;
     // The pictures an exported program carries are NOT in its panel (which names them by file): they
-    // are a second stream beside it, a tree called resourceExportList, in JUCE's base64.
+    // are a second stream beside it, a tree called resourceExportList, in Ctrlr's base64.
     const resourceList = startsWith(head, RESOURCE_LIST);
     const xml = !isBinaryPanel(head) && !resourceList && /<\s*panel[\s>]/.test(new TextDecoder().decode(head.subarray(0, 256)));
     if (!isBinaryPanel(head) && !xml && !resourceList) continue;
@@ -200,11 +200,11 @@ const startsWith = (bytes, prefix) => bytes.length >= prefix.length && prefix.ev
 
 // --- Pictures ------------------------------------------------------------------------------------
 
-const JUCE_BASE64 = '.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+';
-const JUCE_DIGIT = new Map([...JUCE_BASE64].map((c, i) => [c, i]));
+const CTRLR_BASE64 = '.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+';
+const CTRLR_DIGIT = new Map([...CTRLR_BASE64].map((c, i) => [c, i]));
 
 /**
- * JUCE's MemoryBlock::toBase64Encoding, read back: "<size>.<digits>", where the digits are JUCE's
+ * Ctrlr's base64, read back: "<size>.<digits>", where the digits are Ctrlr's
  * own 64-character alphabet (not RFC 4648's) packed six bits at a time, low bit first. This is how a
  * `.bpanelz` carries its pictures (`resourceData`). Returns the bytes, or null if it is not that.
  */
@@ -217,7 +217,7 @@ export function decodeJuceBase64(text) {
   const out = new Uint8Array(size);
   let bit = 0;
   for (let i = dot + 1; i < source.length && bit < size * 8; i += 1) {
-    const digit = JUCE_DIGIT.get(source[i]);
+    const digit = CTRLR_DIGIT.get(source[i]);
     if (digit === undefined) continue;
     for (let b = 0; b < 6; b += 1, bit += 1) {
       if (bit >= size * 8) break;

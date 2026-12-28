@@ -5,7 +5,7 @@
 // deliberately does NOT, and whether an opened package lands in a tab in a state where Save does
 // the right thing.
 //
-// The two dialogs are not exercised — they are a JUCE FileChooser and a path coming back. What is
+// The two dialogs are not exercised — they are the program's file dialog and a path coming back. What is
 // exercised is everything on either side of them, which is where the mistakes are.
 
 import test from 'node:test';
@@ -34,7 +34,7 @@ test.beforeEach(() => {
 });
 
 test("sharing an unsaved panel with no backend says so rather than failing silently", async () => {
-  // No JUCE here, so the dialog never happens — but everything before it does, and a caller that
+  // No program here, so the dialog never happens — but everything before it does, and a caller that
   // got no answer at all could not tell a refusal from a hang.
   addPanel(panelOnScreen());
   const result = await sharePanelToFile();

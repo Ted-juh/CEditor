@@ -1,6 +1,6 @@
 // scriptBytes.test.js — the byte-list helpers in ce.midi (docs/design/script-bytes.md).
 //
-// What JUCE's MemoryBlock does, over the plain lists scripts already pass bytes in. These pin the
+// What a block of bytes offers, over the plain lists scripts already pass bytes in. These pin the
 // rules that make them safe to reach for: offsets count from 0, the list passed in is never
 // changed, a mistake answers nothing and says why, the bit order is MemoryBlock's, and a byte is a
 // byte by the one rule every send uses.

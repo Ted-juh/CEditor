@@ -168,7 +168,7 @@ test('a value worked out from a name follows it on its line, and only there', as
   const file = 'CE/tests/PanelIdentitySidecarTests.cpp';
   const text = [
     '        check (ceditor::exporter::fourccFromCode ("Tdjh") == 0x54646A68u, "  \'Tdjh\' -> 0x54646A68");',
-    '        const auto id = juce::VST3ClientExtensions::convertJucePluginId (0x54646A68u, 0x43657031u,',
+    '        const auto id = packPluginId (0x54646A68u, 0x43657031u,',
     '        check (lv2.uri == "urn:ceditor:com.tedjuh.gaia-filter.983f0fe7", "  pinned");',
     "  assert.match(id.clapId, /^com\\.tedjuh\\.gaia-filter\\.[0-9a-f]{8}$/,",
     '    "contributors": ["@tedjuh"],',

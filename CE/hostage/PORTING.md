@@ -49,7 +49,6 @@ report. Never leave a range that does not compile.
 | `src/HostForward.h` | every type the header names and does not have yet, declared, with its owner. |
 | `src/HostServiceInternal.h` | the .cpp's file-local helpers that more than one range calls (below). |
 | `src/*.h` | the small headers the service includes, ported (list at the end). |
-| `tools/dejuce.py` | a first pass for a range: `python3 CE/hostage/tools/dejuce.py <old range> <new file>`. It rewrites the types and the common methods by table and marks every line it could not finish with `/*PORT*/`. Then you finish each marked line by hand. It is a regex table: check what it wrote. |
 | `cmake/CheckNoJuce.cmake` | the check, a copy of CONspire's. |
 
 Shared pieces live in `CE/core`: `cb/Text.h` (`conspire::txt`: the old string methods as functions,
@@ -254,8 +253,8 @@ Groups A–D are in range 1, E–G in 2, H–J in 3, K–L in 4.
   from `ca::AudioSystem` and gives it an `ca::AudioCallback` that runs the rack; the gate and the
   silent clock are that callback's parts. Ranges 4 (`startAudio`, `restartAudioIfNeeded`, the
   loopback probe, input learn) and 5 (`stopAudio`) are most of it.
-- **`Box` and `->`.** Every use of a boxed member changes from `.` to `->`. `dejuce.py` does not do
-  it; the compiler finds each one.
+- **`Box` and `->`.** Every use of a boxed member changes from `.` to `->`; the compiler finds
+  each one.
 - **`size()` is unsigned.** `for (int i = 0; i < list.size(); ++i)` warns; loops that count down or
   compare with `-1` are wrong silently. Read each one.
 - **`String` was never null and always comparable with `const char*`; `var` compared loosely.**

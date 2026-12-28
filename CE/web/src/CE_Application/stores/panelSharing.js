@@ -42,7 +42,7 @@ const ASSET_TIMEOUT_MS = 4000;
 /**
  * Real bytes, or nothing.
  *
- * `fileCache` has a dev-mode fallback: with no JUCE backend, `loadFile` stores the PATH under the
+ * `fileCache` has a dev-mode fallback: with no program behind the page, `loadFile` stores the PATH under the
  * path, so a view can at least try it as a URL. Harmless there and poison here — packaging would
  * embed the string "C:/pics/knob.png" as if it were the image, producing a package that validates,
  * opens, and shows nothing. Only a data URL is bytes, so only a data URL counts.

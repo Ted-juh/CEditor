@@ -11,7 +11,7 @@ import { resizeCurve } from '../screen/graphicEq.js';
  * app runs in a plain browser — are exported for the node tests.
  *
  * Mock mode matters here the same way it does everywhere else in this app: `localhost:5173`
- * without the JUCE backend must still show a working workspace, so the mock reducer applies
+ * without the program must still show a working workspace, so the mock reducer applies
  * the same commands to a local state instead of dropping them on the floor.
  */
 import { writable, derived, get } from 'svelte/store';
@@ -4675,7 +4675,7 @@ export function busDestinationWouldLoop(rack, busId, destinationBusId) {
     the row at `overIndex`, on its lower half (`dropAfter`) or its upper half.
 
     Both the service and the mock take "move to this position in the list AFTER the row has
-    been lifted out", which is the same semantics as juce::Array::move and Array#splice — and
+    been lifted out", which is the same semantics as Array#splice — and
     it is exactly one off from what the pointer is saying whenever the row is travelling
     DOWNWARDS, because lifting it out shifts everything below it up by one. Getting that
     wrong lands the row one place short of where it was dropped, every time, in one direction
@@ -9992,7 +9992,7 @@ function send(payload) {
     if (payload?.cmd === 'analyseLibrary') {
       // The demo has no plug-ins to play, so it measures the one record that has no profile and
       // reports the same shape the native side does — enough for the browser's own behaviour
-      // (the button, the progress, the "nothing left" answer) to be exercised without JUCE.
+      // (the button, the progress, the "nothing left" answer) to be exercised without the program.
       const before = get(hostLibrary);
       const todo = before.counts.measurable;
       if (todo === 0 && payload.all !== true) {

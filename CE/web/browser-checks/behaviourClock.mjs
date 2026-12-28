@@ -8,7 +8,7 @@
  * "the document says clockOut is true" about a control whose entire job is to put bytes on a wire
  * is exactly the shallow QA this pass exists to replace.
  *
- * So the measurement is taken at the wire: `kit.wire()` stands in a JUCE backend and keeps
+ * So the measurement is taken at the wire: `kit.wire()` stands in for the program and keeps
  * everything handed to `triggerRawMidiAction`, which is the one door the product sends through.
  * The messages below are asserted as bytes — FA is start, FC is stop, F8 is a clock pulse, B0 78
  * is All Sound Off — against the MIDI spec, not against a restatement of the source.

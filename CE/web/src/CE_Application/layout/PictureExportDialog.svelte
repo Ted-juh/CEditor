@@ -8,7 +8,7 @@
    *   The selection       cropped to the selected controls, with the panel behind them or alone on
    *                       transparency (a control to put in a document or another design).
    *   A filmstrip         the one selected control at each of its values, one frame after another:
-   *                       what JUCE's LookAndFeel, HISE and KnobMan read a knob or a switch from.
+   *                       what plug-in frameworks, HISE and KnobMan read a knob or a switch from.
    *
    * What is drawn is what the page draws (utils/domPicture.js), so the picture is the canvas.
    */
@@ -115,7 +115,7 @@
       </label>
       <label class="option" class:on={what === 'filmstrip'} class:off={!strip?.ok}>
         <input type="radio" name="picture-what" value="filmstrip" bind:group={what} disabled={!strip?.ok} />
-        <span><b>A filmstrip of the selected control</b><em>{#if !single}Select one knob, slider, meter, switch, button or component.{:else if !strip?.ok}{strip?.reason}.{:else}Every position in one picture, one frame after another: for JUCE, HISE or KnobMan.{/if}</em></span>
+        <span><b>A filmstrip of the selected control</b><em>{#if !single}Select one knob, slider, meter, switch, button or component.{:else if !strip?.ok}{strip?.reason}.{:else}Every position in one picture, one frame after another: for plug-in frameworks, HISE or KnobMan.{/if}</em></span>
       </label>
 
       <div class="group">Size</div>

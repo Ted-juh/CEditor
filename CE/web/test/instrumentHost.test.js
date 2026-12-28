@@ -2,8 +2,8 @@
 //
 // The store renders whatever the native side pushes, so what must hold here is the shaping:
 // arbitrary payloads normalize into exactly the structure the view renders, the search filter
-// behaves, and the mock reducer — the thing that makes localhost:5173 usable without the JUCE
-// backend — mirrors the native semantics the C++ tests pin (InstrumentHostServiceTests).
+// behaves, and the mock reducer — the thing that makes localhost:5173 usable without the
+// program — mirrors the native semantics the C++ tests pin (InstrumentHostServiceTests).
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

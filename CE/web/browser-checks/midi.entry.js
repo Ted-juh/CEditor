@@ -5,7 +5,7 @@ import { panels } from '../src/CE_Application/stores/panels.js';
 import { get } from 'svelte/store';
 import { createControl } from '../src/CE_Application/models/componentTypes.js';
 
-// Stand in for the JUCE backend so the populated state can be seen. The real one answers
+// Stand in for the program so the populated state can be seen. The real one answers
 // listMidiDestinations/listMidiInputs with the same shapes; here the reply is simply pre-loaded.
 if (new URLSearchParams(location.search).get('ports') === '1') {
   window.__conspire__ = { backend: { emitEvent() {}, addEventListener() {} } };

@@ -4,7 +4,7 @@
      and value form below was seen in the 482 public panels surveyed for the importer (see
      docs/design/ctrlr-import-plan.md, "What real panels showed"): message types as NUMBERS, colours
      as 0xAARRGGBB, the visible name in componentVisibleName, Lua in luaMethodCode, controls inside a
-     group and on a tab page positioned relative to them, layers, a picture in JUCE's base64. Each
+     group and on a tab page positioned relative to them, layers, a picture in Ctrlr's base64. Each
      modulator is one case the importer must get right, or must refuse with the reason. -->
 <panel name="Test Synth Editor" panelAuthorName="Somebody" panelVersionMajor="1" panelVersionMinor="2"
        panelVersionName="1" panelVendor="Acme" panelDevice="TS-1" panelMidiOutputChannelDevice="3"

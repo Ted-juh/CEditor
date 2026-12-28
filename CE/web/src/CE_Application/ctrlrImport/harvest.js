@@ -80,8 +80,8 @@ function unquotedEquals(line) {
   return -1;
 }
 
-/** JUCE's String::getIntValue: the leading integer, 0 when there is none. */
-const juceInt = (text) => {
+/** Ctrlr's String::getIntValue: the leading integer, 0 when there is none. */
+const ctrlrInt = (text) => {
   const match = /^\s*([-+]?\d+)/.exec(String(text ?? ''));
   return match ? Number.parseInt(match[1], 10) : 0;
 };
@@ -99,7 +99,7 @@ export function readValueList(text) {
     const current = raw.trim();
     if (!current || current.startsWith('__')) return;
     const at = unquotedEquals(current);
-    if (at >= 0) entries.push({ label: unquote(current.slice(0, at)), value: juceInt(current.slice(at + 1).trim()) });
+    if (at >= 0) entries.push({ label: unquote(current.slice(0, at)), value: ctrlrInt(current.slice(at + 1).trim()) });
     else entries.push({ label: unquote(current), value: line });
   });
   return entries;
@@ -123,10 +123,10 @@ export function classifySysexToken(token) {
   const t = String(token);
   if (t === 'xx') return { kind: 'value', code: t };
   if (t.length > 1 && t.endsWith('y') && !t.startsWith('y')) return { kind: 'channel4', high: Number.parseInt(t[0], 16) || 0 };
-  if (t.startsWith('z')) return { kind: 'checksum', type: 'roland-7bit', span: juceInt(t.slice(1)), code: t };
-  if (t.startsWith('O') && /\d/.test(t[1] ?? '')) return { kind: 'checksum', type: 'ones-complement-7bit', span: juceInt(t.slice(1)), code: t };
-  if (t.startsWith('w')) return { kind: 'checksum', type: 'sum-7bit', span: juceInt(t.slice(1)), code: t };
-  if (t.startsWith('X') && /\d/.test(t[1] ?? '')) return { kind: 'checksum', type: 'xor-7bit', span: juceInt(t.slice(1)), code: t };
+  if (t.startsWith('z')) return { kind: 'checksum', type: 'roland-7bit', span: ctrlrInt(t.slice(1)), code: t };
+  if (t.startsWith('O') && /\d/.test(t[1] ?? '')) return { kind: 'checksum', type: 'ones-complement-7bit', span: ctrlrInt(t.slice(1)), code: t };
+  if (t.startsWith('w')) return { kind: 'checksum', type: 'sum-7bit', span: ctrlrInt(t.slice(1)), code: t };
+  if (t.startsWith('X') && /\d/.test(t[1] ?? '')) return { kind: 'checksum', type: 'xor-7bit', span: ctrlrInt(t.slice(1)), code: t };
   if (t.startsWith('u')) return { kind: 'unsupported', reason: `"${t}" runs a Lua method to make the byte` };
   if (t.startsWith('v')) return { kind: 'unsupported', reason: `"${t}" computes the byte with a formula` };
   if (t === 'yy') return { kind: 'channel' };
@@ -134,7 +134,7 @@ export function classifySysexToken(token) {
   if (t === 'ii') return { kind: 'unsupported', reason: '"ii" leaves a byte as it was' };
   if (t === 'tp' || t === 'tb') return { kind: 'unsupported', reason: `"${t}" is the panel's current ${t === 'tp' ? 'program' : 'bank'}` };
   if (t === 'tc') return { kind: 'checksum', type: 'xor-7bit', span: -1, code: t };
-  if (/^[kpno]/.test(t)) return { kind: 'global', index: juceInt(t.slice(1)) };
+  if (/^[kpno]/.test(t)) return { kind: 'global', index: ctrlrInt(t.slice(1)) };
   if (/^[0-9A-Fa-f]{1,2}$/.test(t)) return { kind: 'literal', byte: Number.parseInt(t, 16) };
   // Anything else Ctrlr reads as hex anyway (String::getHexValue32: the hex digits in it, the rest
   // ignored), capped at 255 — so "OD" with a letter O is 0D, and that is what the synth has been
@@ -144,7 +144,7 @@ export function classifySysexToken(token) {
   return { kind: 'literal', byte, note: `"${t}" is read as ${hex2(byte)}, as Ctrlr reads it` };
 }
 
-/** JUCE String::getHexValue32: every hex digit in the string, the rest ignored. */
+/** Ctrlr's String::getHexValue32: every hex digit in the string, the rest ignored. */
 function hexValue32(text) {
   let value = 0;
   for (const c of String(text)) {
@@ -192,7 +192,7 @@ const VALUE_RUNS = {
 export function readSysexFormula(formula, ctx = {}) {
   const text = String(formula ?? '').trim().replace(/[\r\n\t]+/g, ' ');
   if (!text) return { ok: false, reason: 'the SysEx formula is empty' };
-  // Split as JUCE's StringArray::addTokens does, KEEPING an empty token between two separators: Ctrlr
+  // Split as Ctrlr's StringArray::addTokens does, KEEPING an empty token between two separators: Ctrlr
   // sends it as a 00 byte. A doubled space inside a formula is therefore a byte of the message, and
   // the profile sends it too (said so) — the same bytes Ctrlr sends, whatever was meant.
   const tokens = text.split(/[ :;]/).map((t) => (t === ''
@@ -374,9 +374,9 @@ export function readMultiList(list, { number = 0, channel = '$channel' } = {}) {
     const op = VALUE_OPS[valueOpName];
     if (!op) return { ok: false, reason: `the Multi message uses "${valueOpName}", which has no profile form yet` };
     const numberField = fields[3] ?? '-2';
-    const controller = numberField.includes('-2-32') ? number - 32 : juceInt(numberField) === -2 ? number : juceInt(numberField);
+    const controller = numberField.includes('-2-32') ? number - 32 : ctrlrInt(numberField) === -2 ? number : ctrlrInt(numberField);
     if (!Number.isInteger(controller) || controller < 0 || controller > 127) return { ok: false, reason: `the Multi message's controller ${controller} is not 0-127` };
-    const valueField = juceInt(fields[4] ?? '-1');
+    const valueField = ctrlrInt(fields[4] ?? '-1');
     if (valueField === -1) steps.push({ controller, op });
     else steps.push({ controller, constant: applyOp(op, valueField === -2 ? number : valueField) });
   }
@@ -389,7 +389,7 @@ export function readMultiList(list, { number = 0, channel = '$channel' } = {}) {
   const ops = new Set(steps.filter((s) => s.op).map((s) => s.op));
   if ([...ops].some((op) => op === 'msb4' || op === 'lsb4')) return { ok: false, reason: 'the Multi message splits the value into nibbles across CCs' };
   if (ops.has('whole') && ops.size > 1) return { ok: false, reason: 'the Multi message sends the value both whole and split' };
-  // juce::MidiMessage::controllerEvent masks with 127, so a whole value is its low 7 bits, and the
+  // Ctrlr's controller message masks with 127, so a whole value is its low 7 bits, and the
   // MSB/LSB pair carries the low 14.
   const encoding = ops.has('msb7') || ops.has('lsb7') ? { type: 'u14', max: 16383, mask: 0x3fff } : { type: 'u7', max: 127, mask: 0x7f };
   const isU14 = encoding.type === 'u14';
@@ -674,7 +674,7 @@ export function buildParameter({
   if (type === 'CC') {
     if (!Number.isInteger(number) || number < 0 || number > 127) return flag(`CC number ${number} is not 0-127`);
     recipe = { kind: 'cc', channel, controller: number, value: '$encodedValue' };
-    // juce::MidiMessage::controllerEvent: value & 127. A negative value goes out as its low 7 bits.
+    // Ctrlr's controller message: value & 127. A negative value goes out as its low 7 bits.
     encoding = { type: 'u7', max: 127, mask: 0x7f };
   } else if (type === 'SysEx') {
     const sysex = readSysexFormula(formula, { channel: channelNumber, channelFixed: fixedChannel, globals });

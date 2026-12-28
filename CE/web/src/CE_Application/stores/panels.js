@@ -1228,8 +1228,8 @@ function ensureBuildListeners() {
 }
 
 /**
- * Build the active panel into a VST3. Returns true if a build was started. Requires the JUCE
- * backend (no-op in plain-browser dev). Reuses the panel's stable GUID, minting + persisting one
+ * Build the active panel into a VST3. Returns true if a build was started. Requires the
+ * program (no-op in plain-browser dev). Reuses the panel's stable GUID, minting + persisting one
  * the first time so re-exports keep the same plugin identity.
  */
 export function buildActivePanelVst3({ identityChoice = null } = {}) {
