@@ -12,22 +12,20 @@
 //   customValues[leaf]              a CustomComponent value channel.
 //   valueOverride / checked         the plain Behavior value, which is what most controls have.
 //
-// `collectExportParameters` already says which door a parameter goes through (`section`/`field` for
-// the first, a non-'value' path leaf for the second, nothing for the third), so the routing here is
-// a reading of the parameter rather than a guess about the control.
+// A channel may itself be called "value". Use the same control metadata and path parsing as the
+// Player so a snapshot reads and writes the field the knob displays.
 
+import { hostParameterLeaf, isValueChannel } from './playerParameterSession.js';
 import { flatControls } from './containment.js';
 import { sectionValueOf, sectionValuePatch } from './sectionValueOverrides.js';
 
-/** The leaf of a parameter's dotted path — 'value' for the ordinary Behavior case. */
-export function parameterLeaf(parameter) {
-  return String(parameter?.path ?? '').split('.').slice(1).join('.') || 'value';
-}
+export const parameterLeaf = hostParameterLeaf;
 
 /** Which door this parameter goes through: 'section' | 'channel' | 'behavior'. */
-export function parameterDoor(parameter) {
+export function parameterDoor(parameter, control = null) {
   if (parameter?.section && parameter?.field) return 'section';
-  return parameterLeaf(parameter) === 'value' ? 'behavior' : 'channel';
+  const leaf = parameterLeaf(parameter);
+  return leaf !== 'value' || isValueChannel(control, leaf) ? 'channel' : 'behavior';
 }
 
 /**
@@ -37,10 +35,10 @@ export function parameterDoor(parameter) {
  * recorded 0 for every untouched control would recall a panel to zero rather than to where it was,
  * which is the difference between "capture" and "reset".
  */
-export function readParameterValue(session, parameter) {
+export function readParameterValue(session, parameter, control = null) {
   if (!session || !parameter) return undefined;
 
-  switch (parameterDoor(parameter)) {
+  switch (parameterDoor(parameter, control)) {
     case 'section': {
       const raw = sectionValueOf(session.sectionValues, parameter.section, parameter.field);
       const n = Number(raw);
@@ -67,8 +65,8 @@ export function readParameterValue(session, parameter) {
  * Takes the EXISTING session for the section case, because a component can have several exported
  * fields — an Arp has four — and writing one must not clear the other three.
  */
-export function writeParameterPatch(parameter, value, session = null) {
-  switch (parameterDoor(parameter)) {
+export function writeParameterPatch(parameter, value, session = null, control = null) {
+  switch (parameterDoor(parameter, control)) {
     case 'section':
       return {
         sectionValues: sectionValuePatch(session?.sectionValues, parameter.section, parameter.field, value),
@@ -86,15 +84,19 @@ export function writeParameterPatch(parameter, value, session = null) {
  * Over the whole tree: an exported parameter can belong to a control inside a container, and a
  * top-level scan answered '' for it — so snapshots, morph and the Randomizer skipped it silently.
  */
-export function controlIdForParameter(parameter, panel) {
+export function controlForParameter(parameter, panel) {
   const wanted = String(parameter?.controlName ?? String(parameter?.id ?? '').split('.')[0] ?? '');
-  if (!wanted) return '';
+  if (!wanted) return null;
   for (const control of flatControls(panel?.controls ?? [])) {
     const core = control?._children?.Core;
     if (!core) continue;
-    if (core.id === wanted || core.name === wanted) return String(core.id ?? '');
+    if (core.id === wanted || core.name === wanted) return control;
   }
-  return '';
+  return null;
+}
+
+export function controlIdForParameter(parameter, panel) {
+  return String(controlForParameter(parameter, panel)?._children?.Core?.id ?? '');
 }
 
 /** Clamp into the parameter's declared range, which is what every writer here owes the control. */
