@@ -1,6 +1,7 @@
 #pragma once
 
-#include "HostForward.h"   // /*RACK*/ ParameterInventory, ParameterDescriptor, ControlPage: only declared here
+#include "HostForward.h"
+#include "ParameterModel.h"
 #include "DeviceProfileEngine.h"
 #include <map>
 #include <deque>
@@ -145,14 +146,10 @@ struct BasicHardwarePageProfile
     }
 };
 
-// /*RACK*/ HardwarePageProfile itself (HostForward.h declares it) is defined once ParameterModel.h
-// is ported, as the one instance:
-//
-//     class HardwarePageProfile : public BasicHardwarePageProfile<>
-//     {
-//     public:
-//         using BasicHardwarePageProfile<>::BasicHardwarePageProfile;
-//     };
-//
-// Defining it now would need ParameterInventory complete.
+// The one instance HostService names.
+class HardwarePageProfile : public BasicHardwarePageProfile<>
+{
+public:
+    using BasicHardwarePageProfile<>::BasicHardwarePageProfile;
+};
 }

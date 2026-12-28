@@ -31,7 +31,10 @@ cmake --build build/hostage
 ctest --test-dir build/hostage --output-on-failure    # HoSTageHeader, HoSTageHasNoJuce
 ```
 
-Add your `src/HostService_<n>.cpp` to `hostage_core` in `CMakeLists.txt`. Until the rack, audio and
+Do not edit `CMakeLists.txt`: add `cmake/range_<n>.cmake` (a glob picks it up) with
+`add_library (hostage_range_<n> OBJECT src/HostService_<n>.cpp)` and
+`target_link_libraries (hostage_range_<n> PRIVATE hostage_core)`. Your .cpp includes
+`HostServiceAll.h`, which includes every ported header, so every type the header declares is complete. Until the rack, audio and
 library are ported, a range will not link on its own; it must compile. While a type is only
 declared (below), keep the code that needs its members compiling by porting that header too, or
 leave the function with `// PORT: needs <type>` and a body that does nothing, and list it in your
