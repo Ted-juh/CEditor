@@ -222,6 +222,14 @@ async function paintedPixels(id, points, padding = 0) {
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`, {waitUntil:'networkidle',timeout:DEV_SERVER_FIRST_LOAD_MS});
   await page.waitForSelector('.app');
+  // CONSPIRE_CPU_THROTTLE=4 runs the page's CPU four times slower from here, after the first load, as
+  // behaviourKit.mjs does for the browser checks. Until 2026-12-27 this harness ignored it, so a "4x"
+  // run of these cases ran at full speed. The rate is the page's, and stays through its reloads.
+  const throttle = Number(process.env.CONSPIRE_CPU_THROTTLE);
+  if (throttle > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  }
   await check('Meter bar thickness controls the visible bar after reopening',async()=>{
     const id=await fixture('Meter',{Meter:{value:0.5}}); await tab('Meter'); await number('Thick',12);
     const verify=async()=>assert.ok(Math.abs((await node(id).locator('.meter-track').boundingBox()).height-12)<1,'horizontal bar must be 12px thick');
