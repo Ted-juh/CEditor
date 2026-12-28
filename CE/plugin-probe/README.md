@@ -359,8 +359,9 @@ The files beside the executable stay unchanged.
 
 After a successful hardware mapping the standalone remembers the output
 by device, port and display names for that role and profile. On restart it
-waits for one matching output, including a late connection. If names are
-ambiguous, disconnect the extra device. To change hardware permanently,
-close the player and remove the `outputs` entry from its settings file.
-First launch still uses automatic selection. Input pairing still follows
-the selected output by name.
+waits for one matching output, including a late connection. If the output is
+missing or ambiguous, choose **Use another output…** in the waiting bar
+to connect to a listed device. The player remembers the replacement only
+after a successful mapping. Identical device names may require choosing
+again on restart. First launch still uses automatic selection. Input
+pairing still follows the selected output by name.
