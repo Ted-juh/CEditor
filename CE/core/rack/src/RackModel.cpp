@@ -1,8 +1,11 @@
 // The rack's document: editing, and reading and writing the session JSON the old rack wrote.
 
+#include "Compat.h"
 #include "Read.h"
 
 #include <cr/RackModel.h>
+
+#include <cb/Text.h>
 
 #include <cstdio>
 #include <random>
@@ -10,6 +13,7 @@
 
 namespace cr
 {
+namespace txt = conspire::txt;
 
 // -- identities and digests ----------------------------------------------------------------------
 
@@ -38,17 +42,18 @@ std::string makeId()
 std::string stateHash (const std::string& base64State)
 {
     if (base64State.empty()) return {};
-    std::uint64_t h = 1469598103934665603ull;
-    for (const unsigned char c : base64State) { h ^= c; h *= 1099511628211ull; }
-    char text[64];
-    std::snprintf (text, sizeof (text), "fnv1a:%016llx-%zu", (unsigned long long) h, base64State.size());
-    return text;
+    std::uint64_t hash = 14695981039346656037ull;
+    for (const auto c : base64State)
+    {
+        hash ^= static_cast<std::uint8_t> (c);
+        hash *= 1099511628211ull;
+    }
+    return txt::toHexString (static_cast<long long> (hash)) + "-" + std::to_string (base64State.size());
 }
 
 bool stateHashMatches (const std::string& base64State, const std::string& storedHash)
 {
-    if (storedHash.empty() || storedHash.rfind ("fnv1a:", 0) != 0) return true;
-    return storedHash == stateHash (base64State);
+    return storedHash.empty() || storedHash == stateHash (base64State);
 }
 
 // -- pages ---------------------------------------------------------------------------------------
@@ -87,6 +92,11 @@ ControlSlot* ControlPage::findSurfaceSlot (const std::string& kind, int index, i
     for (auto& slot : slots)
         if (slot.kind == kind && slot.index == index && slot.layer == layer) return &slot;
     return nullptr;
+}
+
+const ControlSlot* ControlPage::findSurfaceSlot (const std::string& kind, int index, int layer) const
+{
+    return const_cast<ControlPage*> (this)->findSurfaceSlot (kind, index, layer);
 }
 
 int padLayerColour (int layer)
@@ -170,6 +180,8 @@ Performance Performance::create()
 {
     Performance p;
     p.performanceId = makeId();
+    p.grooves = perf::GrooveTemplate::factoryTemplates();
+    p.gestureShapes = perf::GestureShape::factoryShapes();
     return p;
 }
 
@@ -177,6 +189,9 @@ std::string Performance::addPart()
 {
     RackPart part;
     part.partId = makeId();
+    // A new part starts with the two modules a migrated one gets, both idle: the chain is what
+    // a person edits, so it never starts as an empty mystery.
+    part.midiChain = perf::migrateLegacyEventChain (part.midiFx, part.arp);
     parts.push_back (part);
     if (focusedPartId.empty()) focusedPartId = part.partId;
     return part.partId;
@@ -389,6 +404,39 @@ bool Performance::midiRoutingWouldLoop (const std::string& partId, const std::st
     return true;
 }
 
+namespace
+{
+    template <typename List, typename Id>
+    auto* findIn (List& list, const std::string& id, Id idOf)
+    {
+        for (auto& item : list)
+            if (idOf (item) == id) return &item;
+        return static_cast<decltype (&list.front())> (nullptr);
+    }
+}
+
+MidiLfo* Performance::findMidiLfo (const std::string& id) { return findIn (midiLfos, id, [] (auto& x) -> auto& { return x.lfoId; }); }
+const MidiLfo* Performance::findMidiLfo (const std::string& id) const { return findIn (midiLfos, id, [] (auto& x) -> auto& { return x.lfoId; }); }
+EnvelopeGenerator* Performance::findEnvelope (const std::string& id) { return findIn (envelopes, id, [] (auto& x) -> auto& { return x.envelopeId; }); }
+const EnvelopeGenerator* Performance::findEnvelope (const std::string& id) const { return findIn (envelopes, id, [] (auto& x) -> auto& { return x.envelopeId; }); }
+MsegGenerator* Performance::findMseg (const std::string& id) { return findIn (msegs, id, [] (auto& x) -> auto& { return x.msegId; }); }
+const MsegGenerator* Performance::findMseg (const std::string& id) const { return findIn (msegs, id, [] (auto& x) -> auto& { return x.msegId; }); }
+RandomModulator* Performance::findRandomModulator (const std::string& id) { return findIn (randomModulators, id, [] (auto& x) -> auto& { return x.randomId; }); }
+const RandomModulator* Performance::findRandomModulator (const std::string& id) const { return findIn (randomModulators, id, [] (auto& x) -> auto& { return x.randomId; }); }
+perf::Pattern* Performance::findPattern (const std::string& id) { return findIn (patterns, id, [] (auto& x) -> auto& { return x.patternId; }); }
+const perf::Pattern* Performance::findPattern (const std::string& id) const { return findIn (patterns, id, [] (auto& x) -> auto& { return x.patternId; }); }
+perf::Clip* Performance::findClip (const std::string& id) { return findIn (clips, id, [] (auto& x) -> auto& { return x.clipId; }); }
+const perf::Clip* Performance::findClip (const std::string& id) const { return findIn (clips, id, [] (auto& x) -> auto& { return x.clipId; }); }
+perf::Scene* Performance::findScene (const std::string& id) { return findIn (scenes, id, [] (auto& x) -> auto& { return x.sceneId; }); }
+const perf::Scene* Performance::findScene (const std::string& id) const { return findIn (scenes, id, [] (auto& x) -> auto& { return x.sceneId; }); }
+
+int Performance::indexOfClip (const std::string& clipId) const
+{
+    for (size_t i = 0; i < clips.size(); ++i)
+        if (clips[i].clipId == clipId) return (int) i;
+    return -1;
+}
+
 EffectSlot* Performance::findEffect (const std::string& effectId, std::string* chainIdOut)
 {
     const auto search = [&] (std::vector<EffectSlot>& chain, const std::string& owner) -> EffectSlot*
@@ -440,12 +488,6 @@ namespace
         return out;
     }
 
-    /** Copies `key` from `from` into `to` when it is there. */
-    void carry (cv::Object& to, const cv::Object& from, const char* key)
-    {
-        if (const auto* v = from.find (key)) to.set (key, *v);
-    }
-
     cv::Value partToVar (const RackPart& part)
     {
         cv::Object p;
@@ -487,9 +529,24 @@ namespace
         p.set ("keyScale", part.keyScale);
         p.set ("outputPair", part.outputPair);
         p.set ("effects", effectsToVar (part.effects));
-        carry (p, part.eventChain, "midiFx");
-        carry (p, part.eventChain, "arp");
-        carry (p, part.eventChain, "midiChain");
+        // The legacy blocks are mirrors, not the source of truth: they carry the first slot of
+        // each family so a build older than the chain still opens the file.
+        {
+            auto legacyFx = part.midiFx;
+            auto legacyArp = part.arp;
+            for (const auto& slot : part.midiChain)
+            {
+                if (slot.usesArpEngine()) legacyArp = slot.arp;
+                else                      legacyFx = slot.fx;
+            }
+            p.set ("midiFx", perf::midiFxToVar (legacyFx));
+            p.set ("arp", perf::arpToVar (legacyArp));
+        }
+        {
+            cv::Array chain;
+            for (const auto& slot : part.midiChain) chain.push_back (perf::midiSlotToVar (slot));
+            p.set ("midiChain", std::move (chain));
+        }
 
         if (! part.sends.empty())
         {
@@ -551,7 +608,7 @@ namespace
             p.set ("hardwarePatch", part.hardwarePatchBase64);
             p.set ("hardwarePatchName", part.hardwarePatchName);
             p.set ("hardwareRestore", part.hardwareRestore);
-            if (! part.hardwareHandshake.isNull()) p.set ("hardwareHandshake", part.hardwareHandshake);
+            if (! part.hardwareHandshake.isAuto()) p.set ("hardwareHandshake", part.hardwareHandshake.toVar());
         }
         return p;
     }
@@ -619,6 +676,733 @@ namespace
     }
 }
 
+// -- the typed document: modulation, the performance system, the settings ---------------------------
+
+namespace doc
+{
+using namespace conspire::compat;
+
+int intOf (const cv::Value& parent, const char* key, int def, int lo, int hi)
+{
+    return std::clamp ((int) getProp (parent, key, def), lo, hi);
+}
+
+float floatOf (const cv::Value& parent, const char* key, float def, float lo, float hi)
+{
+    return std::clamp ((float) (double) getProp (parent, key, def), lo, hi);
+}
+
+bool approximatelyEqual (double a, double b) { return std::abs (a - b) <= 1.0e-9 * std::max (1.0, std::max (std::abs (a), std::abs (b))); }
+
+cv::Value routesToVar (const std::vector<ModulationRoute>& modulationRoutes)
+{
+    std::vector<cv::Value> modulationVars;
+    for (const auto& route : modulationRoutes)
+    {
+        auto* r = new Obj();
+        r->setProperty ("routeId",       route.routeId);
+        r->setProperty ("sourceType",    route.sourceType);
+        r->setProperty ("sourceId",      route.sourceId);
+        r->setProperty ("sourceChannel", route.sourceChannel);
+        r->setProperty ("sourceNumber",  route.sourceNumber);
+        r->setProperty ("targetId",      route.targetId);
+        r->setProperty ("targetCeId",    route.targetCeId);
+        r->setProperty ("parameterId",   route.parameterId);
+        r->setProperty ("amount",        route.amount);
+        r->setProperty ("baseValue",     route.baseValue);
+        r->setProperty ("enabled",       route.enabled);
+        modulationVars.push_back (toValue (r));
+    }
+    return modulationVars;
+}
+
+void writeModulators (const Performance& performance, cv::Object& root)
+{
+    const auto& midiLfos = performance.midiLfos;
+    const auto& envelopes = performance.envelopes;
+    const auto& msegs = performance.msegs;
+    const auto& randomModulators = performance.randomModulators;
+    std::vector<cv::Value> lfoVars;
+    for (const auto& lfo : midiLfos)
+    {
+        std::vector<cv::Value> outputVars;
+        for (const auto& output : lfo.outputs)
+        {
+            auto* o = new Obj();
+            o->setProperty ("outputId",      output.outputId);
+            o->setProperty ("type",          output.type);
+            o->setProperty ("targetPartId",  output.targetPartId);
+            o->setProperty ("channel",       output.channel);
+            o->setProperty ("number",        output.number);
+            o->setProperty ("sysexTemplate", output.sysexTemplate);
+            o->setProperty ("enabled",       output.enabled);
+            outputVars.push_back (toValue (o));
+        }
+
+        auto* l = new Obj();
+        l->setProperty ("lfoId",       lfo.lfoId);
+        l->setProperty ("name",        lfo.name);
+        l->setProperty ("shape",       lfo.shape);
+        l->setProperty ("enabled",     lfo.enabled);
+        l->setProperty ("sync",        lfo.sync);
+        l->setProperty ("rateHz",      lfo.rateHz);
+        l->setProperty ("syncBeats",   lfo.syncBeats);
+        l->setProperty ("phaseOffset", lfo.phaseOffset);
+        l->setProperty ("minimum",     lfo.minimum);
+        l->setProperty ("maximum",     lfo.maximum);
+        l->setProperty ("outputs",     outputVars);
+        lfoVars.push_back (toValue (l));
+    }
+
+    std::vector<cv::Value> envelopeVars;
+    for (const auto& envelope : envelopes)
+    {
+        auto* e = new Obj();
+        e->setProperty ("envelopeId",    envelope.envelopeId);
+        e->setProperty ("name",          envelope.name);
+        e->setProperty ("enabled",       envelope.enabled);
+        e->setProperty ("channel",       envelope.channel);
+        e->setProperty ("noteLow",       envelope.noteLow);
+        e->setProperty ("noteHigh",      envelope.noteHigh);
+        e->setProperty ("retrigger",     envelope.retrigger);
+        e->setProperty ("attackMs",      envelope.attackMs);
+        e->setProperty ("decayMs",       envelope.decayMs);
+        e->setProperty ("sustain",       envelope.sustain);
+        e->setProperty ("releaseMs",     envelope.releaseMs);
+        e->setProperty ("curve",         envelope.curve);
+        e->setProperty ("velocityAmount", envelope.velocityAmount);
+        envelopeVars.push_back (toValue (e));
+    }
+
+    std::vector<cv::Value> msegVars;
+    for (const auto& mseg : msegs)
+    {
+        std::vector<cv::Value> pointVars;
+        for (const auto& point : mseg.points)
+        {
+            auto* p = new Obj();
+            p->setProperty ("pointId",  point.pointId);
+            p->setProperty ("position", point.position);
+            p->setProperty ("value",    point.value);
+            p->setProperty ("curve",    point.curve);
+            pointVars.push_back (toValue (p));
+        }
+        auto* m = new Obj();
+        m->setProperty ("msegId",      mseg.msegId);
+        m->setProperty ("name",        mseg.name);
+        m->setProperty ("enabled",     mseg.enabled);
+        m->setProperty ("sync",        mseg.sync);
+        m->setProperty ("rateHz",      mseg.rateHz);
+        m->setProperty ("syncBeats",   mseg.syncBeats);
+        m->setProperty ("phaseOffset", mseg.phaseOffset);
+        m->setProperty ("points",      pointVars);
+        msegVars.push_back (toValue (m));
+    }
+
+    std::vector<cv::Value> randomVars;
+    for (const auto& random : randomModulators)
+    {
+        auto* r = new Obj();
+        r->setProperty ("randomId",    random.randomId);
+        r->setProperty ("name",        random.name);
+        r->setProperty ("mode",        random.mode);
+        r->setProperty ("enabled",     random.enabled);
+        r->setProperty ("sync",        random.sync);
+        r->setProperty ("rateHz",      random.rateHz);
+        r->setProperty ("syncBeats",   random.syncBeats);
+        r->setProperty ("seed",        random.seed);
+        r->setProperty ("probability", random.probability);
+        r->setProperty ("smoothing",   random.smoothing);
+        r->setProperty ("stepSize",    random.stepSize);
+        r->setProperty ("chaos",       random.chaos);
+        r->setProperty ("minimum",     random.minimum);
+        r->setProperty ("maximum",     random.maximum);
+        randomVars.push_back (toValue (r));
+    }
+
+    root.set ("midiLfos", lfoVars);
+    root.set ("envelopes", envelopeVars);
+    root.set ("msegs", msegVars);
+    root.set ("randomModulators", randomVars);
+}
+
+void writePerformanceSystem (const Performance& performance, cv::Object& rootObject)
+{
+    const auto& patterns = performance.patterns;
+    const auto& grooves = performance.grooves;
+    const auto& gestureShapes = performance.gestureShapes;
+    const auto& clips = performance.clips;
+    const auto& scenes = performance.scenes;
+    const auto& performanceTakes = performance.performanceTakes;
+    const auto& microtuning = performance.microtuning;
+    const auto& presetAudition = performance.presetAudition;
+    const auto& automaticFailover = performance.automaticFailover;
+    std::vector<cv::Value> patternVars;
+    for (const auto& pattern : patterns)
+        patternVars.push_back (perf::patternToVar (pattern));
+
+    std::vector<cv::Value> grooveVars;
+    for (const auto& groove : grooves)
+        grooveVars.push_back (perf::grooveTemplateToVar (groove));
+
+    std::vector<cv::Value> gestureVars;
+    for (const auto& gesture : gestureShapes)
+        gestureVars.push_back (perf::gestureShapeToVar (gesture));
+
+    std::vector<cv::Value> clipVars;
+    for (const auto& clip : clips)
+        clipVars.push_back (perf::clipToVar (clip));
+
+    std::vector<cv::Value> sceneVars;
+    for (const auto& scene : scenes)
+        sceneVars.push_back (perf::sceneToVar (scene));
+
+    std::vector<cv::Value> performanceTakeVars;
+    for (const auto& take : performanceTakes)
+    {
+        std::vector<cv::Value> actionVars;
+        for (const auto& action : take.actions)
+        {
+            auto* a = new Obj();
+            a->setProperty ("sampleOffset", action.sampleOffset);
+            a->setProperty ("commandJson", action.commandJson);
+            actionVars.push_back (toValue (a));
+        }
+
+        auto* t = new Obj();
+        t->setProperty ("takeId", take.takeId);
+        t->setProperty ("name", take.name);
+        t->setProperty("rehearsal",take.rehearsal);
+        t->setProperty ("createdAt", take.createdAt);
+        t->setProperty ("sampleRate", take.sampleRate);
+        t->setProperty ("durationSamples", take.durationSamples);
+        t->setProperty ("startPositionPpq", take.startPositionPpq);
+        t->setProperty ("transportWasPlaying", take.transportWasPlaying);
+        t->setProperty ("initialStateJson", take.initialStateJson);
+        t->setProperty ("midiData", take.midiDataBase64);
+        t->setProperty ("midiEventCount", take.midiEventCount);
+        t->setProperty ("actions", actionVars);
+        t->setProperty ("truncated", take.truncated);
+        performanceTakeVars.push_back (toValue (t));
+    }
+
+    // Written last of the lists so the prune below can see every live id. A position whose
+    // node has gone is dropped rather than kept: a stale entry is invisible until the id is
+
+    std::vector<cv::Value> tuningDegrees;
+    for (const auto cents : microtuning.degreesCents)
+        tuningDegrees.push_back (cents);
+    auto* tuning = new Obj();
+    tuning->setProperty ("enabled",            microtuning.enabled);
+    tuning->setProperty ("name",               microtuning.name);
+    tuning->setProperty ("sourceName",         microtuning.sourceName);
+    tuning->setProperty ("rootMidiNote",       microtuning.rootMidiNote);
+    tuning->setProperty ("referenceMidiNote",  microtuning.referenceMidiNote);
+    tuning->setProperty ("referenceFrequency", microtuning.referenceFrequency);
+    tuning->setProperty ("mtsDeviceId",        microtuning.mtsDeviceId);
+    tuning->setProperty ("mtsProgram",         microtuning.mtsProgram);
+    tuning->setProperty ("degreesCents",       tuningDegrees);
+
+    auto* root = new Obj();
+    root->setProperty ("transport",     perf::transportSettingsToVar (performance.transport));
+    root->setProperty ("grooves",       grooveVars);
+    root->setProperty ("gestureShapes", gestureVars);
+    root->setProperty ("patterns",      patternVars);
+    root->setProperty ("clips",         clipVars);
+    root->setProperty ("scenes",        sceneVars);
+    root->setProperty ("setlist",       perf::setlistToVar (performance.setlist));
+    root->setProperty ("arrangement",   perf::arrangementToVar (performance.arrangement));
+    root->setProperty ("performanceTakes", performanceTakeVars);
+    root->setProperty ("microtuning",   toValue (tuning));
+    {
+        auto* audition = new Obj();
+        audition->setProperty ("enabled",      presetAudition.enabled);
+        audition->setProperty ("phrase",       presetAudition.phrase);
+        audition->setProperty ("rootNote",     presetAudition.rootNote);
+        audition->setProperty ("velocity",     presetAudition.velocity);
+        audition->setProperty ("noteLengthMs", presetAudition.noteLengthMs);
+        audition->setProperty ("gapMs",        presetAudition.gapMs);
+        root->setProperty ("presetAudition", toValue (audition));
+    }
+    {
+        auto* failover = new Obj();
+        failover->setProperty ("enabled", automaticFailover.enabled);
+        failover->setProperty ("maxAttempts", automaticFailover.maxAttempts);
+        failover->setProperty ("retryDelayMs", automaticFailover.retryDelayMs);
+        root->setProperty ("automaticFailover", toValue (failover));
+    }
+    for (auto& [key, value] : root->members) rootObject.set (key, std::move (value));
+    delete root;
+}
+
+/** The preset audition, the failover policy and the microtuning table. */
+void readSettings (const cv::Value& stored, Performance& parsed)
+{
+    if (const auto audition = getProp (stored, "presetAudition", {}); audition.isObject())
+    {
+        static const std::vector<std::string> phrases { "single", "chord", "scale", "riff" };
+        parsed.presetAudition.enabled = (bool) getProp (audition, "enabled", false);
+        const auto phrase = getProp (audition, "phrase", "chord").toString();
+        parsed.presetAudition.phrase = containsOf (phrases, phrase) ? std::string (phrase) : std::string ("chord");
+        parsed.presetAudition.rootNote = intOf (audition, "rootNote", 60, 0, 127);
+        parsed.presetAudition.velocity = intOf (audition, "velocity", 100, 1, 127);
+        parsed.presetAudition.noteLengthMs = intOf (audition, "noteLengthMs", 360, 40, 4000);
+        parsed.presetAudition.gapMs = intOf (audition, "gapMs", 90, 0, 2000);
+    }
+
+    if (const auto failover = getProp (stored, "automaticFailover", {}); failover.isObject())
+    {
+        parsed.automaticFailover.enabled = (bool) getProp (failover, "enabled", true);
+        parsed.automaticFailover.maxAttempts = intOf (failover, "maxAttempts", 3, 1, 5);
+        parsed.automaticFailover.retryDelayMs = intOf (failover, "retryDelayMs", 500, 100, 10000);
+    }
+
+    if (const auto tuning = getProp (stored, "microtuning", {}); tuning.isObject())
+    {
+        auto candidate = perf::Microtuning::equalTemperament();
+        candidate.enabled = (bool) getProp (tuning, "enabled", false);
+        candidate.name = getProp (tuning, "name", candidate.name).toString().substring (0, 80);
+        candidate.sourceName = getProp (tuning, "sourceName", {}).toString().substring (0, 260);
+        candidate.rootMidiNote = intOf (tuning, "rootMidiNote", 60, 0, 127);
+        candidate.referenceMidiNote = intOf (tuning, "referenceMidiNote", 69, 0, 127);
+        candidate.referenceFrequency = (double) floatOf (tuning, "referenceFrequency",
+                                                          440.0f, 1.0f, 40000.0f);
+        candidate.mtsDeviceId = intOf (tuning, "mtsDeviceId", 127, 0, 127);
+        candidate.mtsProgram = intOf (tuning, "mtsProgram", 0, 0, 127);
+
+        if (const auto* degrees = getProp (tuning, "degreesCents", {}).getArray())
+        {
+            std::vector<double> parsedDegrees;
+            auto valid = degrees->size() >= 2 && degrees->size() <= 129;
+            auto previous = -1.0;
+            for (const auto& degree : *degrees)
+            {
+                const auto cents = doubleOf (degree);
+                valid = valid && std::isfinite (cents) && cents >= 0.0
+                     && cents > previous && cents <= 19200.0;
+                if (parsedDegrees.empty())
+                    valid = valid && approximatelyEqual (cents, 0.0);
+                parsedDegrees.push_back (cents);
+                previous = cents;
+            }
+            if (valid)
+                candidate.degreesCents = std::move (parsedDegrees);
+            else
+                candidate.enabled = false;
+        }
+        parsed.microtuning = std::move (candidate);
+    }
+}
+
+/** A part's MIDI event chain, migrated from the two legacy blocks when the session has none. */
+void readEventChain (const cv::Value& p, RackPart& part)
+{
+        perf::midiFxFromVar (getProp (p, "midiFx", {}), part.midiFx);
+        perf::arpFromVar    (getProp (p, "arp", {}), part.arp);
+
+        if (const auto* chain = getProp (p, "midiChain", {}).getArray())
+        {
+            for (const auto& stored : *chain)
+            {
+                if (part.midiChain.size() >= 8)
+                    break;
+                perf::MidiSlot slot;
+                perf::midiSlotFromVar (stored, slot);
+                if (slot.slotId.empty())
+                    slot.slotId = cb::uuid();
+                part.midiChain.push_back (std::move (slot));
+            }
+        }
+        else
+        {
+            // MIGRATION, and the rule is that it is inaudible: a pre-chain session becomes
+            // the two slots its old settings describe, in the order the old code ran them —
+            // the combined note-shaping block first, the arpeggiator after it.
+            part.midiChain = perf::migrateLegacyEventChain (part.midiFx, part.arp);
+        }
+}
+
+/** The modulation routes and sources. False on identity damage (an empty or repeated id). */
+bool readModulation (const cv::Value& stored, Performance& parsed)
+{
+    if (const auto* routeArray = getProp (stored, "modulationRoutes", {}).getArray())
+    {
+        std::vector<std::string> seenRouteIds;
+        for (const auto& r : *routeArray)
+        {
+            ModulationRoute route;
+            route.routeId = getProp (r, "routeId", {}).toString();
+            if (route.routeId.empty() || containsOf (seenRouteIds, route.routeId))
+                return false;
+            seenRouteIds.push_back (route.routeId);
+
+            route.sourceType    = getProp (r, "sourceType", {}).toString();
+            route.sourceId      = getProp (r, "sourceId", {}).toString();
+            route.sourceChannel = intOf (r, "sourceChannel", 0, 0, 16);
+            route.sourceNumber  = intOf (r, "sourceNumber", 0, 0, 127);
+            route.targetId      = getProp (r, "targetId", {}).toString();
+            route.targetCeId    = getProp (r, "targetCeId", {}).toString();
+            route.parameterId   = getProp (r, "parameterId", {}).toString();
+            route.amount        = floatOf (r, "amount", 0.25f, -1.0f, 1.0f);
+            route.baseValue     = floatOf (r, "baseValue", 0.0f, 0.0f, 1.0f);
+            route.enabled       = (bool) getProp (r, "enabled", true);
+            if (route.sourceType == "macro" || route.sourceType == "lfo"
+                || route.sourceType == "envelope" || route.sourceType == "mseg"
+                || route.sourceType == "random")
+            {
+                route.sourceChannel = 0;
+                route.sourceNumber = 0;
+            }
+
+            // Broken cables remain visible and repairable, just like stale control-page and
+            // macro bindings. Only malformed source names are omitted: there is no useful
+            // way to present or evaluate a cable whose source vocabulary is unknown.
+            static const std::vector<std::string> sourceTypes {
+                "velocity", "modWheel", "expression", "channelPressure",
+                "polyAftertouch", "pitchBend", "midiCc", "macro", "lfo", "envelope", "mseg",
+                "random"
+            };
+            if (containsOf (sourceTypes, route.sourceType)
+                && ! route.targetId.empty() && ! route.parameterId.empty())
+                parsed.modulationRoutes.push_back (std::move (route));
+        }
+    }
+
+    if (const auto* lfoArray = getProp (stored, "midiLfos", {}).getArray())
+    {
+        std::vector<std::string> seenLfoIds;
+        static const std::vector<std::string> shapes {
+            "sine", "triangle", "sawUp", "sawDown", "square", "sampleHold"
+        };
+        static const std::vector<std::string> outputTypes { "cc", "nrpn", "sysex" };
+
+        for (const auto& l : *lfoArray)
+        {
+            if (parsed.midiLfos.size() >= 32)
+                break;
+
+            MidiLfo lfo;
+            lfo.lfoId = getProp (l, "lfoId", {}).toString();
+            if (lfo.lfoId.empty() || containsOf (seenLfoIds, lfo.lfoId))
+                return false;
+            seenLfoIds.push_back (lfo.lfoId);
+
+            lfo.name = getProp (l, "name", {}).toString().trim();
+            lfo.shape = getProp (l, "shape", "sine").toString();
+            if (! containsOf (shapes, lfo.shape))
+                lfo.shape = "sine";
+            lfo.enabled = (bool) getProp (l, "enabled", true);
+            lfo.sync = (bool) getProp (l, "sync", true);
+            lfo.rateHz = (double) floatOf (l, "rateHz", 1.0f, 0.01f, 40.0f);
+            lfo.syncBeats = (double) floatOf (l, "syncBeats", 1.0f, 0.03125f, 64.0f);
+            lfo.phaseOffset = floatOf (l, "phaseOffset", 0.0f, 0.0f, 1.0f);
+            lfo.minimum = floatOf (l, "minimum", 0.0f, 0.0f, 1.0f);
+            lfo.maximum = floatOf (l, "maximum", 1.0f, 0.0f, 1.0f);
+            if (lfo.minimum > lfo.maximum)
+                std::swap (lfo.minimum, lfo.maximum);
+
+            if (const auto* outputs = getProp (l, "outputs", {}).getArray())
+            {
+                std::vector<std::string> seenOutputIds;
+                for (const auto& o : *outputs)
+                {
+                    if (lfo.outputs.size() >= 32)
+                        break;
+
+                    MidiLfoOutput output;
+                    output.outputId = getProp (o, "outputId", {}).toString();
+                    if (output.outputId.empty() || containsOf (seenOutputIds, output.outputId))
+                        return false;
+                    seenOutputIds.push_back (output.outputId);
+
+                    output.type = getProp (o, "type", "cc").toString();
+                    if (! containsOf (outputTypes, output.type))
+                        continue;
+                    output.targetPartId = getProp (o, "targetPartId", {}).toString();
+                    output.channel = intOf (o, "channel", 1, 1, 16);
+                    output.number = intOf (o, "number", 1, 0,
+                                           output.type == "nrpn" ? 16383 : 127);
+                    output.sysexTemplate = getProp (o, "sysexTemplate",
+                                                          "F0 7D {value7} F7").toString();
+                    output.enabled = (bool) getProp (o, "enabled", false);
+                    lfo.outputs.push_back (std::move (output));
+                }
+            }
+
+            parsed.midiLfos.push_back (std::move (lfo));
+        }
+    }
+
+    if (const auto* envelopeArray = getProp (stored, "envelopes", {}).getArray())
+    {
+        std::vector<std::string> seenEnvelopeIds;
+        for (const auto& e : *envelopeArray)
+        {
+            if (parsed.envelopes.size() >= 32)
+                break;
+
+            EnvelopeGenerator envelope;
+            envelope.envelopeId = getProp (e, "envelopeId", {}).toString();
+            if (envelope.envelopeId.empty()
+                || containsOf (seenEnvelopeIds, envelope.envelopeId))
+                return false;
+            seenEnvelopeIds.push_back (envelope.envelopeId);
+
+            envelope.name = getProp (e, "name", {}).toString().trim();
+            envelope.enabled = (bool) getProp (e, "enabled", true);
+            envelope.channel = intOf (e, "channel", 0, 0, 16);
+            envelope.noteLow = intOf (e, "noteLow", 0, 0, 127);
+            envelope.noteHigh = intOf (e, "noteHigh", 127, 0, 127);
+            if (envelope.noteLow > envelope.noteHigh)
+                std::swap (envelope.noteLow, envelope.noteHigh);
+            envelope.retrigger = (bool) getProp (e, "retrigger", true);
+            envelope.attackMs = (double) floatOf (e, "attackMs", 20.0f, 0.0f, 60000.0f);
+            envelope.decayMs = (double) floatOf (e, "decayMs", 180.0f, 0.0f, 60000.0f);
+            envelope.sustain = floatOf (e, "sustain", 0.65f, 0.0f, 1.0f);
+            envelope.releaseMs = (double) floatOf (e, "releaseMs", 350.0f, 0.0f, 60000.0f);
+            envelope.curve = floatOf (e, "curve", 0.0f, -1.0f, 1.0f);
+            envelope.velocityAmount = floatOf (e, "velocityAmount", 0.0f, 0.0f, 1.0f);
+            parsed.envelopes.push_back (std::move (envelope));
+        }
+    }
+
+    if (const auto* msegArray = getProp (stored, "msegs", {}).getArray())
+    {
+        std::vector<std::string> seenMsegIds;
+        for (const auto& m : *msegArray)
+        {
+            if (parsed.msegs.size() >= 32)
+                break;
+
+            MsegGenerator mseg;
+            mseg.msegId = getProp (m, "msegId", {}).toString();
+            if (mseg.msegId.empty() || containsOf (seenMsegIds, mseg.msegId))
+                return false;
+            seenMsegIds.push_back (mseg.msegId);
+            mseg.name = getProp (m, "name", {}).toString().trim();
+            mseg.enabled = (bool) getProp (m, "enabled", true);
+            mseg.sync = (bool) getProp (m, "sync", true);
+            mseg.rateHz = (double) floatOf (m, "rateHz", 0.5f, 0.01f, 40.0f);
+            mseg.syncBeats = (double) floatOf (m, "syncBeats", 4.0f, 0.03125f, 64.0f);
+            mseg.phaseOffset = floatOf (m, "phaseOffset", 0.0f, 0.0f, 1.0f);
+
+            const auto* points = getProp (m, "points", {}).getArray();
+            if (points == nullptr || points->size() < 2)
+                return false;
+            std::vector<std::string> seenPointIds;
+            for (const auto& p : *points)
+            {
+                if (mseg.points.size() >= 64)
+                    break;
+                MsegPoint point;
+                point.pointId = getProp (p, "pointId", {}).toString();
+                if (point.pointId.empty() || containsOf (seenPointIds, point.pointId))
+                    return false;
+                seenPointIds.push_back (point.pointId);
+                point.position = floatOf (p, "position", 0.0f, 0.0f, 1.0f);
+                point.value = floatOf (p, "value", 0.0f, 0.0f, 1.0f);
+                point.curve = floatOf (p, "curve", 0.0f, -1.0f, 1.0f);
+                mseg.points.push_back (std::move (point));
+            }
+            std::sort (mseg.points.begin(), mseg.points.end(),
+                       [] (const MsegPoint& a, const MsegPoint& b)
+                       { return a.position < b.position; });
+            mseg.points[0].position = 0.0f;
+            mseg.points.back().position = 1.0f;
+            parsed.msegs.push_back (std::move (mseg));
+        }
+    }
+
+    if (const auto* randomArray = getProp (stored, "randomModulators", {}).getArray())
+    {
+        std::vector<std::string> seenRandomIds;
+        static const std::vector<std::string> modes {
+            "sampleHold", "smoothRandom", "chaos", "randomWalk"
+        };
+        for (const auto& r : *randomArray)
+        {
+            if (parsed.randomModulators.size() >= 32)
+                break;
+
+            RandomModulator random;
+            random.randomId = getProp (r, "randomId", {}).toString();
+            if (random.randomId.empty() || containsOf (seenRandomIds, random.randomId))
+                return false;
+            seenRandomIds.push_back (random.randomId);
+            random.name = getProp (r, "name", {}).toString().trim();
+            random.mode = getProp (r, "mode", "sampleHold").toString();
+            if (! containsOf (modes, random.mode))
+                random.mode = "sampleHold";
+            random.enabled = (bool) getProp (r, "enabled", true);
+            random.sync = (bool) getProp (r, "sync", true);
+            random.rateHz = (double) floatOf (r, "rateHz", 2.0f, 0.01f, 40.0f);
+            random.syncBeats = (double) floatOf (r, "syncBeats", 0.5f, 0.03125f, 64.0f);
+            random.seed = intOf (r, "seed", 1, 1, 0x7fffffff);
+            random.probability = floatOf (r, "probability", 1.0f, 0.0f, 1.0f);
+            random.smoothing = floatOf (r, "smoothing", 1.0f, 0.0f, 1.0f);
+            random.stepSize = floatOf (r, "stepSize", 0.2f, 0.0f, 1.0f);
+            random.chaos = floatOf (r, "chaos", 0.85f, 0.0f, 1.0f);
+            random.minimum = floatOf (r, "minimum", 0.0f, 0.0f, 1.0f);
+            random.maximum = floatOf (r, "maximum", 1.0f, 0.0f, 1.0f);
+            if (random.minimum > random.maximum)
+                std::swap (random.minimum, random.maximum);
+            parsed.randomModulators.push_back (std::move (random));
+        }
+    }
+
+    return true;
+}
+
+/** The performance system and the takes. False on identity damage. */
+bool readPerformanceSystem (const cv::Value& stored, Performance& parsed)
+{
+
+    // The Stage 6 performance system. Identity damage fails the load the way it does for
+    // parts and pages; an absent array is a pre-Stage-6 document and loads clean.
+    perf::transportSettingsFromVar (getProp (stored, "transport", {}), parsed.transport);
+
+    if (const auto* grooveArray = getProp (stored, "grooves", {}).getArray())
+    {
+        parsed.grooves.clear();
+        std::vector<std::string> seenGrooveIds;
+        for (const auto& g : *grooveArray)
+        {
+            perf::GrooveTemplate groove;
+            if (! perf::grooveTemplateFromVar (g, groove)
+                || containsOf (seenGrooveIds, groove.grooveId))
+                return false;
+            seenGrooveIds.push_back (groove.grooveId);
+            parsed.grooves.push_back (std::move (groove));
+        }
+    }
+
+    // Absent on every document written before the gesture library existed, and those keep the
+    // factory shapes `create()` seeded rather than opening with an empty drawer.
+    if (const auto* gestureArray = getProp (stored, "gestureShapes", {}).getArray())
+    {
+        parsed.gestureShapes.clear();
+        std::vector<std::string> seenGestureIds;
+        for (const auto& g : *gestureArray)
+        {
+            perf::GestureShape gesture;
+            if (! perf::gestureShapeFromVar (g, gesture)
+                || containsOf (seenGestureIds, gesture.gestureId))
+                return false;
+            seenGestureIds.push_back (gesture.gestureId);
+            parsed.gestureShapes.push_back (std::move (gesture));
+        }
+    }
+
+    if (const auto* patternArray = getProp (stored, "patterns", {}).getArray())
+    {
+        std::vector<std::string> seenPatternIds;
+        for (const auto& p : *patternArray)
+        {
+            perf::Pattern pattern;
+            if (! perf::patternFromVar (p, pattern) || containsOf (seenPatternIds, pattern.patternId))
+                return false;
+            seenPatternIds.push_back (pattern.patternId);
+            parsed.patterns.push_back (std::move (pattern));
+        }
+    }
+
+    if (const auto* clipArray = getProp (stored, "clips", {}).getArray())
+    {
+        std::vector<std::string> seenClipIds;
+        for (const auto& c : *clipArray)
+        {
+            perf::Clip clip;
+            if (! perf::clipFromVar (c, clip) || containsOf (seenClipIds, clip.clipId))
+                return false;
+            seenClipIds.push_back (clip.clipId);
+            parsed.clips.push_back (std::move (clip));
+        }
+    }
+
+    if (const auto* sceneArray = getProp (stored, "scenes", {}).getArray())
+    {
+        std::vector<std::string> seenSceneIds;
+        for (const auto& s : *sceneArray)
+        {
+            perf::Scene scene;
+            if (! perf::sceneFromVar (s, scene) || containsOf (seenSceneIds, scene.sceneId))
+                return false;
+            seenSceneIds.push_back (scene.sceneId);
+            parsed.scenes.push_back (std::move (scene));
+        }
+    }
+
+    if (! perf::setlistFromVar (getProp (stored, "setlist", {}), parsed.setlist))
+        return false;
+    if (! perf::arrangementFromVar (getProp (stored, "arrangement", {}), parsed.arrangement))
+        return false;
+
+    // Songs own their sections now. A show-wide arrangement from before that belongs to the
+    // first song, if no song has sections of its own yet; with no songs it stays show-wide.
+    if (! parsed.arrangement.items.empty() && ! parsed.setlist.items.empty())
+    {
+        bool anySections = false;
+        for (const auto& song : parsed.setlist.items)
+            anySections = anySections || ! song.sections.items.empty();
+        if (! anySections)
+        {
+            parsed.setlist.items[0].sections = parsed.arrangement;
+            parsed.arrangement = {};
+        }
+    }
+
+    if (const auto* takeArray = getProp (stored, "performanceTakes", {}).getArray())
+    {
+        std::vector<std::string> seenTakeIds;
+        for (const auto& t : *takeArray)
+        {
+            if (parsed.performanceTakes.size() >= 32 || ! t.isObject())
+                break;
+
+            PerformanceTake take;
+            take.takeId = getProp (t, "takeId", {}).toString();
+            if (take.takeId.empty() || containsOf (seenTakeIds, take.takeId))
+                return false;
+            seenTakeIds.push_back (take.takeId);
+            take.rehearsal=(bool)getProp (t, "rehearsal",false);
+            take.name = getProp (t, "name", "Performance take").toString().trim().substring (0, 80);
+            take.createdAt = getProp (t, "createdAt", {}).toString().substring (0, 80);
+            take.sampleRate = clampTo (8000.0, 768000.0,
+                                            (double) getProp (t, "sampleRate", 44100.0));
+            take.durationSamples = std::max ((std::int64_t) 0,
+                (std::int64_t) getProp (t, "durationSamples", (std::int64_t) 0));
+            take.startPositionPpq = std::max (0.0,
+                (double) getProp (t, "startPositionPpq", 0.0));
+            take.transportWasPlaying = (bool) getProp (t, "transportWasPlaying", false);
+            take.initialStateJson = getProp (t, "initialStateJson", {}).toString();
+            take.midiDataBase64 = getProp (t, "midiData", {}).toString();
+            take.midiEventCount = clampTo (0, 500000,
+                (int) getProp (t, "midiEventCount", 0));
+            take.truncated = (bool) getProp (t, "truncated", false);
+
+            if (const auto* actions = getProp (t, "actions", {}).getArray())
+                for (const auto& a : *actions)
+                {
+                    if (take.actions.size() >= 100000 || ! a.isObject())
+                    {
+                        take.truncated = true;
+                        break;
+                    }
+                    PerformanceTakeAction action;
+                    action.sampleOffset = clampTo ((std::int64_t) 0, take.durationSamples,
+                        (std::int64_t) getProp (a, "sampleOffset", (std::int64_t) 0));
+                    action.commandJson = getProp (a, "commandJson", {}).toString();
+                    if (! action.commandJson.empty())
+                        take.actions.push_back (std::move (action));
+                }
+
+            parsed.performanceTakes.push_back (std::move (take));
+        }
+    }
+    return true;
+}
+} // namespace doc
+
 cv::Value Performance::toVar() const
 {
     cv::Object root;
@@ -682,7 +1466,6 @@ cv::Value Performance::toVar() const
     }
     {
         // A macro modulated by a route stores the value the player set, which the route keeps.
-        const auto* routes = carried.find ("modulationRoutes");
         cv::Array macroVars;
         for (const auto& macro : macros)
         {
@@ -692,20 +1475,18 @@ cv::Value Performance::toVar() const
                     { "targetId", t.partId }, { "pluginCeId", t.pluginCeId }, { "parameterId", t.parameterId },
                     { "rangeMin", (double) t.rangeMin }, { "rangeMax", (double) t.rangeMax }, { "inverted", t.inverted } });
             double stored = macro.value;
-            if (routes != nullptr && routes->isArray())
-                for (const auto& route : routes->asArray())
-                    if (read::text (route, "targetId") == macro.macroId && read::text (route, "parameterId") == "@macro")
-                    {
-                        stored = read::number (route, "baseValue", 0.0);
-                        break;
-                    }
+            for (const auto& route : modulationRoutes)
+                if (route.targetId == macro.macroId && route.parameterId == "@macro")
+                {
+                    stored = route.baseValue;
+                    break;
+                }
             macroVars.emplace_back (cv::Object { { "macroId", macro.macroId }, { "name", macro.name },
                                                  { "value", stored }, { "targets", std::move (targets) } });
         }
         root.set ("macros", std::move (macroVars));
     }
-    for (const char* key : { "midiLfos", "envelopes", "msegs", "randomModulators" })
-        carry (root, carried, key);
+    doc::writeModulators (*this, root);
     {
         cv::Array groups;
         for (const auto& group : layerGroups)
@@ -721,19 +1502,13 @@ cv::Value Performance::toVar() const
         }
         root.set ("layerGroups", std::move (groups));
     }
-    carry (root, carried, "modulationRoutes");
+    root.set ("modulationRoutes", doc::routesToVar (modulationRoutes));
     {
         cv::Array pageVars;
         for (const auto& page : pages) pageVars.push_back (pageToVar (page));
         root.set ("pages", std::move (pageVars));
     }
-    for (const char* key : { "transport", "grooves", "gestureShapes", "patterns", "clips", "scenes", "setlist",
-                             "arrangement", "performanceTakes", "microtuning", "presetAudition", "automaticFailover" })
-        carry (root, carried, key);
-
-    // Anything else the session held, written after what the old rack wrote.
-    for (const auto& [key, value] : carried)
-        if (! root.contains (key)) root.set (key, value);
+    doc::writePerformanceSystem (*this, root);
     return root;
 }
 
@@ -769,15 +1544,6 @@ namespace
         return true;
     }
 
-    // The top-level keys this model reads itself; every other key is carried.
-    const std::set<std::string>& typedKeys()
-    {
-        static const std::set<std::string> keys {
-            "performanceId", "name", "focusedPartId", "canvasPositions", "schemaVersion", "outputLevels",
-            "masterLevel", "shortcutBanks", "controllerNavigation", "masterEq", "masterNotchHz", "outputNames",
-            "outputPairs", "parts", "masterEffects", "returns", "buses", "macros", "layerGroups", "pages" };
-        return keys;
-    }
 }
 
 bool Performance::fromVar (const cv::Value& stored, Performance& out)
@@ -785,7 +1551,7 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
     out = Performance();
     if (! stored.isObject()) return false;
 
-    Performance parsed;
+    Performance parsed = Performance::create();
     parsed.performanceId = text (stored, "performanceId");
     parsed.name = text (stored, "name");
     parsed.focusedPartId = text (stored, "focusedPartId");
@@ -802,8 +1568,7 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
             parsed.outputNames[i] = read::trimmed (text ((*names)[i]), 96);
     parsed.outputPairs = integer (stored, "outputPairs", 1, 1, 8);
 
-    for (const auto& [key, value] : stored.asObject())
-        if (typedKeys().count (key) == 0) parsed.carried.set (key, value);
+    doc::readSettings (stored, parsed);
 
     if (parsed.performanceId.empty()) return false;
     const auto* partArray = read::array (stored, "parts");
@@ -832,19 +1597,22 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
         if (part.midi.keyLow > part.midi.keyHigh) std::swap (part.midi.keyLow, part.midi.keyHigh);
         if (part.midi.velocityLow > part.midi.velocityHigh) std::swap (part.midi.velocityLow, part.midi.velocityHigh);
 
-        for (const char* key : { "midiFx", "arp", "midiChain" })
-            if (const auto* v = read::field (p, key)) part.eventChain.set (key, *v);
+        doc::readEventChain (p, part);
 
         if (read::has (p, "keyScale"))
         {
             part.keyRoot = integer (p, "keyRoot", 0, 0, 11);
             part.keyScale = text (p, "keyScale", "major");
         }
-        else if (const auto* fx = read::field (p, "midiFx"))
+        else
         {
-            // Saved before the song key: the part's key is the one its note shaping used.
-            part.keyRoot = integer (*fx, "scaleRoot", 0, 0, 11);
-            part.keyScale = text (*fx, "scaleType", "major");
+            // Saved before the song key: the part's key is the scale its note shaping used, and
+            // the modules already in that key follow it from now on. Nothing sounds different.
+            part.keyRoot = part.midiFx.scaleRoot;
+            part.keyScale = part.midiFx.scaleType;
+            for (auto& slot : part.midiChain)
+                if (slot.fx.scaleType == part.keyScale && slot.fx.scaleRoot == part.keyRoot)
+                    slot.fx.followSongKey = true;
         }
 
         part.enabled = boolean (p, "enabled", true);
@@ -894,8 +1662,7 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
             if (const auto* strip = read::field (p, "channelStrip"); strip != nullptr && ! part.channelStrip.update (*strip))
                 return false;
             part.inputTrimDb = real (p, "inputTrimDb", 0.0f, -24.0f, 24.0f);
-            part.eventChain.remove ("midiChain");
-            part.eventChain.set ("midiChain", cv::Array {});
+            part.midiChain.clear();
         }
         else if (boolean (p, "hardware", false))
         {
@@ -919,7 +1686,8 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
             part.hardwarePatchName = text (p, "hardwarePatchName");
             const auto policy = text (p, "hardwareRestore");
             part.hardwareRestore = (policy == "always" || policy == "never") ? policy : std::string ("ask");
-            if (const auto* v = read::field (p, "hardwareHandshake")) part.hardwareHandshake = *v;
+            part.hardwareHandshake = handshake::Setting::fromVar (read::field (p, "hardwareHandshake") != nullptr
+                                                                      ? *read::field (p, "hardwareHandshake") : cv::Value());
         }
         parsed.parts.push_back (std::move (part));
     }
@@ -1072,6 +1840,8 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
             group.macroId.clear();
         }
 
+    if (! doc::readModulation (stored, parsed)) return false;
+
     if (! parsed.focusedPartId.empty() && parsed.indexOfPart (parsed.focusedPartId) < 0)
         parsed.focusedPartId.clear();
 
@@ -1157,6 +1927,8 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
             parsed.pages.push_back (std::move (page));
         }
     }
+
+    if (! doc::readPerformanceSystem (stored, parsed)) return false;
 
     if (const auto* positionArray = read::array (stored, "canvasPositions"))
     {

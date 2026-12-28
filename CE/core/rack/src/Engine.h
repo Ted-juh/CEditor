@@ -11,8 +11,11 @@
 #include <cr/LayerRouter.h>
 #include <cr/MidiFilter.h>
 #include <cr/Processor.h>
+#include <cr/RackHost.h>
 #include <cr/Stages.h>
+#include <cr/Taps.h>
 
+#include <array>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -74,10 +77,11 @@ struct PartMidiUnit final : Unit
     }
     int ins() const override  { return 0; }
     int outs() const override { return 0; }
-    void prepare (double, int maxFrames) override
+    void prepare (double rate, int maxFrames) override
     {
         const int events = std::max (1024, maxFrames * 4);
         out.reserve (events, events * 3);
+        if (stage != nullptr) stage->prepare (rate, maxFrames);
     }
 
     /** Main thread: MIDI for the next block (a tuning table, a program change). */
@@ -88,7 +92,7 @@ struct PartMidiUnit final : Unit
         queueBusy.clear (std::memory_order_release);
     }
 
-    void run (const AudioBlock&, const MidiEvents* midiIn) noexcept override
+    void run (const AudioBlock& audio, const MidiEvents* midiIn) noexcept override
     {
         const auto index = partIndex.load();
         const MidiEvents& in = router != nullptr && router->routesPart (index) ? router->outputFor (index)
@@ -100,10 +104,14 @@ struct PartMidiUnit final : Unit
             queued.clear();
             queueBusy.clear (std::memory_order_release);
         }
+        if (stage != nullptr) stage->process (out, audio.frames());
     }
     const MidiEvents* midiOut() const override { return &out; }
 
     PartMidiFilter filter;
+    /** The performance system's share of the part's MIDI: set before the unit joins a plan,
+        never changed after (a new stage is a new unit). */
+    std::shared_ptr<PartMidiStage> stage;
     std::atomic<int> partIndex { -1 };
     const LayerRouter* router = nullptr;
 
@@ -111,6 +119,15 @@ private:
     MidiEvents out, queued;
     const MidiEvents empty;
     std::atomic_flag queueBusy = ATOMIC_FLAG_INIT;
+};
+
+/** An audition player as a unit: no inputs, a stereo output. */
+struct PlayerUnit final : Unit
+{
+    int ins() const override { return 0; }
+    void prepare (double rate, int) override { player.prepare (rate); }
+    void run (const AudioBlock& audio, const MidiEvents*) noexcept override { player.process (audio); }
+    AuditionPlayer player;
 };
 
 /** A hosted processor behind a guard: anything it throws takes it out of the sound and is
@@ -404,6 +421,15 @@ public:
             wire (from, firstChannel, to, 0);
             if (right != firstChannel) wire (from, right, to, 0);
         }
+    }
+
+    /** The wires into `to` so far, as (from, fromChannel, toChannel). */
+    std::vector<std::array<int, 3>> wiresInto (int to) const
+    {
+        std::vector<std::array<int, 3>> out;
+        if (const auto it = ordered.find (to); it != ordered.end())
+            for (const auto& e : it->second) out.push_back ({ e.from, e.fromChannel, e.toChannel });
+        return out;
     }
 
     void connectAudio (int from, int to)

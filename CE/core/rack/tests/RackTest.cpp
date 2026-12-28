@@ -171,11 +171,43 @@ int main()
     p = play (rack, {});
     near (p.right, 0.75, "after them, the rack plays as before: right");
 
-    // The document reads back as it was written.
-    const auto first = cv::write (rack.captureState().toVar());
+    // The document reads back as it was written, the performance system and the modulation
+    // sources included.
+    auto state = rack.captureState();
+    {
+        auto pattern = conspire::perf::Pattern::create ("Verse");
+        conspire::perf::Clip clip;
+        clip.clipId = cr::makeId();
+        clip.name = "Verse clip";
+        clip.patternId = pattern.patternId;
+        conspire::perf::Scene scene;
+        scene.sceneId = cr::makeId();
+        scene.name = "Intro";
+        scene.clipIds.push_back (clip.clipId);
+        state.patterns.push_back (pattern);
+        state.clips.push_back (clip);
+        state.scenes.push_back (scene);
+        cr::MidiLfo lfo;
+        lfo.lfoId = cr::makeId();
+        lfo.name = "Wobble";
+        state.midiLfos.push_back (lfo);
+        cr::ModulationRoute route;
+        route.routeId = cr::makeId();
+        route.sourceType = "lfo";
+        route.sourceId = lfo.lfoId;
+        route.targetId = state.parts.front().partId;
+        route.parameterId = "@volume";
+        state.modulationRoutes.push_back (route);
+        state.parts.front().midiChain.push_back (conspire::perf::MidiSlot::create ("echo", cr::makeId()));
+    }
+    const auto first = cv::write (state.toVar());
     cr::Performance read;
     check (cr::Performance::fromVar (cv::parse (first), read), "the session JSON reads back");
     check (cv::write (read.toVar()) == first, "and writes the same JSON again");
+    check (read.patterns.size() == 1 && read.clips.size() == 1 && read.scenes.size() == 1
+           && read.midiLfos.size() == 1 && read.modulationRoutes.size() == 1
+           && read.parts.front().midiChain.size() == 3 && ! read.grooves.empty(),
+           "patterns, clips, scenes, LFOs, routes and the MIDI chain read back typed");
 
     std::printf (failures == 0 ? "rack: all passed\n" : "rack: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

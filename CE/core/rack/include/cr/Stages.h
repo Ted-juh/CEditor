@@ -6,8 +6,10 @@
 #pragma once
 
 #include "ChannelStrip.h"
+#include "InputTools.h"
 #include "LayerRouter.h"
 #include "MasterEq.h"
+#include "Taps.h"
 
 #include <algorithm>
 #include <atomic>
@@ -28,12 +30,24 @@ public:
         bool meter = false;
         bool meterBeforeGain = false;   // an input trim meters what arrives, and carries a strip
         bool limiter = false;           // an output pair: nothing over 0 dBFS leaves
+        bool feedback = false;          // the master and the return levels: notch and finder windows
+        bool inputTools = false;        // a live input's trim: the looper, tuner and beatbox capture
+        SoundcheckMeter* soundcheck = nullptr;   // the master: what the soundcheck measures
     };
 
     GainStage() = default;
     explicit GainStage (Options o)
         : strip (o.meterBeforeGain ? std::make_unique<ChannelStripDsp>() : nullptr),
+          feedback (o.feedback ? std::make_unique<FeedbackTap>() : nullptr),
+          tools (o.inputTools ? std::make_unique<InputPerformanceTools>() : nullptr),
+          soundcheck (o.soundcheck),
           meterEnabled (o.meter), meterInput (o.meterBeforeGain), limitOutput (o.limiter) {}
+
+    FeedbackTap* feedbackTap() const noexcept { return feedback.get(); }
+    InputPerformanceTools* inputTools() const noexcept { return tools.get(); }
+    /** Any thread; the sink must outlive the stage (RackHost keeps every one it was given). */
+    void setListenSink (ListenSink* sink) noexcept { listenSink.store (sink); }
+    void setSendExternalListen (bool on) noexcept { sendExternalListen.store (on); }
 
     /** Any thread. `audible` folds enabled/mute/solo into one decision already made; the linear
         pan law keeps the centre at unity, so volume alone predicts the level. */
@@ -60,6 +74,9 @@ public:
     {
         // Snap on prepare: a restored mixer position must not fade in from silence.
         releaseStep = (float) -std::expm1 (-1.0 / (0.08 * std::max (1.0, sampleRate)));
+        measurementRate = sampleRate;
+        if (feedback) feedback->prepare (sampleRate);
+        if (tools) tools->prepare (sampleRate);
         limiterGain = 1.0f;
         eq.prepare (sampleRate);
         if (strip) strip->prepare (sampleRate);
@@ -85,6 +102,7 @@ public:
         currentLeft = newLeft;
         currentRight = newRight;
 
+        if (tools) tools->process (audio);
         if (strip) recordReduction (strip->process (audio));
         if (limitOutput && frames > 0 && audio.channels() >= 2)
         {
@@ -104,7 +122,11 @@ public:
             }
             recordReduction (-gainToDecibels (lowest));
         }
+        if (sendExternalListen.load (std::memory_order_relaxed) && audio.channels() >= 2)
+            if (auto* sink = listenSink.load()) sink->write (audio.channel (0), audio.channel (1), frames, (int) measurementRate);
+        if (feedback) feedback->process (audio);
         if (meterEnabled && ! meterInput) meter.capture (audio);
+        if (soundcheck != nullptr) soundcheck->capture (audio, measurementRate);
     }
 
 private:
@@ -133,6 +155,12 @@ private:
     std::atomic<bool> standby { false }, eqActive { false };
     MasterEqDsp eq;
     std::unique_ptr<ChannelStripDsp> strip;
+    std::unique_ptr<FeedbackTap> feedback;
+    std::unique_ptr<InputPerformanceTools> tools;
+    SoundcheckMeter* soundcheck = nullptr;
+    std::atomic<ListenSink*> listenSink { nullptr };
+    std::atomic<bool> sendExternalListen { false };
+    double measurementRate = 44100.0;
     bool meterEnabled = false, meterInput = false, limitOutput = false;
     float limiterGain = 1.0f, releaseStep = 1.0f;
     std::atomic<float> worstReduction { 0.0f };

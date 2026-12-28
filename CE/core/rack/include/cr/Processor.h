@@ -49,6 +49,10 @@ public:
     /** The processor's whole state, as bytes the rack stores base64 in the session. */
     virtual std::vector<std::uint8_t> getState() { return {}; }
     virtual void setState (const std::uint8_t* data, std::size_t size) { (void) data; (void) size; }
+
+    /** True for a plug-in in another process (the worker proxy): reading its state is a round
+        trip, so a show capture reads it off the main thread (RackShowCapture::readWorkers). */
+    virtual bool outOfProcess() const { return false; }
 };
 
 } // namespace cr

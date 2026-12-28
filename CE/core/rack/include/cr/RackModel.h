@@ -5,13 +5,13 @@
 // to it. Its JSON is the one the old rack wrote, key for key and in the same order, so the page
 // reads it unchanged.
 //
-// What the rack does not use itself is carried through untouched as cv::Value: the performance
-// system (transport, grooves, gesture shapes, patterns, clips, scenes, setlist, arrangement,
-// takes), the modulation sources (LFOs, envelopes, MSEGs, random modulators, routes), the
-// microtuning table, the preset audition and failover settings, and each part's MIDI event
-// chain (midiFx, arp, midiChain). Those keep whatever value they were read with, in their
-// place, and are written back as they came. They become typed when the code that plays them
-// leaves the old framework.
+// Every struct and field is the old one's, with standard types: the performance system
+// (PatternModel.h: transport, grooves, gesture shapes, patterns, clips, scenes, setlist,
+// arrangement), the modulation sources, the takes, the microtuning table, the audition and
+// failover settings and each part's MIDI event chain are typed. cv::Value stands only where the
+// old field was a free-form value, and for the keyboard screen's layout (ControlPage::screenLayout),
+// whose widgets are the surface's (Ctrl49ScreenLayout.h, HoSTage's side), read and written
+// there.
 //
 // Identity rules: a partId (effectId, busId, returnId, pageId...) is minted once and never
 // changes; reordering reorders the list, not the identities. pluginCeId is the catalogue's
@@ -23,10 +23,15 @@
 #include "ChannelStrip.h"
 #include "MasterEq.h"
 #include "MidiFilter.h"
+#include "Microtuning.h"
+#include "PatternModel.h"
+#include "SysexHandshake.h"
 
 #include <cv/Value.h>
 
 #include <array>
+#include <cmath>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -34,16 +39,18 @@
 
 namespace cr
 {
+namespace perf = conspire::perf;
+namespace handshake = conspire::handshake;
 
 /** A fresh identity: a random (version 4) UUID, lower-case and dashed. */
 std::string makeId();
 
-/** The digest written beside a state blob ("fnv1a:<16 hex>-<length>"), empty for an empty
-    blob. A blob that no longer matches its digest is reported rather than handed to a plug-in
-    as if it were sound. */
+/** The digest written beside a state blob, empty for an empty blob: 64-bit FNV-1a of the text in
+    hex, "-", the length (SessionRecovery::hashState's, so the service and the rack agree). A blob
+    that no longer matches its digest is reported rather than handed to a plug-in as if it were
+    sound. A session saved by the old build carries another digest and reads as changed once. */
 std::string stateHash (const std::string& base64State);
-/** True when `storedHash` vouches for the blob or cannot speak for it: empty, or written by the
-    old rack in its own digest, which reads as "unchecked", never as "damaged". */
+/** True when `storedHash` is empty (written before digests existed: "unchecked") or matches. */
 bool stateHashMatches (const std::string& base64State, const std::string& storedHash);
 
 struct EffectSlot
@@ -118,6 +125,11 @@ struct RackPart
     std::vector<PartSend> sends;
     std::vector<ExtraOut> extraOuts;
     PartMidiRules midi;
+    perf::MidiFxSettings midiFx;      // legacy mirrors of the chain's first slot of each family
+    perf::ArpSettings arp;
+    /** The part's MIDI event chain, in order (perf::MidiSlot). A part read from a session
+        before the chain becomes the two slots its midiFx and arp describe. */
+    std::vector<perf::MidiSlot> midiChain;
     int keyRoot = 0;                  // 0..11, C..B
     std::string keyScale { "major" };
     bool enabled = true;
@@ -158,10 +170,9 @@ struct RackPart
     std::string hardwarePatchBase64;
     std::string hardwarePatchName;
     std::string hardwareRestore { "ask" };   // "ask" | "always" | "never"
-    cv::Value hardwareHandshake;              // null = "auto" (SysexHandshake.h's Setting)
-
-    /** The part's MIDI event chain as saved (midiFx, arp, midiChain), carried untouched. */
-    cv::Object eventChain;
+    /** How the synth answers the system-exclusive it is sent: "auto" until somebody says
+        otherwise, which waits only for a synth its port name gives away. */
+    handshake::Setting hardwareHandshake;
 };
 
 struct ControlBinding
@@ -178,7 +189,31 @@ struct ControlBinding
     int steps = 0;                    // >= 2: N evenly spaced positions
 
     bool isEmpty() const { return parameterId.empty(); }
+
+    bool sameFaderMapping (const ControlBinding& other) const
+    {
+        return partId == other.partId && pluginCeId == other.pluginCeId && parameterId == other.parameterId
+            && rangeMin == other.rangeMin && rangeMax == other.rangeMax
+            && inverted == other.inverted && steps == other.steps;
+    }
+
     bool stepped() const noexcept { return steps >= 2; }
+
+    /** A 0..1 control position snapped to this binding's steps (unchanged when smooth). */
+    float snap (float position) const noexcept
+    {
+        if (! stepped()) return position;
+        const auto last = (float) (steps - 1);
+        return std::round (std::clamp (position, 0.0f, 1.0f) * last) / last;
+    }
+
+    /** The position `detents` steps away from `position`, clamped to the ends. */
+    float stepBy (float position, int detents) const noexcept
+    {
+        const auto last = steps - 1;
+        const auto index = std::clamp ((int) std::lround (std::clamp (position, 0.0f, 1.0f) * (float) last) + detents, 0, last);
+        return (float) index / (float) last;
+    }
 };
 
 struct ControlSlot
@@ -220,6 +255,7 @@ struct ControlPage
     ControlSlot* findSlot (const std::string& slotId);
     const ControlSlot* findSlot (const std::string& slotId) const;
     ControlSlot* findSurfaceSlot (const std::string& kind, int index, int layer = 0);
+    const ControlSlot* findSurfaceSlot (const std::string& kind, int index, int layer = 0) const;
 
     struct PadLayers { int count = 1; int active = 0; };
     std::map<int, PadLayers> padLayers;
@@ -248,11 +284,136 @@ struct Macro
     std::vector<ControlBinding> targets;   // partId holds any target id
 };
 
+/** One modulation-matrix cable. `baseValue` is stored with the route: the destination may hold
+    a modulated value, and removing the last cable must still recover what the player set. */
+struct ModulationRoute
+{
+    std::string routeId;
+    std::string sourceType;       // velocity, modWheel, expression, channelPressure, polyAftertouch,
+                                  // pitchBend, midiCc, macro, lfo, envelope, mseg, random
+    std::string sourceId;         // macro or generator id
+    int sourceChannel = 0;        // 0 = omni, otherwise MIDI channel 1..16
+    int sourceNumber = 0;         // CC number for midiCc
+    std::string targetId;
+    std::string targetCeId;       // class identity captured when the cable is made
+    std::string parameterId;
+    float amount = 0.25f;         // bipolar modulation depth, -1..1
+    float baseValue = 0.0f;       // unmodulated normalized destination value, 0..1
+    bool enabled = true;
+};
+
+/** One direct hardware destination of a MIDI LFO (a MIDI port, not a host parameter). SysEx
+    templates are hex bytes with F0 and F7, and may use {value7}, {valueMSB} and {valueLSB}. */
+struct MidiLfoOutput
+{
+    std::string outputId;
+    std::string type = "cc";      // cc, nrpn, sysex
+    std::string targetPartId;     // a hardware rack part
+    int channel = 1;
+    int number = 1;               // CC 0..127 or NRPN 0..16383
+    std::string sysexTemplate = "F0 7D {value7} F7";
+    bool enabled = false;         // opt-in: never transmits merely by being added
+};
+
+/** A control-rate oscillator. Its live phase and value are runtime state, not saved. */
+struct MidiLfo
+{
+    std::string lfoId;
+    std::string name;
+    std::string shape = "sine";   // sine, triangle, sawUp, sawDown, square, sampleHold
+    bool enabled = true;
+    bool sync = true;
+    double rateHz = 1.0;          // free-running cycles per second
+    double syncBeats = 1.0;       // quarter-note beats per cycle
+    float phaseOffset = 0.0f;     // 0..1 cycle
+    float minimum = 0.0f;         // normalized output range
+    float maximum = 1.0f;
+    std::vector<MidiLfoOutput> outputs;
+};
+
+/** A host-level ADSR source, listening to the performance input before parts split. */
+struct EnvelopeGenerator
+{
+    std::string envelopeId;
+    std::string name;
+    bool enabled = true;
+    int channel = 0;              // 0 = omni, otherwise 1..16
+    int noteLow = 0;
+    int noteHigh = 127;
+    bool retrigger = true;        // false = legato
+    double attackMs = 20.0;
+    double decayMs = 180.0;
+    float sustain = 0.65f;
+    double releaseMs = 350.0;
+    float curve = 0.0f;           // -1..1: logarithmic through linear to exponential
+    float velocityAmount = 0.0f;  // 0 = full range, 1 = peak follows note velocity
+};
+
+/** One breakpoint of a multi-segment curve; `curve` shapes the segment ending here. */
+struct MsegPoint
+{
+    std::string pointId;
+    float position = 0.0f;        // normalized cycle position, 0..1
+    float value = 0.0f;           // normalized modulation value, 0..1
+    float curve = 0.0f;           // -1..1
+};
+
+/** A looping arbitrary modulation curve, synced to the transport or free-running. */
+struct MsegGenerator
+{
+    std::string msegId;
+    std::string name;
+    bool enabled = true;
+    bool sync = true;
+    double rateHz = 0.5;
+    double syncBeats = 4.0;
+    float phaseOffset = 0.0f;
+    std::vector<MsegPoint> points;
+};
+
+/** A repeatable random source for the modulation matrix. */
+struct RandomModulator
+{
+    std::string randomId;
+    std::string name;
+    std::string mode = "sampleHold";   // sampleHold, smoothRandom, chaos, randomWalk
+    bool enabled = true;
+    bool sync = true;
+    double rateHz = 2.0;
+    double syncBeats = 0.5;
+    int seed = 1;                      // stable, positive 31-bit seed
+    float probability = 1.0f;
+    float smoothing = 1.0f;
+    float stepSize = 0.2f;
+    float chaos = 0.85f;
+    float minimum = 0.0f;
+    float maximum = 1.0f;
+};
+
 struct CanvasNodePosition
 {
     std::string nodeId;               // partId, busId, returnId, or "@master"
     int x = 0;
     int y = 0;
+};
+
+/** The phrase played after a library preset has landed on its part. */
+struct PresetAuditionSettings
+{
+    bool enabled = false;
+    std::string phrase { "chord" };    // single | chord | scale | riff
+    int rootNote = 60;
+    int velocity = 100;
+    int noteLengthMs = 360;
+    int gapMs = 90;
+};
+
+/** Recoverable live fault policy: how often a failed plug-in is rebuilt before it is bypassed. */
+struct AutomaticFailoverSettings
+{
+    bool enabled = true;
+    int maxAttempts = 3;               // 1..5
+    int retryDelayMs = 500;            // 100..10000, backed off per attempt
 };
 
 struct LayerMember
@@ -275,6 +436,31 @@ struct LayerGroup
     std::vector<LayerMember> members;
 };
 
+/** One action of a performance take: the command as the page sent it, at its sample. */
+struct PerformanceTakeAction
+{
+    std::int64_t sampleOffset = 0;
+    std::string commandJson;
+};
+
+/** A complete, repeatable performance: the rack as recording began, its MIDI, its actions. */
+struct PerformanceTake
+{
+    bool rehearsal = false;
+    std::string takeId;
+    std::string name;
+    std::string createdAt;
+    double sampleRate = 44100.0;
+    std::int64_t durationSamples = 0;
+    double startPositionPpq = 0.0;
+    bool transportWasPlaying = false;
+    std::string initialStateJson;
+    std::string midiDataBase64;
+    int midiEventCount = 0;
+    std::vector<PerformanceTakeAction> actions;
+    bool truncated = false;
+};
+
 struct Performance
 {
     static constexpr int currentSchemaVersion = 2;
@@ -288,6 +474,11 @@ struct Performance
     std::vector<ReturnChain> returns;
     std::vector<BusChain> buses;
     std::vector<Macro> macros;
+    std::vector<MidiLfo> midiLfos;
+    std::vector<EnvelopeGenerator> envelopes;
+    std::vector<MsegGenerator> msegs;
+    std::vector<RandomModulator> randomModulators;
+    std::vector<ModulationRoute> modulationRoutes;
     std::vector<ControlPage> pages;
     std::vector<CanvasNodePosition> canvasPositions;
     std::vector<LayerGroup> layerGroups;
@@ -307,9 +498,28 @@ struct Performance
     std::string bankName (const ShortcutBank& bank) const;
     cv::Value bankState() const;
 
-    /** Everything at the top level the rack does not type, by key, carried as saved. */
-    cv::Object carried;
+    perf::TransportSettings transport;
+    std::vector<perf::GrooveTemplate> grooves;
+    std::vector<perf::GestureShape> gestureShapes;   // not "gestures": that is the recorder's status
+    std::vector<perf::Pattern> patterns;
+    std::vector<perf::Clip> clips;
+    std::vector<perf::Scene> scenes;
+    perf::Setlist setlist;
+    perf::Arrangement arrangement;
+    perf::Microtuning microtuning = perf::Microtuning::equalTemperament();
+    PresetAuditionSettings presetAudition;
+    AutomaticFailoverSettings automaticFailover;
+    std::vector<PerformanceTake> performanceTakes;
 
+    perf::Pattern* findPattern (const std::string& patternId);
+    const perf::Pattern* findPattern (const std::string& patternId) const;
+    perf::Clip* findClip (const std::string& clipId);
+    const perf::Clip* findClip (const std::string& clipId) const;
+    perf::Scene* findScene (const std::string& sceneId);
+    const perf::Scene* findScene (const std::string& sceneId) const;
+    int indexOfClip (const std::string& clipId) const;
+
+    /** A Performance with a fresh id, seeded with the factory grooves and gesture shapes. */
     static Performance create();
 
     /** Appends an empty part with a fresh id and returns it; the first part becomes focused. */
@@ -326,6 +536,14 @@ struct Performance
     const ControlPage* findPage (const std::string& pageId) const;
     Macro* findMacro (const std::string& macroId);
     const Macro* findMacro (const std::string& macroId) const;
+    MidiLfo* findMidiLfo (const std::string& lfoId);
+    const MidiLfo* findMidiLfo (const std::string& lfoId) const;
+    EnvelopeGenerator* findEnvelope (const std::string& envelopeId);
+    const EnvelopeGenerator* findEnvelope (const std::string& envelopeId) const;
+    MsegGenerator* findMseg (const std::string& msegId);
+    const MsegGenerator* findMseg (const std::string& msegId) const;
+    RandomModulator* findRandomModulator (const std::string& randomId);
+    const RandomModulator* findRandomModulator (const std::string& randomId) const;
     ReturnChain* findReturn (const std::string& returnId);
     const ReturnChain* findReturn (const std::string& returnId) const;
     BusChain* findBus (const std::string& busId);

@@ -67,6 +67,7 @@ struct RackHost::Runtime
     struct LivePart
     {
         std::shared_ptr<PartMidiUnit> midi = std::make_shared<PartMidiUnit>();
+        std::shared_ptr<PartMidiStage> stage;
         std::shared_ptr<GainUnit> inputTrim;
         std::shared_ptr<GainUnit> preFader = gainUnit(), gain = gainUnit (true), dryGate = gainUnit();
         std::shared_ptr<DuckerUnit> ducker;
@@ -90,6 +91,15 @@ struct RackHost::Runtime
     std::map<std::string, LiveEffect> liveEffects;
     std::map<std::string, std::shared_ptr<GainUnit>> missingSilentInserts, returnLevelNodes, busLevelNodes;
     std::shared_ptr<GainUnit> masterGain;
+    std::shared_ptr<PlayerUnit> audition = std::make_shared<PlayerUnit>(), practiceClick = std::make_shared<PlayerUnit>(),
+                                identOutput = std::make_shared<PlayerUnit>();
+    std::shared_ptr<GainUnit> listenTap = std::make_shared<GainUnit>(), monitorMix = std::make_shared<GainUnit>();
+    std::shared_ptr<InstrumentUnit> backing;
+    // The engine hook and listen sinks, once given, live as long as the rack: the audio thread
+    // reads them through raw pointers.
+    std::atomic<PerformanceHook*> hook { nullptr };
+    std::vector<std::shared_ptr<PerformanceHook>> hooks;
+    std::vector<std::shared_ptr<ListenSink>> sinks;
     std::array<std::shared_ptr<GainUnit>, 8> outputStages;
     std::array<int, 8> physicalOutputs;
     int graphLatency = 0;
@@ -167,8 +177,13 @@ struct RackHost::Runtime
     }
 };
 
-RackHost::RackHost() : runtime (std::make_unique<Runtime>())
+RackHost::RackHost() : graph (std::make_unique<Graph> (*this)), runtime (std::make_unique<Runtime>())
 {
+    GainStage::Options master;
+    master.meter = true;
+    master.feedback = true;
+    master.soundcheck = &soundcheckMeter;
+    runtime->masterGain = std::make_shared<GainUnit> (master);
     model = Performance::create();
 }
 
@@ -189,6 +204,7 @@ void RackHost::prepare (double sampleRate, int blockSize, int numInputChannels)
     inputChannelCount = std::max (0, numInputChannels);
     ++runtime->prepareGeneration;
     layerRouter.prepare (currentBlockSize);
+    if (auto* hook = runtime->hook.load()) hook->prepare (currentSampleRate, currentBlockSize);
     prepared = true;
 
     // The input side only now knows its channels, and a hardware part's return wires against
@@ -240,6 +256,7 @@ void RackHost::process (const float* const* inputs, int numInputs, float* const*
             if (event.time >= offset && event.time < offset + n)
                 plan->blockMidi.add (event.time - offset, event.data, event.size);
         layerRouter.process (plan->blockMidi, plan->layers, plan->layerRevision);
+        if (auto* hook = rt.hook.load (std::memory_order_acquire)) hook->process (n, plan->blockMidi);
         render (*plan, inputs, numInputs, outputs, numOutputs, offset, n);
         offset += n;
     }
@@ -290,7 +307,7 @@ std::string RackHost::addLiveInput()
     part.audioReturnChannel = 0;
     part.audioReturnStereo = false;
     part.mute = true;
-    part.eventChain.set ("midiChain", cv::Array {});
+    part.midiChain.clear();
     createLiveNodes (part);
     applyMixerState();
     syncEngineBindings();
@@ -351,9 +368,7 @@ std::string RackHost::duplicatePart (RackPart copy)
     copy.partId = makeId();
     copy.editorOpen = false;
     for (auto& insert : copy.effects) insert.effectId = makeId();
-    if (auto* chain = copy.eventChain.find ("midiChain"); chain != nullptr && chain->isArray())
-        for (auto& module : chain->asArray())
-            if (module.isObject()) module.asObject().set ("slotId", makeId());
+    for (auto& module : copy.midiChain) module.slotId = makeId();
     model.parts.insert (model.parts.begin() + index + 1, copy);
     createLiveNodes (copy);
     applyMixerState();
@@ -1104,7 +1119,7 @@ bool RackHost::setHardwareRestorePolicy (const std::string& partId, const std::s
     return true;
 }
 
-bool RackHost::setHardwareHandshake (const std::string& partId, const cv::Value& setting)
+bool RackHost::setHardwareHandshake (const std::string& partId, const handshake::Setting& setting)
 {
     auto* part = model.findPart (partId);
     if (part == nullptr) return false;
@@ -1156,6 +1171,7 @@ void RackHost::setMasterEq (const cv::Value& value)
 {
     model.masterEq.update (value);
     runtime->masterGain->stage.setMasterEq (model.masterEq);
+    runtime->masterGain->stage.feedbackTap()->setNotch (model.masterNotchHz);
 }
 
 int RackHost::physicalOutputPair (int slot) const
@@ -1168,7 +1184,7 @@ int RackHost::physicalOutputPair (int slot) const
 
 int RackHost::requiredOutputPairs() const
 {
-    int count = 1;
+    int count = std::max ({ 1, practiceClickPair + 1, listenPair + 1 });
     for (int slot = 0; slot < model.outputPairs; ++slot)
         count = std::max (count, physicalOutputPair (slot) + 1);
     return count;
@@ -1205,6 +1221,7 @@ void RackHost::setStandbyOutputs (bool muted)
 {
     runtime->standby = muted;
     for (auto& stage : runtime->outputStages) stage->stage.setStandby (muted);
+    runtime->listenTap->stage.setStandby (muted);
 }
 
 bool RackHost::setPartOutputPair (const std::string& partId, int pair)
@@ -1341,19 +1358,8 @@ bool RackHost::removeControlPage (const std::string& pageId)
             model.controllerNavigation = std::move (navigation);
 
             // Scenes and setlist items that open this page no longer do.
-            for (const char* key : { "scenes", "setlist" })
-                if (auto* section = model.carried.find (key))
-                {
-                    cv::Array* rows = section->isArray() ? &section->asArray() : nullptr;
-                    if (section->isObject())
-                        if (auto* items = section->asObject().find ("items"); items != nullptr && items->isArray())
-                            rows = &items->asArray();
-                    if (rows != nullptr)
-                        for (auto& row : *rows)
-                            if (row.isObject())
-                                if (auto* id = row.asObject().find ("pageId"); id != nullptr && id->isString() && id->asString() == pageId)
-                                    *id = std::string();
-                }
+            for (auto& scene : model.scenes) if (scene.pageId == pageId) scene.pageId.clear();
+            for (auto& item : model.setlist.items) if (item.pageId == pageId) item.pageId.clear();
             model.pages.erase (model.pages.begin() + (std::ptrdiff_t) i);
             return true;
         }
@@ -1785,8 +1791,11 @@ Performance RackHost::captureState (std::string* freshCaptureError, bool* incomp
     return model;
 }
 
-std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performance)
+std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performance, bool keepSongTail)
 {
+    (void) keepSongTail;   // the previous song stops; see RackHost.h
+    listenIds.clear();
+    talkReturn.clear();
     for (auto& [partId, lp] : runtime->live)
         if (lp.instrument != nullptr && onInstrumentWillBeRemoved)
             onInstrumentWillBeRemoved (partId, *lp.instrument->processor);
@@ -1837,12 +1846,17 @@ void RackHost::createLiveNodes (const RackPart& part)
         GainStage::Options trim;
         trim.meter = true;
         trim.meterBeforeGain = true;
+        trim.inputTools = true;
         lp.inputTrim = std::make_shared<GainUnit> (trim);
         lp.inputTrim->stage.setChannelStrip (part.channelStrip);
         lp.inputTrim->stage.setVolumePan (decibelsToGain (part.inputTrimDb), 0.0f, true);
     }
+    if (stageFactory && ! part.liveInput)
+        if ((lp.stage = stageFactory (part)) != nullptr) lp.midi->stage = lp.stage;
     runtime->live[part.partId] = std::move (lp);
     applyPartToLive (part);
+    if (auto* stage = partMidiStage (part.partId))
+        stage->setMidiChain (perf::withSongKey (part.midiChain, part.keyScale, part.keyRoot), false);
     rewireAudio();
 }
 
@@ -1852,6 +1866,7 @@ void RackHost::applyPartToLive (const RackPart& part)
     {
         lp->midi->filter.setRules (part.midi);
         lp->midi->filter.setEnabled (part.enabled);
+        if (lp->stage) lp->stage->setShowTranspose (model.setlist.playingTranspose());
     }
 }
 
@@ -1925,7 +1940,14 @@ void RackHost::rewireAudio()
     // -- units that come and go with the document ------------------------------------------------
     std::erase_if (rt.returnLevelNodes, [&] (const auto& e) { return model.findReturn (e.first) == nullptr; });
     for (const auto& chain : model.returns)
-        if (auto& node = rt.returnLevelNodes[chain.returnId]; node == nullptr) node = gainUnit (true);
+        if (auto& node = rt.returnLevelNodes[chain.returnId]; node == nullptr)
+        {
+            GainStage::Options options;
+            options.meter = true;
+            options.feedback = true;
+            node = std::make_shared<GainUnit> (options);
+            node->stage.feedbackTap()->setNotch (chain.feedbackNotchHz);
+        }
     std::erase_if (rt.busLevelNodes, [&] (const auto& e) { return model.findBus (e.first) == nullptr; });
     for (const auto& bus : model.buses)
         if (auto& node = rt.busLevelNodes[bus.busId]; node == nullptr) node = gainUnit (true);
@@ -1999,9 +2021,18 @@ void RackHost::rewireAudio()
             if (const int n = insertNode (slot); n >= 0) nodes.push_back (n);
         return nodes;
     };
+    const int listenTap = add (rt.listenTap), monitorMix = add (rt.monitorMix), practiceClick = add (rt.practiceClick);
     const auto toOutputPair = [&] (int from, int pair)
     {
-        if (pair >= 0 && pair < 8) b.connectAudio (from, add (rt.outputStages[(size_t) pair]));
+        if (pair < 0 || pair > 7) return;
+        // The headphone pair takes its programme through the monitor mix, which ducks it under
+        // whatever is being listened to.
+        if (pair == listenPair && pair != physicalOutputPair (0) && from != monitorMix && from != listenTap && from != practiceClick)
+        {
+            b.connectAudio (from, monitorMix);
+            return;
+        }
+        b.connectAudio (from, add (rt.outputStages[(size_t) pair]));
     };
 
     // Master chain first: everything downstream of the parts sums at its head.
@@ -2111,6 +2142,7 @@ void RackHost::rewireAudio()
             }
             const auto& path = inserts[(size_t) lane];
             const int head = path.empty() ? end : path.front();
+            if (auditionPartId == partId) b.connectAudio (add (rt.audition), head);
             if (inputAvailable)
             {
                 if (lane == 0 || trim < 0)
@@ -2189,10 +2221,50 @@ void RackHost::rewireAudio()
         }
     }
 
+    // With no part named, or a named part that has gone, the preview joins the master chain: a
+    // preview rather than a rehearsal, and honest about the difference.
+    if (auditionPartId.empty() || rt.find (auditionPartId) == nullptr) b.connectAudio (add (rt.audition), masterSink);
+    if (rt.backing != nullptr) b.connectAudio (add (rt.backing), masterSink);
+
     // Master serial hops, the tail into the fader, the fader into output pair 0.
     for (size_t i = 0; i + 1 < masterNodes.size(); ++i) b.connectAudio (masterNodes[i], masterNodes[i + 1]);
     if (! masterNodes.empty()) b.connectAudio (masterNodes.back(), masterGain);
+    if (practiceClickPair >= 1 && practiceClickPair != physicalOutputPair (0) && outputs >= (practiceClickPair + 1) * 2)
+        toOutputPair (practiceClick, practiceClickPair);
     toOutputPair (masterGain, physicalOutputPair (0));
+    if (identPair >= 0 && identPair < 8) b.connectAudio (add (rt.identOutput), add (rt.outputStages[(size_t) identPair]));
+
+    // Listen: each chosen strip's pre-fader input is copied to the headphone tap.
+    if (externalListen || (listenPair > 0 && listenPair != physicalOutputPair (0) && outputs >= 2 * (listenPair + 1)))
+    {
+        for (int i = (int) listenIds.size(); --i >= 0;)
+        {
+            const auto& id = listenIds[(size_t) i];
+            int tap = -1;
+            if (auto* lp = rt.find (id)) tap = add (lp->preFader);
+            else if (id == "@master") tap = masterGain;
+            else if (auto bus = rt.busLevelNodes.find (id); bus != rt.busLevelNodes.end()) tap = add (bus->second);
+            else if (auto ret = rt.returnLevelNodes.find (id); ret != rt.returnLevelNodes.end()) tap = add (ret->second);
+            if (tap < 0) { listenIds.erase (listenIds.begin() + i); continue; }
+            for (const auto& w : b.wiresInto (tap)) b.wire (w[0], w[1], listenTap, w[2]);
+        }
+        if (! externalListen && ! listenIds.empty()) toOutputPair (listenTap, listenPair);
+        rt.monitorMix->stage.setVolumePan (listenIds.empty() ? 1.0f : 0.25f, 0, true);
+        toOutputPair (monitorMix, listenPair);
+    }
+
+    // Talkback, after Listen has copied its taps: speech goes only to this monitor's level and
+    // its protected output. A route that changed cancels a held press.
+    if (! talkReturn.empty())
+    {
+        const auto* ret = model.findReturn (talkReturn);
+        const auto node = rt.returnLevelNodes.find (talkReturn);
+        if (ret && node != rt.returnLevelNodes.end() && ret->outputPair > 0
+            && physicalOutputPair (ret->outputPair) == talkPair && physicalOutputPair (0) != talkPair
+            && talkInput >= 0 && talkInput < inputChannelCount && 2 * talkPair + 1 < outputs)
+            b.connectAudioPair (Builder::input, talkInput, false, add (node->second));
+        else talkReturn.clear();
+    }
 
     for (int pair = 0; pair < std::min (8, outputs / 2); ++pair)
     {
@@ -2210,6 +2282,453 @@ void RackHost::rewireAudio()
     // taken yet is replaced (and freed here), and what it has finished with comes back.
     collectGarbage();
     delete rt.next.exchange (plan.release(), std::memory_order_acq_rel);
+}
+
+
+// -- the render, for the wrappers ----------------------------------------------------------------------
+
+void Graph::prepareToPlay (double sampleRate, int blockSize, int numInputChannels) { rack.prepare (sampleRate, blockSize, numInputChannels); }
+void Graph::releaseResources() { rack.release(); }
+void Graph::process (const float* const* inputs, int numInputs, float* const* outputs, int numOutputs,
+                     const MidiEvents& midi, int frames) noexcept
+{
+    rack.process (inputs, numInputs, outputs, numOutputs, midi, frames);
+}
+int Graph::getTotalNumOutputChannels() const { return rack.outputChannels(); }
+int Graph::getTotalNumInputChannels() const { return rack.inputChannelCountForGraph(); }
+int Graph::getLatencySamples() const { return rack.graphLatencySamples(); }
+double Graph::getTailLengthSeconds() const { return rack.tailLengthSeconds(); }
+double Graph::getSampleRate() const { return rack.getSampleRate(); }
+
+// -- audition, backing, monitoring ---------------------------------------------------------------------
+
+AuditionPlayer& RackHost::getAuditionPlayer() const { return runtime->audition->player; }
+
+void RackHost::setAuditionTarget (const std::string& partId)
+{
+    if (auditionPartId == partId) return;
+    auditionPartId = partId;
+    rewireAudio();
+}
+
+std::string RackHost::selectBackingFiles (const std::vector<BackingFileRegion>& regions)
+{
+    if (backingPlayer == nullptr) return regions.empty() ? std::string() : std::string ("There is no backing player.");
+    return backingPlayer->select (regions);
+}
+
+void RackHost::setBackingPlayer (std::unique_ptr<BackingPlayer> player)
+{
+    backingPlayer = player.get();
+    runtime->backing = player != nullptr ? std::make_shared<InstrumentUnit> (std::move (player)) : nullptr;
+    rewireAudio();
+}
+
+InputPerformanceTools* RackHost::inputTools (const std::string& id) const
+{
+    const auto* part = model.findPart (id);
+    const auto* lp = runtime->find (id);
+    if (part == nullptr || ! part->liveInput || lp == nullptr || lp->inputTrim == nullptr) return nullptr;
+    return lp->inputTrim->stage.inputTools();
+}
+
+void RackHost::stopFeedbackCapture()
+{
+    if (auto* tap = feedbackTap ("@master")) tap->listen (false);
+    for (const auto& [id, node] : runtime->returnLevelNodes)
+        if (auto* tap = node->stage.feedbackTap()) tap->listen (false);
+}
+
+FeedbackTap* RackHost::feedbackTap (const std::string& target) const
+{
+    if (target == "@master") return runtime->masterGain->stage.feedbackTap();
+    const auto* mix = model.findReturn (target);
+    const auto found = runtime->returnLevelNodes.find (target);
+    if (! mix || mix->outputPair <= 0 || found == runtime->returnLevelNodes.end() || physicalOutputPair (mix->outputPair) < 0
+        || physicalOutputPair (mix->outputPair) == physicalOutputPair (0)
+        || 2 * physicalOutputPair (mix->outputPair) + 1 >= outputChannels()) return nullptr;
+    return found->second->stage.feedbackTap();
+}
+
+int RackHost::feedbackNotch (const std::string& target) const
+{
+    if (target == "@master") return model.masterNotchHz;
+    const auto* mix = model.findReturn (target);
+    return mix ? mix->feedbackNotchHz : 0;
+}
+
+bool RackHost::setFeedbackNotch (const std::string& target, int hz)
+{
+    auto* tap = feedbackTap (target);
+    if (! tap || (hz != 0 && ! FeedbackTap::supportsNotch (hz, currentSampleRate))) return false;
+    if (target == "@master") model.masterNotchHz = hz;
+    else model.findReturn (target)->feedbackNotchHz = hz;
+    tap->setNotch (hz);
+    return true;
+}
+
+bool RackHost::beginTalkback (int input, const std::string& returnId)
+{
+    const auto* ret = model.findReturn (returnId);
+    if (! prepared || ! ret || ret->outputPair <= 0) return false;
+    const int pair = physicalOutputPair (ret->outputPair);
+    if (input < 0 || input >= inputChannelCount || pair < 0 || pair == physicalOutputPair (0)
+        || 2 * pair + 1 >= outputChannels()) return false;
+    talkInput = input;
+    talkPair = pair;
+    talkReturn = returnId;
+    rewireAudio();
+    return true;
+}
+
+void RackHost::endTalkback()
+{
+    if (talkReturn.empty()) return;
+    talkReturn.clear();
+    rewireAudio();
+}
+
+void RackHost::setListenPair (int pair, bool external)
+{
+    const auto next = pair >= 1 && pair <= 7 ? pair : -1;
+    if (listenPair == next && externalListen == external) return;
+    externalListen = external;
+    runtime->listenTap->stage.setSendExternalListen (external);
+    listenIds.clear();
+    listenPair = next;
+    rewireAudio();
+}
+
+void RackHost::attachListenDevice (std::shared_ptr<ListenSink> device)
+{
+    runtime->listenTap->stage.setListenSink (device.get());
+    if (device != nullptr) runtime->sinks.push_back (std::move (device));
+}
+
+bool RackHost::listenTo (const std::string& strip, bool on)
+{
+    if (! strip.empty() && ((! externalListen && (listenPair < 1 || listenPair == physicalOutputPair (0)))
+                            || (strip != "@master" && ! model.findPart (strip) && ! model.findBus (strip) && ! model.findReturn (strip))))
+        return false;
+    if (strip.empty()) listenIds.clear();
+    else if (on) { if (std::find (listenIds.begin(), listenIds.end(), strip) == listenIds.end()) listenIds.push_back (strip); }
+    else std::erase (listenIds, strip);
+    rewireAudio();
+    return true;
+}
+
+void RackHost::setPracticeClickPair (int pair)
+{
+    const int next = pair >= 1 && pair < 8 ? pair : -1;
+    if (practiceClickPair == next) return;
+    runtime->practiceClick->player.stop();
+    practiceClickPair = next;
+    rewireAudio();
+}
+
+void RackHost::practiceClick (bool accent)
+{
+    if (practiceClickPair < 1 || practiceClickPair == physicalOutputPair (0) || outputChannels() < (practiceClickPair + 1) * 2)
+        return;
+    constexpr int samples = 640;
+    constexpr double twoPi = 6.283185307179586476925286766559;
+    AudioBuffer clip (1, samples);
+    for (int i = 0; i < samples; ++i)
+    {
+        const double time = i / 32000.0;
+        clip.channel (0)[i] = (float) (0.18 * std::exp (-time * 240) * std::sin (time * twoPi * (accent ? 1500.0 : 1050.0)));
+    }
+    runtime->practiceClick->player.start (std::move (clip), 32000);
+}
+
+void RackHost::clearOutputIdent()
+{
+    if (identPair < 0) return;
+    identPair = -1;
+    runtime->identOutput->player.stop (0);
+    rewireAudio();
+}
+
+bool RackHost::identifyOutput (int physical)
+{
+    if (physical < 0 || physical >= outputChannels() / 2 || physical > 7) return false;
+    if (identPair != physical)
+    {
+        identPair = physical;
+        rewireAudio();
+    }
+    constexpr int samples = 12000, rate = 32000;
+    constexpr double twoPi = 6.283185307179586476925286766559;
+    AudioBuffer clip (1, samples);
+    for (int i = 0; i < samples; ++i)
+    {
+        const auto envelope = std::min ({ 1.0, i / 320.0, (samples - 1 - i) / 960.0 });
+        clip.channel (0)[i] = (float) (0.032 * envelope * std::sin (twoPi * 660 * i / rate));
+    }
+    runtime->identOutput->player.start (std::move (clip), rate);
+    return true;
+}
+
+void RackHost::refreshShowTranspose()
+{
+    for (auto& [id, lp] : runtime->live)
+        if (lp.stage) lp.stage->setShowTranspose (model.setlist.playingTranspose());
+}
+
+cv::Value RackHost::effectMeasurement (const std::string& effectId) const
+{
+    (void) effectId;
+    return {};
+}
+
+cv::Value RackHost::effectMeasurements() const
+{
+    return cv::Object {};
+}
+
+// -- the performance engine ----------------------------------------------------------------------------
+
+void RackHost::setEngine (std::shared_ptr<conspire::perf::PerformanceEngine> newEngine, std::shared_ptr<PerformanceHook> hook)
+{
+    engine = std::move (newEngine);
+    if (hook != nullptr && prepared) hook->prepare (currentSampleRate, currentBlockSize);
+    runtime->hook.store (hook.get(), std::memory_order_release);
+    if (hook != nullptr) runtime->hooks.push_back (std::move (hook));
+}
+
+void RackHost::setPartMidiStages (std::function<std::shared_ptr<PartMidiStage> (const RackPart&)> factory)
+{
+    stageFactory = std::move (factory);
+    // Parts that exist get a new MIDI unit carrying their stage; the old one is freed with the
+    // plan that still plays it.
+    for (const auto& part : model.parts)
+        if (auto* lp = runtime->find (part.partId); lp != nullptr && ! part.liveInput)
+        {
+            lp->midi->filter.requestPanic();
+            auto unit = std::make_shared<PartMidiUnit>();
+            lp->stage = stageFactory ? stageFactory (part) : nullptr;
+            unit->stage = lp->stage;
+            lp->midi = std::move (unit);
+            applyPartToLive (part);
+            if (lp->stage) lp->stage->setMidiChain (perf::withSongKey (part.midiChain, part.keyScale, part.keyRoot), false);
+        }
+    syncEngineBindings();
+    rewireAudio();
+}
+
+PartMidiStage* RackHost::partMidiStage (const std::string& partId) const
+{
+    const auto* lp = runtime->find (partId);
+    return lp != nullptr ? lp->stage.get() : nullptr;
+}
+
+void RackHost::previewMidiModule (const std::string& partId, const std::string& type)
+{
+    for (const auto& part : model.parts)
+        if (auto* stage = partMidiStage (part.partId))
+        {
+            std::vector<perf::MidiSlot> slots;
+            const auto types = perf::MidiSlot::types();
+            if (part.partId == partId && ! part.liveInput && ! type.empty() && part.midiChain.size() < maxMidiSlots
+                && std::find (types.begin(), types.end(), type) != types.end())
+            {
+                auto slot = perf::MidiSlot::audition (type, "preview");
+                slot.fx.scaleRoot = part.midiFx.scaleRoot;
+                slot.fx.scaleType = part.midiFx.scaleType;
+                slots.push_back (std::move (slot));
+                slots = perf::withSongKey (std::move (slots), part.keyScale, part.keyRoot);
+            }
+            stage->previewModule (slots);
+        }
+}
+
+bool RackHost::setPartMidiChain (const std::string& partId, std::vector<perf::MidiSlot> chain, bool commitAudition)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr || part->liveInput || runtime->find (partId) == nullptr) return false;
+    if (chain.size() > maxMidiSlots) chain.resize (maxMidiSlots);
+    part->midiChain = std::move (chain);
+    if (auto* stage = partMidiStage (partId))
+        stage->setMidiChain (perf::withSongKey (part->midiChain, part->keyScale, part->keyRoot), commitAudition);
+    return true;
+}
+
+bool RackHost::setPartKey (const std::string& partId, int root, const std::string& scale)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr) return false;
+    part->keyRoot = std::clamp (root, 0, 11);
+    part->keyScale = scale;
+    if (auto* stage = partMidiStage (partId))
+        stage->setMidiChain (perf::withSongKey (part->midiChain, part->keyScale, part->keyRoot), false);
+    return true;
+}
+
+// The two legacy setters address "the part's note shaping" and "the part's arp": in a chain, the
+// first slot of that family, minted when the chain has none.
+bool RackHost::setPartMidiFx (const std::string& partId, const perf::MidiFxSettings& settings)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr) return false;
+    part->midiFx = settings;
+    auto chain = part->midiChain;
+    int target = -1;
+    for (size_t i = 0; i < chain.size(); ++i)
+        if (! chain[i].usesArpEngine()) { target = (int) i; break; }
+    if (target < 0)
+    {
+        chain.insert (chain.begin(), perf::MidiSlot::create ("fx", makeId()));
+        target = 0;
+    }
+    chain[(size_t) target].fx = settings;
+    // The arp always took its scale from this block; the mirror keeps that true.
+    for (auto& slot : chain)
+        if (slot.usesArpEngine())
+        {
+            slot.fx.scaleType = settings.scaleType;
+            slot.fx.scaleRoot = settings.scaleRoot;
+        }
+    return setPartMidiChain (partId, std::move (chain));
+}
+
+bool RackHost::setPartArp (const std::string& partId, const perf::ArpSettings& settings)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr) return false;
+    part->arp = settings;
+    auto chain = part->midiChain;
+    int target = -1;
+    for (size_t i = 0; i < chain.size(); ++i)
+        if (chain[i].usesArpEngine()) { target = (int) i; break; }
+    if (target < 0)
+    {
+        auto minted = perf::MidiSlot::create ("arp", makeId());
+        minted.fx.scaleType = part->midiFx.scaleType;
+        minted.fx.scaleRoot = part->midiFx.scaleRoot;
+        chain.push_back (std::move (minted));
+        target = (int) chain.size() - 1;
+    }
+    chain[(size_t) target].arp = settings;
+    if (chain[(size_t) target].type == "sequencer")
+        chain[(size_t) target].arp.mode = perf::ArpSettings::Mode::pattern;
+    return setPartMidiChain (partId, std::move (chain));
+}
+
+bool RackHost::setSlotAmount (const std::string& partId, const std::string& slotId, float amount)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr) return false;
+    auto chain = part->midiChain;
+    for (auto& slot : chain)
+        if (slot.slotId == slotId)
+        {
+            slot.amount = std::clamp (amount, 0.0f, 1.0f);
+            return setPartMidiChain (partId, std::move (chain));
+        }
+    return false;
+}
+
+cv::Value RackHost::arpWalk (const std::string& partId, const std::string& slotId) const
+{
+    const auto* stage = partMidiStage (partId);
+    return stage ? stage->arpWalk (slotId) : cv::Value();
+}
+
+int RackHost::arpLiveStep (const std::string& partId, const std::string& slotId) const
+{
+    const auto* stage = partMidiStage (partId);
+    return stage ? stage->arpPatternStep (slotId) : -1;
+}
+
+std::array<std::uint64_t, 2> RackHost::arpLiveNotes (const std::string& partId, const std::string& slotId) const
+{
+    const auto* stage = partMidiStage (partId);
+    return stage ? stage->arpNotes (slotId) : std::array<std::uint64_t, 2> {};
+}
+
+void RackHost::selectArticulation (const std::string& part, const std::string& slot, const std::string& entry)
+{
+    if (auto* stage = partMidiStage (part)) stage->selectArticulation (slot, entry);
+}
+
+cv::Value RackHost::moduleTrace (const std::string& part, const std::string& slot) const
+{
+    const auto* stage = partMidiStage (part);
+    return stage ? stage->moduleTrace (slot) : cv::Value();
+}
+
+int RackHost::lastModuleResponse (const std::string& part, const std::string& slot, bool expression) const
+{
+    const auto* stage = partMidiStage (part);
+    return stage ? stage->lastModuleResponse (slot, expression) : -1;
+}
+
+bool RackHost::isArticulationSelected (const std::string& part, const std::string& slot, const std::string& entry) const
+{
+    const auto* stage = partMidiStage (part);
+    return stage && stage->isArticulationSelected (slot, entry);
+}
+
+bool RackHost::triggerChordPad (const std::string& partId, const std::string& slotId, int pad, int velocity)
+{
+    auto* stage = partMidiStage (partId);
+    return stage && stage->triggerChordPad (slotId, pad, velocity);
+}
+
+bool RackHost::moveChordProgression (const std::string& partId, const std::string& slotId, int value, bool absolute)
+{
+    auto* stage = partMidiStage (partId);
+    return stage && stage->moveChordProgression (slotId, value, absolute);
+}
+
+cv::Value RackHost::chordsLive (const std::string& partId, const std::string& slotId) const
+{
+    const auto* stage = partMidiStage (partId);
+    return stage ? stage->chordsLive (slotId) : cv::Value();
+}
+
+int RackHost::moduleActivity (const std::string& partId, cv::Value& out) const
+{
+    const auto* stage = partMidiStage (partId);
+    out = stage ? stage->moduleActivity() : cv::Value (cv::Array {});
+    return out.isArray() ? (int) out.asArray().size() : 0;
+}
+
+// -- the show capture ----------------------------------------------------------------------------------
+
+RackHost::ShowCapture RackHost::prepareShowCapture()
+{
+    ShowCapture capture { model, {}, {} };
+    const auto stage = [&] (const std::shared_ptr<ProcessorUnit>& unit, const std::string& id, bool effect, std::string& blob)
+    {
+        if (unit == nullptr) return;
+        if (auto* processor = unit->available(); processor != nullptr && processor->outOfProcess())
+            capture.workers.push_back ({ unit, processor, id, effect });
+        else
+            captureBlob (*unit, blob, &capture.error);
+    };
+    for (auto& part : capture.performance.parts)
+        if (auto* lp = runtime->find (part.partId))
+        {
+            if (lp->workingSound) part.stateBlobBase64 = *lp->workingSound;
+            else stage (lp->instrument, part.partId, false, part.stateBlobBase64);
+        }
+    for (const auto& [id, effect] : runtime->liveEffects)
+        if (auto* slot = capture.performance.findEffect (id))
+            stage (effect.node, id, true, slot->stateBlobBase64);
+    return capture;
+}
+
+void RackShowCapture::readWorkers()
+{
+    for (const auto& worker : workers)
+    {
+        if (! error.empty()) break;
+        auto* unit = static_cast<ProcessorUnit*> (worker.keepAlive.get());
+        auto* blob = worker.effect ? (performance.findEffect (worker.id) ? &performance.findEffect (worker.id)->stateBlobBase64 : nullptr)
+                                   : (performance.findPart (worker.id) ? &performance.findPart (worker.id)->stateBlobBase64 : nullptr);
+        if (unit != nullptr && blob != nullptr) captureBlob (*unit, *blob, &error);
+    }
 }
 
 } // namespace cr
