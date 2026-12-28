@@ -8,6 +8,10 @@ foreach (n RANGE 1 8)
 endforeach()
 add_library (hostage_service STATIC ${HOSTAGE_SERVICE_OBJECTS})
 target_link_libraries (hostage_service PUBLIC hostage_core)
+# A range's own links do not travel with its objects: the service's system libraries go here.
+if (WIN32)
+    target_link_libraries (hostage_service PUBLIC ws2_32)
+endif()
 
 add_executable (HoSTage WIN32 $<TARGET_OBJECTS:hostage_shell>)
 target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc hostage_link)

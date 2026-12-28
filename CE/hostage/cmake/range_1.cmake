@@ -17,6 +17,14 @@ endforeach()
 file (READ "${HOSTAGE_SHARED_DIR}/performanceCommands.json" HOSTAGE_PERFORMANCE_COMMANDS)
 configure_file ("${CMAKE_CURRENT_LIST_DIR}/HostCommands.h.in" "${CMAKE_CURRENT_BINARY_DIR}/range_1/HostCommands.h" @ONLY)
 
+# Our own picture reader (CE/core/image): setPluginArtwork reads the chosen PNG, JPEG or GIF.
+# On hostage_core, as the range objects end up in hostage_service, which links hostage_core.
+if (NOT TARGET ce_image)
+    set (CE_IMAGE_TESTS OFF CACHE BOOL "" FORCE)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/image" ce_image)
+endif()
+target_link_libraries (hostage_core PUBLIC ce_image)
+
 add_library (hostage_range_1 OBJECT src/HostService_1.cpp)
 target_include_directories (hostage_range_1 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/range_1")
 target_link_libraries (hostage_range_1 PRIVATE hostage_core)
