@@ -44,23 +44,26 @@
   // The name and version it is saved under: the component's own name until the person types one.
   let typedName = $state('');
   let name = $derived(typedName || $forgerDocument?.name || 'Custom Component');
+  // The name field is not part of the document, so a changed name counts as unsaved on its own.
+  let savedName = $state('');
+  let modified = $derived($forgerModified || (typedName !== '' && typedName !== (savedName || $forgerDocument?.name || '')));
 
   $effect(() => {
     const where = $forgerFile.filePath ? ` (${$forgerFile.filePath.split(/[\\/]/).at(-1)})` : '';
-    setWindowTitle(`${$forgerModified ? '* ' : ''}${name}${where} - Forger`);
+    setWindowTitle(`${modified ? '* ' : ''}${name}${where} - Forger`);
   });
 
   async function mayReplace() {
     flushHistory();
-    if (!get(forgerModified)) return true;
-    return askDiscard(get(forgerDocument)?.name);
+    if (!modified) return true;
+    return askDiscard(name);
   }
 
   async function makeNew(starterId) {
     newMenuOpen = false;
     if (!(await mayReplace())) return;
     newComponent(starterId);
-    typedName = '';
+    typedName = ''; savedName = '';
   }
 
   async function open() {
@@ -72,11 +75,12 @@
     }
     const opened = openComponentText(result.text, result.filePath ?? '');
     if (!opened.ok) { notify(`That is not a component file. ${opened.error}`, { kind: 'warn' }); return; }
-    typedName = '';
+    typedName = ''; savedName = '';
     notify(`Opened ${opened.document.name}.`);
   }
 
   async function save({ as = false } = {}) {
+    if (busy) return;   // one save at a time: the replies carry no request id
     flushHistory();
     const pkg = componentPackage({ name, version: $forgerFile.version });
     if (!pkg) return;
@@ -88,6 +92,7 @@
         : await saveComponentFileAs(componentFileName(pkg.metadata), text);
       if (result?.ok) {
         markSavedTo(result.filePath, pkg.metadata.version);
+        savedName = pkg.metadata.name;
         notify(result.downloaded ? `${pkg.metadata.name} downloaded.` : `Saved ${pkg.metadata.name} to ${result.filePath}.`);
       } else if (!result?.cancelled) {
         notify(`${pkg.metadata.name} could not be saved${result?.filePath ? ` to ${result.filePath}` : ''}.`, { kind: 'error', duration: 0 });
@@ -98,6 +103,7 @@
   }
 
   async function saveLibrary() {
+    if (busy) return;
     flushHistory();
     const saved = saveToLibrary({ name, version: $forgerFile.version });
     if (!saved.ok) { notify(saved.error, { kind: 'warn' }); return; }
@@ -146,7 +152,7 @@
     });
     const offClose = onCloseRequested(async () => {
       flushHistory();
-      return !get(forgerModified) || askDiscard(get(forgerDocument)?.name);
+      return !modified || askDiscard(name);
     });
     // Every text field selects what it holds when it is clicked into, so typing replaces it.
     const selectOnFocus = (event) => {
@@ -201,7 +207,7 @@
     <div class="doc">
       <label>Name <input type="text" value={name} oninput={(event) => { typedName = event.currentTarget.value; }} data-forger="name" /></label>
       <label>Version <input type="text" class="version" value={$forgerFile.version} onchange={(event) => forgerFile.update((file) => ({ ...file, version: event.currentTarget.value.trim() || '1.0.0' }))} /></label>
-      <span class="state" class:modified={$forgerModified} data-forger="state">{$forgerModified ? 'Unsaved changes' : ($forgerFile.filePath ? 'Saved' : 'Not saved to a file')}</span>
+      <span class="state" class:modified={modified} data-forger="state">{modified ? 'Unsaved changes' : ($forgerFile.filePath ? 'Saved' : 'Not saved to a file')}</span>
     </div>
   </header>
 
