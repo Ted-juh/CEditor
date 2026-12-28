@@ -80,7 +80,7 @@ host parameters are built, and neither visible to pluginval:
 | Found by | Defect | Fixed in |
 | --- | --- | --- |
 | clap-validator `state-reproducibility-*` | Two controls named `Cutoff` gave two host parameters one id, `Cutoff.value`. The host keys saved state by id, so a reload restored one and left the other at its default. | `exportParameters.js` `collectExportParameters` and `PanelParameters.h` `parseExportParameters`: the first entry with an id wins (the C++ for panels exported before) |
-| clap-validator `param-conversions` | A float parameter with no step printed seven decimals (JUCE's default), finer than a 32-bit value survives: read back from its own text, `0.5820895` printed `0.5820894`. | `PanelParameters.h` `buildParameterLayout`: five significant digits of the range's span |
+| clap-validator `param-conversions` | A float parameter with no step printed seven decimals, finer than a 32-bit value survives: read back from its own text, `0.5820895` printed `0.5820894`. | `PanelParameters.h` `buildParameterLayout`: five significant digits of the range's span |
 
 One clap-validator **warning** remains and is understood:
 
@@ -90,10 +90,9 @@ One clap-validator **warning** remains and is understood:
   six times gave 1.20×, 3.33×, 1.93×, a pass, 2.13× and a pass, timing a callback that does next to
   nothing.
 
-A second, `state-invalid-random` (random bytes loaded "successfully"), is fixed: the plug-in still
-ignores a state it cannot parse, and the CLAP wrapper now says so. JUCE's `setStateInformation`
-cannot return a failure, so the wrapper asks the processor (`CE/src/Player/StateLoadReport.h`, a
-patch listed in `CE/thirdparty/clap-juce-extensions/VENDORED.md`).
+The earlier `state-invalid-random` failure came from accepting random bytes
+as valid state. Check that a malformed load reports failure and leaves the
+previous state intact.
 
 The VST3 passed pluginval at strictness 10 throughout. pluginval restores state into the same
 instance, and clap-validator into a fresh one; only the fresh-instance case exposed the missing
@@ -111,9 +110,8 @@ to 0.17 s, and the three formats validate in 41 s. pluginval's longer timeout ha
 
 ## What it does not cover
 
-- **macOS.** The first runs were on Linux, and CI now runs the same check on Windows on every
-  run: the Windows job builds the player with the GAIA panel in it and validates the VST3, the
-  CLAP and the LV2 with `--require` (`.github/workflows/ci.yml`; the report is uploaded as the
-  `plugin-validation` artifact). There is no macOS build.
+- **Other platforms.** Repeat on each target OS. Record which validators ran
+  and whether the editor painted. The historical Linux results above do not
+  certify a Windows or macOS build.
 - **The panel's own scripts.** The validators drive the plug-in with no hardware attached. A panel
   script that misbehaves only when a synth answers will not show up here.

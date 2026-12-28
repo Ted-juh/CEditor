@@ -1616,7 +1616,7 @@ keyboard or the owner's plug-ins: whether a picture uploaded after startup draws
 takes (the screen lab's upload probe); and how the scan does on real plug-ins (`scan` above). With
 both, the scan moves into the plug-in worker (which already opens the editors), its results are
 kept beside the plug-in in the library, and the page uploads a section's picture when its part
-comes up. LABELS waits on the same probe: drawing the words in JUCE is the easy half.
+comes up. LABELS waits on the same probe: drawing the words on screen is the easy half.
 
 ## Still requires hardware (open Phase-3 measurements)
 

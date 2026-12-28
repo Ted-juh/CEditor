@@ -176,7 +176,7 @@ smallest change here and the one that delivers the headline.
 |---|---|---|
 | ~~`CE/src/Player/PluginProcessor.h:213`~~ | ~~`getNumPrograms() { return 1; }`~~ | *(done, S4 — the bank size, off a librarian bank baked into the panel)* |
 | ~~`CE/src/Player/PluginProcessor.h:215`~~ | ~~`setCurrentProgram (int) {}`~~ | *(done, S4 — queues the recall; the timer sends it, because a host may call this from the audio thread)* |
-| ~~`CE/src/Player/PluginProcessor.h:809`~~ | ~~`cb.buildDump = [] (const juce::String&) { return juce::var(); }`~~ | *(done, S3 — the codec, plus `<DeviceDumps>` in the saved state and a dump-before-values restore)* |
+| ~~`CE/src/Player/PluginProcessor.h:809`~~ | Original dump callback returned no data | *(done, S3 — the codec, plus `<DeviceDumps>` in the saved state and a dump-before-values restore)* |
 | ~~`CE/src/Player/PanelParameters.h:71-84`~~ | ~~every parameter → `AudioParameterFloat`~~ | *(done, S1 — `AudioParameterChoice` / `AudioParameterBool` / `AudioParameterFloat` off an explicit `valueKind`)* |
 
 The last one is cosmetic but it is the one a reviewer screenshots: a combobox that reads
@@ -240,7 +240,7 @@ devices instead of one week per device.
 This deserved its own record — the difficulty analysis, the stage plan, and the mapping tables are
 in [**ctrlr-import-plan.md**](design/ctrlr-import-plan.md). Short version: the geometry and
 the MIDI map are a data-mapping problem and genuinely easy; the Lua is hard and should be
-quarantined rather than translated; nothing about it requires porting JUCE.
+kept isolated during import.
 
 Since built, and run on 482 public panels: [What real panels showed](design/ctrlr-import-plan.md#what-real-panels-showed)
 has the numbers, and where the plan's guesses about the format were wrong.
@@ -270,7 +270,7 @@ emits `midiCiDiscoveryComplete`, and `DeviceRuntimeBridge.cpp:153` exposes
 `startMidiCiDiscovery` to the panel. The paragraph below describes the state before that and is kept
 for the argument it makes about *why* discovery is worth having, which is unchanged.
 
-~~`juce_midi_ci` is vendored and compiled in but unwired.~~ `CE/dpd/tools/import-midici.mjs` already
+`CE/dpd/tools/import-midici.mjs` already
 converts Property Exchange JSON into a partial profile, offline, today. M1 of
 [`midi2-integration-plan.md`](design/midi2-integration-plan.md) connects the two.
 

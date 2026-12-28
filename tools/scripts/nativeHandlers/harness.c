@@ -1,4 +1,4 @@
-/* harness.c — JUCE-free host harness for a compiled native handler module (C++, C# NativeAOT, or Java
+/* harness.c — standalone host harness for a compiled native handler module (C++, C# NativeAOT, or Java
  * GraalVM native-image). Loads the module (argv[1], default ./ce_handlers_java.so) through the flat
  * ABI, provides a CeHostVtable, inits (which brings up the language runtime: GC for C#, isolate for
  * Java), checks hasHandler, and dispatches knob1.onValueChanged with a scalar payload of 10 —

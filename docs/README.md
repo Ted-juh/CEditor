@@ -61,8 +61,7 @@ system, lived in `CE/web/src/CE_Application/docs/` and were deleted with the res
 - [CLAP export](clap-export.md) — the format map: CLAP, LV2, AU and VST3, and which are gated.
 - [Validating exported plug-ins](plugin-validation.md) — pluginval and clap-validator over an
   export: how to run them, where to get them, and the five defects the first run found.
-- [WebView2 profile folders](webview2-profiles.md) — the folder each webview gets on Windows, the
-  sweep of the ones left behind, and how to try one shared engine per DAW process.
+- [WebView2 profile folders](webview2-profiles.md) — how choc selects storage and how to check multiple instances.
 - [Beta differentiation](beta-differentiation.md) — what actually sets CONspire apart, and the
   three bets that would define the product.
 - [License decision](license-decision.md)
@@ -70,11 +69,8 @@ system, lived in `CE/web/src/CE_Application/docs/` and were deleted with the res
   purchase includes, why an expired update entitlement never disables anything, and the
   signed sunset key that unlocks every install if the software is ever discontinued.
   Every promise in it is matched by a named test.
-- [Building and running on Linux, with Wine for the one thing that needs it](wine-compile.md) —
-  the app builds, links and runs off Windows; the recipe, the evidence, and the six facts that
-  make people say it cannot be done, answered one by one. Point a stubborn session here.
-- [HoSTage macOS preparation](hostage-macos.md) — isolated port, deferred build commands,
-  and explicit verification gaps; not yet a tested Mac release.
+- [Building and running on Linux](wine-compile.md) — native CMake and WebKitGTK checks.
+- [HoSTage on macOS](hostage-macos.md) — desktop checks and earlier VM results.
 - [Known issues](known-issues.md) — found, not fixed, not forgotten.
 - [Release notes](../RELEASE-NOTES.md) — what a beta tester is told before installing: Windows only,
   unsigned, and what this build can and cannot do.

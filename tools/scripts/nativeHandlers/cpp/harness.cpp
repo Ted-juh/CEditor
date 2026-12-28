@@ -1,4 +1,4 @@
-// harness.cpp — a JUCE-free host harness that exercises a compiled C++ handler module through the
+// harness.cpp — a standalone host harness that exercises a compiled C++ handler module through the
 // flat ABI, mirroring what NativeHandlerEngine does. Used by verify.mjs to prove the C++ path
 // (generated glue + NativeHandlerAbi.h + ce_runtime.h) loads, dispatches per-script, and calls back
 // into the host. Builds against a module produced by genCpp.mjs from a fixed set of sample scripts.

@@ -4,7 +4,7 @@
 //   node tools/scripts/ctrlr-import.mjs --corpus <directory> [--verify] [--no-lua]
 //
 // <file> is anything the editor's File > New > From Ctrlr Panel… opens: a `.panel` (XML), a
-// `.bpanelz` or `.bpanel` (JUCE's binary tree, compressed or not), or a program Ctrlr exported —
+// `.bpanelz` or `.bpanel` (Ctrlr's binary tree, compressed or not), or a program Ctrlr exported —
 // an `.exe`, `.dll`, `.vst3`, `.so` or `.dylib` with the panel inside it.
 //
 // The stages are `CE/web/src/CE_Application/ctrlrImport/` (the editor's File menu runs the same

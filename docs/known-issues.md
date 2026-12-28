@@ -256,97 +256,30 @@ vertical layout.
 
 ## Compiler-free plugin export
 
-The installed exporter supports VST3, CLAP and LV2. New panels select VST3 only; CLAP is on unless
-turned off and LV2 off unless turned on, as the compiling exporter reads them, and saved format
-choices are retained. An LV2's identity lives in its bundle's `.ttl` files as well as in the binary,
-so the exporter does not copy the template's: it puts the panel beside the copied binary and runs
-`juce_lv2_helper`, which has the plug-in write them again with the panel's URI and parameters. A
-template `.lv2` copied without its panel reports the template's own URI (`urn:conspire:default`), not
-nothing as a CLAP does, because the template build generates its own manifests from the bare binary.
+The [installed players](clap-export.md) need their data files. Copying a
+single module can lose the panel identity or device profiles. For LV2 the
+exporter writes the panel's Turtle metadata with `tools/scripts/lib/lv2.mjs`.
+Check the URI and parameter list in a fresh scan.
 
-A template VST3 carries two vendor strings. The class entry's (name, vendor, version) is filled
-from the panel at load by the sidecar hook, like the CLAP's descriptor. The factory's is baked in
-when the template is built (`Modus Operandi`), and a JUCE-based host shows that one — CONspire's own scanner
-read `Modus Operandi` off a template until the build default was aligned. A panel that sets its own
-vendor in Export settings therefore shows it in a compiled export, in a template CLAP, and in the
-class entry of a template VST3, but a host that reads the factory vendor shows the template's. The
-identity a host keys on is unaffected.
+The template route rejects embedded Python and compiled handlers. The
+[compiling exporter](scripting-language-options-and-shippable-export.md)
+bundles those runtimes for VST3. Prepare TypeScript in the editor before
+exporting.
 
-A CLAP is exported as a folder — `<Name>/<Name>.clap` beside its `panel.conspire` and device profiles
-— because the CLAP folder is shared by every CLAP a user has and the panel must sit beside the
-module. Install the whole folder into the CLAP folder; hosts search it recursively. A `.clap` copied
-out on its own reports no plugins rather than an identity it does not have.
+## Player regressions to check again
 
-The installed template includes Lua/JavaScript support (TypeScript is prepared by the existing
-export pipeline). It cannot bundle C++/C#/Java handlers or CPython. The compiling exporter currently
-bundles these extra runtimes only for VST3. A requested unsupported combination fails explicitly
-before replacing an export. A failed required handler build also fails the export.
+The previous player had two host-specific problems. Scripted MIDI could
+take a lock on the audio thread, and a focused Windows web view could swallow
+DAW shortcuts. Keep both as regression checks on the current player.
 
-## ~~The player's script MIDI takes a lock on the audio thread~~ — CLOSED
+- Exercise CC, NRPN and SysEx while changing presets under load. Check for
+  dropouts and missed output with the editor open and closed.
+- In a Windows DAW compare transport shortcuts before and after clicking a
+  control. Then focus a text field and verify that typing edits the field
+  without starting transport.
 
-*(Found 2026-10-02 by RealtimeSanitizer; fixed 2026-10-03. The collector is gone:
-`Player/ScriptMidiOutQueue.h` over choc's `VariableSizeFIFO`, with a per-block byte budget.
-`tools/rtsan/run.sh` now reports nothing for CC or SysEx traffic, and `ScriptMidiOutQueueTests` pins
-the order, the budget and the full queue. choc needed three local patches, two of them for bugs of
-its own: `CE/thirdparty/choc/VENDORED.md`.)*
-
-The exported plug-in sends what a panel script queues (`sendCC`, NRPN, SysEx) through JUCE's
-`MidiMessageCollector`. Its `CriticalSection` is taken by the audio thread on every block and by the
-message thread while it appends, and appending can allocate, so the audio thread can wait behind an
-allocation. A burst of SysEx also grows the host's MIDI buffer inside the callback. The input
-direction already avoids both (`HostMidiInputQueue`); the output direction does not.
-
-`tools/rtsan/run.sh` reproduces it on Linux with clang 20: a lock and an unlock on 2,000 of 2,000
-blocks, and six reallocations under SysEx bursts. The fix proposed in
-[checkers-run-2026-10-02.md](design/checkers-run-2026-10-02.md) is choc's `VariableSizeFIFO` (ISC,
-header-only) with a per-block byte budget; as a drop-in in the same harness it reported nothing and
-cut the 99th-percentile callback time from about 16 µs to 6 µs. It changes where in the block
-script MIDI lands, which is why it is a change of its own and not a line in a review.
-
-## ~~Keyboard shortcuts in a DAW while the exported editor has focus~~ — FIXED on Windows
-
-*(Scoped 2026-10-01 from a review of webview-in-plug-in projects; built 2026-10-22. Not yet tried
-in a DAW by hand: `HostKeyForwardingTests` posts to real windows on the Windows runner, and
-`browser-checks/playerHostKeys.mjs` drives the page.)*
-
-While the plug-in's editor window had keyboard focus on Windows, every key went to the page and none
-to the DAW: Space did not start the transport, and the host's own shortcuts were dead until the user
-clicked outside the editor. JUCE hands a key its own components do not use to the window's parent,
-which is the host's (`forwardMessageToParent`, a `PostMessage` to `GetParent`, which the host's
-message loop then matches against its shortcuts), but a key inside the webview never reaches that
-code. A keyboard-first panel (a text field, a list it has open) does need its keys, so this was
-never simply "never take focus".
-
-What was built is iPlug2's half of the scoping, step 2 below, and the first step was dropped:
-
-- **The page** (`utils/hostKeys.js`, installed by `Player.svelte`) decides each key after every
-  handler of its own has had it: a listener added to the window in the capture phase runs at the end
-  of the window's bubble phase, whatever order the panel's handlers were registered in (the panic
-  key's handler is registered after it, and a naive listener handed Escape to the host; the check
-  pins that). A key no handler used, outside a text field, a list or menu, and not Tab or a bare
-  modifier, is sent to C++ as `hostKey` and its default prevented; its key-up follows it. Space and
-  Enter are the exception the other way: the panel presses the focused control on them, and every
-  focusable control takes the focus when clicked, so after a click (not after Tab) those two are
-  taken for the host before any control sees them. Without that, turning a knob and pressing Space
-  pressed the knob. Unless the click put a field on the panel's screen in edit (an LCD or pixel
-  display marks itself `data-editing` then): there Space types and Enter finishes the edit, and the
-  keys the edit leaves unused go to the host after it, as any other key does.
-- **C++** (`HostKeyForwarding.h`, `PlayerHost::forwardKeyToHost`) makes the key message Windows would
-  have sent (`WM_KEYDOWN`, `WM_SYSKEYDOWN` with Alt or for F10, the scan code, the extended-key bit)
-  and posts it to the plug-in window's parent, as JUCE does with its own.
-- **Only a plug-in, only on Windows**: the editor sets `PlayerHost::forwardKeysToHost` unless it is
-  the plug-in's own Standalone window, and the page hears it in `__CE_PLAYER_SESSION__.hostKeys`.
-
-The JUCE patch the scoping proposed (registering WebView2's `AcceleratorKeyPressed`) would not have
-done it: WebView2 raises that event only for keys held with Ctrl or Alt and keys that type no
-character, and Space types one.
-
-Still scoped, not built: Linux (WebKitGTK) and macOS, where the page keeps every key as before. X11
-hosts generally receive keys the embedded view does not consume, and WKWebView has its own
-first-responder chain; scope each when there is a report. The wxp project (Rust, wry) carries
-parent-attachment and focus patches for exactly this situation and is the reference then. iPlug2's
-Windows webview (`IPlug/Extras/WebView/IPlugWebView_win.cpp`) is what the page half follows
-(`docs/design/libraries-weighed-2026-10-01.md`).
+The [earlier investigation](https://github.com/Ted-juh/CEditor/blob/ae630da17d04efb83505abe8b0e13477d0f55ab1/docs/known-issues.md)
+records the original fixes and their limitations.
 
 ## A field typed into on the panel's screen does not change in the Player
 

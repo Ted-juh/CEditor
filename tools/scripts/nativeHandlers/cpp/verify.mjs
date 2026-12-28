@@ -1,7 +1,7 @@
 // verify.mjs — conformance check for the C++ native-handler path. Generates a module from sample
 // handlers (via genCpp.mjs), compiles it + harness.cpp against the real NativeHandlerAbi.h +
 // ce_runtime.h, runs the harness, and asserts the round-trip works (load -> init -> dispatch ->
-// host callbacks). Proves the ABI + generated glue + user-facing C++ surface agree — WITHOUT JUCE.
+// host callbacks). Proves the ABI + generated glue + user-facing C++ surface agree.
 //
 // Run:  node tools/scripts/nativeHandlers/cpp/verify.mjs
 // Skips gracefully (exit 0) if no C++ compiler is on PATH. The sample handlers below must match the

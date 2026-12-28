@@ -132,7 +132,7 @@ export function hostageManifestJson(project, showFileName = null) {
 }
 
 /** The file a product's built-in show ships as: the product's name with what a file system
-    refuses taken out, as JUCE's createLegalFileName does. "Super Rack!" -> "Super Rack!.hostageshow",
+    refuses taken out. "Super Rack!" -> "Super Rack!.hostageshow",
     "A/B: Live" -> "AB Live.hostageshow". */
 export function showFileNameFor(productName) {
   const legal = String(productName).replace(/["#@,;:<>*^|?\\/]/g, '').trim()

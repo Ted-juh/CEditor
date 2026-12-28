@@ -59,25 +59,27 @@ const notices = {
   probe: 'CE/plugin-probe/THIRD_PARTY_NOTICES.txt',
   lv2: 'COPYING',
   'ableton-link': 'Link-Licenses.txt', choc: 'LICENSE.md', clap: 'LICENSE',
-  'clap-juce-extensions': 'LICENSE.md', 'clap-wrapper': 'LICENSE', libremidi: 'LICENSE.md',
-  vst3sdk: 'LICENSE.txt', webview2: 'LICENSE.txt', sqlite: 'VENDORED.md',
+  'clap-wrapper': 'LICENSE', libremidi: 'LICENSE.md',
+  vst3sdk: 'LICENSE.txt', sqlite: 'VENDORED.md',
 };
-function licences(files) {
+function licences(files, destination) {
   const result = {};
   for (const [name, file] of Object.entries(notices)) {
     const target = ['project', 'probe'].includes(name) ? file : 'CE/thirdparty/' + name + '/' + file;
     result[name] = { file: target, present: files.has(target) };
   }
   result.sqlite.note = 'Public domain declaration in VENDORED.md';
-  result.JUCE = { file: 'JUCE/VENDORED.md', recordPresent: files.has('JUCE/VENDORED.md'),
-    present: [...files].some(f => /^JUCE\/(?:include\/[^/]+\/)?LICEN[CS]E(?:\.\w+)?$/i.test(f)),
-    note: 'Review licensing separately. Vendoring record alone is not a licence.' };
   for (const file of files) {
     const vendor = /^CE\/thirdparty\/([^/]+)\//.exec(file)?.[1];
     if (vendor && !Object.hasOwn(result, vendor)) result[vendor] = { present: false, note: 'Review new dependency' };
   }
-  return { libraries: result, webViewNotice: files.has('CE/thirdparty/webview2/NOTICE.txt'),
-    vendored: [...files].filter(f => /^(JUCE|CE\/thirdparty\/[^/]+)\/VENDORED\.md$/.test(f)),
+  // The embedded loader's notice ships in the player's third-party notices.
+  const file = result.probe.file;
+  const webViewNotice = files.has(file) && readFileSync(path.join(destination, file), 'utf8')
+    .includes('Microsoft WebView2Loader.dll redistributable file license');
+  result.webview2 = { file, present: webViewNotice };
+  return { libraries: result, webViewNotice,
+    vendored: [...files].filter(f => /^CE\/thirdparty\/[^/]+\/VENDORED\.md$/.test(f)),
     nestedRecords: [...files].filter(f => /^CE\/thirdparty\/[^/]+\/.+\/VENDORED\.md$/.test(f)) };
 }
 
@@ -106,7 +108,7 @@ function inspect(dest, files, omitted, mode) {
       item.sources.add(file);
       refs.set(name, item);
     }
-    if (migration.test(file) || /^(JUCE|CE\/thirdparty)\//.test(file) || !(/ceditor/i.test(file) || (text && /ceditor/i.test(text)))) continue;
+    if (migration.test(file) || /^CE\/thirdparty\//.test(file) || !(/ceditor/i.test(file) || (text && /ceditor/i.test(text)))) continue;
     for (const hit of surveyFile(file, text))
       if (hit.verdict !== 'must-not-change' && /ceditor/i.test(hit.form))
         oldNames.push({ file, line: hit.line, verdict: hit.verdict });
@@ -168,7 +170,7 @@ export function rehearse(source, mode = 'keep15', check = false) {
     commit, destination, importCommit, omitted, files: sizes.length,
     bytes: sizes.reduce((total, item) => total + item.bytes, 0),
     large: sizes.filter(item => item.bytes > 1_000_000).sort((a, b) => b.bytes - a.bytes),
-    licences: licences(files), ...inspect(destination, files, omitted, mode),
+    licences: licences(files, destination), ...inspect(destination, files, omitted, mode),
     checks: check ? checks(destination) : { web: 'not run', informant: 'not run' },
   };
 }
