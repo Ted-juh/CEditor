@@ -1,5 +1,6 @@
 #pragma once
 #include "Edits.h"
+#include "PanelTransport.h"
 #ifdef PROBE_EDITOR
  #include "Editor.h"
 #endif
@@ -152,7 +153,7 @@ struct Engines
     virtual int timerPeriod() const = 0;
     virtual cv::Value session() const = 0;
     virtual void receive (std::string_view, const cv::Value&) = 0;
-    virtual void dispatch (bool closed) = 0;
+    virtual void dispatch (bool closed, Position) = 0;
     virtual void drain (const clap_output_events_t*) noexcept = 0;
     static std::unique_ptr<Engines> create (const cv::Value&, std::deque<Parameter>&);
 };
@@ -165,6 +166,7 @@ struct Instance
     cv::Value panel = cv::parse (document());
     std::deque<Parameter> parameters;
     std::map<clap_id, Parameter*> index;
+    std::atomic<bool> retryFlush {};
 
     unsigned width = unsigned (std::clamp (number (panel, "width", 800), 100., 4096.));
     unsigned height = unsigned (std::clamp (number (panel, "height", 600), 100., 4096.));
@@ -181,6 +183,8 @@ struct Instance
     }
 
    #ifdef PANEL_ENGINES
+    Transport transport;
+    Position position;
     std::unique_ptr<Engines> engines;
     const clap_host_timer_support_t* timerHost = nullptr;
     std::atomic<clap_id> scriptTimer { CLAP_INVALID_ID };
@@ -237,12 +241,13 @@ struct Instance
     {
        #ifdef PANEL_ENGINES
         tickRequested.store (false);
+        position = transport.read();
         try
         {
            #ifdef PROBE_EDITOR
-            engines->dispatch (!editor);
+            engines->dispatch (!editor, position);
            #else
-            engines->dispatch (true);
+            engines->dispatch (true, position);
            #endif
             syncClock();
             if (std::exchange (engines->scriptWrite, false))
@@ -274,7 +279,8 @@ struct Instance
         return it == index.end() ? nullptr : it->second;
     }
 
-    void events (const clap_input_events_t* in, const clap_output_events_t* out, uint32_t frames)
+    void events (const clap_input_events_t* in, const clap_output_events_t* out, uint32_t frames,
+                 const clap_event_transport_t* pos = nullptr)
     {
        #ifdef PANEL_ENGINES
         if (frames && out) engines->drain (out);
@@ -292,12 +298,14 @@ struct Instance
             retry |= param.edits.needsFlush();
             if (frames && param.pending.exchange (false)) param.send (out, 0);
         }
-        if (retry && host->request_callback) host->request_callback (host);
-        if (!in) return;
-        auto count = in->size (in);
+        if (retry && host->request_callback && !retryFlush.exchange (true)) host->request_callback (host);
+        auto count = in ? in->size (in) : 0;
         for (uint32_t i = 0; i < count; ++i)
         {
             auto* h = in->get (in, i);
+            if (h && h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_TRANSPORT
+                && h->size >= sizeof (clap_event_transport_t) && h->time < frames)
+                pos = reinterpret_cast<const clap_event_transport_t*> (h);
             if (!h || h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->type != CLAP_EVENT_PARAM_VALUE
                 || h->size < sizeof (clap_event_param_value_t)) continue;
             auto* change = reinterpret_cast<const clap_event_param_value_t*> (h);
@@ -309,6 +317,11 @@ struct Instance
             if (h->time < frames) param->send (out, h->time);
             else param->pending.store (true);
         }
+       #ifdef PANEL_ENGINES
+        if (frames && transport.publish (Position::from (pos), frames)) requestTick();
+       #else
+        (void) pos;
+       #endif
     }
 };
 

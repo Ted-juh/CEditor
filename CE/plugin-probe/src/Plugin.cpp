@@ -211,7 +211,11 @@ clap_process_status CLAP_ABI process (const clap_plugin_t* p, const clap_process
                 std::memcpy (out.data32[i], in.data32[i], sizeof (float) * block->frames_count);
         out.constant_mask = in.constant_mask;
     }
+   #ifdef BAKED_PANEL
+    instance (p).events (block->in_events, block->out_events, block->frames_count, block->transport);
+   #else
     instance (p).events (block->in_events, block->out_events, block->frames_count);
+   #endif
     return CLAP_PROCESS_CONTINUE;
 }
 
@@ -331,7 +335,15 @@ const clap_plugin_factory_t factory {
             [] (const clap_plugin_t*) { return true; },
            #endif
             [] (const clap_plugin_t* p) { delete &instance (p); },
+           #ifdef PANEL_ENGINES
+            [] (const clap_plugin_t* p, double rate, uint32_t, uint32_t)
+            {
+                instance (p).transport.interval = rate / 30;
+                return true;
+            },
+           #else
             [] (const clap_plugin_t*, double, uint32_t, uint32_t) { return true; },
+           #endif
             [] (const clap_plugin_t*) {},
             [] (const clap_plugin_t*) { return true; },
             [] (const clap_plugin_t*) {},
@@ -340,6 +352,7 @@ const clap_plugin_factory_t factory {
             {
                #ifdef BAKED_PANEL
                 instance (p).mainThread();
+                if (!instance (p).retryFlush.exchange (false)) return;
                #endif
                 auto* h = instance (p).host;
                 if (auto* ext = static_cast<const clap_host_params_t*> (h->get_extension (h, CLAP_EXT_PARAMS)))

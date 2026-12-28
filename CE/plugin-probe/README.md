@@ -167,3 +167,32 @@ the host. The VST3 wrapper clamps timer periods to at least 30 ms.
 Opening the editor stops the native clock so the page handles its own
 timers. On close, elapsed native intervals coalesce into one event per
 due timer. Stopping the last timer releases the clock.
+
+## Closed-editor panel and device scripts
+
+The shared script runtime can enumerate named controls in document order,
+including nested controls. Panel snapshots and restores use the values
+exposed as host parameters. A control without an exported value can still
+be enumerated, but its private page state is unavailable to the snapshot.
+
+Scripts can call `ce.device.write(id, value, role)` for a writable parameter
+in a bundled profile even if no panel control is bound to it. The default
+role is mainSynth. The resulting CC or SysEx messages go to the plug-in's
+MIDI output. A successful write means queued for the host, with no hardware
+acknowledgement implied.
+
+Standalone MIDI input needs the DeviceService event contract from #169
+(36aeeac0 or later). The player forwards midiInputMessage and
+sysexInputMessage from the service and leaves incomingMidiIngested as
+the separate decoding report.
+
+## Plug-in host transport
+
+The audio thread publishes the latest host position, including the final
+transport event within a block. The main thread samples it at roughly 30 Hz
+during playback, with immediate callback requests for beat and state changes.
+The page receives hostTransport while open. With the editor closed, panel
+scripts can read tempo(), isPlaying() and transportInfo() and react to
+onTransport, onBeat and onBar. Bar and beat are one-based using the panel’s
+PPQ convention. A jump reports the destination without replaying skipped beats.
+Delivery depends on host callbacks and is never sample-accurate.
