@@ -84,7 +84,7 @@ fs::path findWebRoot()
 {
     if (auto root = cb::pathFromEnvironment ("INTERROGATOR_WEB_ROOT"); ! root.empty())
         return root;
-    return findUpwards ({ "web/dist-interrogator", "CE/web/dist-interrogator" }, homePage);
+    return findUpwards ({ "Resources/web/dist-interrogator", "web/dist-interrogator", "CE/web/dist-interrogator" }, homePage);
 }
 
 // The profiles that ship with the programs: CE/profiles beside CE/web in a checkout, or "profiles"

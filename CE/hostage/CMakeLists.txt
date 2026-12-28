@@ -134,3 +134,8 @@ file (GLOB HOSTAGE_RANGE_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/range_*.cmake"
 foreach (rangeFile IN LISTS HOSTAGE_RANGE_CMAKE)
     include ("${rangeFile}")
 endforeach()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (HoSTage org.conspire.hostage web/dist)
+endif ()

@@ -69,3 +69,8 @@ if (FORGER_TESTS)
                       "-DPROGRAM=$<TARGET_FILE:Forger>" "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+if (APPLE)
+    include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
+    ce_mac_bundle (Forger org.conspire.forger web/dist-forger)
+endif ()
