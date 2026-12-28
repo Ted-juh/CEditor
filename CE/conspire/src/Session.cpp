@@ -35,6 +35,16 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
     // page's requestId; what arrives later comes as "oscMessage".
     bridge.on ("oscCommand", [this] (const cv::Value& payload) { oscCommand (payload); });
 
+    // A picture of text in a font the web view could not load. The old program drew it with JUCE's
+    // graphics; this one has no font renderer of its own, so it says so, and the page shows the
+    // text in its own fallback font.
+    bridge.on ("renderFontPreview", [this] (const cv::Value& payload)
+    {
+        auto* id = payload.find ("requestId");
+        bridge.emit ("fontPreviewRendered", cv::Value (cv::Object { { "requestId", id != nullptr ? *id : cv::Value() },
+                                                                   { "error", "this font cannot be drawn here" } }));
+    });
+
     // MIDI and the device profiles: the service answers its own events (DeviceService::events()).
     if (host.midi)
     {
