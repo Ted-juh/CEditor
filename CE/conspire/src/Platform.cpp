@@ -58,8 +58,12 @@ fs::path userFolder (StartFolder which)
 
 std::vector<fs::path> runFileDialog (void* parentWindow, const DialogRequest& request)
 {
-    // The web view has already set up COM on this thread; this is a no-op then.
-    const auto initialised = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED);
+    // Even an existing web view apartment (S_FALSE) needs a matching release.
+    struct ComApartment
+    {
+        HRESULT result = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED);
+        ~ComApartment() { if (SUCCEEDED (result)) CoUninitialize(); }
+    } apartment;
 
     std::vector<fs::path> chosen;
     {
@@ -140,8 +144,6 @@ std::vector<fs::path> runFileDialog (void* parentWindow, const DialogRequest& re
         }
     }
 
-    if (initialised == S_OK || initialised == S_FALSE)
-        CoUninitialize();
     return chosen;
 }
 
