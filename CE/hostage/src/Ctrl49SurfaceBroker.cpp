@@ -10,6 +10,7 @@
 #include <cb/Time.h>
 #include <cb/Values.h>
 #include <cm/MidiMessage.h>
+#include <cp/PracticeSession.h>   // the practice page reads practice::Session (the performance library's)
 
 #include <algorithm>
 #include <cmath>
@@ -20,15 +21,6 @@ namespace conspire::ctrl49
 using namespace conspire::values;   // ported: prop, textOf, intOf, clampTo, roundToInt...
 using host::isPositiveAndBelow;
 using host::ScopeGuard;
-
-// The practice page reads practice::Session, which the performance port brings (PracticeSession.h).
-// It is only declared until then: the page builds its real payload once the header is here.
-#if __has_include ("PracticeSession.h")
- #include "PracticeSession.h"
- #define HOSTAGE_HAS_PRACTICE_SESSION 1
-#else
- #define HOSTAGE_HAS_PRACTICE_SESSION 0
-#endif
 
 namespace
 {
@@ -1967,7 +1959,6 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         }
         else if (reducer.page() == layout.practice)
         {
-           #if HOSTAGE_HAS_PRACTICE_SESSION
             const auto& practice = service.getPracticeSession();
             const auto opts = practice.preferences();
             cv::Object request;
@@ -1995,12 +1986,6 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             else return;
             service.handleCommand (cv::Value (std::move (request)));
-           #else
-            // PORT: needs practice::Session (PracticeSession.h, the performance port's). Until it
-            // is in, the page's pads and encoders do nothing but go back (pad 8).
-            if (action->padChanged && action->velocity > 0 && action->pad == 8)
-                reducer.setPage (clampTo (0,layout.count-1,practiceReturnPage));
-           #endif
         }
         else if (reducer.page() == layout.soundcheck)
         {
@@ -3178,7 +3163,6 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     else if (reducer.page() == layout.practice)
     {
         RackSlotViews views {};
-       #if HOSTAGE_HAS_PRACTICE_SESSION
         const auto& session = service.getPracticeSession();
         const auto& song = session.song();
         const auto opts = session.preferences();
@@ -3198,13 +3182,6 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         lines.push_back (sizeOf (runs) ? txt::of (intOf (prop (itemOf (runs, sizeOf (runs)-1), "accuracy"))) + "% right" : "No run yet");
         for (int i=0; i<(int) lines.size(); ++i) { views[(size_t)i].assigned = views[(size_t)i].resolved = true; views[(size_t)i].label = lines[(size_t)i]; }
         stage = buildRackLabelPayload (boolOf (prop (status, "waiting")) ? "PRACTICE / WAIT" : "PRACTICE",views);
-       #else
-        // PORT: needs practice::Session (PracticeSession.h, the performance port's). Until it is
-        // in, the page shows its title and no song, in the same payload.
-        views[5].assigned = views[5].resolved = true;
-        views[5].label = "Open a song on the computer";
-        stage = buildRackLabelPayload ("PRACTICE",views);
-       #endif
         stageCall = "set_practice";
     }
     else if (reducer.page() == layout.help)

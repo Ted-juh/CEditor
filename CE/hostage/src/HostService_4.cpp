@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include "HostServiceAll.h"
+#include "Ctrl49MacEndpoints.h"   // isCtrl49MacControlInput, macOS only
 #include <array>
 #include <thread>
 
@@ -4168,11 +4169,8 @@ void InstrumentHostService::enableAvailableMidiInputs()
     for (const auto& input : availableMidiInputs())
     {
        #if defined (__APPLE__)
-        // PORT: needs Ctrl49MacEndpoints.h (isCtrl49MacControlInput) ported; until then the
-        // surface broker's own input is told apart by nothing here (macOS only).
-        if (false)
+        if (conspire::ctrl49::isCtrl49MacControlInput (input.identifier))
         {
-
             // The surface broker's own input. It may have been opened for playing while the
             // keyboard's four ports were still appearing one by one.
             setMidiInputDeviceEnabled (input.identifier, false);

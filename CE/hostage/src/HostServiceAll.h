@@ -70,6 +70,7 @@
 #include "SetlistSoundcheck.h"
 #include "SnapshotStore.h"
 #include "SonicAnalysisJob.h"
+#include "SonicAnalysisWorker.h"
 #include "SonicProbe.h"
 #include "SoundcheckMeter.h"
 #include "SpecialFolders.h"
