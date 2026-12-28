@@ -1087,6 +1087,20 @@
       "valueKind": "float",
       "deviceRole": "",
       "deviceParameterId": ""
+    },
+    {
+      "id": "ExplicitCutoff.value",
+      "label": "ExplicitCutoff",
+      "controlName": "ExplicitCutoff",
+      "path": "ExplicitCutoff.value",
+      "min": 20,
+      "max": 20000,
+      "defaultValue": 440,
+      "unit": "",
+      "midiCC": null,
+      "valueKind": "float",
+      "deviceRole": "",
+      "deviceParameterId": ""
     }
   ],
   "scripts": [],
@@ -2790,7 +2804,7 @@
     },
     {
       "_children": {
-        "Core": {"name":"Cutoff","id":"qa08_explicit","controlType":"Knob"},
+        "Core": {"name":"ExplicitCutoff","id":"qa08_explicit","controlType":"Knob"},
         "Transform": {"x":1190,"y":4840},
         "Behavior": {"min":20,"max":20000,"defaultCurrentValue":440}
       },
@@ -2811,7 +2825,7 @@
         "Core": {"name":"qa08_r_explicit_wins","id":"qa08_r_explicit_wins","controlType":"Label"},
         "Transform": {"x":28,"y":5047,"width":470,"height":131},
         "Background": {"_children":{"Fill":{"colour":"FF181D22"},"Border":{"thickness":1,"colour":"3389C2FF"},"Corners":{"radius":4}}},
-        "Text": {"content":"panel.exportParameters, when present, is the list. The knob beside this would derive\n\"Cutoff.value\"; the author said otherwise and the author wins.\n\nmacro1  →  Cutoff.value  [0 … 100]  default 50  %\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
+        "Text": {"content":"panel.exportParameters, when present, is the list. The knob beside this would derive\n\"ExplicitCutoff.value\"; the author said otherwise and the author wins.\n\nmacro1  →  ExplicitCutoff.value  [0 … 100]  default 50  %\n  AudioParameterFloat\n\n✓ branch still covered","_children":{"Font":{"family":"monospace","size":10}}},
         "ContentLayout": {"horizontalAlign":"left","verticalAlign":"top","paddingTop":5}
       },
       "_type": "Control"

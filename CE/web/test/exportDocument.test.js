@@ -54,7 +54,7 @@ test('what the app hands the exporter is the payload, through its whole preparat
   assert.equal(prepared.documentForm, 'export');
   assert.equal(isExportForm(prepared), true);
   assert.equal(await exportFormFor(prepared), prepared, 'so the exporter leaves it exactly as the app made it');
-  assert.equal(prepared.exportParameters.length, 59, 'with the host parameters derived from whole controls');
+  assert.equal(prepared.exportParameters.length, 60, 'with the host parameters derived from whole controls');
 });
 
 // Rendered looks (utils/renderedLookCore.js): the editor bakes their images into its export; a saved
