@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <functional>
 #include <iostream>
+#include <map>
+#include <memory>
 
 using namespace conspire::scripting;
 namespace txt = conspire::txt;

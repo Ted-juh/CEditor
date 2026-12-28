@@ -18,6 +18,10 @@
 
 #include <cstdio>
 #include <fstream>
+#include <chrono>
+#include <cmath>
+#include <set>
+#include <vector>
 
 using namespace conspire::host;
 namespace player = conspire::player;

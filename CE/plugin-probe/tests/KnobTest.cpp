@@ -1,6 +1,7 @@
 #include "Knob.h"
 #include <iostream>
 #include <limits>
+#include <span>
 
 #define CHECK(condition) do { if (!(condition)) { std::cerr << "Failed at line " << __LINE__ << ": " #condition "\n"; return 1; } } while (false)
 

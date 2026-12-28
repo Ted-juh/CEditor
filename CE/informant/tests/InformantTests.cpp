@@ -25,6 +25,8 @@
 #include <random>
 #include <string>
 #include <vector>
+#include <optional>
+#include <span>
 
 using namespace informant;
 namespace fs = std::filesystem;

@@ -1,5 +1,6 @@
 #include "ProfileChecksums.h"
 #include <iostream>
+#include <vector>
 
 // Same two inputs and expected results as web/test/fixtures/checksumCases.js.
 int main()

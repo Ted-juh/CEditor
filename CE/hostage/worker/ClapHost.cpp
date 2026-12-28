@@ -19,6 +19,7 @@
 #include <map>
 #include <stdexcept>
 #include <thread>
+#include <cstdio>
 
 namespace conspire::host::worker
 {

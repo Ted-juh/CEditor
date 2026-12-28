@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <map>
+#include <vector>
 
 using namespace conspire::host;
 namespace txt = conspire::txt;

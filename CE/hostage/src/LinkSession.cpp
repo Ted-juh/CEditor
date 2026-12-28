@@ -1,5 +1,6 @@
 #include <cp/LinkSession.h>
 #include <ableton/Link.hpp>
+#include <chrono>
 
 namespace conspire::perf
 {
