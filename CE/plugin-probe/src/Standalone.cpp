@@ -1,5 +1,5 @@
 // The Svelte player already owns the live controls, script handlers and MIDI
-// bindings. In standalone mode only the device events need a native host.
+// bindings. The native host handles device events and persistent settings.
 #ifdef _WIN32
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -13,6 +13,7 @@
 #include <libremidi/libremidi.hpp>
 #include <cv/Json.h>
 #include "DeviceService.h"
+#include "StandaloneState.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -22,6 +23,7 @@
 namespace baked
 {
 const char* title();
+const char* playerId();
 std::string document();
 std::string profiles();
 std::string asset (std::string_view, std::string&);
@@ -39,7 +41,9 @@ int dimension (const cv::Value& panel, const char* key, int fallback)
 struct Player
 {
     std::string json = document();
-    bool load = false, ready = false;
+    cv::Value panel = cv::parse (json);
+    StandaloneState state { playerId(), panel };
+    bool load = false, ready = false, sync = false;
     conspire::device::DeviceService devices;
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<View> page;
@@ -49,7 +53,6 @@ struct Player
     {
         auto bundled = cv::parse (profiles());
         for (auto& [role, profile] : bundled.asObject()) devices.addProfile (profile);
-        const auto panel = cv::parse (json);
         window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds {
             60, 60, dimension (panel, "width", 800) + 32, dimension (panel, "height", 600) + 32 });
         window->setWindowTitle (title());
@@ -72,8 +75,15 @@ struct Player
                 if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
                 auto event = args[0].getString();
                 if (event == "playerReady") { load = true; return {}; }
-                if (event == "paramChanged" || event == "paramGesture" || event == "requestParamSync") return {};
-                try { devices.handle (event, cv::parse (args[1].getString())); }
+                if (event == "paramGesture") return {};
+                if (event == "requestParamSync") { sync = true; return {}; }
+                try
+                {
+                    auto data = cv::parse (args[1].getString());
+                    if (event == "scriptSetting" || event == "paramChanged")
+                        state.change (event == "paramChanged", data);
+                    else devices.handle (event, data);
+                }
                 catch (const std::exception& error) { std::fprintf (stderr, "%s\n", error.what()); }
                 return {};
             })) return;
@@ -105,9 +115,20 @@ struct Player
         {
             load = false;
             ready = true;
-            emit ("loadPanel", json);
+            page->evaluateJavascript ("window.__CE_PLAYER_SESSION__=" + cv::write (state.session())
+                                      + ";window.panelReceive('loadPanel'," + cv::write (json) + ")");
         }
         if (!ready) return;
+        state.flush();
+        if (sync)
+        {
+            sync = false;
+            if (auto* list = panel.find ("exportParameters"); list && list->isArray())
+                for (auto& param : list->asArray())
+                    if (auto* id = param.find ("id"); id && id->isString())
+                        if (auto* v = state.parameters.find (id->asString()); v && v->isNumber())
+                            emit ("paramSync", cv::Object {{"id", *id}, {"value", *v}, {"host", false}});
+        }
         if (portsChanged)
         {
             devices.handle ("listMidiDestinations", {});

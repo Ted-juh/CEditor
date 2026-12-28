@@ -13,6 +13,7 @@ const lines = ['#include <string>', 'namespace baked {',
   'extern const char version[] = ' + literal(version) + ';',
   'extern const char name[] = ' + literal(name) + ';',
 ];
+lines.push('const char* playerId() { return id; }');
 lines.push('const char* title() { return name; }');
 function embed(fn, json) {
   lines.push('std::string ' + fn + '() { std::string s;', 's.reserve(' + Buffer.byteLength(json) + ');');
