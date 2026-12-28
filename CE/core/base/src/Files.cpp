@@ -5,9 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <fstream>
 #include <random>
-#include <sstream>
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -97,16 +95,39 @@ fs::path programFolder()
    #endif
 }
 
+namespace
+{
+    // The C runtime's own open, with the path as the system spells it: wide on Windows, where a
+    // stream opened from a path can lose letters outside the system code page with some compilers.
+    std::FILE* openFile (const fs::path& file, bool write)
+    {
+       #if defined(_WIN32)
+        return _wfopen (file.c_str(), write ? L"wb" : L"rb");
+       #else
+        return std::fopen (file.c_str(), write ? "wb" : "rb");
+       #endif
+    }
+}
+
 std::optional<std::string> readFile (const fs::path& file)
 {
-    std::ifstream in (file, std::ios::binary);
-    if (! in)
+    auto* in = openFile (file, false);
+    if (in == nullptr)
         return std::nullopt;
-    std::ostringstream bytes;
-    bytes << in.rdbuf();
-    if (in.bad())
+    std::string bytes;
+    std::array<char, 65536> block;
+    for (;;)
+    {
+        const auto got = std::fread (block.data(), 1, block.size(), in);
+        bytes.append (block.data(), got);
+        if (got < block.size())
+            break;
+    }
+    const bool failed = std::ferror (in) != 0;
+    std::fclose (in);
+    if (failed)
         return std::nullopt;
-    return std::move (bytes).str();
+    return bytes;
 }
 
 bool writeFileAtomically (const fs::path& file, std::string_view contents)
@@ -120,14 +141,13 @@ bool writeFileAtomically (const fs::path& file, std::string_view contents)
     temporary += pathFromUtf8 (".writing-" + std::to_string (random() % 1000000000ULL));
 
     {
-        std::ofstream out (temporary, std::ios::binary | std::ios::trunc);
-        if (! out)
+        auto* out = openFile (temporary, true);
+        if (out == nullptr)
             return false;
-        out.write (contents.data(), std::streamsize (contents.size()));
-        out.flush();
-        if (! out)
+        const bool written = std::fwrite (contents.data(), 1, contents.size(), out) == contents.size();
+        const bool closed = std::fclose (out) == 0;
+        if (! written || ! closed)
         {
-            out.close();
             fs::remove (temporary, error);
             return false;
         }
