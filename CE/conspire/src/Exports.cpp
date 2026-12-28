@@ -58,6 +58,17 @@ fs::path Exports::sourceRoot()
     return {};
 }
 
+fs::path Exports::installedTemplates()
+{
+    std::error_code e;
+    const auto dir = cb::programFolder();
+    for (const auto& base : { dir, dir.parent_path() })
+        if (! base.empty() && fs::is_directory (base / "templates", e)
+            && fs::is_regular_file (base / "tools" / "scripts" / "export-panel-template.mjs", e))
+            return base / "templates";
+    return {};
+}
+
 fs::path Exports::findNode()
 {
     std::error_code e;
@@ -96,9 +107,12 @@ void Exports::buildVst3 (const cv::Value& payload)
     if (build && build->process.isRunning())
         return fail ("A build is already running.");
 
-    const auto root = sourceRoot();
+    // An installed CONspire exports from its ready-built templates (no compiler on the machine);
+    // a source tree compiles the panel's own player.
+    const auto installed = installedTemplates();
+    const auto root = installed.empty() ? sourceRoot() : installed.parent_path();
     if (root.empty())
-        return fail ("The exporter was not found: this install has no tools/scripts/export-panel-vst3.mjs.");
+        return fail ("The exporter was not found: this install has neither templates/ nor tools/scripts/export-panel-vst3.mjs.");
     const auto node = findNode();
     if (node.empty())
         return fail ("Node.js was not found. Reinstall CONspire (it bundles Node) or install Node.js, then start CONspire again.");
@@ -109,10 +123,23 @@ void Exports::buildVst3 (const cv::Value& payload)
     if (! cb::writeFileAtomically (panelFile, text (payload, "data")))
         return fail ("Could not write the temporary panel file: " + cb::utf8FromPath (panelFile));
 
-    defaultExportPath = root / "export-out";
     exportResult.clear();
-    const std::vector<std::string> command { cb::utf8FromPath (node), cb::utf8FromPath (root / "tools" / "scripts" / "export-panel-vst3.mjs"),
-                                             cb::utf8FromPath (panelFile), text (payload, "guid"), productName };
+    std::vector<std::string> command;
+    if (! installed.empty())
+    {
+        defaultExportPath = cb::dataFolder ("CONspire") / "Exports" / cb::pathFromUtf8 (safeName (productName));
+        std::error_code e;
+        fs::create_directories (defaultExportPath, e);
+        command = { cb::utf8FromPath (node), cb::utf8FromPath (root / "tools" / "scripts" / "export-panel-template.mjs"),
+                    cb::utf8FromPath (panelFile), text (payload, "guid"),
+                    "--templates", cb::utf8FromPath (installed), "--out", cb::utf8FromPath (defaultExportPath) };
+    }
+    else
+    {
+        defaultExportPath = root / "export-out";
+        command = { cb::utf8FromPath (node), cb::utf8FromPath (root / "tools" / "scripts" / "export-panel-vst3.mjs"),
+                    cb::utf8FromPath (panelFile), text (payload, "guid"), productName };
+    }
     build = std::make_unique<Job>();
     build->progressEvent = "buildProgress";
     build->filter = [this] (const std::string& line)
@@ -128,7 +155,7 @@ void Exports::buildVst3 (const cv::Value& payload)
             try
             {
                 const auto r = cv::parse (exportResult);
-                for (const char* key : { "vst3", "outDir" })
+                for (const char* key : { "vst3", "clap", "standalone", "outDir" })
                     if (auto p = text (r, key); ! p.empty()) { path = p; break; }
             }
             catch (...) {}
