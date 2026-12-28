@@ -16,6 +16,7 @@ using Ports = std::vector<Endpoint>;
 using Id = uint32_t;
 using Input = MidiSystem::Input;
 using Output = MidiSystem::Output;
+using Report = decltype (MidiSystem::Callbacks::said);
 using Receive = MidiSystem::OnMessage;
 
 inline Endpoint port (Id address, PortName name, uint64_t identity)
@@ -75,19 +76,47 @@ inline size_t length (uint8_t status)
     return status == 0xf1 || status == 0xf3 ? 2 : 1;
 }
 
+// DeviceService schedules fragments separately, sometimes even the final F7.
+// Preserve that pacing and let independent real-time messages pass between them.
+struct SysExSend
+{
+    bool active = false;
+
+    bool fragment (std::span<const uint8_t> bytes)
+    {
+        if (bytes.empty() || bytes.front() >= 0xf8) return false;
+        if (bytes.front() >= 0x80 && bytes.front() != 0xf7)
+            active = bytes.front() == 0xf0;
+        if (! active) return false;
+        active = bytes.back() != 0xf7;
+        return true;
+    }
+};
+
 // Device buffers can split SysEx or carry several messages. Real-time bytes
 // interrupt any message without cancelling running status.
 class Stream
 {
 public:
-    explicit Stream (Receive fn) : receive (std::move (fn)) {}
+    explicit Stream (Receive fn, Report report = {}) : receive (std::move (fn)), said (std::move (report)) {}
     void reset() { pending.clear(); running = 0; }
     void feed (std::span<const uint8_t> bytes)
     {
         for (auto b : bytes)
         {
             if (b >= 0xf8) { receive ({ b }); continue; }
-            if (b == 0xf7 && ! pending.empty() && pending.front() == 0xf0)
+            if (pending.size() >= 4 * 1024 * 1024 - 1 && b < 0x80)
+            {
+                reset();
+                if (said && ! warned)
+                {
+                    warned = true;
+                    said ("Dropped MIDI SysEx exceeding 4 MiB");
+                }
+                continue;
+            }
+            if (b == 0xf7 && (pending.empty() || pending.front() != 0xf0)) { reset(); continue; }
+            if (b == 0xf7)
             {
                 pending.push_back (b);
                 deliver();
@@ -110,6 +139,8 @@ public:
 private:
     void deliver() { receive (std::exchange (pending, {})); }
     Receive receive;
+    Report said;
+    bool warned = false;
     std::vector<uint8_t> pending;
     uint8_t running = 0;
 };

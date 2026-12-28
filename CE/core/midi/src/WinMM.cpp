@@ -1,4 +1,5 @@
-#include "Native.h"
+#include "QueuedOutput.h"
+#include <atomic>
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -68,7 +69,7 @@ struct Listener final : Input
         SetEvent (self.event.handle);
     }
 
-    explicit Listener (Receive fn) : stream (std::move (fn)) {}
+    Listener (Receive fn, Report said) : stream (std::move (fn), std::move (said)) {}
 
     void open (Id id)
     {
@@ -136,6 +137,9 @@ struct Sender final : Output
 {
     Event event;
     HMIDIOUT device {};
+    SysExSend sysex;
+    std::atomic<bool> cancelled { false };
+    void cancelSend() override { cancelled = true; SetEvent (event.handle); }
     explicit Sender (Id id)
     {
         check (midiOutOpen (&device, id, reinterpret_cast<DWORD_PTR> (event.handle), 0, CALLBACK_EVENT));
@@ -146,7 +150,7 @@ struct Sender final : Output
     {
         if (bytes.empty()) return {};
         MMRESULT rc;
-        if (bytes.front() == 0xf0)
+        if (sysex.fragment (bytes))
         {
             if (bytes.size() > MAXDWORD) return "SysEx exceeds WinMM buffer size";
             MIDIHDR h {};
@@ -157,9 +161,11 @@ struct Sender final : Output
             {
                 rc = midiOutLongMsg (device, &h, sizeof h);
                 // The driver owns both header and data until it returns the buffer.
+                // Allow for a 31.25 kbit/s DIN link (10 bits per byte) plus driver slack.
+                const auto timeout = DWORD (30000 + bytes.size() * 10 / 31);
                 MMRESULT released;
                 while ((released = midiOutUnprepareHeader (device, &h, sizeof h)) == MIDIERR_STILLPLAYING)
-                    if (WaitForSingleObject (event.handle, 30000) != WAIT_OBJECT_0)
+                    if (cancelled || WaitForSingleObject (event.handle, timeout) != WAIT_OBJECT_0 || cancelled)
                     {
                         midiOutReset (device);
                         rc = MMSYSERR_ERROR; // Still wait for ownership before freeing h.
@@ -175,6 +181,7 @@ struct Sender final : Output
             rc = midiOutShortMsg (device, word);
         }
         if (! rc) return {};
+        sysex.active = false;
         wchar_t text[MAXERRORLENGTH] {};
         midiOutGetErrorTextW (rc, text, MAXERRORLENGTH);
         return *text ? utf8 (text) : "WinMM send failed";
@@ -203,7 +210,8 @@ struct WinMM final : System
         return result;
     }
 
-    explicit WinMM (Callbacks cb)
+    Report said;
+    explicit WinMM (Callbacks cb) : said (cb.said)
     {
         if (! cb.inputsChanged && ! cb.outputsChanged) return;
         worker = std::jthread ([cb, in = list (true), out = list (false)] (std::stop_token stop) mutable
@@ -223,11 +231,11 @@ struct WinMM final : System
     Ports scan (bool input) const override { return list (input); }
     std::unique_ptr<Input> listen (Id id, Receive fn) override
     {
-        auto input = std::make_unique<Listener> (std::move (fn));
+        auto input = std::make_unique<Listener> (std::move (fn), said);
         input->open (id);
         return input;
     }
-    std::unique_ptr<Output> connect (Id id) override { return std::make_unique<Sender> (id); }
+    std::unique_ptr<Output> connect (Id id) override { return std::make_unique<QueuedOutput> (std::make_unique<Sender> (id), said); }
 };
 
 std::unique_ptr<System> start (const std::string&, MidiSystem::Callbacks cb)

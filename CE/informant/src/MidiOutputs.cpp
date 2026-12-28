@@ -135,7 +135,7 @@ std::string MidiOutputs::sendNow (std::span<const uint8_t> bytes)
         return sink (bytes);
     if (! out)
         return "not open";
-    return out->send (bytes);
+    return out->sendAndWait (bytes);
 }
 
 void MidiOutputs::install (std::unique_ptr<MidiSystem::Output> opened, Sink testSink)

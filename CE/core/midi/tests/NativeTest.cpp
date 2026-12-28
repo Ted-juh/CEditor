@@ -1,4 +1,4 @@
-#include "../src/Native.h"
+#include "../src/QueuedOutput.h"
 #include <iostream>
 #include <thread>
 
@@ -15,6 +15,63 @@ int main (int argc, char**)
                                     { 0xfa }, { 0xf0, 0x7d, 1, 2, 0xf7 }, { 0xc0, 8 },
                                     { 0xc0, 9 }, { 0xf2, 1, 2 }, { 0x80, 60, 0 }, { 0xf6 } })
         return 1;
+
+    nativeMidi::SysExSend send;
+    if (! send.fragment (Bytes { 0xf0, 0x41, 0x10, 0 })
+        || send.fragment (Bytes { 0xf8 })
+        || ! send.fragment (Bytes { 0x11, 0x22, 0x33 })
+        || ! send.fragment (Bytes { 0xf7 }) || send.active
+        || ! send.fragment (Bytes { 0xf0, 0x7d, 0xf7 }) || send.active
+        || send.fragment (Bytes { 0x90, 60, 100 })) return 10;
+
+    int warnings = 0;
+    got.clear();
+    nativeMidi::Stream bounded ([&] (Bytes&& data) { got.push_back (std::move (data)); },
+                                [&] (const std::string&) { ++warnings; });
+    Bytes oversized (4 * 1024 * 1024 + 1, 0);
+    oversized.front() = 0xf0;
+    oversized.back() = 0xf7;
+    bounded.feed (oversized);
+    bounded.feed (oversized);
+    bounded.feed (Bytes { 0x90, 60, 1 });
+    if (warnings != 1 || got != std::vector<Bytes> { { 0x90, 60, 1 } }) return 11;
+    got.clear();
+    oversized.pop_back();
+    oversized.back() = 0xf7;
+    bounded.feed (oversized);
+    if (got.size() != 1 || got.front() != oversized) return 12;
+
+    struct Slow : MidiSystem::Output
+    {
+        std::promise<void> started, release;
+        std::string send (std::span<const uint8_t> data) override
+        {
+            if (data.size() == 1) return "driver error";
+            started.set_value();
+            release.get_future().wait();
+            return {};
+        }
+    };
+    {
+        auto slow = std::make_unique<Slow>();
+        auto* driver = slow.get();
+        nativeMidi::QueuedOutput queue (std::move (slow), {});
+        auto accepted = queue.send (Bytes (8 * 1024 * 1024, 1));
+        if (! accepted.empty()) return 13;
+        auto status = driver->started.get_future().wait_for (std::chrono::seconds (3));
+        auto busy = queue.send (Bytes { 0xf8 });
+        driver->release.set_value();
+        if (status != std::future_status::ready || busy != "output busy") return 14;
+        // Wait for the first message to leave the byte budget.
+        auto until = std::chrono::steady_clock::now() + std::chrono::seconds (3);
+        std::string result;
+        do
+        {
+            result = queue.sendAndWait (Bytes { 0xf8 });
+            std::this_thread::yield();
+        } while (result == "output busy" && std::chrono::steady_clock::now() < until);
+        if (result != "driver error") return 15;
+    }
 
     Bytes dump (65538, 0x42);
     dump.front() = 0xf0;

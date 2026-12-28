@@ -44,6 +44,9 @@ public:
     public:
         virtual ~Output() = default;
         virtual std::string send (std::span<const uint8_t>) = 0;
+        // For callers already on a dedicated send thread that need the driver result.
+        virtual std::string sendAndWait (std::span<const uint8_t> bytes) { return send (bytes); }
+        virtual void cancelSend() {}
     };
 
     using OnMessage = std::function<void (std::vector<uint8_t>&&)>;     // on a MIDI thread; the bytes are the callee's

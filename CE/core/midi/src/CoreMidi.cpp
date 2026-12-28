@@ -57,7 +57,7 @@ struct Listener final : Input
         }
     }
 
-    Listener (const std::string& name, Id id, Receive fn) : stream (std::move (fn)), client (name)
+    Listener (const std::string& name, Id id, Receive fn, Report said) : stream (std::move (fn), std::move (said)), client (name)
     {
         check (MIDIInputPortCreate (client.ref, CFSTR ("Input"), read, this, &input));
         check (MIDIPortConnectSource (input, id, nullptr));
@@ -131,7 +131,7 @@ struct Core final : System
         return result;
     }
 
-    std::unique_ptr<Input> listen (Id id, Receive fn) override { return std::make_unique<Listener> (name, id, std::move (fn)); }
+    std::unique_ptr<Input> listen (Id id, Receive fn) override { return std::make_unique<Listener> (name, id, std::move (fn), callbacks.said); }
     std::unique_ptr<Output> connect (Id id) override { return std::make_unique<Sender> (name, id); }
 };
 
