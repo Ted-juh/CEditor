@@ -255,8 +255,8 @@ void RackHost::process (const float* const* inputs, int numInputs, float* const*
         for (const auto event : midiIn)
             if (event.time >= offset && event.time < offset + n)
                 plan->blockMidi.add (event.time - offset, event.data, event.size);
-        layerRouter.process (plan->blockMidi, plan->layers, plan->layerRevision);
         if (auto* hook = rt.hook.load (std::memory_order_acquire)) hook->process (n, plan->blockMidi);
+        layerRouter.process (plan->blockMidi, plan->layers, plan->layerRevision);
         render (*plan, inputs, numInputs, outputs, numOutputs, offset, n);
         offset += n;
     }
@@ -433,6 +433,8 @@ void RackHost::syncEngineBindings()
             lp->midi->router = &layerRouter;
             lp->midi->partIndex.store (index);
             lp->gain->stage.setLayerRouter (&layerRouter, index);
+            lp->gain->stage.setPartStage (lp->stage.get());
+            if (lp->stage) lp->stage->setPartIndex ((int) i);
         }
     refreshLayerRouting();
 }
@@ -482,7 +484,10 @@ void RackHost::refreshLayerRouting()
     if (layerRouter.setConfiguration (config))
     {
         for (auto& [partId, lp] : runtime->live)
+        {
             lp.midi->filter.requestPanic();
+            if (lp.stage) lp.stage->requestPanic();
+        }
         rewireAudio();   // the configuration travels in the plan
     }
 }
@@ -1828,12 +1833,20 @@ std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performan
 
 void RackHost::panicPart (const std::string& partId)
 {
-    if (auto* lp = runtime->find (partId)) lp->midi->filter.requestPanic();
+    if (auto* lp = runtime->find (partId))
+    {
+        lp->midi->filter.requestPanic();
+        if (lp->stage) lp->stage->requestPanic();   // the old part filter's panic reached its inserts
+    }
 }
 
 void RackHost::panicAll()
 {
-    for (auto& [partId, lp] : runtime->live) lp.midi->filter.requestPanic();
+    for (auto& [partId, lp] : runtime->live)
+    {
+        lp.midi->filter.requestPanic();
+        if (lp.stage) lp.stage->requestPanic();
+    }
 }
 
 // -- the wiring ------------------------------------------------------------------------------------
@@ -1866,7 +1879,12 @@ void RackHost::applyPartToLive (const RackPart& part)
     {
         lp->midi->filter.setRules (part.midi);
         lp->midi->filter.setEnabled (part.enabled);
-        if (lp->stage) lp->stage->setShowTranspose (model.setlist.playingTranspose());
+        if (lp->stage)
+        {
+            lp->stage->setShowTranspose (model.setlist.playingTranspose());
+            lp->stage->setPartEnabled (part.enabled);
+            lp->stage->setPartInputChannel (part.midi.channel);
+        }
     }
 }
 
@@ -2093,7 +2111,11 @@ void RackHost::rewireAudio()
                     ! fx.bypassed && it != rt.liveEffects.end() && it->second.node != nullptr
                     && it->second.node->available() != nullptr && it->second.node->processor->producesMidi())
                     generator = it->second.node;
-        if (lp.generator != nullptr && lp.generator != generator.get()) lp.midi->filter.requestPanic();
+        if (lp.generator != nullptr && lp.generator != generator.get())
+        {
+            lp.midi->filter.requestPanic();
+            if (lp.stage) lp.stage->requestPanic();
+        }
         lp.generator = generator.get();
         const int sourceOutput = source != nullptr ? add (source->midi) : generator != nullptr ? add (generator) : -1;
         if (! part->liveInput && sourceOutput >= 0) b.midi (sourceOutput, midi);

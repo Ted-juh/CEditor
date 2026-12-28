@@ -20,6 +20,15 @@
 namespace cr
 {
 
+/** What a part's performance stage does to the part's sound (the engine's gate and duck lanes);
+    RackHost.h's PartMidiStage is one. Audio thread. */
+class PartAudioShaper
+{
+public:
+    virtual ~PartAudioShaper() = default;
+    virtual void processAudio (const AudioBlock& audio) noexcept { (void) audio; }
+};
+
 /** A ramped stereo multiply with what hangs off a fader: a meter, an optional master EQ before
     it, an optional channel strip after it, an optional output limiter, a layer gain. */
 class GainStage
@@ -63,6 +72,11 @@ public:
         layerRouter.store (router);
     }
 
+    /** A part's fader: the performance stage whose gate and duck lanes shape the sound, after
+        the EQ and before the gain (as the old fader ran the engine's gates). Null for none; the
+        stage must outlive the plan this fader plays in (RackHost keeps it with the part). */
+    void setPartStage (PartAudioShaper* stageToUse) noexcept { partStage.store (stageToUse); }
+
     void setMasterEq (const MasterEqSettings& settings) noexcept { eq.set (settings); eqActive.store (true); }
     void setChannelStrip (const ChannelStripSettings& settings) noexcept { if (strip) strip->set (settings); }
     void setStandby (bool muted) noexcept { standby.store (muted); }
@@ -90,6 +104,7 @@ public:
         if (standby.load()) { audio.clear(); return; }
         if (meterInput) meter.capture (audio);
         if (eqActive.load()) eq.process (audio);
+        if (auto* stage = partStage.load()) stage->processAudio (audio);
 
         const auto frames = audio.frames();
         const auto* router = layerRouter.load();
@@ -151,6 +166,7 @@ private:
     std::atomic<float> targetLeft { 1.0f }, targetRight { 1.0f };
     float currentLeft = 1.0f, currentRight = 1.0f;
     std::atomic<const LayerRouter*> layerRouter { nullptr };
+    std::atomic<PartAudioShaper*> partStage { nullptr };
     std::atomic<int> layerPart { -1 };
     std::atomic<bool> standby { false }, eqActive { false };
     MasterEqDsp eq;
