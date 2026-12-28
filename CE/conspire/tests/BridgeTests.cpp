@@ -288,6 +288,36 @@ int main()
                "  and the yes is kept beside the settings");
     }
 
+    // ce.file: a file comes only from the dialog, and the page gets an id for it, never the path.
+    // Script modules: installed, listed and removed in the data folder.
+    {
+        Fixture f (root / "cefile");
+        fs::create_directories (root / "cefile");
+        const auto syx = root / "cefile" / "dump.syx";
+        cb::writeFileAtomically (syx, std::string ("\xF0\x41\xF7", 3));
+        f.answers.push_back ({ syx });
+        f.send ("scriptFile", cv::parse (R"({"requestId":"r1","op":"open","types":["syx"]})"));
+        auto opened = f.take();
+        auto* files = opened.payload.find ("files");
+        check (opened.name == "scriptFileResult" && opened.payload.find ("requestId")->asString() == "r1", "ce.file answers under its requestId");
+        check (files != nullptr && files->asArray().size() == 1 && files->asArray()[0].find ("data")->asString() == "8EH3",
+               "  the file chosen in the dialog, its bytes as base64");
+        check (files != nullptr && cv::write (opened.payload).find (root.string()) == std::string::npos, "  and never its path");
+        const auto id = files != nullptr ? files->asArray()[0].find ("id")->asString() : std::string();
+        f.send ("scriptFile", cv::Value (cv::Object { { "requestId", "r2" }, { "op", "write" }, { "id", id }, { "data", "AA==" } }));
+        check (! f.take().payload.find ("ok")->asBool(), "  a file opened without writable is not written");
+        f.send ("scriptFile", cv::parse (R"({"requestId":"r3","op":"read","id":"0123456789abcdef0123456789abcdef"})"));
+        check (! f.take().payload.find ("ok")->asBool(), "  an id it never gave is refused");
+
+        f.send ("installScriptModule", cv::parse (R"({"manifest":{"id":"ext.demo","name":"Demo"}})"));
+        auto listed = f.take();
+        auto* modules = listed.payload.find ("modules");
+        check (listed.name == "scriptModulesListed" && modules && modules->asArray().size() == 1
+                   && modules->asArray()[0].find ("manifest")->find ("name")->asString() == "Demo", "a module installs and is listed");
+        f.send ("removeScriptModule", cv::parse (R"({"id":"ext.demo"})"));
+        check (f.take().payload.find ("modules")->asArray().empty(), "  and removed");
+    }
+
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.
     {
         Fixture f (root / "quit");

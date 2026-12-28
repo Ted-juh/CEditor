@@ -74,6 +74,8 @@ std::vector<fs::path> runFileDialog (void* parentWindow, const DialogRequest& re
         options |= request.save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST;
         if (request.multiple && ! request.save)
             options |= FOS_ALLOWMULTISELECT;
+        if (request.folder && ! request.save)
+            options |= FOS_PICKFOLDERS;
         dialog->SetOptions (options);
 
         if (! request.title.empty())
@@ -213,8 +215,10 @@ std::vector<fs::path> runFileDialog (void* parentWindow, const DialogRequest& re
     std::vector<fs::path> chosen;
     auto* dialog = gtk_file_chooser_native_new (request.title.c_str(),
                                                 parentWindow != nullptr ? GTK_WINDOW (parentWindow) : nullptr,
-                                                request.save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
-                                                request.save ? "_Save" : "_Open", "_Cancel");
+                                                request.save ? GTK_FILE_CHOOSER_ACTION_SAVE
+                                                : request.folder ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER
+                                                : GTK_FILE_CHOOSER_ACTION_OPEN,
+                                                request.save ? "_Save" : request.folder ? "_Choose" : "_Open", "_Cancel");
     auto* chooser = GTK_FILE_CHOOSER (dialog);
     gtk_file_chooser_set_local_only (chooser, TRUE);
     if (request.save)

@@ -3,6 +3,8 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
+#include <algorithm>
+
 namespace conspire
 {
 namespace
@@ -19,16 +21,61 @@ namespace
         auto path = cb::pathFromUtf8 (utf8);
         return path.is_absolute() ? path : std::filesystem::path();
     }
+
+    std::string legalFileName (std::string name);
 }
 
 Session::Session (Bridge& b, std::filesystem::path folder, Host h)
-    : bridge (b), settingsFile (folder / "settings.json"), host (std::move (h)), dataFolder (std::move (folder))
+    : bridge (b), settingsFile (folder / "settings.json"), host (std::move (h)), dataFolder (std::move (folder)),
+      scriptFiles ([this] (const DialogRequest& r) { return host.chooseFiles ? host.chooseFiles (r) : std::vector<std::filesystem::path> {}; })
 {
     loadSettings();
 
     // ce.osc: one script command for the panel's OSC transport. The answer comes back under the
     // page's requestId; what arrives later comes as "oscMessage".
     bridge.on ("oscCommand", [this] (const cv::Value& payload) { oscCommand (payload); });
+
+    // ce.file: the files a panel's scripts may reach, only by dialog (ScriptFiles.h).
+    bridge.on ("scriptFile", [this] (const cv::Value& payload) { bridge.emit ("scriptFileResult", scriptFiles.handle (payload)); });
+
+    // Third-party scripting modules (ce.ext.*): .cemodule files in the data folder, one copy for every
+    // panel. Whether a manifest is a legal module is the page's call; these only list, store and delete.
+    bridge.on ("listScriptModules", [this] (const cv::Value&) { emitScriptModules(); });
+    bridge.on ("installScriptModule", [this] (const cv::Value& payload)
+    {
+        auto* manifest = payload.find ("manifest");
+        auto* id = manifest != nullptr ? manifest->find ("id") : nullptr;
+        if (id == nullptr || ! id->isString() || id->asString().empty()) return;
+        storeScriptModule (id->asString(), cv::write (*manifest));
+        emitScriptModules();
+    });
+    bridge.on ("removeScriptModule", [this] (const cv::Value& payload)
+    {
+        auto* id = payload.find ("id");
+        if (id == nullptr || ! id->isString() || id->asString().empty()) return;
+        std::error_code ignored;
+        std::filesystem::remove (scriptModulesFolder() / cb::pathFromUtf8 (legalFileName (id->asString()) + ".cemodule"), ignored);
+        emitScriptModules();
+    });
+    bridge.on ("importScriptModule", [this] (const cv::Value&)
+    {
+        const auto file = chooseOne (openRequest ("Install Scripting Module", { { "Scripting modules", { ".cemodule", ".json" } } }));
+        if (! file.empty())
+            if (auto text = cb::readFile (file))
+                try
+                {
+                    // Copied in under its declared id, so the name can never disagree with what it holds.
+                    const auto manifest = cv::parse (*text);
+                    if (auto* id = manifest.find ("id"); id != nullptr && id->isString() && ! id->asString().empty())
+                        storeScriptModule (id->asString(), *text);
+                }
+                catch (...) {} // not JSON: the page reports what is missing
+        emitScriptModules();
+    });
+
+    // The page's performance logging. The old program also watched its own thread for stalls; the
+    // page's own timers are what is left, and they need nothing from here.
+    bridge.on ("setPerfDebugEnabled", [this] (const cv::Value& payload) { perfDebug = payload.isBool() && payload.asBool(); });
 
     bridge.on ("loadAppSettings", [this] (const cv::Value&)
     {
@@ -643,6 +690,34 @@ void Session::oscCommand (const cv::Value& payload)
     auto field = [&] (const char* key) { auto* v = payload.find (key); return v != nullptr ? *v : cv::Value(); };
     bridge.emit ("oscCommandAnswered", cv::Value (cv::Object {
         { "requestId", field ("requestId") }, { "op", field ("op") }, { "answer", osc->command (payload) } }));
+}
+
+void Session::storeScriptModule (const std::string& id, const std::string& json)
+{
+    std::error_code ignored;
+    std::filesystem::create_directories (scriptModulesFolder(), ignored);
+    cb::writeFileAtomically (scriptModulesFolder() / cb::pathFromUtf8 (legalFileName (id) + ".cemodule"), json);
+}
+
+void Session::emitScriptModules()
+{
+    cv::Array modules;
+    std::error_code ec;
+    const auto dir = scriptModulesFolder();
+    std::vector<std::filesystem::path> files;
+    for (auto& entry : std::filesystem::directory_iterator (dir, ec))
+        if (entry.is_regular_file (ec) && cb::lowerExtension (entry.path()) == "cemodule")
+            files.push_back (entry.path());
+    std::sort (files.begin(), files.end());
+    for (auto& f : files)
+    {
+        cv::Value manifest;
+        if (auto text = cb::readFile (f))
+            try { manifest = cv::parse (*text); } catch (...) {}
+        modules.push_back (cv::Value (cv::Object { { "path", cb::utf8FromPath (f) }, { "manifest", std::move (manifest) } }));
+    }
+    bridge.emit ("scriptModulesListed", cv::Value (cv::Object { { "modules", cv::Value (std::move (modules)) },
+                                                               { "directory", cb::utf8FromPath (dir) } }));
 }
 
 } // namespace conspire

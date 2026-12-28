@@ -41,7 +41,7 @@ else()
 endif()
 
 # Everything but main(), so the tests use the same code.
-add_library (conspire_core STATIC src/Bridge.cpp src/FileAccess.cpp src/Session.cpp)
+add_library (conspire_core STATIC src/Bridge.cpp src/FileAccess.cpp src/Session.cpp src/ScriptFiles.cpp)
 target_include_directories (conspire_core PUBLIC src)
 target_link_libraries (conspire_core PUBLIC cv_value cb_base co_osc)
 if (MSVC)

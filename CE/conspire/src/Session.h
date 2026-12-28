@@ -8,6 +8,7 @@
 
 #include "Bridge.h"
 #include "FileAccess.h"
+#include "ScriptFiles.h"
 
 #include "co/OscService.h"
 #include "Platform.h"
@@ -62,6 +63,8 @@ private:
 
     std::filesystem::path dataFolder;
     std::unique_ptr<co::OscService> osc; // made on the page's first OSC command
+    ScriptFiles scriptFiles;
+    bool perfDebug = false;
 
     int quitGeneration = 0;
     bool quitPending = false;
@@ -90,6 +93,9 @@ private:
     void browseImage (const cv::Value& payload);
     void importFonts();
     void oscCommand (const cv::Value& payload);
+    std::filesystem::path scriptModulesFolder() const { return dataFolder / "modules"; }
+    void emitScriptModules();
+    void storeScriptModule (const std::string& id, const std::string& json);
 };
 
 // "Lead" and "Lead.json" both become "Lead.assignment.json"; "Lead.assignment.json" stays.

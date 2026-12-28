@@ -22,6 +22,7 @@ enum class StartFolder { documents, pictures };
 struct DialogRequest
 {
     bool save = false;
+    bool folder = false;                // choose a folder rather than a file
     bool multiple = false;              // open only
     std::string title;
     std::vector<FileFilter> filters;    // the first is shown first
@@ -37,6 +38,14 @@ inline DialogRequest openRequest (std::string title, std::vector<FileFilter> fil
     r.title = std::move (title);
     r.filters = std::move (filters);
     r.startIn = startIn;
+    return r;
+}
+
+inline DialogRequest folderRequest (std::string title)
+{
+    DialogRequest r;
+    r.folder = true;
+    r.title = std::move (title);
     return r;
 }
 
