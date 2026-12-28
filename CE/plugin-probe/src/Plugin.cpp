@@ -29,6 +29,8 @@ struct Instance
 {
     clap_plugin_t plugin {};
     const clap_host_t* host;
+    unsigned width = 340, height = 340;
+    bool endGestures() { return edits.finish(); }
     Knob knob;
     probe::Edits edits;
 #ifdef PROBE_EDITOR
@@ -229,7 +231,11 @@ const clap_plugin_gui_t gui {
     {
         auto& self = instance (p);
         if (self.editor || !Editor::supports (api, floating)) return false;
+       #ifdef BAKED_PANEL
+        try { self.editor = Editor::create (self); }
+       #else
         try { self.editor = Editor::create (self.host, self.knob, self.edits); }
+       #endif
         catch (...) { return false; }
         if (self.editor) self.guiThread.store (&threadToken);
         return self.editor != nullptr;
@@ -239,14 +245,14 @@ const clap_plugin_gui_t gui {
         auto& self = instance (p);
         self.guiThread.store (nullptr);
         self.editor.reset();
-        if (self.edits.finish()) p->on_main_thread (p);
+        if (self.endGestures()) p->on_main_thread (p);
     },
     [] (const clap_plugin_t*, double) { return false; },
-    [] (const clap_plugin_t*, uint32_t* w, uint32_t* h) { *w = *h = Editor::size; return true; },
+    [] (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { *w = instance (p).width; *h = instance (p).height; return true; },
     [] (const clap_plugin_t*) { return false; },
     [] (const clap_plugin_t*, clap_gui_resize_hints_t*) { return false; },
     [] (const clap_plugin_t*, uint32_t*, uint32_t*) { return false; },
-    [] (const clap_plugin_t*, uint32_t w, uint32_t h) { return w == Editor::size && h == Editor::size; },
+    [] (const clap_plugin_t* p, uint32_t w, uint32_t h) { return w == instance (p).width && h == instance (p).height; },
     [] (const clap_plugin_t* p, const clap_window_t* parent)
     {
         auto& editor = instance (p).editor;

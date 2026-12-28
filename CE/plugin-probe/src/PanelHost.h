@@ -1,4 +1,8 @@
 #pragma once
+#include "Edits.h"
+#ifdef PROBE_EDITOR
+ #include "Editor.h"
+#endif
 #include <cv/Json.h>
 #include <clap/clap.h>
 #include <algorithm>
@@ -6,6 +10,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <string>
@@ -41,6 +46,7 @@ struct Parameter
     std::vector<std::string> labels;
     std::atomic<double> value {};
     std::atomic<bool> pending {};
+    probe::Edits edits;
     int channel = 0, cc = -1;
     static_assert (std::atomic<double>::is_always_lock_free);
 
@@ -99,6 +105,20 @@ struct Instance
     std::deque<Parameter> parameters;
     std::map<clap_id, Parameter*> index;
 
+    unsigned width = unsigned (std::clamp (number (panel, "width", 800), 100., 4096.));
+    unsigned height = unsigned (std::clamp (number (panel, "height", 600), 100., 4096.));
+#ifdef PROBE_EDITOR
+    std::atomic<const void*> guiThread { nullptr };
+    std::unique_ptr<probe::Editor> editor;
+#endif
+
+    bool endGestures()
+    {
+        bool changed = false;
+        for (auto& param : parameters) changed |= param.edits.finish();
+        return changed;
+    }
+
     Instance()
     {
         auto* list = panel.find ("exportParameters");
@@ -118,9 +138,18 @@ struct Instance
 
     void events (const clap_input_events_t* in, const clap_output_events_t* out, uint32_t frames)
     {
-        if (frames)
-            for (auto& param : parameters)
-                if (param.pending.exchange (false)) param.send (out, 0);
+        bool retry = false;
+        for (auto& param : parameters)
+        {
+            if (auto edit = param.edits.emitValue (out, param.info.id))
+            {
+                param.value.store (param.constrain (*edit));
+                param.pending.store (true);
+            }
+            retry |= param.edits.needsFlush();
+            if (frames && param.pending.exchange (false)) param.send (out, 0);
+        }
+        if (retry && host->request_callback) host->request_callback (host);
         if (!in) return;
         auto count = in->size (in);
         for (uint32_t i = 0; i < count; ++i)
@@ -220,7 +249,7 @@ inline const clap_plugin_state_t state {
             std::vector<std::pair<Parameter*, double>> changes;
             for (auto& param : self.parameters)
                 if (auto* v = values.asObject().find (param.key)) changes.emplace_back (&param, param.constrain (v->asNumber()));
-            for (auto [param, v] : changes) { param->value.store (v); param->pending.store (true); }
+            for (auto [param, v] : changes) { param->edits.cancel(); param->value.store (v); param->pending.store (true); }
             if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
                 ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);
             return true;
