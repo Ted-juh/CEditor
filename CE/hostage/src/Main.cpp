@@ -7,6 +7,9 @@
 // HOSTAGE_LOG=1 writes what happens to stderr.
 
 #include "HostRuntime.h"
+#include "IsolatedPluginProxy.h"
+#include "ListenDevice.h"
+#include <cp/LinkSession.h>
 
 #include "Bridge.h"     // CE/conspire/src: the page bridge both programs use
 #include "Platform.h"   // CE/conspire/src: file dialogs and questions
@@ -26,6 +29,7 @@
 #include <cstdlib>
 #include <memory>
 #include <optional>
+#include <thread>
 
 #ifndef HOSTAGE_PRODUCT_NAME
  #define HOSTAGE_PRODUCT_NAME "HoSTage"
@@ -170,6 +174,10 @@ public:
         log ("data in " + cb::utf8FromPath (options.dataDirectory));
         keyboardViewFile = options.dataDirectory / "keyboard-view.json";
         windowStateFile = options.dataDirectory / "window-state.json";
+       #if defined (HOSTAGE_PIPEWIRE_LISTEN)
+        options.listenDevice = makePipeWireListen();
+       #endif
+        options.joinLink = conspire::perf::joinAbletonLink;
         options.confirmRackChangesOnClose = true;
 
         options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
@@ -223,8 +231,21 @@ public:
             done (pick (conspire::folderRequest (title)));
         };
 
-        options.livePluginIsolationAvailable = fs::is_regular_file (findHostLiveWorker ({ options.dataDirectory }));
-        // options.instantiate: the live plug-in worker's proxy (step 13, worker side) sets it.
+        // Third-party plug-ins load only in the disposable live worker (HoSTagePluginWorker); the
+        // proxy plays them in this process's rack. Its replies come back on the main thread.
+        const auto liveWorker = findHostLiveWorker ({ options.dataDirectory });
+        options.livePluginIsolationAvailable = fs::is_regular_file (liveWorker);
+        IsolatedPluginProxy::setMessageThread (std::this_thread::get_id());
+        options.instantiate = [liveWorker, staging = options.dataDirectory / "worker-staging", post = options.post, postAfter = options.postAfter]
+            (const std::string& descriptionXml, double sampleRate, int blockSize, InstrumentHostService::InstantiateCallback done)
+        {
+            IsolatedPluginProxy::launchAsync (liveWorker, staging, descriptionXml, sampleRate, blockSize, std::move (done), post, postAfter);
+        };
+        options.applyVstPreset = [] (cr::Processor& processor, const fs::path& presetFile)
+        {
+            auto* isolated = dynamic_cast<IsolatedPluginProxy*> (&processor);
+            return isolated != nullptr && isolated->applyVstPreset (presetFile);
+        };
         options.enableAudio = true;   // this program is the Performance Runtime: it owns the device
 
         service = std::make_unique<InstrumentHostService> (std::move (options));

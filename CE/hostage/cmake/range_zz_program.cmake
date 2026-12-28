@@ -10,7 +10,11 @@ add_library (hostage_service STATIC ${HOSTAGE_SERVICE_OBJECTS})
 target_link_libraries (hostage_service PUBLIC hostage_core)
 
 add_executable (HoSTage WIN32 $<TARGET_OBJECTS:hostage_shell>)
-target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc)
+target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc hostage_link)
+if (TARGET hostage_pipewire)
+    target_link_libraries (HoSTage PRIVATE hostage_pipewire)
+    target_compile_definitions (hostage_shell PRIVATE HOSTAGE_PIPEWIRE_LISTEN=1)
+endif()
 
 # The CTRL49 test drives the broker against the real service.
 if (TARGET HoSTageCtrl49Tests)

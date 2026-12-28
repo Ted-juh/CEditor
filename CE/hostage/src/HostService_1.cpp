@@ -2568,6 +2568,16 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             disabledMidiIds.push_back (id);
             midiDisabledAt[id]=cb::iso8601 (cb::nowMs());
         }
+       #if defined (__linux__)
+        // The CTRL49's playing input is remembered by name, since its handle changes on replug;
+        // before the input opens, so enableAvailableMidiInputs() does not skip it.
+        for (const auto& input : availableMidiInputs())
+            if (input.identifier == id && isCtrl49PlayingInput (input.name))
+            {
+                if (enabled) { txt::removeString (disabledCtrl49Inputs, input.name); txt::addIfNotAlreadyThere (openedCtrl49Inputs, id); }
+                else { txt::addIfNotAlreadyThere (disabledCtrl49Inputs, input.name); txt::removeString (openedCtrl49Inputs, id); }
+            }
+       #endif
         // Opened or closed now; disabledMidiIds above is what enableAvailableMidiInputs() follows
         // the next time the device starts.
         if (! enabled) setMidiInputDeviceEnabled (id, false);
@@ -2581,13 +2591,6 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             const std::lock_guard lock (midiIngress);
             inputHolds->release (id, [this] (const cr::MidiEvent& m) { sendInputRelease (cm::MidiMessage (m.data, (std::size_t) m.size)); });
         }
-        // The CTRL49's playing input is remembered by name, since its handle changes on replug.
-        for (const auto& input : availableMidiInputs())
-            if (input.identifier == id && isCtrl49PlayingInput (input.name))
-            {
-                if (enabled) { txt::removeString (disabledCtrl49Inputs, input.name); txt::addIfNotAlreadyThere (openedCtrl49Inputs, id); }
-                else { txt::addIfNotAlreadyThere (disabledCtrl49Inputs, input.name); txt::removeString (openedCtrl49Inputs, id); }
-            }
         saveAudioPreferences();
         emitAudioDevices();
         return true;
