@@ -111,3 +111,10 @@ if (HOSTAGE_TESTS)
                       "-DPROGRAM=$<TARGET_FILE:HoSTageHeaderTests>" "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
                       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckNoJuce.cmake")
 endif()
+
+# The service's eight parts (HostService_<n>.cpp, PORTING.md has the line ranges) are ported side
+# by side; each brings a cmake/range_<n>.cmake of its own, so none of them edits this file.
+file (GLOB HOSTAGE_RANGE_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/range_*.cmake")
+foreach (rangeFile IN LISTS HOSTAGE_RANGE_CMAKE)
+    include ("${rangeFile}")
+endforeach()
