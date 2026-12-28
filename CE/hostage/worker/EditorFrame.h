@@ -11,7 +11,10 @@
 // Message thread only.
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace conspire::host::worker
 {
@@ -60,8 +63,19 @@ public:
     /** Delivers an input event to the window under its point, inside the plug-in's view. */
     void sendInput (const EditorInputEvent& event);
 
+    /** Called when something other than setSize() gives the window a new size (HoSTage sizing
+        the window it sits in), with that size. X11 and Windows; the macOS window is not resizable. */
+    std::function<void (int width, int height)> onResized;
+
+    /** The window system's word that the window now has this size (EditorFrame.cpp's own event
+        handling calls it; onResized hears the ones it did not ask for). */
+    void sizeChanged (int width, int height);
+
 private:
     std::uintptr_t window = 0;
+    int knownWidth = 0, knownHeight = 0;
+    std::vector<std::pair<int, int>> ownSizes;   // X11: sizes asked by setSize() not yet confirmed
+    bool settingSize = false;                    // Windows: inside setSize()
 };
 
 } // namespace conspire::host::worker

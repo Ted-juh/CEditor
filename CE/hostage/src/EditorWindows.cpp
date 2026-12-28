@@ -207,7 +207,8 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     const auto parent = parentHandleFor (*w->window);
     if (parent == 0 || ! proxy->sendEditorOpen (parent))
     {
-        log ("editor window: the worker could not open the editor of " + partId);
+        log ("editor window: the worker could not open the editor of " + partId
+             + (proxy->editorNote().empty() ? std::string() : ": " + proxy->editorNote()));
         windows[partId] = std::move (w);
         userClosed (partId);
         return;

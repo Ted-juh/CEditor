@@ -19,6 +19,7 @@ add_library (hostage_plugin_hosting STATIC
     "${HOSTAGE_WORKER_DIR}/Turtle.cpp"
     "${HOSTAGE_WORKER_DIR}/Lv2World.cpp"
     "${HOSTAGE_WORKER_DIR}/Lv2Host.cpp"
+    "${HOSTAGE_WORKER_DIR}/NativeView.cpp"
     "${HOSTAGE_WORKER_DIR}/Description.cpp"
     "${HOSTAGE_WORKER_DIR}/VendorPresetApply.cpp")
 target_include_directories (hostage_plugin_hosting PUBLIC
@@ -51,8 +52,10 @@ elseif (APPLE)
     target_sources (hostage_plugin_hosting PRIVATE
         "${HOSTAGE_WORKER_DIR}/AuHost.cpp"
         "${HOSTAGE_WORKER_DIR}/AuEditor.mm"
-        "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm")
+        "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm"
+        "${HOSTAGE_WORKER_DIR}/NativeViewMac.mm")
     set_source_files_properties ("${HOSTAGE_WORKER_DIR}/AuEditor.mm" "${HOSTAGE_WORKER_DIR}/MessageLoopMac.mm"
+                                 "${HOSTAGE_WORKER_DIR}/NativeViewMac.mm"
                                  PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries (hostage_plugin_hosting PUBLIC
         "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio" "-framework CoreAudioKit"

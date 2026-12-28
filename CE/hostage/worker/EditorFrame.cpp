@@ -67,6 +67,9 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
     if (made == 0)
         return false;
     window = made;
+    knownWidth = std::max (1, width);
+    knownHeight = std::max (1, height);
+    ownSizes.clear();
     XSelectInput (display, made, StructureNotifyMask | ExposureMask);
     if (parentWindow == DefaultRootWindow (display))
     {
@@ -74,7 +77,11 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
         auto deleteAtom = XInternAtom (display, "WM_DELETE_WINDOW", False);
         XSetWMProtocols (display, made, &deleteAtom, 1);
     }
-    MessageLoop::instance().watchWindow (made, [] (const XEvent&) {});
+    MessageLoop::instance().watchWindow (made, [this] (const XEvent& event)
+    {
+        if (event.type == ConfigureNotify && event.xconfigure.window == static_cast<Window> (window))
+            sizeChanged (event.xconfigure.width, event.xconfigure.height);
+    });
     XMapWindow (display, made);
     XSync (display, False);
     return true;
@@ -110,6 +117,10 @@ void EditorFrame::setSize (int width, int height)
 {
     auto* display = MessageLoop::instance().display();
     if (window == 0 || display == nullptr) return;
+    // Its ConfigureNotify comes back later, after any other size asked in between; this one is
+    // ours, and is told apart from a size HoSTage gave the window by being on this list.
+    if (ownSizes.size() >= 32) ownSizes.erase (ownSizes.begin());
+    ownSizes.emplace_back (std::max (1, width), std::max (1, height));
     withoutXErrors (display, [&]
     {
         XResizeWindow (display, static_cast<Window> (window), static_cast<unsigned> (std::max (1, width)),
@@ -232,6 +243,9 @@ namespace
 {
 LRESULT CALLBACK frameProc (HWND window, UINT message, WPARAM w, LPARAM l)
 {
+    if (message == WM_SIZE)
+        if (auto* frame = reinterpret_cast<EditorFrame*> (GetWindowLongPtrW (window, GWLP_USERDATA)))
+            frame->sizeChanged (LOWORD (l), HIWORD (l));
     if (message == WM_ERASEBKGND)
     {
         RECT area;
@@ -271,6 +285,9 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
     if (made == nullptr)
         return false;
     window = reinterpret_cast<std::uintptr_t> (made);
+    knownWidth = std::max (1, width);
+    knownHeight = std::max (1, height);
+    SetWindowLongPtrW (made, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (this));
     ShowWindow (made, SW_SHOWNA);
     return true;
 }
@@ -278,7 +295,10 @@ bool EditorFrame::create (std::uintptr_t parent, int width, int height, const st
 void EditorFrame::destroy()
 {
     if (window != 0 && IsWindow (reinterpret_cast<HWND> (window)))
+    {
+        SetWindowLongPtrW (reinterpret_cast<HWND> (window), GWLP_USERDATA, 0);
         DestroyWindow (reinterpret_cast<HWND> (window));
+    }
     window = 0;
 }
 
@@ -296,8 +316,10 @@ bool EditorFrame::setParent (std::uintptr_t parent)
 void EditorFrame::setSize (int width, int height)
 {
     if (! isValid()) return;
+    settingSize = true;   // its WM_SIZE comes inside this call, and is ours
     SetWindowPos (reinterpret_cast<HWND> (window), nullptr, 0, 0, std::max (1, width), std::max (1, height),
                   SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    settingSize = false;
 }
 
 void EditorFrame::setVisible (bool visible)
@@ -363,6 +385,20 @@ void EditorFrame::setVisible (bool) {}
 void EditorFrame::moveOffscreen() {}
 void EditorFrame::sendInput (const EditorInputEvent&) {}
 
+#endif
+
+#if defined (__linux__) || defined (_WIN32)
+void EditorFrame::sizeChanged (int width, int height)
+{
+    const auto own = std::find (ownSizes.begin(), ownSizes.end(), std::pair<int, int> { width, height });
+    const bool ours = settingSize || own != ownSizes.end();
+    if (own != ownSizes.end()) ownSizes.erase (ownSizes.begin(), own + 1);
+    const bool same = width == knownWidth && height == knownHeight;
+    knownWidth = width;
+    knownHeight = height;
+    if (! ours && ! same && width > 0 && height > 0 && onResized != nullptr)
+        onResized (width, height);
+}
 #endif
 
 } // namespace conspire::host::worker

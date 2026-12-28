@@ -186,6 +186,9 @@ int main (int argc, char* argv[])
         }
         proxy->sendEditorClose();
     }
+    // A window it has but HoSTage cannot show (an LV2 UI that needs Gtk, say) is refused, saying why.
+    if (proxy != nullptr && ! proxy->hasEditor() && ! proxy->editorNote().empty())
+        check (! proxy->sendEditorOpen (1), "its window, which cannot be shown here, is refused: " + proxy->editorNote());
 
     processor->release();
     processor.reset();

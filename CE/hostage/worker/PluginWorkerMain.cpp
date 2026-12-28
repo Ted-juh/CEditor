@@ -170,6 +170,7 @@ cv::Value createMetadata (HostedPlugin& processor, bool crashDumpsAvailable,
     object.set ("producesMidi", processor.producesMidi());
     object.set ("midiEffect", processor.isMidiEffect());
     object.set ("hasEditor", processor.hasEditor());
+    object.set ("editorNote", firstCharacters (processor.editorUnavailableReason(), 512));
     object.set ("latencySamples", processor.latencySamples());
     object.set ("tailSeconds", processor.tailSeconds());
     object.set ("doublePrecision", processor.supportsDouble());
@@ -690,6 +691,7 @@ private:
             editor->size (w, h);
             if (! window.create (parent, w, h, owner.processor.name()))
                 return false;
+            window.onResized = [this] (int width, int height) { hostResized (width, height); };
             if (! editor->attach (window.handle()))
                 return false;
             editor->size (w, h);
@@ -714,6 +716,20 @@ private:
             contentWidth = std::max (1, w);
             contentHeight = std::max (1, h);
             window.setSize (contentWidth, contentHeight);
+            owner.publishSize();
+        }
+
+        // The frame was given a size by someone else (HoSTage sizing the window it sits in). An
+        // editor that follows (an LV2 UI with the resize interface) takes it; any other keeps its
+        // own size, clipped, as before.
+        void hostResized (int w, int h)
+        {
+            if (editor == nullptr || (w == contentWidth && h == contentHeight))
+                return;
+            if (! editor->followFrameSize (w, h))
+                return;
+            contentWidth = std::max (1, w);
+            contentHeight = std::max (1, h);
             owner.publishSize();
         }
 
@@ -1212,7 +1228,12 @@ private:
             const auto hostWindow = jsonError.empty() && json.isObject()
                 ? int64Of (propOr (json, "hostWindow", 0)) : (std::int64_t) 0;
             // The bare acknowledgement means "started"; editorResize reports the outcome.
-            if (! editor.open (hostWindow))
+            if (! processor.hasEditor())
+            {
+                const auto note = processor.editorUnavailableReason();
+                reply = errorReply (generation, requestId, ! note.empty() ? note : "This plug-in has no window of its own");
+            }
+            else if (! editor.open (hostWindow))
                 reply = errorReply (generation, requestId, "no host window to show the editor in");
         }
         else if (message.type == MessageType::editorPrewarm)

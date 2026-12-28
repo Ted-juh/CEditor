@@ -21,10 +21,19 @@
 // - The plug-in is made at load, at 48 kHz, so that its state and presets can be read before the
 //   worker prepares it; prepare() at another rate (or a larger block) makes it again and carries
 //   its state over.
+// - Its window is the plug-in's own UI, in a separate library (ui:binary), of the one kind this
+//   system's frame holds with no toolkit: ui:X11UI on Linux, ui:WindowsUI on Windows, ui:CocoaUI
+//   on macOS, put inside the frame by ui:parent. Port writes from the UI reach the control ports
+//   (through the parameters) and the atom inputs; control values and atom output reach the UI's
+//   port_event on the worker's message loop, which also drives ui:idleInterface. Sizes go both
+//   ways: the UI's ui:resize request sizes the frame, and a frame HoSTage sizes is passed on to
+//   the UI's own ui:resize. A plug-in whose only UIs need Gtk or Qt is said to (uiRefusal);
+//   no toolkit is loaded for it.
 
 #include "HostedPlugin.h"
 #include "Lv2World.h"
 #include "MessageLoop.h"
+#include "NativeView.h"
 #include "WorkerCommon.h"
 
 #include <lv2/atom/atom.h>
@@ -55,10 +64,6 @@
 #include <stdexcept>
 #include <thread>
 #include <unordered_map>
-
-#if defined (__linux__)
- #include <X11/Xlib.h>
-#endif
 
 namespace conspire::host::worker
 {
@@ -117,6 +122,7 @@ struct Urids
     LV2_URID minBlock = urid (LV2_BUF_SIZE__minBlockLength), maxBlock = urid (LV2_BUF_SIZE__maxBlockLength);
     LV2_URID nominalBlock = urid (LV2_BUF_SIZE__nominalBlockLength), sequenceSize = urid (LV2_BUF_SIZE__sequenceSize);
     LV2_URID sampleRate = urid (LV2_PARAMETERS__sampleRate), uiScale = urid (LV2_UI__scaleFactor);
+    LV2_URID uiUpdateRate = urid (LV2_UI__updateRate);
     LV2_URID logError = urid (LV2_LOG__Error), logWarning = urid (LV2_LOG__Warning);
     LV2_URID object = urid (LV2_ATOM__Object), atomLong = urid (LV2_ATOM__Long), atomDouble = urid (LV2_ATOM__Double);
     LV2_URID position = urid (LV2_TIME__Position), frame = urid (LV2_TIME__frame), speed = urid (LV2_TIME__speed);
@@ -329,7 +335,7 @@ std::string nativeUiType()
 const std::set<std::string>& uiFeatures()
 {
     static const std::set<std::string> supported {
-        LV2_UI__parent, LV2_UI__resize, LV2_UI__idleInterface, LV2_UI__portMap, LV2_UI__touch,
+        LV2_UI__parent, LV2_UI__resize, LV2_UI__idleInterface, LV2_UI__portMap, LV2_UI__portSubscribe, LV2_UI__touch,
         LV2_UI__noUserResize, LV2_UI__fixedSize, makeResidentUri, LV2_URID__map, LV2_URID__unmap,
         LV2_INSTANCE_ACCESS_URI, LV2_DATA_ACCESS_URI, LV2_OPTIONS__options, LV2_LOG__log
     };
@@ -347,6 +353,41 @@ const lv2::UiInfo* embeddableUi (const lv2::PluginInfo& info)
             return &ui;
     }
     return nullptr;
+}
+
+/** Why none of the plug-in's UIs can be shown here, when it has some: the first that comes
+    closest says. Empty when one can be, or when it has none. */
+std::string refusalOf (const lv2::PluginInfo& info)
+{
+    if (info.uis.empty() || embeddableUi (info) != nullptr) return {};
+    const std::string ui = lv2::uri::ui;
+    bool gtk = false, qt = false;
+    std::string missingFeature, otherSystem, missingBinary;
+    for (const auto& u : info.uis)
+    {
+        const auto kind = u.type.rfind (ui, 0) == 0 ? u.type.substr (ui.size()) : u.type;
+        if (kind.rfind ("Gtk", 0) == 0) { gtk = true; continue; }
+        if (kind.rfind ("Qt", 0) == 0) { qt = true; continue; }
+        if (u.type != nativeUiType())
+        {
+            if (otherSystem.empty()) otherSystem = kind.empty() ? std::string ("an unknown kind") : kind;
+            continue;
+        }
+        std::error_code error;
+        if (u.binary.empty() || ! fs::is_regular_file (u.binary, error))
+        {
+            if (missingBinary.empty()) missingBinary = u.binary.empty() ? std::string ("(none named)") : utf8OfPath (u.binary);
+            continue;
+        }
+        for (const auto& f : u.requiredFeatures)
+            if (uiFeatures().count (f) == 0 && missingFeature.empty()) missingFeature = f;
+    }
+    if (! missingFeature.empty()) return "This plug-in's window needs " + missingFeature + ", which HoSTage does not supply";
+    if (! missingBinary.empty()) return "This plug-in's window is missing its library: " + missingBinary;
+    if (gtk || qt)
+        return std::string ("This plug-in's window needs ") + (gtk && qt ? "Gtk or Qt" : gtk ? "Gtk" : "Qt")
+             + ", which HoSTage does not load";
+    return "This plug-in's window is made for another system (" + otherSystem + "), which HoSTage does not show here";
 }
 
 std::string bundlePathText (const fs::path& bundle)
@@ -449,6 +490,7 @@ public:
 
     bool attach (std::uintptr_t parent) override;
     void size (int& width, int& height) override;
+    bool followFrameSize (int width, int height) override;
 
     /** Message thread, every turn. */
     void idle();
@@ -467,6 +509,7 @@ private:
     LV2UI_Handle handle = nullptr;
     LV2UI_Widget widget = nullptr;
     const LV2UI_Idle_Interface* idleInterface = nullptr;
+    const LV2UI_Resize* uiResize = nullptr;   // the UI's own: the host gives it a size
     int requestedWidth = 0, requestedHeight = 0;
     bool closed = false;
 
@@ -480,11 +523,17 @@ private:
         return 0;
     } };
     LV2UI_Port_Map portMapFeature { this, nullptr };
+    // Every control port's change reaches the UI already (feedEditor), so a subscription asks
+    // for nothing more; it is taken, and an unsubscription too.
+    LV2UI_Port_Subscribe subscribeFeature { this,
+        [] (LV2UI_Feature_Handle, std::uint32_t, std::uint32_t, const LV2_Feature* const*) -> std::uint32_t { return 0; },
+        [] (LV2UI_Feature_Handle, std::uint32_t, std::uint32_t, const LV2_Feature* const*) -> std::uint32_t { return 0; } };
     LV2UI_Touch touchFeature { this, [] (LV2UI_Feature_Handle, std::uint32_t, bool) {} };
     LV2_Extension_Data_Feature dataAccess {};
     std::vector<LV2_Options_Option> options;
     float scaleFactor = 1.0f;
     float rate = 0.0f;
+    float updateRate = 50.0f;   // the worker's message loop turns about every 20 ms (PluginWorkerMain.cpp)
 };
 
 // -- The plug-in ---------------------------------------------------------------------------------
@@ -598,6 +647,7 @@ public:
     double tailSeconds() const override { return 0.0; }
     bool supportsDouble() const override { return false; }
     bool hasEditor() const override { return embeddableUi (info) != nullptr; }
+    std::string editorUnavailableReason() const override { return refusalOf (info); }
 
     int numPrograms() override { return std::max (1, (int) info.presets.size()); }
     int currentProgram() override { return std::max (0, program); }
@@ -1411,6 +1461,7 @@ bool Lv2Editor::attach (std::uintptr_t parent)
     options = {
         { LV2_OPTIONS_INSTANCE, 0, u.sampleRate, sizeof (float), u.atomFloat, &rate },
         { LV2_OPTIONS_INSTANCE, 0, u.uiScale, sizeof (float), u.atomFloat, &scaleFactor },
+        { LV2_OPTIONS_INSTANCE, 0, u.uiUpdateRate, sizeof (float), u.atomFloat, &updateRate },
         { LV2_OPTIONS_INSTANCE, 0, 0, 0, 0, nullptr }
     };
     const LV2_Feature parentFeature { LV2_UI__parent, reinterpret_cast<void*> (parent) };
@@ -1418,6 +1469,7 @@ bool Lv2Editor::attach (std::uintptr_t parent)
         parentFeature,
         { LV2_UI__resize, &resizeFeature },
         { LV2_UI__portMap, &portMapFeature },
+        { LV2_UI__portSubscribe, &subscribeFeature },
         { LV2_UI__touch, &touchFeature },
         { LV2_UI__idleInterface, nullptr },
         { LV2_UI__noUserResize, nullptr },
@@ -1436,8 +1488,12 @@ bool Lv2Editor::attach (std::uintptr_t parent)
     handle = descriptor->instantiate (descriptor, owner.pluginInfo().uri.c_str(), bundlePathText (ui.bundle).c_str(),
                                       &Lv2Editor::write, this, &widget, pointers.data());
     if (handle == nullptr) return false;
+    if (widget != nullptr) nativeView::embed (reinterpret_cast<std::uintptr_t> (widget), parent);
     if (descriptor->extension_data)
+    {
         idleInterface = static_cast<const LV2UI_Idle_Interface*> (descriptor->extension_data (LV2_UI__idleInterface));
+        uiResize = static_cast<const LV2UI_Resize*> (descriptor->extension_data (LV2_UI__resize));
+    }
     owner.editorOpened (this);
     owner.feedEditor (*this);
     return true;
@@ -1448,30 +1504,28 @@ void Lv2Editor::size (int& width, int& height)
     width = requestedWidth;
     height = requestedHeight;
     if ((width <= 0 || height <= 0) && widget != nullptr)
-    {
-       #if defined (__linux__)
-        if (auto* display = MessageLoop::instance().display())
-        {
-            XWindowAttributes attributes {};
-            XSync (display, False);
-            if (XGetWindowAttributes (display, (Window) reinterpret_cast<std::uintptr_t> (widget), &attributes) != 0)
-            {
-                width = attributes.width;
-                height = attributes.height;
-            }
-        }
-       #elif defined (_WIN32)
-        RECT area {};
-        if (GetClientRect (static_cast<HWND> (widget), &area))
-        {
-            width = area.right - area.left;
-            height = area.bottom - area.top;
-        }
-       #endif
-    }
+        nativeView::size (reinterpret_cast<std::uintptr_t> (widget), width, height);
     if (width <= 1 || height <= 1) { width = 640; height = 400; }
     width = std::clamp (width, 1, 8192);
     height = std::clamp (height, 1, 8192);
+}
+
+bool Lv2Editor::followFrameSize (int width, int height)
+{
+    if (handle == nullptr || closed || width <= 0 || height <= 0) return false;
+    // A UI that says it has one size, or that only it changes its size, keeps it.
+    for (const auto* list : { &ui.requiredFeatures, &ui.optionalFeatures })
+        for (const auto& f : *list)
+            if (f == LV2_UI__noUserResize || f == LV2_UI__fixedSize) return false;
+    requestedWidth = width;
+    requestedHeight = height;
+    if (uiResize != nullptr && uiResize->ui_resize != nullptr)
+        uiResize->ui_resize (handle, width, height);   // the UI's handle, as the specification says
+    else if (widget != nullptr)
+        nativeView::resize (reinterpret_cast<std::uintptr_t> (widget), width, height);
+    else
+        return false;
+    return true;
 }
 
 void Lv2Editor::idle()
@@ -1491,6 +1545,8 @@ lv2::PluginInfo findPlugin (const fs::path& bundle, const std::string& pluginUri
     throw std::runtime_error (error.empty() ? "The LV2 bundle does not describe " + pluginUri : error);
 }
 } // namespace
+
+std::string lv2::uiRefusal (const lv2::PluginInfo& info) { return refusalOf (info); }
 
 std::vector<ScannedClass> scanLv2Bundle (const fs::path& bundle, std::string& error)
 {

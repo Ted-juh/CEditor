@@ -89,6 +89,9 @@ public:
     bool supportsDoublePrecisionProcessing() const;
     double getTailLengthSeconds() const;
     bool hasEditor() const;
+    /** Why the plug-in's own window cannot be shown here, when it has one HoSTage cannot show
+        ("This plug-in's window needs Gtk, which HoSTage does not load"); empty otherwise. */
+    const std::string& editorNote() const noexcept { return metadata.editorNote; }
     int getNumPrograms();
     int getCurrentProgram();
     void setCurrentProgram (int);
@@ -161,6 +164,7 @@ private:
         bool midiEffect = false;
         bool instrument = false;
         bool hasEditor = false;
+        std::string editorNote;
         bool supportsDouble = false;
         bool crashDumpsAvailable = false;
         std::string crashDumpError;

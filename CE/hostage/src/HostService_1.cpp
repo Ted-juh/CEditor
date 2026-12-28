@@ -2685,6 +2685,8 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             emitError ("Nothing is loaded there to show.");
             return true;
         }
+        if (editorCannotBeShown (*processor))
+            return true;
 
         if (txt::contains (editorTargetIds, targetId))
             hideEditor (targetId);

@@ -194,6 +194,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
     result.producesMidi = boolOf (propOr (value, "producesMidi", false));
     result.midiEffect = boolOf (propOr (value, "midiEffect", false));
     result.hasEditor = boolOf (propOr (value, "hasEditor", false));
+    result.editorNote = firstCharacters (textOf (prop (value, "editorNote")), 512);
     result.supportsDouble = boolOf (propOr (value, "doublePrecision", false));
     result.crashDumpsAvailable = boolOf (propOr (value, "crashDumpsAvailable", false));
     result.crashDumpError = firstCharacters (textOf (prop (value, "crashDumpError")), 512);

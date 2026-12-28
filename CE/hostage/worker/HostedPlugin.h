@@ -105,6 +105,9 @@ public:
     virtual bool attach (std::uintptr_t parent) = 0;
     /** The size the view wants, in pixels. */
     virtual void size (int& width, int& height) = 0;
+    /** Its frame was given another size (HoSTage sized the window it sits in). True when the view
+        follows it; false (the default) when it keeps its own size and is clipped. */
+    virtual bool followFrameSize (int width, int height) { (void) width; (void) height; return false; }
 };
 
 class HostedPlugin
@@ -121,6 +124,9 @@ public:
     virtual bool producesMidi() const = 0;
     virtual bool isMidiEffect() const { return false; }
     virtual bool hasEditor() const = 0;
+    /** Why a plug-in that has a window of its own cannot show it here ("This plug-in's window
+        needs Gtk, which HoSTage does not load"); empty when it can, or when it has none. */
+    virtual std::string editorUnavailableReason() const { return {}; }
     virtual int latencySamples() const = 0;
     virtual double tailSeconds() const = 0;
     virtual bool supportsDouble() const = 0;

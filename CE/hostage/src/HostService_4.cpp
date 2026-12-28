@@ -3000,6 +3000,8 @@ void InstrumentHostService::showEditorForEffect (const std::string& effectId)
         hideEditor (effectId);
         return;
     }
+    if (editorCannotBeShown (*effect))
+        return;
 
     if (txt::contains (floatingEditorIds, effectId))
     {
@@ -3040,6 +3042,8 @@ void InstrumentHostService::showEditorFor (const std::string& partId)
         hideEditor (partId);
         return;
     }
+    if (editorCannotBeShown (*instrument))
+        return;
 
     // Docking a floating part moves its one editor back into the stack; its window closes first.
     if (txt::contains (floatingEditorIds, partId))
@@ -3055,6 +3059,15 @@ void InstrumentHostService::showEditorFor (const std::string& partId)
         options.editorPane.show (partId, *instrument,
                                  ! part->pluginName.empty() ? part->pluginName
                                                                : std::string ("Instrument"));
+}
+
+bool InstrumentHostService::editorCannotBeShown (cr::Processor& processor)
+{
+    const auto* proxy = dynamic_cast<IsolatedPluginProxy*> (&processor);
+    if (proxy == nullptr || proxy->hasEditor() || proxy->editorNote().empty())
+        return false;
+    emitError (proxy->editorNote() + ".");
+    return true;
 }
 
 void InstrumentHostService::hideEditor (const std::string& targetId)
