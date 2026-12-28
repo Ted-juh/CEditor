@@ -13,7 +13,8 @@
 // there and then, and keeps everything else for pump(), on the host's UI thread.
 //
 // Lifetimes. The helper exits when its socket closes: when the editor closes and when the host
-// dies. When the helper dies, the socket says so, the editor shows nothing, and the plug-in goes on.
+// dies. Closing the editor does not wait on the helper; one that has not gone a second later is
+// killed. When the helper dies, the socket says so, the editor shows nothing, and the plug-in goes on.
 
 #include "EditorView.h"
 #include "EditorPipe.h"
@@ -21,10 +22,12 @@
 #include <cv/Json.h>
 
 #include <dlfcn.h>
+#include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -95,7 +98,8 @@ struct RemoteView final : EditorView
     int fd = -1;
     pid_t pid = -1;
     std::thread reader;
-    std::mutex writing;
+    std::unique_ptr<pipe::Writer> writer;
+    std::atomic<bool> closing { false };
 
     std::mutex lock;
     std::condition_variable arrived;
@@ -137,17 +141,18 @@ struct RemoteView final : EditorView
             return false;
         }
         fd = ends[0];
+        writer = std::make_unique<pipe::Writer> (fd);
         reader = std::thread ([this] { read(); });
         return true;
     }
 
     ~RemoteView() override
     {
-        if (fd >= 0)
-        {
-            send (pipe::Out (pipe::quit));
-            shutdown (fd, SHUT_RDWR);
-        }
+        // Nothing here waits on the helper: the socket's end tells it to leave, and both threads
+        // look up from the socket every tenth of a second. One that has stalled is stopped below.
+        closing = true;
+        if (fd >= 0) shutdown (fd, SHUT_RDWR);
+        if (writer) writer->stop();
         if (reader.joinable()) reader.join();
         if (fd >= 0) close (fd);
         // The helper leaves as soon as its socket closes; one that does not is stopped.
@@ -169,10 +174,11 @@ struct RemoteView final : EditorView
         }
     }
 
+    // Queued for the writer's thread: never waits on the helper.
     bool send (pipe::Out message)
     {
-        std::lock_guard guard (writing);
-        return fd >= 0 && pipe::send (fd, message.framed());
+        message.framed();
+        return writer && writer->send (std::move (message.bytes));
     }
 
     // The plug-in's thread on the socket.
@@ -180,8 +186,13 @@ struct RemoteView final : EditorView
     {
         pipe::In in;
         bool bad = false;
-        while (!bad && in.read (fd))
+        while (!bad && !closing)
         {
+            pollfd p { fd, POLLIN, 0 };
+            const int ready = poll (&p, 1, 100);
+            if (ready < 0 && errno != EINTR) break;
+            if (ready <= 0) continue;
+            if (!in.read (fd)) break;
             pipe::Message message;
             while (in.next (message, bad))
             {

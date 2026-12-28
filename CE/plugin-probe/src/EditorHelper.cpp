@@ -27,6 +27,8 @@ using namespace probe;
 constexpr int socketFd = 0;
 
 pipe::In in;
+pipe::Outbox out;
+guint writeWatch = 0;
 std::deque<pipe::Message> pending;
 cw::EmbeddedView* embedded = nullptr;
 GMainLoop* loop = nullptr;
@@ -39,12 +41,32 @@ std::uint32_t lastRequest = 0;
     _exit (0);   // the X server takes the plug away with the connection
 }
 
-void send (pipe::Out message)
+void flush()
 {
-    if (!pipe::send (socketFd, message.framed())) leave();
+    if (!out.flush (socketFd)) leave();
 }
 
-// Reads what has come; waits for something when `wait`. Leaves when the plug-in has gone.
+gboolean writable (gint, GIOCondition, gpointer)
+{
+    flush();
+    if (!out.empty()) return G_SOURCE_CONTINUE;
+    writeWatch = 0;
+    return G_SOURCE_REMOVE;
+}
+
+// Writes what the socket takes; the rest goes when it can take more (EditorPipe.h says why).
+void send (pipe::Out message)
+{
+    message.framed();
+    out.add (std::move (message.bytes));
+    if (out.waiting > pipe::largest) leave();   // the plug-in has stopped reading
+    flush();
+    if (!out.empty() && writeWatch == 0)
+        writeWatch = g_unix_fd_add (socketFd, G_IO_OUT, writable, nullptr);
+}
+
+// Reads what has come; waits for something when `wait`, writing what is waiting meanwhile.
+// Leaves when the plug-in has gone.
 void receive (bool wait)
 {
     const auto before = in.buffer.size();
@@ -52,8 +74,10 @@ void receive (bool wait)
     {
         if (wait)
         {
-            pollfd p { socketFd, POLLIN, 0 };
+            pollfd p { socketFd, short (POLLIN | (out.empty() ? 0 : POLLOUT)), 0 };
             while (poll (&p, 1, -1) < 0 && errno == EINTR) {}
+            if (p.revents & POLLOUT) flush();
+            if (!(p.revents & (POLLIN | POLLHUP | POLLERR))) continue;
         }
         if (!in.read (socketFd)) leave();
     }
@@ -182,7 +206,7 @@ int main (int argc, char** argv)
     }
     embedded = &view;
 
-    fcntl (socketFd, F_SETFL, fcntl (socketFd, F_GETFL) | O_NONBLOCK);
+    fcntl (socketFd, F_SETFL, fcntl (socketFd, F_GETFL) | O_NONBLOCK);   // reads and writes
     loop = g_main_loop_new (nullptr, FALSE);
     g_unix_fd_add (socketFd, GIOCondition (G_IO_IN | G_IO_HUP | G_IO_ERR), readable, nullptr);
     g_main_loop_run (loop);

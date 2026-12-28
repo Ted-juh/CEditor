@@ -13,16 +13,28 @@
 //   E script          (evaluate)
 //   R id u32, found u8, type, data   (the answer to f)
 //   Q                 (quit; so does the socket closing)
+//
+// Neither end may wait on the other to write. The helper's one thread also reads, and runs the
+// page: a socket that blocked it, with the plug-in blocked writing to it, would stop both. So the
+// helper writes what the socket takes and keeps the rest for when it can take more (Outbox). The
+// plug-in writes from a thread of its own (Writer), so the host's thread never waits on a helper,
+// and closing the editor never waits longer than a tenth of a second for one that has stalled.
 
 #pragma once
 
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
+#include <condition_variable>
 #include <cstdint>
+#include <deque>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace probe::pipe
 {
@@ -98,19 +110,113 @@ struct Out
     }
 };
 
-// Writes all of it; false when the other end has gone. Never raises SIGPIPE.
-inline bool send (int fd, const std::string& bytes)
+// Messages waiting to be written, and how far into the first one the socket has taken.
+struct Outbox
 {
-    std::size_t done = 0;
-    while (done < bytes.size())
+    std::deque<std::string> queue;
+    std::size_t offset = 0;
+    std::size_t waiting = 0;   // bytes not yet written
+
+    void add (std::string bytes)
     {
-        const auto n = ::send (fd, bytes.data() + done, bytes.size() - done, MSG_NOSIGNAL);
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) return false;
-        done += std::size_t (n);
+        waiting += bytes.size();
+        queue.push_back (std::move (bytes));
     }
-    return true;
-}
+    bool empty() const { return queue.empty(); }
+
+    // Writes what the socket takes now, without waiting; false when the other end has gone.
+    // Never raises SIGPIPE.
+    bool flush (int fd)
+    {
+        while (!queue.empty())
+        {
+            const auto& front = queue.front();
+            const auto n = ::send (fd, front.data() + offset, front.size() - offset, MSG_NOSIGNAL | MSG_DONTWAIT);
+            if (n < 0 && errno == EINTR) continue;
+            if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return true;
+            if (n <= 0) return false;
+            offset += std::size_t (n);
+            waiting -= std::size_t (n);
+            if (offset == front.size())
+            {
+                queue.pop_front();
+                offset = 0;
+            }
+        }
+        return true;
+    }
+};
+
+// A thread that writes to a socket, so that whoever sends never waits on the other end.
+class Writer
+{
+public:
+    explicit Writer (int socket) : fd (socket), thread ([this] { run(); }) {}
+    ~Writer() { stop(); }
+
+    // Queues a message; false once the socket has failed, or when the other end has stopped
+    // reading with more than `largest` waiting.
+    bool send (std::string bytes)
+    {
+        std::lock_guard guard (lock);
+        if (failed || stopping || backlog + incoming.waiting + bytes.size() > largest) return false;
+        incoming.add (std::move (bytes));
+        wake.notify_one();
+        return true;
+    }
+
+    // Returns within a tenth of a second, whatever the other end does; what has not gone, stays.
+    void stop()
+    {
+        {
+            std::lock_guard guard (lock);
+            stopping = true;
+            wake.notify_one();
+        }
+        if (thread.joinable()) thread.join();
+    }
+
+private:
+    void run()
+    {
+        Outbox out;
+        for (;;)
+        {
+            {
+                std::unique_lock guard (lock);
+                wake.wait (guard, [&] { return stopping || !incoming.empty() || !out.empty(); });
+                if (stopping) return;
+                while (!incoming.empty())
+                {
+                    out.add (std::move (incoming.queue.front()));
+                    incoming.queue.pop_front();
+                }
+                incoming.waiting = 0;
+            }
+            const bool ok = out.flush (fd);
+            {
+                std::lock_guard guard (lock);
+                backlog = out.waiting;
+            }
+            if (!ok) break;
+            if (!out.empty())
+            {
+                pollfd p { fd, POLLOUT, 0 };
+                if (poll (&p, 1, 100) < 0 && errno != EINTR) break;
+            }
+        }
+        std::lock_guard guard (lock);
+        failed = true;
+    }
+
+    const int fd;
+    std::mutex lock;
+    std::condition_variable wake;
+    Outbox incoming;
+    std::size_t backlog = 0;   // taken by the thread, not yet written
+    bool stopping = false, failed = false;
+    std::thread thread;
+};
 
 // Bytes as they come, cut into messages.
 struct In
