@@ -211,11 +211,12 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     // The CTRL49 screen preview (ctrl49.html) runs the display page the app embeds, from where
     // the app embeds it, so the preview and the keyboard can never be running different files.
-    // That directory sits outside CE/web; this lets the dev server read it, and nothing more.
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
         fileURLToPath(new URL('../../tools/ctrl49', import.meta.url)),
+        // The editor and standalone exporter share this validation module outside CE/web.
+        fileURLToPath(new URL('../../tools/scripts/lib/exportControlNames.mjs', import.meta.url)),
       ],
     },
     headers: {
