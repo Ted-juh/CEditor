@@ -28,7 +28,7 @@
   import { createInstanceStorage, createPlayerHost } from './CE_Application/scripting/playerScriptHost.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from './CE_Application/utils/backgroundCSS.js';
   import { choiceValueAt } from './CE_Application/utils/exportParameters.js';
-  import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf } from './CE_Application/utils/playerParameterSession.js';
+  import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf, isValueChannel } from './CE_Application/utils/playerParameterSession.js';
   import { fileCache, loadFile } from './CE_Application/stores/fileCache.js';
   import { midiDestinations, midiInputs, mapDeviceRole, initDeviceProfileBridge, commitDeviceParameter, deviceSessionState, requestProfileSource, startDeviceSync } from './CE_Application/stores/deviceProfiles.js';
   import { playerDeviceTarget, startupReadPlan, createHostSeedTracker, sendFromBoundControls } from './CE_Application/utils/playerStartup.js';
@@ -214,7 +214,8 @@
       // choice name ↔ host index mapping stays stable across cascading changes.
       const choiceParam = choiceParameterForControl(param, controlsById[controlId]);
       const behavior = controlsById[controlId]?._children?.Behavior;
-      controlByParam[param.id] = { controlId, leaf, bindings, choiceParam, sectionField,
+      const channel = !sectionField && isValueChannel(controlsById[controlId], leaf);
+      controlByParam[param.id] = { controlId, leaf, channel, bindings, choiceParam, sectionField,
         valueKind: String(param?.valueKind ?? (behavior?.valueType === 'bool' ? 'bool' : 'float')) };
     }
   }
@@ -275,7 +276,7 @@
   function emitChangedParams(sessions, backend) {
     const events = paramEvents(sessions, controlByParam, {
       lastParamValue, openGestures, ready: paramSyncReady,
-      valueOf: (session, { leaf, choiceParam, sectionField }) => controlParamValue(session, leaf, choiceParam, sectionField),
+      valueOf: (session, { leaf, choiceParam, sectionField, channel }) => controlParamValue(session, leaf, choiceParam, sectionField, channel),
     });
     for (const [name, payload] of events) backend.emitEvent(name, payload);
     paramSyncReady = true;  // first pass only seeds lastParamValue, never emits
