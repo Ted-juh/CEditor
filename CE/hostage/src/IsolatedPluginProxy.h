@@ -1,0 +1,243 @@
+#pragma once
+#include "TimedParameterBlock.h"
+
+#include "PluginWorkerBlockBridge.h"
+#include "PluginWorkerBoundary.h"
+#include "PluginWorkerControlChannel.h"
+#include "PluginWorkerSharedMemory.h"
+#include <cr/Parameter.h>
+#include <cr/Processor.h>
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <thread>
+#include <vector>
+
+namespace conspire::host
+{
+
+/** The rack's processor for one VST instance owned by HoSTagePluginWorker. The vendor editor
+    is drawn by the worker, in a window that process creates as a CHILD of Hostage's own.
+
+    ported: this was the old framework's audio processor; it is a cr::Processor now (with
+    outOfProcess() true) and its parameters are cr::Parameters. The wire protocol, the shared
+    mapping and the worker's command line are the same, byte for byte, so the worker as it is
+    (not ported until step 14) runs under it unchanged. What changed around it:
+      - The editor component that kept the worker's window over the pane is gone with the GUI
+        toolkit. Its protocol is here, public: sendEditorOpen, sendEditorStatus and
+        sendEditorClose, for whichever window code places the worker's editor next.
+      - The play head is a callback (setTransportSource); the rack has none of its own yet.
+      - Delayed and main-thread work goes through the `post` and `postAfter` a program gives
+        launchAsync (the old framework's message loop did it before).
+      - A parameter changed by the worker updates its value; there are no listeners to tell (the
+        rack's parameters have none), so a reader polls, as the service's parameter sync does. */
+class IsolatedPluginProxy final : public cr::Processor, public cr::ParameterOwner, public PluginWorkerBoundary
+{
+public:
+    std::shared_ptr<perf::TimedParameterBlock> timedParameters=std::make_shared<perf::TimedParameterBlock>();
+    using Completion = std::function<void (std::unique_ptr<cr::Processor>,
+                                           const std::string& error)>;
+    /** Runs work after `ms` milliseconds on the controlling thread (the service's postAfter). */
+    using PostAfter = std::function<void (int ms, std::function<void()> work)>;
+
+    /** Starts a worker for `descriptionXml` on a thread of its own and hands the processor (or the
+        reason there is none) to `completion`, through `post` when one is given (the controlling
+        thread), else on that thread. */
+    static void launchAsync (const fs::path& workerExecutable,
+                             const fs::path& temporaryDirectory,
+                             const std::string& descriptionXml,
+                             double sampleRate, int blockSize,
+                             Completion completion,
+                             Post post = {}, PostAfter postAfter = {});
+
+    /** The thread whose window messages must keep flowing while it waits on the worker (the
+        program's main thread, which owns Hostage's windows). Windows only does anything with it:
+        see receiveWhileAnsweringWindowMessages. (ported: was the old framework's message thread.) */
+    static void setMessageThread (std::thread::id id) noexcept;
+
+    ~IsolatedPluginProxy() override;
+
+    // cr::Processor
+    void prepare (double sampleRate, int maxFrames) override { prepareToPlay (sampleRate, maxFrames); }
+    void process (cr::AudioBlock& audio, cr::MidiEvents& midi) override;
+    void release() override { releaseResources(); }
+    int latency() const override { return latencySamples.load (std::memory_order_acquire); }
+    int inputChannels() const override { return metadata.inputs; }
+    int outputChannels() const override { return metadata.outputs; }
+    bool acceptsMidi() const override;
+    bool producesMidi() const override;
+    double tailSeconds() const override { return getTailLengthSeconds(); }
+    std::string name() const override { return getName(); }
+    std::vector<std::uint8_t> getState() override;
+    void setState (const std::uint8_t* data, std::size_t size) override;
+    bool outOfProcess() const override { return true; }
+
+    // cr::ParameterOwner
+    std::vector<cr::Parameter*> getParameters() override;
+
+    void prepareToPlay (double sampleRate, int blockSize);
+    void releaseResources();
+    void reset();
+    void setNonRealtime (bool nonRealtime) noexcept;
+    bool isNonRealtime() const noexcept { return nonRealtimeMode.load(); }
+
+    std::string getName() const;
+    bool isMidiEffect() const;
+    bool supportsDoublePrecisionProcessing() const;
+    double getTailLengthSeconds() const;
+    bool hasEditor() const;
+    int getNumPrograms();
+    int getCurrentProgram();
+    void setCurrentProgram (int);
+    std::string getProgramName (int);
+    void changeProgramName (int, const std::string&);
+    bool readFreshState (std::vector<std::uint8_t>&, std::string&) override;
+    void getStateInformation (std::vector<std::uint8_t>&);
+    bool lastStateReadUsedCache() const noexcept override { return lastStateFromCache.load(); }
+    void setStateInformation (const void*, int);
+
+    /** Used by the vendor-preset loader without exposing worker details to the service. */
+    bool applyVstPreset (const fs::path& presetFile);
+    std::shared_ptr<std::atomic<float>> parameterMirror(int)const override;
+    StringList drumNames() override;
+    std::shared_ptr<perf::TimedParameterBlock> automationBlock()const override{return timedParameters;}
+    bool refreshProgramList() override;
+
+    /** Starts hidden editor construction after the control pipe has been quiet long enough. */
+    bool prewarmEditorIfIdle (int quietMs) noexcept override;
+
+    /** Called by the rack guard on its controlling thread after the audio thread reports a
+        failure. This also releases a worker that is hung inside vendor code when retries are off. */
+    void setFailSilent (bool silent) noexcept override;
+    double workerLoadPercent() const noexcept override;
+    bool workerIsRunning() const noexcept override;
+    void terminateWorker() noexcept override;
+
+    /** Where the host's transport is, read once a block on the audio thread (the old play head).
+        Unset: no position, not playing. */
+    void setTransportSource (std::function<plugin_worker::PluginWorkerBlockBridge::TransportState()> source);
+
+    // The editor protocol, used by whatever places the worker's editor window. Message thread.
+    // Open only STARTS the build in the worker; status reports whether it is there yet, where
+    // and how big.
+    bool sendEditorOpen (std::int64_t hostWindow);
+    bool sendEditorStatus (std::string& stateOut, std::int64_t& nativeHandleOut,
+                           int& widthOut, int& heightOut, int& stallMsOut,
+                           int& workerOpenMsOut, bool& reusedOut,
+                           int& prewarmMsOut, bool& prewarmedOut);
+    void sendEditorClose() noexcept;
+    /** Forwards one input event to the editor (the macOS editor's path). */
+    bool sendEditorInput (const cv::Value& event);
+    /** The worker's own picture of its editor as PNG bytes (the macOS editor's path); empty
+        when it has none. */
+    plugin_worker::Bytes requestEditorSnapshotPng();
+
+    void logDiagnostic (const std::string& event, const std::string& detail = {}) const;
+
+private:
+    struct ParameterMetadata
+    {
+        int index = 0;
+        std::string id;
+        std::string name;
+        std::string label, group;
+        float value = 0.0f;
+        float defaultValue = 0.0f;
+        int steps = defaultNumParameterSteps;
+        bool discrete = false;
+        bool automatable = true;
+    };
+
+    struct Metadata
+    {
+        std::string name;
+        int inputs = 0;
+        int outputs = 0;
+        bool acceptsMidi = false;
+        bool producesMidi = false;
+        bool midiEffect = false;
+        bool instrument = false;
+        bool hasEditor = false;
+        bool supportsDouble = false;
+        bool crashDumpsAvailable = false;
+        std::string crashDumpError;
+        std::string workerBuildSha256;
+        int latencySamples = 0;
+        double tailSeconds = 0.0;
+        int currentProgram = 0;
+        std::vector<std::string> programNames;
+        std::vector<ParameterMetadata> parameters;
+    };
+
+    /** A parameter's steps when the worker does not say: as many as an int holds, which reads
+        as continuous (ported: the old processor's default). */
+    static constexpr int defaultNumParameterSteps = 0x7fffffff;
+
+    class RemoteParameter;
+    struct Connection;
+
+    IsolatedPluginProxy (Metadata, std::unique_ptr<Connection>, int initialBlockSize);
+
+    static Metadata parseMetadata (const cv::Value&, std::string& error);
+    bool request (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
+                  plugin_worker::MessageType expectedReply, plugin_worker::Bytes& reply,
+                  int timeoutMs, std::string& error, bool retryBusy = true);
+    bool applyParameterValues (const plugin_worker::Bytes& payload, std::string& error);
+    bool flushParameterValues (int timeoutMs, std::string& error);
+    bool requestAndSyncParameters (plugin_worker::MessageType type,
+                                   const plugin_worker::Bytes& payload,
+                                   int timeoutMs, std::string& error);
+    void requestOrThrow (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
+                         plugin_worker::MessageType expectedReply, int timeoutMs);
+
+    plugin_worker::PluginWorkerBlockBridge::TransportState captureTransport() const noexcept;
+    std::span<const plugin_worker::ParameterEvent> collectParameterEvents() noexcept;
+    void applyWorkerParameterEvents (const plugin_worker::PluginWorkerBlockBridge::Result&) noexcept;
+    std::string parameterText (int index, float value, int maximumLength);
+    float parameterValueFromText (int index, const std::string& text);
+    plugin_worker::DecodeResult
+        receiveWhileAnsweringWindowMessages (int timeoutMs);
+    void waitAnsweringWindowMessages (int milliseconds);
+    void refreshStateCache() noexcept;
+    [[noreturn]] static void throwFailure (const std::string&);
+
+    const Metadata metadata;
+    std::unique_ptr<Connection> connection;
+    std::unique_ptr<plugin_worker::PluginWorkerBlockBridge> blockBridge;
+    std::vector<std::unique_ptr<RemoteParameter>> ownedParameters;
+    std::vector<RemoteParameter*> remoteParameters; // owned by ownedParameters
+    std::vector<std::string> programNames;
+    std::atomic<int> currentProgram { 0 };
+    std::mutex programLock;
+    std::vector<std::uint32_t> sentParameterRevisions;
+    std::vector<plugin_worker::ParameterEvent> pendingParameterEvents;
+    size_t parameterScanCursor = 0;
+    std::atomic<std::int64_t> nextRequestId { 1 };
+    std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
+    std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
+    std::atomic<bool> controlFailed { false };
+    std::atomic<int> workerFailureReason { 0 };
+    std::recursive_mutex requestLock;
+    // The last opaque state fetched from or applied to the worker. What getStateInformation
+    // hands out when the worker is merely busy — building its editor — rather than throwing,
+    // which the rack guard would read as a failure and answer by tearing the worker down.
+    std::vector<std::uint8_t> lastKnownState;
+    // Cleared in the destructor, so a delayed check scheduled on the message thread can tell
+    // the proxy it was about to read is gone.
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
+    std::atomic<bool> hasLastKnownState { false };
+    std::atomic<bool> lastStateFromCache { false };
+    // What the worker was last told about realtime mode, so the rack guard's per-block
+    // setNonRealtime is a no-op here and not a pipe round-trip on the audio thread.
+    std::atomic<int> lastSentNonRealtime { -1 };
+    std::atomic<bool> nonRealtimeMode { false };
+    std::atomic<int> latencySamples { 0 };
+    std::function<plugin_worker::PluginWorkerBlockBridge::TransportState()> transportSource;
+
+    IsolatedPluginProxy (const IsolatedPluginProxy&) = delete;
+    IsolatedPluginProxy& operator= (const IsolatedPluginProxy&) = delete;
+};
+
+} // namespace conspire::host
