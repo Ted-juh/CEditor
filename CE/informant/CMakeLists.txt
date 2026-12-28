@@ -1,4 +1,5 @@
-# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on choc's window, our own MIDI and our own code.
+# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on our own window
+# and web view (CE/core/window), our own MIDI and our own code.
 #
 # A project of its own, configured on its own, so that the old framework is never even found:
 #
@@ -44,20 +45,9 @@ if (NOT TARGET cv_value)
 endif()
 
 # ---------------------------------------------------------------------------------------------
-# The window and the web view: choc, header-only. Only the program's own window uses it.
-add_library (informant_choc INTERFACE)
-target_include_directories (informant_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
-
-if (WIN32)
-    target_link_libraries (informant_choc INTERFACE ole32 oleaut32 shell32 user32 gdi32 uuid advapi32 version)
-elseif (APPLE)
-    target_link_libraries (informant_choc INTERFACE "-framework WebKit" "-framework CoreServices")
-else()
-    find_package (PkgConfig REQUIRED)
-    pkg_check_modules (gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-    pkg_check_modules (webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    find_package (Threads REQUIRED)
-    target_link_libraries (informant_choc INTERFACE PkgConfig::gtk3 PkgConfig::webkit2 Threads::Threads)
+# The window and the web view: our own (CE/core/window).
+if (NOT TARGET ce_window)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
 endif()
 
 # ---------------------------------------------------------------------------------------------
@@ -84,7 +74,7 @@ add_library (informant_core STATIC
     src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC cm_midi cv_value)
+target_link_libraries (informant_core PUBLIC cm_midi cv_value ce_window)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
@@ -93,7 +83,7 @@ else()
 endif()
 
 add_executable (INFOrmant WIN32 MACOSX_BUNDLE src/Main.cpp "${INFORMANT_WEB_CPP}")
-target_link_libraries (INFOrmant PRIVATE informant_core informant_choc)
+target_link_libraries (INFOrmant PRIVATE informant_core)
 target_compile_definitions (INFOrmant PRIVATE INFORMANT_VERSION="${PROJECT_VERSION}")
 if (MSVC)
     # main(), not WinMain(), in a program without a console window.
@@ -117,7 +107,7 @@ include (GNUInstallDirs)
 install (TARGETS INFOrmant
          RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
          BUNDLE DESTINATION .)
-install (FILES "${THIRDPARTY}/choc/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME choc.txt)
+install (FILES "${THIRDPARTY}/webview2/LICENSE.txt" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME WebView2Loader.txt)
 if (UNIX AND NOT APPLE)
     install (FILES packaging/informant.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install (FILES packaging/informant.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")

@@ -1,12 +1,12 @@
 # WebView2 profile folders on Windows
 
-The editor and exported player use choc's web view. In
-[choc_WebView.h](../CE/thirdparty/choc/choc/gui/choc_WebView.h),
-`getUserDataFolder()` reads the current process executable name and appends
-it to the roaming application data directory. For example, CONspire normally
-asks for `%APPDATA%\CONspire.exe`. In a plug-in the executable belongs to the
-DAW or its worker. Different instruments in the same process can therefore
-use the same directory. An environment override can affect the final path.
+The editor and exported player use our own web view, `CE/core/window`. Unless
+a program names a folder (`cw::WebView::Options::dataFolder`), it uses
+`%LOCALAPPDATA%\CONspire\WebView2\<program>`, where `<program>` is the
+running executable's name without `.exe`: `CONspire` for CONspire. In a
+plug-in the executable belongs to the DAW or its worker. Different instruments
+in the same process can therefore use the same directory. An environment
+override (`WEBVIEW2_USER_DATA_FOLDER`) can affect the final path.
 
 This is browser storage. Keep panel files, application preferences and device
 profiles separate. Avoid clearing a host's browser directory as a debugging

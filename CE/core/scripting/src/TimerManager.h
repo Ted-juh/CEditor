@@ -10,8 +10,8 @@
 // WHO TICKS IT. This class owns no thread and no event loop: the host does, and calls poll() from
 // its message thread every tickMs while ticking is wanted. setTicker() tells the host when that is:
 // it is called with true when the first timer starts and with false when the last one goes, as the
-// old implementation started and stopped its own 5 ms message-thread timer. A host with a choc
-// message loop runs a choc::messageloop::Timer for it; a test calls pollAt() with a clock it owns.
+// old implementation started and stopped its own 5 ms message-thread timer. A host with our message
+// loop (CE/core/window) runs a cw::Timer for it; a test calls pollAt() with a clock it owns.
 //
 // THREADING: all methods run on the host's message thread, matching the ScriptRuntime threading
 // contract. The fire callback is invoked from poll(), so on the same thread.

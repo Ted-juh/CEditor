@@ -1,6 +1,7 @@
-// INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on choc and the native MIDI backend alone.
+// INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on our own
+// window and web view (CE/core/window) and the native MIDI backend.
 //
-// A choc window holds a choc web view, which shows the Svelte page from CE/web (informant.html).
+// A window holds a web view, which shows the Svelte page from CE/web (informant.html).
 // The page asks with window.informant_call(command, args); the program answers, and sends
 // incoming MIDI to window.informantReceive(batch) every 30 ms, once the page has said "pageReady"
 // (PageDelivery.h), and a changed port list to window.informantState(state).
@@ -13,11 +14,15 @@
 #include "Stash.h"
 #include "WebResources.h"
 
-// The message loop first: on Linux it brings in GTK, which choc's window header uses without including.
-#include <choc/gui/choc_MessageLoop.h>
-#include <choc/gui/choc_DesktopWindow.h>
-#include <choc/gui/choc_WebView.h>
-#include <cv/ChocWebView.h>
+#if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
 
 #include "Json.h"
 
@@ -55,26 +60,6 @@ static std::string mimeTypeFor (const fs::path& file)
     return "application/octet-stream";
 }
 
-#if defined(_WIN32)
-/** Whether the WebView2 Runtime is installed. choc starts WebView2 without waiting for it, so a
-    missing runtime would otherwise give a window that never fills. This asks the loader choc
-    builds in, with WebView2's own GetAvailableCoreWebView2BrowserVersionString. */
-static bool webView2RuntimeIsInstalled()
-{
-    auto loader = choc::ui::getWebview2LoaderDLL();
-    if (! loader)
-        return false;
-    using GetVersionFn = HRESULT (STDAPICALLTYPE*) (PCWSTR, LPWSTR*);
-    auto getVersion = reinterpret_cast<GetVersionFn> (loader.findFunction ("GetAvailableCoreWebView2BrowserVersionString"));
-    if (getVersion == nullptr)
-        return false;
-    LPWSTR version = nullptr;
-    const bool found = SUCCEEDED (getVersion (nullptr, &version)) && version != nullptr && *version != 0;
-    CoTaskMemFree (version);
-    return found;
-}
-#endif
-
 class App
 {
 public:
@@ -97,7 +82,7 @@ public:
         // A message from the page is sent by the output's own thread; how it went comes back here.
         outputs = std::make_unique<MidiOutputs> ([this] { portsReported(); }, [this] (std::string error)
         {
-            choc::messageloop::postMessage ([this, error]
+            cw::post ([this, error]
             {
                 if (closing)
                     return;
@@ -112,31 +97,17 @@ public:
         inputs->setApi (settings.api);
         startOutputs();
 
-        window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 80, 80, settings.windowWidth, settings.windowHeight });
-        window->setWindowTitle ("INFOrmant (MIDI monitor)");
+        window = std::make_unique<cw::AppWindow> (cw::Bounds { 80, 80, settings.windowWidth, settings.windowHeight });
+        window->setTitle ("INFOrmant (MIDI monitor)");
         window->setResizable (true);
         window->setMinimumSize (520, 360);
-        window->windowClosed = [this] { quit(); };
-       #if defined(__linux__)
-        // choc clears the GtkWindow before windowClosed. Capture the size while
-        // the window still exists and let quit() persist it with the port settings.
-        if (auto* native = window->getWindowHandle())
-            g_signal_connect (native, "delete-event", G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer data) -> gboolean
-            {
-                static_cast<App*> (data)->rememberWindowSize();
-                return FALSE;
-            }), this);
-       #endif
-
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("INFORMANT_DEBUG") != nullptr;
+        window->onCloseRequested = [this] { quit(); };
+        cw::WebView::Options options;
+        options.developerTools = std::getenv ("INFORMANT_DEBUG") != nullptr;
         options.fetchResource = [this] (const std::string& path) { return fetch (path); };
-        webview = std::make_unique<choc::ui::WebView> (options);
+        webview = std::make_unique<cw::WebView> (options);
 
-        bool webViewWorks = webview->loadedOK();
-       #if defined(_WIN32)
-        webViewWorks = webViewWorks && webView2RuntimeIsInstalled();
-       #endif
+        const bool webViewWorks = webview->loadedOK() && cw::WebView::runtimeAvailable();
 
         if (! webViewWorks)
         {
@@ -156,10 +127,11 @@ public:
             return;
         }
 
-        webview->bind ("informant_call", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
+        webview->bind ("informant_call", [this] (const cv::Value& arguments) -> cv::Value
         {
             try
             {
+                const auto& args = arguments.asArray();
                 auto command = ! args.empty() && args[0].isString() ? args[0].asString() : std::string();
                 return handle (command, args.size() > 1 ? args[1] : cv::Value());
             }
@@ -167,12 +139,13 @@ public:
             {
                 return json::error (e.what());
             }
-        }));
+        });
+        webview->navigate ({});
 
-        window->setContent (webview->getViewHandle());
+        window->setContent (*webview);
         window->setVisible (true);
 
-        batchTimer = choc::messageloop::Timer (30, [this] { sendBatch(); return true; });
+        batchTimer = cw::Timer (30, [this] { sendBatch(); return true; });
     }
 
     bool failedToStart = false;
@@ -202,11 +175,11 @@ private:
         log ("the MIDI system reports a change of ports");
         if (portUpdatePending.exchange (true))
             return;
-        choc::messageloop::postMessage ([this]
+        cw::post ([this]
         {
             portUpdatePending = false;
             portsChangedNow();
-            choc::messageloop::setTimeout (MidiInputs::settleMillis, [this] { portsChangedNow(); });
+            cw::after (MidiInputs::settleMillis, [this] { portsChangedNow(); });
         });
     }
 
@@ -265,7 +238,7 @@ private:
         sendState();
     }
 
-    std::optional<choc::ui::WebView::Options::Resource> fetch (const std::string& requested)
+    std::optional<cw::Resource> fetch (const std::string& requested)
     {
         auto path = requested.empty() || requested == "/" ? std::string ("/informant.html") : requested;
         if (auto query = path.find_first_of ("?#"); query != std::string::npos)
@@ -281,12 +254,12 @@ private:
                 return {};
             std::stringstream bytes;
             bytes << in.rdbuf();
-            return choc::ui::WebView::Options::Resource (bytes.str(), mimeTypeFor (relative));
+            return cw::Resource { bytes.str(), mimeTypeFor (relative) };
         }
 
         for (auto& r : webResources())
             if (path == r.path)
-                return choc::ui::WebView::Options::Resource (std::string_view (reinterpret_cast<const char*> (r.data), r.size), r.mimeType);
+                return cw::Resource { std::string (reinterpret_cast<const char*> (r.data), r.size), r.mimeType };
 
         return {};
     }
@@ -424,7 +397,7 @@ private:
                 return json::error ("Missing send ticket.");
             auto done = [this, ticket] (std::string problem, MidiOutputs::SendTime started)
             {
-                choc::messageloop::postMessage ([this, ticket, problem, started]
+                cw::post ([this, ticket, problem, started]
                 {
                     if (closing || ! webview)
                         return;
@@ -575,7 +548,7 @@ private:
 
     void rememberWindowSize()
     {
-        if (window && window->getWindowHandle())
+        if (window && window->nativeHandle())
         {
             auto b = window->getBounds();
             if (b.width >= 480 && b.height >= 320)
@@ -591,7 +564,7 @@ private:
         rememberWindowSize();
         saveSoon();
         closing = true;
-        choc::messageloop::stop();
+        cw::stop();
     }
 
     fs::path dataFolder, webRootOnDisk;
@@ -603,9 +576,9 @@ private:
     PageDelivery delivery { queue };
     std::unique_ptr<MidiOutputs> outputs;   // before the inputs, which send on to it
     std::unique_ptr<MidiInputs> inputs;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
-    choc::messageloop::Timer batchTimer;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
+    cw::Timer batchTimer;
     std::atomic<bool> portUpdatePending { false };
     bool closing = false;
 };
@@ -623,13 +596,16 @@ int main (int argc, char** argv)
         }
     }
 
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
+    if (! cw::initialise())
+    {
+        std::fprintf (stderr, "INFOrmant found no display to show its window on.\n");
+        return 1;
+    }
     {
         informant::App app;
         if (app.failedToStart)
             return 1;
-        choc::messageloop::run();
+        cw::run();
     }
     return 0;
 }

@@ -1,4 +1,4 @@
-// CONspire, on choc and our own code: a window, a web view showing CE/web's page, and the events
+// CONspire, on our own code: a window, a web view showing CE/web's page, and the events
 // between them (Bridge.h). Plan step 10.
 //
 // The page comes from disk: CONSPIRE_WEB_ROOT if set, else the first web/dist folder found beside
@@ -12,15 +12,17 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
-// The message loop first: on Linux it brings in GTK, which the window needs.
-#include "choc/gui/choc_MessageLoop.h"
-#include "choc/gui/choc_DesktopWindow.h"
-#include "choc/gui/choc_WebView.h"
-#include <cv/ChocWebView.h>
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
 
 #include <cstdio>
 
 #if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
  #include <dwmapi.h>
 #endif
 #include <cstdlib>
@@ -52,16 +54,16 @@ std::string mimeTypeForPage (const fs::path& file)
     return conspire::mimeTypeForData (file);
 }
 
-using Resource = choc::ui::WebView::Options::Resource;
+using Resource = cw::Resource;
 
 std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& requested, const char* homePage)
 {
     if (webRoot.empty())
-        return Resource (
+        return Resource {
             "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
             "<h2>CONspire could not find its page</h2><p>Build it with <code>npm run build</code> in "
             "<code>CE/web</code>, or set <code>CONSPIRE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
-            "text/html");
+            "text/html" };
 
     auto path = requested.empty() || requested == "/" ? std::string ("/") + homePage : requested;
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
@@ -77,7 +79,7 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
         log ("not found: " + path);
         return {};
     }
-    return Resource (std::move (*bytes), mimeTypeForPage (relative));
+    return Resource { std::move (*bytes), mimeTypeForPage (relative) };
 }
 
 std::string percentEncode (const std::string& text)
@@ -107,12 +109,12 @@ void darkTitleBar ([[maybe_unused]] void* windowHandle)
    #endif
 }
 
-cv::Value boundsValue (choc::ui::Bounds b)
+cv::Value boundsValue (cw::Bounds b)
 {
     return cv::Value (cv::Object { { "x", b.x }, { "y", b.y }, { "width", b.width }, { "height", b.height } });
 }
 
-choc::ui::Bounds boundsFrom (const cv::Value* stored, choc::ui::Bounds fallback)
+cw::Bounds boundsFrom (const cv::Value* stored, cw::Bounds fallback)
 {
     if (stored == nullptr || ! stored->isObject())
         return fallback;
@@ -121,7 +123,7 @@ choc::ui::Bounds boundsFrom (const cv::Value* stored, choc::ui::Bounds fallback)
         auto* v = stored->find (key);
         return v != nullptr && v->isInt() ? int (v->asInt()) : otherwise;
     };
-    choc::ui::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
+    cw::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
     return b.width >= 400 && b.height >= 300 ? b : fallback;
 }
 
@@ -130,11 +132,11 @@ choc::ui::Bounds boundsFrom (const cv::Value* stored, choc::ui::Bounds fallback)
 class DocumentationWindow
 {
 public:
-    DocumentationWindow (const fs::path& root, choc::ui::Bounds bounds, std::string doc, std::string anchor,
+    DocumentationWindow (const fs::path& root, cw::Bounds bounds, std::string doc, std::string anchor,
                          std::function<void (std::string, std::string)> dockRequested, std::function<void()> closed)
         : webRoot (root),
           bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
-                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+                  [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         bridge.on ("dockDocumentation", [dock = std::move (dockRequested)] (const cv::Value& p)
@@ -143,43 +145,39 @@ public:
             dock (text ("doc"), text ("anchor"));
         });
 
-        window = std::make_unique<choc::ui::DesktopWindow> (bounds);
-        window->setWindowTitle ("CONspire Manual");
+        window = std::make_unique<cw::AppWindow> (bounds);
+        window->setTitle ("CONspire Manual");
         window->setResizable (true);
         window->setMinimumSize (480, 360);
-        window->windowClosed = std::move (closed);
-        darkTitleBar (window->getWindowHandle());
+        window->onCloseRequested = std::move (closed);
+        darkTitleBar (window->nativeHandle());
 
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("CONSPIRE_DEBUG") != nullptr;
+        cw::WebView::Options options;
+        options.developerTools = std::getenv ("CONSPIRE_DEBUG") != nullptr;
         options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path, "help.html"); };
         std::string query;
         if (! doc.empty()) query += "doc=" + percentEncode (doc);
         if (! anchor.empty()) query += (query.empty() ? "" : "&") + std::string ("anchor=") + percentEncode (anchor);
-        options.webviewIsReady = [this, query] (choc::ui::WebView& view)
-        {
-            // The page reads its document from its address; it is served at "/", so the address it
-            // reads is set before any of its scripts run.
-            view.addInitScript (conspire::pageShim (cv::Value (cv::Object {}), "conspire_help_native")
+        webview = std::make_unique<cw::WebView> (options);
+        if (! webview->loadedOK())
+            return;
+        // The page reads its document from its address; it is served at "/", so the address it
+        // reads is set before any of its scripts run.
+        webview->addInitScript (conspire::pageShim (cv::Value (cv::Object {}), "conspire_help_native")
                                 + "history.replaceState(null,'','/help.html" + (query.empty() ? "" : "?" + query) + "');");
-            view.bind ("conspire_help_native", cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
-            {
-                if (args.size() >= 2)
-                {
-                    if (! spoke) { spoke = true; bridge.pageReady(); }
-                    bridge.receive (args[0].isString() ? args[0].asString() : std::string(),
-                                    args[1].isString() ? args[1].asString() : std::string());
-                }
-                return {};
-            }));
-            view.navigate ({});
-        };
-        webview = std::make_unique<choc::ui::WebView> (options);
-        if (webview->loadedOK())
+        webview->bind ("conspire_help_native", [this] (const cv::Value& args) -> cv::Value
         {
-            window->setContent (webview->getViewHandle());
-            window->setVisible (true);
-        }
+            const auto& a = args.asArray();
+            if (a.size() >= 2 && a[0].isString() && a[1].isString())
+            {
+                if (! spoke) { spoke = true; bridge.pageReady(); }
+                bridge.receive (a[0].asString(), a[1].asString());
+            }
+            return {};
+        });
+        webview->navigate ({});
+        window->setContent (*webview);
+        window->setVisible (true);
     }
 
     ~DocumentationWindow()
@@ -195,13 +193,13 @@ public:
         window->toFront();
     }
 
-    choc::ui::Bounds bounds() { return window->getBounds(); }
+    cw::Bounds bounds() { return window->getBounds(); }
 
 private:
     fs::path webRoot;
     conspire::Bridge bridge;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
     bool spoke = false;
 };
 
@@ -245,7 +243,7 @@ class App
 public:
     App()
         : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
-                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+                  [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         bridge.traceEvents = std::getenv ("CONSPIRE_TRACE_EVENTS") != nullptr;
@@ -255,14 +253,14 @@ public:
         const auto data = cb::dataFolder ("CONspire", "CONSPIRE_DATA_DIR");
         log ("data in " + cb::utf8FromPath (data));
         session = std::make_unique<conspire::Session> (bridge, data, conspire::Session::Host {
-            [] { choc::messageloop::stop(); },
+            [] { cw::stop(); },
             [] (int ms, std::function<void()> work)
             {
-                choc::messageloop::setTimeout (ms, [work = std::move (work)] { work(); });
+                cw::after (ms, [work = std::move (work)] { work(); });
             },
             [this] (const conspire::DialogRequest& request)
             {
-                return conspire::runFileDialog (window ? window->getWindowHandle() : nullptr, request);
+                return conspire::runFileDialog (window ? window->nativeHandle() : nullptr, request);
             },
             [] (const fs::path& file) { conspire::revealInFileManager (file); },
             [this] (double factor) { if (webview) webview->setZoom (factor); },
@@ -270,23 +268,23 @@ public:
                      std::function<void (bool)> answer)
             {
                 // Asked after the page's event has been handled, not inside it.
-                choc::messageloop::postMessage ([this, title, question, yes, no, answer = std::move (answer)]
+                cw::post ([this, title, question, yes, no, answer = std::move (answer)]
                 {
-                    answer (conspire::askYesNo (window ? window->getWindowHandle() : nullptr, title, question, yes, no));
+                    answer (conspire::askYesNo (window ? window->nativeHandle() : nullptr, title, question, yes, no));
                 });
             },
-            [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); },
+            [] (std::function<void()> work) { cw::post (std::move (work)); },
             cm::MidiSystem::native(),
             findProfiles (webRoot),
             cb::profilesFolder() });
-        pollTimer = choc::messageloop::Timer (10, [this] { session->poll(); return true; });
+        pollTimer = cw::Timer (10, [this] { session->poll(); return true; });
 
-        window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
-        window->setWindowTitle ("CONspire");
+        window = std::make_unique<cw::AppWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
+        window->setTitle ("CONspire");
         window->setResizable (true);
         window->setMinimumSize (900, 600);
-        window->windowClosed = [this] { session->requestQuit(); };
-        darkTitleBar (window->getWindowHandle());
+        window->onCloseRequested = [this] { session->requestQuit(); };
+        darkTitleBar (window->nativeHandle());
 
         bridge.on ("openDocumentationWindow", [this] (const cv::Value& p)
         {
@@ -294,40 +292,13 @@ public:
             openDocumentation (text ("doc"), text ("anchor"));
         });
 
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("CONSPIRE_DEBUG") != nullptr;
-        options.enableDefaultClipboardKeyShortcutsInSafari = true;
+        cw::WebView::Options options;
+        options.developerTools = std::getenv ("CONSPIRE_DEBUG") != nullptr;
         const auto devUrl = std::getenv ("CONSPIRE_DEV_URL");
         if (devUrl == nullptr || *devUrl == 0)
             options.fetchResource = [this] (const std::string& path) { return fetch (path); };
 
-        // Bind only once the web view is ready: WebView2 makes itself after the constructor returns,
-        // and a bind before then does nothing (found in INFOrmant on Windows, 2026-12-27).
-        options.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
-        {
-            view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
-            view.bind (nativeFunctionName, cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
-            {
-                if (args.size() >= 2)
-                {
-                    if (! pageSpoke)
-                    {
-                        pageSpoke = true;
-                        bridge.pageReady();
-                        log ("page ready");
-                    }
-                    bridge.receive (args[0].isString() ? args[0].asString() : std::string(),
-                                    args[1].isString() ? args[1].asString() : std::string());
-                }
-                return {};
-            }));
-            if (! dev.empty())
-                view.navigate (dev);
-            else
-                view.navigate ({}); // reload the home page, now with the shim and the binding in place
-        };
-
-        webview = std::make_unique<choc::ui::WebView> (options);
+        webview = std::make_unique<cw::WebView> (options);
         if (! webview->loadedOK())
         {
             std::fprintf (stderr, "CONspire could not create its web view, so it cannot show its window.\n");
@@ -335,7 +306,26 @@ public:
             return;
         }
 
-        window->setContent (webview->getViewHandle());
+        // The web view keeps these until it is ready (WebView2 makes itself on the message loop).
+        webview->addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
+        webview->bind (nativeFunctionName, [this] (const cv::Value& args) -> cv::Value
+        {
+            const auto& a = args.asArray();
+            if (a.size() >= 2 && a[0].isString() && a[1].isString())
+            {
+                if (! pageSpoke)
+                {
+                    pageSpoke = true;
+                    bridge.pageReady();
+                    log ("page ready");
+                }
+                bridge.receive (a[0].asString(), a[1].asString());
+            }
+            return {};
+        });
+        webview->navigate (devUrl != nullptr && *devUrl != 0 ? std::string (devUrl) : std::string());
+
+        window->setContent (*webview);
         window->setVisible (true);
     }
 
@@ -355,9 +345,9 @@ public:
 private:
     conspire::Bridge bridge;
     std::unique_ptr<conspire::Session> session;
-    choc::messageloop::Timer pollTimer;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
+    cw::Timer pollTimer;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
     fs::path webRoot;
     bool pageSpoke = false;
     std::unique_ptr<DocumentationWindow> documentation;
@@ -374,14 +364,14 @@ private:
             [this] (std::string d, std::string a)
             {
                 // Not from inside the window's own callback: docking destroys that web view.
-                choc::messageloop::postMessage ([this, d, a]
+                cw::post ([this, d, a]
                 {
                     closeDocumentation();
                     bridge.emit ("documentationDocked", cv::Value (cv::Object { { "doc", d }, { "anchor", a } }));
                     window->toFront();
                 });
             },
-            [this] { choc::messageloop::postMessage ([this] { closeDocumentation(); }); });
+            [this] { cw::post ([this] { closeDocumentation(); }); });
     }
 
     void closeDocumentation()
@@ -411,13 +401,16 @@ private:
 
 int main()
 {
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
+    if (! cw::initialise())
+    {
+        std::fprintf (stderr, "CONspire found no display to show its window on.\n");
+        return 1;
+    }
     {
         App app;
         if (app.failedToStart)
             return 1;
-        choc::messageloop::run();
+        cw::run();
     }
     return 0;
 }

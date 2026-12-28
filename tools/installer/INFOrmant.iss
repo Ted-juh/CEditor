@@ -70,8 +70,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#MySourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-; The About button shows the choc and WebView2Loader licences.
-Source: "..\..\CE\thirdparty\choc\LICENSE.md"; DestDir: "{app}\licences"; DestName: "choc.txt"; Flags: ignoreversion
+; The About button shows the WebView2Loader licence; the file goes beside the program too.
+Source: "..\..\CE\thirdparty\webview2\LICENSE.txt"; DestDir: "{app}\licences"; DestName: "WebView2Loader.txt"; Flags: ignoreversion
 Source: "{#MyWebView2Installer}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Flags: deleteafterinstall ignoreversion skipifsourcedoesntexist
 
 [Icons]

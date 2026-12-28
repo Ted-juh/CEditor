@@ -33,7 +33,7 @@ test('all three proposals report only and produce the same independent one-commi
   put('docs/design/example.md', 'Historical reason');
   put('app.js', "read('docs', 'design', 'example.md')\n");
   put('CE/web/package-lock.json', '{}');
-  put('CE/thirdparty/choc/LICENSE.md', 'notice');
+  put('CE/thirdparty/webview2/LICENSE.txt', 'notice');
   put('data.bin', Buffer.alloc(1000001));
   put('.env.example', 'sample');
   const sample = 'ghp_' + 'x'.repeat(36);
@@ -61,7 +61,7 @@ test('all three proposals report only and produce the same independent one-commi
     assert.equal(report.files, 8);
     assert.deepEqual(report.large, [{ file: 'data.bin', bytes: 1000001 }]);
     assert.deepEqual(report.oldNames.map(h => h.file), ['CE/src/Test.cpp']);
-    assert.equal(report.licences.libraries.choc.present, true);
+    assert.equal(report.licences.libraries.webview2.present, true);
     assert.deepEqual(report.review.map(h => h.file), ['.env.example', 'config.txt']);
     assert.equal(JSON.stringify(report).includes(sample), false);
     assert.equal(git(out, 'remote'), '');

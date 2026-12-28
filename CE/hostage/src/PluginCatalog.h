@@ -76,14 +76,14 @@ public:
     /** The URL the frontend loads a token from: absolute, at the WebView resource provider's
         root, so it reaches the provider whichever origin served the page (a dev build's page
         comes from Vite, and a relative route went there instead). ported: the root was the old
-        framework's web browser's; it is the one our WebView (CONspire's, over choc) serves its
-        resources from now, with no custom scheme set. */
+        framework's web browser's; it is the one our WebView serves the program's own pages from
+        now (cw::WebView::homeURL(), CE/core/window). */
     static std::string routeUrl (const std::string& token)
     {
        #if defined (_WIN32)
-        return "https://choc.localhost/plugin-snapshot/" + token;
+        return "https://cw.localhost/plugin-snapshot/" + token;
        #else
-        return "choc://choc.choc/plugin-snapshot/" + token;
+        return "cw://app/plugin-snapshot/" + token;
        #endif
     }
 

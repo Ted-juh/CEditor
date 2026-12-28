@@ -42,8 +42,10 @@ set (CA_AUDIO_TESTS ON)
 set (CP_PERF_TESTS ON)
 set (CONSPIRE_SCRIPTING_TESTS ON)
 set (DEVICE_PROFILE_TESTS ON)
+set (CE_WINDOW_TESTS ON)
 add_subdirectory (CE/core/value)
 add_subdirectory (CE/core/base)
+add_subdirectory (CE/core/window)
 add_subdirectory (CE/core/osc)
 add_subdirectory (CE/core/midi)
 add_subdirectory (CE/core/deviceprofile)
@@ -80,6 +82,12 @@ endif()
 if (CONSPIRE_SUITE_PROBE)
     add_subdirectory (CE/plugin-probe)
 endif()
+
+# choc is gone: nothing outside CE/thirdparty may name it again (CE/core/window, CE/core/value and
+# QuickJS-ng took its places).
+add_test (NAME suiteHasNoChoc
+          COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+                  -P "${CMAKE_CURRENT_SOURCE_DIR}/CE/core/window/cmake/CheckNoChoc.cmake")
 
 # Installing CONspire (tools/scripts/package-installer.ps1 runs `cmake --install --component
 # CONspire`): the program, its page and the files it opens. The layout is the one

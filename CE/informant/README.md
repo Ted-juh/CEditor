@@ -3,11 +3,12 @@
 A MIDI monitor: choose one or more MIDI inputs and see each message as it arrives, named
 (Note On, C3, velocity 100; CC 74 Cutoff; a Roland SysEx of 412 bytes). It is step 3 of the
 Modus Operandi plan (`docs/design/modus-operandi-modules.md`), and the first of its programs built
-on choc and native MIDI, apart from CONspire's backend.
+on our own code alone, apart from CONspire's backend.
 
-- **Window and page:** a choc window with a choc web view (WebView2 on Windows, WebKitGTK on
-  Linux, WebKit on macOS) showing a Svelte page, `CE/web/informant.html`, built into the program.
-- **MIDI:** WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Not JACK: an
+- **Window and page:** our own window and web view, `CE/core/window` (WebView2 on Windows,
+  WebKitGTK on Linux, WebKit on macOS), showing a Svelte page, `CE/web/informant.html`, built into
+  the program.
+- **MIDI:** our own, `CE/core/midi`: WinMM on Windows, ALSA on Linux, CoreMIDI on macOS. Not JACK: an
   end-to-end test over a JACK server lost and doubled messages under load, and closing a port
   could crash inside libjack itself (a race in JACK2), so it was dropped (2026-12-27). ALSA ports
   are there under PipeWire and JACK desktops too.
@@ -107,9 +108,8 @@ files from disk instead of the copy built in, so a rebuild of the page needs no 
 ## Licences
 
 The About button lists the libraries INFOrmant is built with and their licences, read from the
-vendored copies when the page is built: choc (ISC) and Microsoft's
-WebView2Loader (BSD-style), which choc builds into the program on Windows.
-`CE/thirdparty/choc/VENDORED.md` says what was copied.
+vendored copies when the page is built: Microsoft's WebView2Loader (BSD-style), which the program
+loads on Windows (`CE/thirdparty/webview2`). Everything else in it is our own code.
 
 ## Stash
 

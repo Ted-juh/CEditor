@@ -1,4 +1,4 @@
-// Interrogator — makes device profiles. A program of the Modus Operandi plan (step 9), on choc and our
+// Interrogator — makes device profiles. A program of the Modus Operandi plan (step 9), on our
 // own code: a window, a web view showing the Device Profile Designer with the MIDI monitor and the
 // simulated synth, and CONspire's device service answering it.
 //
@@ -20,13 +20,15 @@
 #include "cm/MidiSystem.h"
 #include "cv/Json.h"
 
-// The message loop first: on Linux it brings in GTK, which the window needs.
-#include "choc/gui/choc_MessageLoop.h"
-#include "choc/gui/choc_DesktopWindow.h"
-#include "choc/gui/choc_WebView.h"
-#include <cv/ChocWebView.h>
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
 
 #if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
  #include <dwmapi.h>
 #endif
 #include <cstdio>
@@ -64,7 +66,7 @@ std::string mimeType (const fs::path& file)
     return ext == "png" ? "image/png" : "application/octet-stream";
 }
 
-using Resource = choc::ui::WebView::Options::Resource;
+using Resource = cw::Resource;
 
 // The first folder, from the program's own upwards, that holds `relative` with `marker` in it.
 fs::path findUpwards (std::initializer_list<fs::path> relatives, const char* marker)
@@ -111,7 +113,7 @@ class App
 public:
     App()
         : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
-                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+                  [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         bridge.traceEvents = std::getenv ("INTERROGATOR_TRACE_EVENTS") != nullptr;
@@ -141,50 +143,45 @@ public:
             conspire::revealInFileManager (profilesFolder);
         });
 
-        window = std::make_unique<choc::ui::DesktopWindow> (bounds());
-        window->setWindowTitle ("Interrogator");
+        window = std::make_unique<cw::AppWindow> (bounds());
+        window->setTitle ("Interrogator");
         window->setResizable (true);
         window->setMinimumSize (900, 600);
-        window->windowClosed = [] { choc::messageloop::stop(); };
-        darkTitleBar (window->getWindowHandle());
+        window->onCloseRequested = [] { cw::stop(); };
+        darkTitleBar (window->nativeHandle());
 
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("INTERROGATOR_DEBUG") != nullptr;
-        options.enableDefaultClipboardKeyShortcutsInSafari = true;
+        cw::WebView::Options options;
+        options.developerTools = std::getenv ("INTERROGATOR_DEBUG") != nullptr;
         const auto devUrl = std::getenv ("INTERROGATOR_DEV_URL");
         if (devUrl == nullptr || *devUrl == 0)
             options.fetchResource = [this] (const std::string& path) { return fetch (path); };
 
-        // Bind once the web view is ready: WebView2 makes itself after the constructor returns.
-        options.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
-        {
-            view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
-            view.bind (nativeFunctionName, cv::webViewCallback ([this] (const cv::Array& args) -> cv::Value
-            {
-                if (args.size() >= 2)
-                {
-                    if (! pageSpoke)
-                    {
-                        pageSpoke = true;
-                        bridge.pageReady();
-                        log ("page ready");
-                    }
-                    bridge.receive (args[0].isString() ? args[0].asString() : std::string(),
-                                    args[1].isString() ? args[1].asString() : std::string());
-                }
-                return {};
-            }));
-            view.navigate (dev);
-        };
-
-        webview = std::make_unique<choc::ui::WebView> (options);
+        webview = std::make_unique<cw::WebView> (options);
         if (! webview->loadedOK())
         {
             std::fprintf (stderr, "Interrogator could not create its web view, so it cannot show its window.\n");
             failedToStart = true;
             return;
         }
-        window->setContent (webview->getViewHandle());
+        // The web view keeps these until it is ready (WebView2 makes itself on the message loop).
+        webview->addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
+        webview->bind (nativeFunctionName, [this] (const cv::Value& args) -> cv::Value
+        {
+            const auto& a = args.asArray();
+            if (a.size() >= 2 && a[0].isString() && a[1].isString())
+            {
+                if (! pageSpoke)
+                {
+                    pageSpoke = true;
+                    bridge.pageReady();
+                    log ("page ready");
+                }
+                bridge.receive (a[0].asString(), a[1].asString());
+            }
+            return {};
+        });
+        webview->navigate (devUrl != nullptr ? std::string (devUrl) : std::string());
+        window->setContent (*webview);
         window->setVisible (true);
     }
 
@@ -211,9 +208,9 @@ private:
     cv::Object settings;
     std::unique_ptr<cm::MidiSystem> midi;
     std::unique_ptr<conspire::device::DeviceService> devices;
-    choc::messageloop::Timer pollTimer;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
+    cw::Timer pollTimer;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
     bool pageSpoke = false;
 
     void startDevices()
@@ -243,7 +240,7 @@ private:
             auto request = payload.isObject() ? payload : cv::Value (cv::Object {});
             if (request.find ("source") == nullptr)
             {
-                auto chosen = conspire::runFileDialog (window ? window->getWindowHandle() : nullptr,
+                auto chosen = conspire::runFileDialog (window ? window->nativeHandle() : nullptr,
                     conspire::openRequest ("Import Device Profile", { { "Device profiles", { ".mo-device.json", ".json" } } }));
                 if (chosen.empty())
                     return;
@@ -255,7 +252,7 @@ private:
             devices->handle ("importDeviceProfile", request);
         });
 
-        pollTimer = choc::messageloop::Timer (10, [this] { devices->poll(); return true; });
+        pollTimer = cw::Timer (10, [this] { devices->poll(); return true; });
     }
 
     void loadSettings()
@@ -276,9 +273,9 @@ private:
             log ("could not save settings in " + cb::utf8FromPath (dataFolder));
     }
 
-    choc::ui::Bounds bounds() const
+    cw::Bounds bounds() const
     {
-        choc::ui::Bounds fallback { 80, 80, 1400, 880 };
+        cw::Bounds fallback { 80, 80, 1400, 880 };
         auto* stored = settings.find ("window");
         if (stored == nullptr || ! stored->isObject())
             return fallback;
@@ -287,7 +284,7 @@ private:
             auto* v = stored->find (key);
             return v != nullptr && v->isInt() ? int (v->asInt()) : otherwise;
         };
-        choc::ui::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
+        cw::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
         return b.width >= 600 && b.height >= 400 ? b : fallback;
     }
 
@@ -308,11 +305,11 @@ private:
     std::optional<Resource> fetch (const std::string& requested)
     {
         if (webRoot.empty())
-            return Resource (
+            return Resource {
                 "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em;background:#1b1d22;color:#ddd'>"
                 "<h2>Interrogator could not find its page</h2><p>Build it with <code>npm run build:interrogator</code> in "
                 "<code>CE/web</code>, or set <code>INTERROGATOR_WEB_ROOT</code> to a built <code>dist-interrogator</code> folder.</p>",
-                "text/html");
+                "text/html" };
 
         auto path = requested.empty() || requested == "/" ? std::string ("/") + homePage : requested;
         if (auto query = path.find_first_of ("?#"); query != std::string::npos)
@@ -326,7 +323,7 @@ private:
             log ("not found: " + path);
             return {};
         }
-        return Resource (std::move (*bytes), mimeType (relative));
+        return Resource { std::move (*bytes), mimeType (relative) };
     }
 };
 
@@ -334,13 +331,16 @@ private:
 
 int main()
 {
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
+    if (! cw::initialise())
+    {
+        std::fprintf (stderr, "Interrogator found no display to show its window on.\n");
+        return 1;
+    }
     {
         App app;
         if (app.failedToStart)
             return 1;
-        choc::messageloop::run();
+        cw::run();
     }
     return 0;
 }

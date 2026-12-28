@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # GTK 3 and WebKitGTK 4.1 for the window (choc), ALSA for MIDI and audio, PipeWire for the
+      # GTK 3 and WebKitGTK 4.1 for the window (CE/core/window), ALSA for MIDI and audio, PipeWire for the
       # Listen output, X11 for plug-in editors, xcb for the editor snapshot; the rest for the picture.
       - name: Install build and display dependencies
         run: |

@@ -58,8 +58,8 @@ const notices = {
   project: 'LICENSE',
   probe: 'CE/plugin-probe/THIRD_PARTY_NOTICES.txt',
   lv2: 'COPYING',
-  'ableton-link': 'Link-Licenses.txt', choc: 'LICENSE.md', clap: 'LICENSE',
-  'clap-wrapper': 'LICENSE', quickjs: 'LICENSE',
+  'ableton-link': 'Link-Licenses.txt', clap: 'LICENSE',
+  'clap-wrapper': 'LICENSE', quickjs: 'LICENSE', webview2: 'LICENSE.txt',
   vst3sdk: 'LICENSE.txt', sqlite: 'VENDORED.md',
 };
 function licences(files, destination) {
@@ -73,11 +73,10 @@ function licences(files, destination) {
     const vendor = /^CE\/thirdparty\/([^/]+)\//.exec(file)?.[1];
     if (vendor && !Object.hasOwn(result, vendor)) result[vendor] = { present: false, note: 'Review new dependency' };
   }
-  // The embedded loader's notice ships in the player's third-party notices.
+  // The embedded loader's notice also ships in the player's third-party notices.
   const file = result.probe.file;
   const webViewNotice = files.has(file) && readFileSync(path.join(destination, file), 'utf8')
     .includes('Microsoft WebView2Loader.dll redistributable file license');
-  result.webview2 = { file, present: webViewNotice };
   return { libraries: result, webViewNotice,
     vendored: [...files].filter(f => /^CE\/thirdparty\/[^/]+\/VENDORED\.md$/.test(f)),
     nestedRecords: [...files].filter(f => /^CE\/thirdparty\/[^/]+\/.+\/VENDORED\.md$/.test(f)) };

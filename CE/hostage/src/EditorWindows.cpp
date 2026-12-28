@@ -7,11 +7,13 @@
 #include "EditorWindows.h"
 #include "IsolatedPluginProxy.h"
 
-// The message loop first: on Linux it brings in GTK, which the window needs.
-#include "choc/gui/choc_MessageLoop.h"
-#include "choc/gui/choc_DesktopWindow.h"
+#include "cw/MessageLoop.h"
+#include "cw/AppWindow.h"
 
-#if CHOC_LINUX
+#if defined (_WIN32)
+ #include <windows.h>
+#elif defined (__linux__)
+ #include <gtk/gtk.h>
  #include <gdk/gdkx.h>
 #endif
 
@@ -29,32 +31,9 @@ namespace
 constexpr std::uint32_t pollIntervalMs = 100;
 constexpr int defaultWidth = 640, defaultHeight = 480;
 
-/** The handle the worker makes its editor a child of: the HWND on Windows, the X11 window on
-    Linux (0 where there is none, such as GTK on Wayland). */
-std::int64_t parentHandleFor (choc::ui::DesktopWindow& window)
-{
-   #if defined (_WIN32)
-    return static_cast<std::int64_t> (reinterpret_cast<std::intptr_t> (window.getWindowHandle()));
-   #elif CHOC_LINUX
-    auto* widget = static_cast<GtkWidget*> (window.getWindowHandle());
-    if (widget == nullptr)
-        return 0;
-    gtk_widget_realize (widget);
-    auto* gdkWindow = gtk_widget_get_window (widget);
-    if (gdkWindow == nullptr || ! GDK_IS_X11_WINDOW (gdkWindow))
-        return 0;
-    // The worker checks the window exists on its own connection: make sure the server has it.
-    gdk_display_sync (gtk_widget_get_display (widget));
-    return static_cast<std::int64_t> (gdk_x11_window_get_xid (gdkWindow));
-   #else
-    (void) window;
-    return 0;     // macOS: not done (EditorWindows.h)
-   #endif
-}
-
 /** Places the worker's editor at the window's top left and makes the window's inside its size;
     a window around a view that cannot follow another size is not one the user can size. */
-void fitWindowToEditor (choc::ui::DesktopWindow& window, [[maybe_unused]] std::int64_t editor, int width, int height,
+void fitWindowToEditor (cw::AppWindow& window, [[maybe_unused]] std::int64_t editor, int width, int height,
                         bool resizable)
 {
     if (width <= 0 || height <= 0)
@@ -63,7 +42,7 @@ void fitWindowToEditor (choc::ui::DesktopWindow& window, [[maybe_unused]] std::i
     // Both processes are per-monitor DPI aware, so the worker's size is in our pixels. The
     // worker leaves its window off screen until we place it.
     window.setResizable (resizable);
-    auto parent = static_cast<HWND> (window.getWindowHandle());
+    auto parent = static_cast<HWND> (window.nativeHandle());
     if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
         SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
     RECT r { 0, 0, width, height };
@@ -71,11 +50,11 @@ void fitWindowToEditor (choc::ui::DesktopWindow& window, [[maybe_unused]] std::i
                         static_cast<DWORD> (GetWindowLongW (parent, GWL_EXSTYLE)));
     SetWindowPos (parent, nullptr, 0, 0, r.right - r.left, r.bottom - r.top,
                   SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-   #elif CHOC_LINUX
+   #elif defined (__linux__)
     // The worker made its window at (0, 0) inside ours; GTK sizes in its own scaled units. A
     // window GTK may not resize is held at its size request, which a window with nothing of
     // GTK's in it has none of: a fixed one is given its size that way.
-    auto* widget = static_cast<GtkWidget*> (window.getWindowHandle());
+    auto* widget = static_cast<GtkWidget*> (window.nativeHandle());
     const auto scale = std::max (1, gtk_widget_get_scale_factor (widget));
     const auto w = std::max (1, width / scale), h = std::max (1, height / scale);
     if (resizable)
@@ -95,8 +74,8 @@ struct EditorWindows::Window
 {
     std::string partId;
     IsolatedPluginProxy* proxy = nullptr;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    choc::messageloop::Timer poll;
+    std::unique_ptr<cw::AppWindow> window;
+    cw::Timer poll;
     std::int64_t editorHandle = 0;
     int width = 0, height = 0;
     bool resizable = true;
@@ -104,13 +83,14 @@ struct EditorWindows::Window
     bool closing = false;
     bool fillWithEditor = false;    // Linux: the window's own size now goes to the worker's frame
 
-   #if CHOC_LINUX
+   #if defined (__linux__)
     /** The window was given a size (configure-event): the worker's frame is made to fill it, as
-        Windows does for a child on its own (choc's WM_SIZE), and the worker hears that as its
+        Windows does for a child on its own (cw::AppWindow's WM_SIZE), and the worker hears that as its
         frame's ConfigureNotify. Only once the window has been fitted to the editor: the sizes it
         had before are not the user's. */
-    void fillWith (GtkWidget* widget, int width, int height)
+    void fillWith (int width, int height)
     {
+        auto* widget = static_cast<GtkWidget*> (window->nativeHandle());
         if (! fillWithEditor || editorHandle == 0 || width <= 0 || height <= 0)
             return;
         auto* display = gtk_widget_get_display (widget);
@@ -177,7 +157,7 @@ EditorWindows::~EditorWindows()
 
 void EditorWindows::preferPluginWindowSystem()
 {
-   #if CHOC_LINUX
+   #if defined (__linux__)
     gdk_set_allowed_backends ("x11");
    #endif
 }
@@ -218,38 +198,19 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     w->proxy = proxy;
     const auto place = remembered.count (partId) != 0 ? remembered[partId]
                                                        : Place { 120, 120, defaultWidth, defaultHeight };
-    w->window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { place.x, place.y, place.width, place.height });
-    w->window->setWindowTitle (title);
+    w->window = std::make_unique<cw::AppWindow> (cw::Bounds { place.x, place.y, place.width, place.height });
+    w->window->setTitle (title);
     w->window->setResizable (true);
 
     // The user's close is reported, never acted on here (the service owns which editors are
-    // open), and handled after the event that brought it.
-   #if CHOC_LINUX
-    // GTK's own handling destroys the window first, and the worker's editor inside it with it;
-    // the worker must be told before that, so the close is stopped and done in order.
-    using Target = std::pair<EditorWindows*, std::string>;
-    g_signal_connect_data (G_OBJECT (w->window->getWindowHandle()), "delete-event",
-                           G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer data) -> gboolean
-                           {
-                               auto* target = static_cast<Target*> (data);
-                               target->first->userClosed (target->second);
-                               return TRUE;
-                           }),
-                           new Target (this, partId),
-                           +[] (gpointer data, GClosure*) { delete static_cast<Target*> (data); },
-                           GConnectFlags (0));
-    g_signal_connect (G_OBJECT (w->window->getWindowHandle()), "configure-event",
-                      G_CALLBACK (+[] (GtkWidget* widget, GdkEventConfigure* event, gpointer data) -> gboolean
-                      {
-                          static_cast<Window*> (data)->fillWith (widget, event->width, event->height);
-                          return FALSE;
-                      }),
-                      w.get());
-   #else
-    w->window->windowClosed = [this, partId] { userClosed (partId); };
+    // open), and handled after the event that brought it. The window stays until then, so the
+    // worker is told before its editor's parent goes.
+    w->window->onCloseRequested = [this, partId] { userClosed (partId); };
+   #if defined (__linux__)
+    w->window->onResized = [raw = w.get()] (int width, int height) { raw->fillWith (width, height); };
    #endif
 
-    const auto parent = parentHandleFor (*w->window);
+    const auto parent = w->window->embeddingHandle();
     if (parent == 0 || ! proxy->sendEditorOpen (parent))
     {
         log ("editor window: the worker could not open the editor of " + partId
@@ -261,7 +222,7 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
 
     auto* raw = w.get();
     raw->ask();
-    w->poll = choc::messageloop::Timer (pollIntervalMs, [this, raw]
+    w->poll = cw::Timer (pollIntervalMs, [this, raw]
     {
         if (raw->closing)
             return false;
@@ -312,7 +273,7 @@ void EditorWindows::userClosed (const std::string& partId)
 {
     // Posted: this may be inside the window's own event or the window's own timer, and both die
     // with the window.
-    choc::messageloop::postMessage ([this, partId, alive = alive]
+    cw::post ([this, partId, alive = alive]
     {
         if (! *alive)
             return;
@@ -354,15 +315,8 @@ void EditorWindows::destroy (std::unique_ptr<Window> w)
     w->proxy->sendEditorClose();
     if (w->window == nullptr)
         return;
-    w->window->windowClosed = nullptr;
-   #if CHOC_LINUX
-    // Dropping the window object alone leaves the GTK window on screen: destroy it outright.
-    if (auto* widget = static_cast<GtkWidget*> (w->window->getWindowHandle()))
-    {
-        g_signal_handlers_disconnect_by_data (G_OBJECT (widget), w.get());
-        gtk_widget_destroy (widget);
-    }
-   #endif
+    w->window->onCloseRequested = nullptr;
+    w->window->onResized = nullptr;
     w->window.reset();
 }
 

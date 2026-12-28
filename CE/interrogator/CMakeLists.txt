@@ -1,4 +1,4 @@
-# Interrogator — makes device profiles (Modus Operandi plan, step 9), on choc and our own code.
+# Interrogator — makes device profiles (Modus Operandi plan, step 9), on our own code.
 # A project of its own, as INFOrmant and CONspire are, so the old framework is never even found:
 #
 #   (cd CE/web && npm ci && npm run build:interrogator)
@@ -39,25 +39,18 @@ if (NOT TARGET conspire_device_profile)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/deviceprofile" conspire_device_profile)
 endif()
 
-add_library (interrogator_choc INTERFACE)
-target_include_directories (interrogator_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
-if (WIN32)
-    target_link_libraries (interrogator_choc INTERFACE ole32 oleaut32 shell32 user32 gdi32 uuid advapi32 version dwmapi)
-elseif (APPLE)
-    target_link_libraries (interrogator_choc INTERFACE "-framework WebKit" "-framework CoreServices")
-else()
-    find_package (PkgConfig REQUIRED)
-    pkg_check_modules (gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-    pkg_check_modules (webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    find_package (Threads REQUIRED)
-    target_link_libraries (interrogator_choc INTERFACE PkgConfig::gtk3 PkgConfig::webkit2 Threads::Threads)
+if (NOT TARGET ce_window)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
 endif()
 
 # What Interrogator shares with CONspire's program: the page's bridge and the system's dialogs.
 add_library (interrogator_shell STATIC "${CONSPIRE_SRC}/Bridge.cpp" "${CONSPIRE_SRC}/Platform.cpp")
 conspire_mac_dialogs (interrogator_shell)
 target_include_directories (interrogator_shell PUBLIC "${CONSPIRE_SRC}")
-target_link_libraries (interrogator_shell PUBLIC cv_value cb_base interrogator_choc)
+target_link_libraries (interrogator_shell PUBLIC cv_value cb_base ce_window)
+if (WIN32)
+    target_link_libraries (interrogator_shell PUBLIC dwmapi)
+endif()
 
 add_executable (Interrogator WIN32 MACOSX_BUNDLE src/Main.cpp)
 target_link_libraries (Interrogator PRIVATE interrogator_shell cm_midi conspire_device_profile)

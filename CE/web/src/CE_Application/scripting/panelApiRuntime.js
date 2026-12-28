@@ -47,7 +47,7 @@ export const SCRIPT_LANGUAGES = [
     id: 'javascript',
     label: 'JavaScript',
     version: 'ES2023',
-    host: 'QuickJS (from choc)',
+    host: 'QuickJS-ng',
     live: true,
     block: '(${e}) => {\n  $0\n}',
     method: '.', // handle.set(...)

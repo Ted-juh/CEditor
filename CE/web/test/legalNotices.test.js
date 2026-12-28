@@ -65,6 +65,20 @@ test('the third-party notice names QuickJS-ng, its MIT licence and its authors',
   assert.match(THIRD_PARTY_NOTICE.short, /QuickJS-ng/);
 });
 
+test('the third-party notice names the WebView2 loader, which Windows builds carry', () => {
+  // Vendored in CE/thirdparty/webview2 and built into every Windows program and exported plugin;
+  // its licence asks that its copyright notice go with the binary.
+  const loader = THIRD_PARTY.find((t) => t.name === 'WebView2Loader');
+  assert.ok(loader, 'WebView2Loader is listed');
+  assert.match(loader.copyright, /Microsoft Corporation/);
+  assert.ok(THIRD_PARTY_NOTICE.detail.includes(loader.copyright));
+});
+
+test('choc is no longer named: the programs carry none of it', () => {
+  assert.ok(!THIRD_PARTY.some((t) => /\bchoc\b/i.test(t.name)));
+  assert.doesNotMatch(THIRD_PARTY_NOTICE.detail, /\bchoc\b/i);
+});
+
 test('the Export tab reads both notices out of the same module', () => {
   // The claim that failed. If someone deletes this section, this test is what says so.
   const source = read('CE_Application/panels/PanelCardContent.svelte');

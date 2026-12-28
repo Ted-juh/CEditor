@@ -1,13 +1,13 @@
 # fontWorker.py — the font worker, checked in WebKitGTK, the engine the app runs on off Windows.
 #
 # browser-checks/fontWorker.mjs checks the worker in Chromium (Playwright has no WebKitGTK). The
-# open question it could not answer: the Linux app is served from choc's `choc://` scheme, and a
+# open question it could not answer: the Linux app is served from its own `cw://` scheme, and a
 # WebView may refuse module workers from a custom scheme. This answers it in two steps.
 #
-#   1. The scheme. CE/web/dist served the way choc's Linux web view serves it
-#      (choc_WebView.h: a `choc` URI scheme, the app's Content-Type, Cache-Control: no-store and
-#      Access-Control-Allow-Origin: *). Every font worker the build emits is started as a module
-#      worker from it, and must answer a Comlink request. The fallback chunk (fontWorker-*.js that
+#   1. The scheme. CE/web/dist served the way the app's Linux web view serves it
+#      (CE/core/window/src/linux/WebViewGtk.cpp: a `cw` URI scheme registered as secure and
+#      CORS-enabled, each answer with its Content-Type alone). Every font worker the build emits is
+#      started as a module worker from it, and must answer a Comlink request. The fallback chunk (fontWorker-*.js that
 #      the page imports when no worker is available) is expected to fail as a worker: it is page code.
 #   2. The work. Against the Vite dev server, the same comparison as fontWorker.mjs: the glyph
 #      atlas and a font subset built on the page and through the worker must be identical, and the
@@ -98,7 +98,10 @@ def run(url, on_finished, register_scheme=False):
     result = {}
     view = WebKit2.WebView()
     if register_scheme:
-        view.get_context().register_uri_scheme('choc', serve)
+        context = view.get_context()
+        context.register_uri_scheme('cw', serve)
+        context.get_security_manager().register_uri_scheme_as_secure('cw')
+        context.get_security_manager().register_uri_scheme_as_cors_enabled('cw')
     win = Gtk.Window(); win.set_default_size(1200, 800); win.add(view); win.show_all()
 
     def on_title(*_):
@@ -134,12 +137,7 @@ def serve(request):
         data = open(file, 'rb').read()
         mime = MIME.get(os.path.splitext(file)[1], 'application/octet-stream')
     response = WebKit2.URISchemeResponse.new(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data)), len(data))
-    headers = Soup.MessageHeaders.new(Soup.MessageHeadersType.RESPONSE)
-    headers.append('Content-Type', mime)
-    headers.append('Cache-Control', 'no-store')
-    headers.append('Access-Control-Allow-Origin', '*')
-    response.set_http_headers(headers)
-    response.set_status(200, None)
+    response.set_content_type(mime)   # all cw sends: the scheme itself is secure and CORS-enabled
     request.finish_with_response(response)
 
 
@@ -154,9 +152,9 @@ workers = sorted({os.path.basename(p) for p in glob.glob(os.path.join(DIST, 'ass
 entry = next((w for w in workers if client and f'new URL("{w}"' in open(client[0]).read()), None)
 check('the build has a font worker entry', entry is not None, ', '.join(workers))
 if entry:
-    scheme = run('choc://choc.choc/probe.html', 'runProbe(%s)' % json.dumps(['/assets/' + entry]), register_scheme=True)
+    scheme = run('cw://app/probe.html', 'runProbe(%s)' % json.dumps(['/assets/' + entry]), register_scheme=True)
     answer = scheme.get('results', {}).get('/assets/' + entry, 'no result')
-    check('a module worker starts from the choc:// scheme and answers Comlink', answer.startswith('replied'),
+    check('a module worker starts from the cw:// scheme and answers Comlink', answer.startswith('replied'),
           f"origin {scheme.get('origin')}: {answer}")
 
 # 2. The work, against the dev server.

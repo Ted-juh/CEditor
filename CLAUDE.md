@@ -461,7 +461,7 @@ path.
 ## Repo orientation
 
 `README.md` has the architecture and project layout; `docs/README.md` indexes the rest. The short
-version: Svelte for all UI, our own C++ (on choc and native MIDI) for the programs, a web view
+version: Svelte for all UI, our own C++ (with its own window, web view and native MIDI) for the programs, a web view
 bridging the two, and panel scripting in seven languages over one shared API.
 
 ```
