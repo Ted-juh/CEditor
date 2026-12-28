@@ -88,7 +88,8 @@ enum TransportFlags : std::uint32_t
     transportLooping = 1u << 2,
     transportPpqValid = 1u << 3,
     transportBpmValid = 1u << 4,
-    transportSamplePositionValid = 1u << 5
+    transportSamplePositionValid = 1u << 5,
+    transportTimeSignatureValid = 1u << 6
 };
 
 struct alignas (64) DataPlaneHeader
@@ -121,7 +122,9 @@ struct alignas (64) BlockHeader
     std::uint32_t inputMidiBytes = 0;
     std::uint32_t outputMidiBytes = 0;
     std::uint32_t transportFlags = 0;
-    std::uint32_t reserved = 0;
+    // The meter, when transportTimeSignatureValid: the numerator in the low 16 bits, the
+    // denominator in the high 16. Was a reserved word; the header's size is unchanged.
+    std::uint32_t timeSignature = 0;
     std::int64_t samplePosition = 0;
     double ppqPosition = 0.0;
     double bpm = 0.0;
@@ -246,6 +249,7 @@ public:
         header->inputMidiBytes = 0;
         header->outputMidiBytes = 0;
         header->transportFlags = 0;
+        header->timeSignature = 0;
         header->samplePosition = 0;
         header->ppqPosition = 0.0;
         header->bpm = 0.0;
