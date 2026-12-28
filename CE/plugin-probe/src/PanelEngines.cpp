@@ -163,7 +163,7 @@ struct Player final : Engines
         if (event == "triggerRawMidiAction")
         {
             if (auto* dry = data.find ("dryRun"); dry && dry->asBool()) return;
-            enqueue (conspire::device::wire::parseHex (field (data, "message")));
+            sendToHost (conspire::device::wire::parseHex (field (data, "message")), field (data, "deviceRole"));
         }
         else if (event == "scriptSetting")
         {
@@ -253,6 +253,21 @@ struct Player final : Engines
         return true;
     }
 
+    // A route identifies the intended device, but only the DAW can direct
+    // port zero to hardware. Never change the channel or open a physical port.
+    std::vector<std::string> scriptRoutes;
+    void sendToHost (const Bytes& bytes, const std::string& role)
+    {
+        if (!enqueue (bytes))
+        {
+            std::fprintf (stderr, "Panel MIDI: invalid message or output queue full\n");
+            return;
+        }
+        if (!role.empty() && role != "mainSynth")
+            std::fprintf (stderr, "Panel MIDI: route %s queued on DAW output 0 (%zu bytes)\n",
+                          cv::write (cv::Value (role)).c_str(), bytes.size());
+    }
+
     // Page sends have already passed through the page's own filters.
     bool filteringOutput = false;
     void sendScript (Bytes bytes)
@@ -272,7 +287,7 @@ struct Player final : Engines
             if (!(n >= 0 && n <= 255) || n != std::floor (n)) return;
             bytes.push_back (uint8_t (n));
         }
-        enqueue (bytes);
+        sendToHost (bytes, scriptRoutes.empty() ? "mainSynth" : scriptRoutes.back());
     }
 
     void drain (const clap_output_events_t* out, double blockMs) noexcept override
@@ -806,6 +821,16 @@ struct Player final : Engines
     BridgeScriptHost::Callbacks callbacks()
     {
         BridgeScriptHost::Callbacks cb;
+        cb.beginRoute = [this] (const std::string& role) { scriptRoutes.push_back (role); };
+        cb.endRoute = [this]
+        {
+            if (!scriptRoutes.empty()) scriptRoutes.pop_back();
+        };
+        cb.log = [] (const std::string& message, const cv::Value& value)
+        {
+            auto detail = value.isNull() ? std::string {} : " " + cv::write (value);
+            std::fprintf (stderr, "Panel script: %s%s\n", message.c_str(), detail.c_str());
+        };
         cb.feedMidi = [this] (const cv::Value& bytes)
         {
             if (feeding) return;
