@@ -276,6 +276,44 @@ struct Player final : Engines
         }
     }
 
+    static cv::Value profileParameters (const cv::Value& profile, const cv::Value& options, bool single)
+    {
+        using conspire::txt::toLowerCase;
+        auto* definitions = profile.find ("parameters");
+        if (!definitions || !definitions->isArray()) return single ? cv::Value {} : cv::Value (cv::Array {});
+        if (single)
+        {
+            const auto id = field (options, "id");
+            for (auto& def : definitions->asArray())
+                if (!id.empty() && field (def, "id") == id) return def;
+            return {};
+        }
+
+        const auto query = toLowerCase (field (options, "query"));
+        const auto group = toLowerCase (field (options, "group"));
+        const auto type = toLowerCase (field (options, "type"));
+        const auto access = field (options, "access");
+        auto* count = options.find ("limit");
+        const auto limit = count && count->isNumber() ? std::floor (count->asNumber()) : 0.;
+        cv::Array result;
+        for (auto& def : definitions->asArray())
+        {
+            auto matches = [&] (const char* key, const std::string& needle)
+            {
+                return needle.empty() || toLowerCase (field (def, key)).find (needle) != std::string::npos;
+            };
+            if (!matches ("group", group) || !matches ("type", type)
+                || (!matches ("id", query) && !matches ("name", query))) continue;
+            auto* flags = def.find ("access");
+            bool writable = !flags || enabled (*flags, "canWrite");
+            if ((access == "writable" && !writable) || (access == "readonly" && writable)
+                || (access == "realtimeWarning" && (!flags || enabled (*flags, "realtimeSafe")))) continue;
+            result.push_back (def);
+            if (limit > 0 && result.size() >= limit) break;
+        }
+        return result;
+    }
+
     const cv::Value* profileRequest (const cv::Value& profile, std::string kind) const
     {
         // As in startDeviceSync, an empty name selects the first startup request.
@@ -620,6 +658,8 @@ struct Player final : Engines
             auto role = field (payload, "role");
             auto* profile = devices.find (role.empty() ? "mainSynth" : role);
             if (!profile) return {};
+            if (query == "parameters" || query == "parameter")
+                return profileParameters (*profile, payload, query == "parameter");
             if (query == "dumps" || query == "requests" || query == "recipes")
             {
                 const char* key = query == "dumps" ? "dumpDefinitions"
