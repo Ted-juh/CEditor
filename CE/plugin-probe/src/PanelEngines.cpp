@@ -73,6 +73,7 @@ struct Player final : Engines
     // Native device state is per instance and role, independent of control
     // defaults and DAW recall. Reads never send a query to the instrument.
     std::map<std::string, cv::Object> deviceState;
+    cv::Object profileInfo;
     // Role clocks have stable addresses for the instance lifetime. Only the
     // process thread touches their deadlines after publication.
     std::map<std::string, double> nextSendMs;
@@ -307,19 +308,48 @@ struct Player final : Engines
         }
     }
 
+    static cv::Object describeProfile (const std::string& role, const cv::Value& profile,
+                                       const cv::Value* mapping)
+    {
+        cv::Object result;
+        auto id = field (profile, "id");
+        auto name = field (profile, "name");
+        result.set ("id", id);
+        result.set ("name", name.empty() ? id : name);
+        result.set ("role", role);
+        for (auto key : { "manufacturer", "family", "status", "trust" })
+            result.set (key, field (profile, key));
+        result.set ("version", field (profile, "profileVersion"));
+        for (auto key : { "midiDestination", "midiInput" })
+        {
+            auto* port = mapping ? mapping->find (key) : nullptr;
+            auto label = port ? field (*port, "name") : "";
+            if (label.empty() && port) label = field (*port, "id");
+            result.set (key, label);
+        }
+        // The DAW owns routing. Saved endpoint labels cannot establish
+        // whether a physical instrument is currently available.
+        result.set ("connected", false);
+        result.set ("state", "unknown");
+        return result;
+    }
+
     // Each instance owns its parsed profiles. Use the same effective
     // settings for script queries, message encoding and dump decoding.
     void loadDeviceOverrides (const cv::Value& panel)
     {
         auto* session = panel.find ("deviceSession");
-        if (!session || !devices.isObject()) return;
-        auto* mappings = session->find ("roleMappings");
+        if (!devices.isObject()) return;
+        auto* mappings = session ? session->find ("roleMappings") : nullptr;
         for (auto& [role, profile] : devices.asObject())
         {
             auto* mapping = mappings ? mappings->find (role) : nullptr;
-            if (!mapping) mapping = session->find (role);
-            if (!mapping || !profile.isObject() || field (*mapping, "profileId") != field (profile, "id"))
-                continue; // An explicit export requirement may select a different profile.
+            if (!profile.isObject() || field (profile, "id").empty()) continue;
+            if (!mapping && session) mapping = session->find (role);
+            // An explicit export requirement may select a different profile.
+            if (mapping && field (*mapping, "profileId") != field (profile, "id")) mapping = nullptr;
+            profileInfo.set (role, describeProfile (role, profile, mapping));
+            if (!mapping) continue;
             auto merge = [&] (const char* section, const char* key)
             {
                 auto* overrides = mapping->find (key);
@@ -841,6 +871,12 @@ struct Player final : Engines
         {
             auto role = field (payload, "role");
             if (role.empty()) role = "mainSynth";
+            if (query == "profile")
+            {
+                auto* info = profileInfo.find (role);
+                return info ? *info : cv::Value {};
+            }
+            if (query == "connected") return false;
             if (query == "preset")
             {
                 auto found = presets.find (role);

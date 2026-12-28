@@ -324,3 +324,14 @@ The player uses accompanying Bank Select values to match a profile bank.
 Without Bank Select it treats the program number as the slot. Scripts get
 `onPresetChange` when the slot or source changes. A panel selection records
 what was queued, without waiting for hardware confirmation.
+
+## Profile identity and connection status
+
+With the editor closed, `ce.device.profile(role)` describes the profile
+embedded for that role. The role defaults to mainSynth. A missing role
+returns no profile. Scripts can read the ID, name, manufacturer, family,
+version, status and trust. The MIDI input and destination labels come from
+a saved mapping only when its profile ID matches the embedded profile.
+
+The DAW controls MIDI routing. The plugin reports `state: "unknown"` and
+`connected: false` because saved port names cannot confirm a live device.
