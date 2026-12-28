@@ -10,6 +10,9 @@
 #include "FileAccess.h"
 #include "ScriptFiles.h"
 
+#include "DeviceService.h"
+#include "cm/MidiSystem.h"
+
 #include "co/OscService.h"
 #include "Platform.h"
 
@@ -38,6 +41,10 @@ public:
                             const std::string& no, std::function<void (bool yes)> answer)> askYesNo;
         // Runs work on the main thread, soon. Unset: run it at once (the tests).
         std::function<void (std::function<void()>)> post;
+        // Opens the MIDI system (cm::MidiSystem::libremidi(), or the tests' own). Unset: no MIDI.
+        cm::MidiSystem::Factory midi;
+        // The device profiles that ship with the program.
+        std::filesystem::path bundledProfiles;
     };
 
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);
@@ -47,6 +54,9 @@ public:
     void requestQuit();
 
     FileAccess& fileAccess() { return access; }
+
+    // Called often on the main thread (every 10 ms): drains MIDI into the device service.
+    void poll() { if (devices) devices->poll(); }
 
     // A setting of the program's own (window places), kept beside the page's in settings.json.
     const cv::Value* programSetting (const std::string& key) const { return settings.find (key); }
@@ -64,6 +74,8 @@ private:
     std::filesystem::path dataFolder;
     std::unique_ptr<co::OscService> osc; // made on the page's first OSC command
     ScriptFiles scriptFiles;
+    std::unique_ptr<cm::MidiSystem> midi;
+    std::unique_ptr<device::DeviceService> devices;
     bool perfDebug = false;
 
     int quitGeneration = 0;

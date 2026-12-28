@@ -68,6 +68,9 @@ public:
 
     /** The real thing: libremidi. */
     static Factory libremidi();
+
+    /** The API a program opens when the person has chosen none: the system's usual one. */
+    static int defaultApi();
 };
 
 } // namespace cm

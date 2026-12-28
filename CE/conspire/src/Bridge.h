@@ -45,6 +45,7 @@ public:
     void pageGone();
 
     std::vector<std::string> unhandledEvents() const;
+    bool traceEvents = false; // every event the page sends, to `log`
     std::function<void (const std::string&)> log;
 
     // The script that delivers one event to the page, as runScript receives it.

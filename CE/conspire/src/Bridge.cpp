@@ -84,6 +84,7 @@ void Bridge::receive (std::string_view name, std::string_view payloadJson)
     {
         if (auto found = handlers.find (name); found != handlers.end())
         {
+            if (traceEvents && log) log ("event " + name);
             try
             {
                 found->second (payload);

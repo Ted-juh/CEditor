@@ -3,6 +3,7 @@
 
 #include "Bridge.h"
 #include "Session.h"
+#include "cm/TestMidiSystem.h"
 
 #include "cb/Files.h"
 #include "cv/Json.h"
@@ -50,7 +51,9 @@ struct Fixture
     std::filesystem::path folder;
     std::unique_ptr<conspire::Session> session;
 
-    explicit Fixture (std::filesystem::path f) : folder (std::move (f))
+    std::shared_ptr<cm::test::TestMidiWorld> midiWorld = cm::test::TestMidiWorld::make();
+
+    explicit Fixture (std::filesystem::path f, bool withMidi = false) : folder (std::move (f))
     {
         bridge.pageReady();
         session = std::make_unique<conspire::Session> (bridge, folder, conspire::Session::Host {
@@ -73,7 +76,9 @@ struct Fixture
                 if (! yesNo.empty()) yesNo.pop_front();
                 answer (yes);
             },
-            [this] (std::function<void()> work) { std::scoped_lock hold (postedLock); posted.push_back (std::move (work)); } });
+            [this] (std::function<void()> work) { std::scoped_lock hold (postedLock); posted.push_back (std::move (work)); },
+            withMidi ? midiWorld->factory() : cm::MidiSystem::Factory {},
+            {} });
     }
 
     // Runs what other threads posted, until `done` or a second has gone.
@@ -316,6 +321,16 @@ int main()
                    && modules->asArray()[0].find ("manifest")->find ("name")->asString() == "Demo", "a module installs and is listed");
         f.send ("removeScriptModule", cv::parse (R"({"id":"ext.demo"})"));
         check (f.take().payload.find ("modules")->asArray().empty(), "  and removed");
+    }
+
+    // MIDI and device profiles through the test MIDI system: the service answers the page.
+    {
+        Fixture f (root / "devices", true);
+        f.send ("listMidiInputs", cv::Value (cv::Object {}));
+        f.session->poll();
+        bool listed = false;
+        for (auto& e : f.sent) if (e.name.find ("idi") != std::string::npos) listed = true;
+        check (listed, "the device service answers listMidiInputs");
     }
 
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.

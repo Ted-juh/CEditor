@@ -220,6 +220,24 @@ fs::path findWebRoot()
     return {};
 }
 
+// The profiles that ship with the program: beside it, or in the repository it was built from.
+fs::path findProfiles (const fs::path& webRoot)
+{
+    std::error_code error;
+    // CE/web/dist in the repository: CE/profiles is beside CE/web.
+    if (! webRoot.empty() && fs::is_directory (webRoot.parent_path().parent_path() / "profiles", error))
+        return webRoot.parent_path().parent_path() / "profiles";
+    for (auto folder = cb::programFolder(); ! folder.empty(); folder = folder.parent_path())
+    {
+        for (auto candidate : { folder / "profiles", folder / "CE" / "profiles" })
+            if (fs::is_directory (candidate, error))
+                return candidate;
+        if (folder == folder.parent_path())
+            break;
+    }
+    return {};
+}
+
 class App
 {
 public:
@@ -228,6 +246,7 @@ public:
                   [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
     {
         bridge.log = log;
+        bridge.traceEvents = std::getenv ("CONSPIRE_TRACE_EVENTS") != nullptr;
         webRoot = findWebRoot();
         log ("page from " + (webRoot.empty() ? std::string ("nowhere: no web/dist found") : cb::utf8FromPath (webRoot)));
 
@@ -254,7 +273,10 @@ public:
                     answer (conspire::askYesNo (window ? window->getWindowHandle() : nullptr, title, question, yes, no));
                 });
             },
-            [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); } });
+            [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); },
+            cm::MidiSystem::libremidi(),
+            findProfiles (webRoot) });
+        pollTimer = choc::messageloop::Timer (10, [this] { session->poll(); return true; });
 
         window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
         window->setWindowTitle ("CONspire");
@@ -328,6 +350,7 @@ public:
 private:
     conspire::Bridge bridge;
     std::unique_ptr<conspire::Session> session;
+    choc::messageloop::Timer pollTimer;
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<choc::ui::WebView> webview;
     fs::path webRoot;

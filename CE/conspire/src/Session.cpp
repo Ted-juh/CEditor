@@ -35,6 +35,40 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
     // page's requestId; what arrives later comes as "oscMessage".
     bridge.on ("oscCommand", [this] (const cv::Value& payload) { oscCommand (payload); });
 
+    // MIDI and the device profiles: the service answers its own events (DeviceService::events()).
+    if (host.midi)
+    {
+        std::string problem;
+        midi = host.midi (cm::MidiSystem::defaultApi(), "CONspire", {}, problem);
+        if (! midi && bridge.log) bridge.log ("no MIDI: " + problem);
+    }
+    if (midi)
+    {
+        devices = std::make_unique<device::DeviceService> (*midi, [this] (const std::string& name, const cv::Value& value)
+                                                           { bridge.emit (name, value); });
+        devices->loadProfiles (host.bundledProfiles);
+        const auto userProfiles = dataFolder / "profiles";
+        devices->setUserProfilesFolder (userProfiles);
+        devices->loadProfiles (userProfiles);
+        for (auto& name : device::DeviceService::events())
+            if (name != "importDeviceProfile")
+                bridge.on (name, [this, name] (const cv::Value& payload) { devices->handle (name, payload); });
+        // The page asks for a file; the service is handed its text.
+        bridge.on ("importDeviceProfile", [this] (const cv::Value& payload)
+        {
+            auto request = payload.isObject() ? payload : cv::Value (cv::Object {});
+            if (request.find ("source") == nullptr)
+            {
+                const auto file = chooseOne (openRequest ("Import Device Profile", { { "Device profiles", { ".mo-device.json", ".json" } } }));
+                if (file.empty()) return;
+                auto text = cb::readFile (file);
+                if (! text) return;
+                request.asObject().set ("source", *text);
+            }
+            devices->handle ("importDeviceProfile", request);
+        });
+    }
+
     // ce.file: the files a panel's scripts may reach, only by dialog (ScriptFiles.h).
     bridge.on ("scriptFile", [this] (const cv::Value& payload) { bridge.emit ("scriptFileResult", scriptFiles.handle (payload)); });
 
