@@ -242,5 +242,9 @@ writes do not pass through these script filters.
 With the editor closed, `requestDump("patch")` sends the request with ID
 `patch` from the mainSynth profile using its variable defaults. Calling
 `requestDump()` selects the first startup sync request. An unknown ID sends
-nothing. Script-defined layouts retain priority. Profile reply decoding and
-completion of callbacks for those replies are still pending.
+nothing. Script-defined layouts retain priority. For complete incoming SysEx,
+the shared profile decoder runs after `onSysexIn`. A match dispatches
+`onDumpReceived` with the role, dump ID and values, then `onParameterReceived`
+for each value. A request callback can match a different dump ID through
+`response.dump` or `expectedDump`. Unmatched messages do not complete requests.
+Updating mapped controls automatically from these values is still pending.
