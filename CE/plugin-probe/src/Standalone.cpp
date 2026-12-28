@@ -44,12 +44,13 @@ struct Player
     cv::Value panel = cv::parse (json);
     StandaloneState state { playerId(), panel };
     bool load = false, ready = false, sync = false;
+    cm::MidiSystem& system;
     conspire::device::DeviceService devices;
     std::unique_ptr<choc::ui::DesktopWindow> window;
     std::unique_ptr<View> page;
 
     explicit Player (cm::MidiSystem& midi)
-        : devices (midi, [this] (auto& event, auto& data) { receive (event, data); })
+        : system (midi), devices (midi, [this] (auto& event, auto& data) { receive (event, data); })
     {
         auto bundled = cv::parse (profiles());
         for (auto& [role, profile] : bundled.asObject()) devices.addProfile (profile);
@@ -103,7 +104,25 @@ struct Player
     void receive (const std::string& event, const cv::Value& data)
     {
         if (event == "deviceSessionState")
-            if (auto* roles = data.find ("roles")) { emit (event, *roles); return; }
+            if (auto* roles = data.find ("roles"))
+            {
+                state.rememberOutputs (*roles);
+                emit (event, *roles);
+                return;
+            }
+        if (event == "midiDestinationsListed" && data.isObject())
+        {
+            auto reply = data.asObject();
+            auto live = system.outputs();
+            if (auto* list = reply.find ("destinations"); list && list->isArray())
+                for (auto& dest : list->asArray())
+                    if (auto* id = dest.find ("id"); id && id->isString())
+                        for (auto& port : live)
+                            if (port.handle == id->asString())
+                                dest.asObject().set ("portIdentity", cm::identityOf (port.name));
+            emit (event, reply);
+            return;
+        }
         // DeviceService publishes raw MIDI and SysEx before the decoded
         // report. Forward each once, keeping their shared timestamp intact.
         emit (event, data);

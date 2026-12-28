@@ -78,6 +78,7 @@
   // BEFORE the window opens. On open we ADOPT that restored port (show it in the dropdown, don't
   // re-map) so the SH-01 selection survives a project reload instead of resetting to Preview Only.
   let mappingAdopted = false;
+  let waitingForOutput = $state('');
   let currentSession = {};
 
   // --- Total Recall S2: the restore question ---
@@ -503,9 +504,22 @@
     // Real hardware outputs only (ignore Windows' built-in GM/GS synths).
     const hw = ports.filter((p) => p.type === 'hardwareOutput'
       && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? ''));
-    if (hw.length === 0) return;   // nothing plugged in yet — retry when ports update
-    // Prefer a name match for this panel's synth; otherwise just take the first real port.
-    const match = hw.find((p) => /SH-?01|GAIA|Roland/i.test(p.name ?? '')) ?? hw[0];
+    // Standalone remembers a successful mapping. Live handles can be reassigned
+    // between launches, so wait for a unique match on all three native names.
+    const saved = window.__CE_PLAYER_SESSION__?.outputs?.[deviceRole];
+    let match;
+    if (saved?.profileId === profileId && saved.identity) {
+      const matches = hw.filter((p) => p.portIdentity === saved.identity);
+      if (matches.length !== 1) {
+        waitingForOutput = matches.length ? 'Multiple MIDI outputs match ' + saved.name : 'Waiting for MIDI output ' + saved.name;
+        return;
+      }
+      match = matches[0];
+    } else {
+      match = hw.find((p) => /SH-?01|GAIA|Roland/i.test(p.name ?? '')) ?? hw[0];
+    }
+    if (!match) return;
+    waitingForOutput = '';
     mappingAdopted = true;
     selectPort(match.id);          // opens the port + loads params + RQ1 sync
   }
@@ -778,6 +792,9 @@
 
 <div class="player-root">
   <!-- No MIDI-out picker: the plugin auto-connects to the synth's hardware port (see autoConnect). -->
+  {#if waitingForOutput}
+    <div class="restore-bar" role="status"><span class="restore-text">{waitingForOutput}</span></div>
+  {/if}
   {#if restorePromptDevice}
     <!-- A bar rather than a modal: the panel behind it is the thing the question is about, and a
          modal over a plugin window in a DAW is a good way to lose a take. -->
