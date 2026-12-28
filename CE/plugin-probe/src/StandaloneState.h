@@ -15,7 +15,7 @@ struct StandaloneState
     using Clock = std::chrono::steady_clock;
     std::string id;
     std::filesystem::path file;
-    cv::Object panel, local, parameters;
+    cv::Object panel, local, parameters, outputs;
     bool dirty = false;
     Clock::time_point nextSave {};
 
@@ -57,6 +57,7 @@ struct StandaloneState
             read ("panel", panel);
             read ("local", local);
             read ("parameters", parameters);
+            read ("outputs", outputs);
         }
         catch (const std::exception& e) { std::fprintf (stderr, "Player settings: %s\n", e.what()); }
     }
@@ -64,7 +65,7 @@ struct StandaloneState
     cv::Value session() const
     {
         cv::Object storage {{"panel", panel}, {"local", local}};
-        return cv::Object {{"storage", storage}};
+        return cv::Object {{"storage", storage}, {"outputs", outputs}};
     }
 
     void change (bool parameter, const cv::Value& data)
@@ -80,6 +81,31 @@ struct StandaloneState
         else if (auto* value = data.find ("value"); value && (!parameter || value->isNumber()))
             target.set (key->asString(), *value);
         else return;
+        markDirty();
+    }
+
+    // DeviceService publishes the accepted settings, even after a failed
+    // replacement. Never save an unconfirmed request from the page.
+    void rememberOutputs (const cv::Value& roles)
+    {
+        if (!roles.isObject()) return;
+        for (auto& [role, mapping] : roles.asObject())
+        {
+            auto* profile = mapping.find ("profileId");
+            auto* dest = mapping.find ("midiDestination");
+            if (!profile || !profile->isString() || !dest) continue;
+            auto* identity = dest->find ("portIdentity");
+            auto* name = dest->find ("name");
+            if (!identity || !identity->isString() || !name || !name->isString()) continue;
+            cv::Value saved = cv::Object {{"profileId", *profile}, {"identity", *identity}, {"name", *name}};
+            if (auto* prior = outputs.find (role); prior && *prior == saved) continue;
+            outputs.set (role, saved);
+            markDirty();
+        }
+    }
+
+    void markDirty()
+    {
         if (!dirty) nextSave = Clock::now() + std::chrono::milliseconds (250);
         dirty = true;
     }
@@ -89,7 +115,7 @@ struct StandaloneState
         if (!dirty || file.empty() || (!closing && Clock::now() < nextSave)) return;
         try
         {
-            cv::Object data {{"id", id}, {"panel", panel}, {"local", local}, {"parameters", parameters}};
+            cv::Object data {{"id", id}, {"panel", panel}, {"local", local}, {"parameters", parameters}, {"outputs", outputs}};
             std::filesystem::create_directories (file.parent_path());
             auto temp = file;
             temp += "." + std::to_string (Clock::now().time_since_epoch().count()) + ".tmp";
