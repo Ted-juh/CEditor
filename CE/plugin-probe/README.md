@@ -196,3 +196,16 @@ scripts can read tempo(), isPlaying() and transportInfo() and react to
 onTransport, onBeat and onBar. Bar and beat are one-based using the panel’s
 PPQ convention. A jump reports the destination without replaying skipped beats.
 Delivery depends on host callbacks and is never sample-accurate.
+
+## Host MIDI input
+
+Exported plug-ins with the scripting engines expose one MIDI 1 input mapped
+to mainSynth. The audio callback copies short messages and complete SysEx
+packets into a per-instance queue. It drops a new packet if adding it would
+exceed 512 messages or 128 KiB of queued MIDI bytes.
+
+With the editor closed, the main thread applies the inbound script filter,
+dispatches onMidiIn and routes CC, SysEx and decoded events to panel scripts.
+The shared timer also releases deferred decoder events. With the editor open,
+the page consumes the queue through midiInputMessage and sysexInputMessage.
+Scripts can send a response in a later block. There is no automatic MIDI thru.

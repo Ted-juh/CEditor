@@ -174,12 +174,18 @@ const clap_plugin_state_t state {
 
 #endif
 
+#ifdef PANEL_ENGINES
+constexpr bool midiInput = true;
+#else
+constexpr bool midiInput = false;
+#endif
 const clap_plugin_note_ports_t notes {
-    [] (const clap_plugin_t*, bool input) -> uint32_t { return input ? 0 : 1; },
+    [] (const clap_plugin_t*, bool input) -> uint32_t { return input && !midiInput ? 0 : 1; },
     [] (const clap_plugin_t*, uint32_t index, bool input, clap_note_port_info_t* info)
     {
-        if (input || index != 0) return false;
+        if ((input && !midiInput) || index != 0) return false;
         *info = { 0, CLAP_NOTE_DIALECT_MIDI, CLAP_NOTE_DIALECT_MIDI, "MIDI Out" };
+        if (input) std::strcpy (info->name, "MIDI In");
         return true;
     }
 };
@@ -243,7 +249,7 @@ const clap_plugin_gui_t gui {
         catch (...) { return false; }
         if (self.editor) self.guiThread.store (&threadToken);
        #ifdef PANEL_ENGINES
-        if (self.editor) self.stopClock();
+        if (self.editor) { self.stopClock(); self.engines->resetInput(); }
        #endif
         return self.editor != nullptr;
     },

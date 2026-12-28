@@ -261,6 +261,7 @@ struct Window final : Editor
         if (!ready) return;
         std::string script;
        #ifdef PANEL_ENGINES
+        script += player.engines->pageInput();
         if (sentPosition != player.position)
         {
             sentPosition = player.position;

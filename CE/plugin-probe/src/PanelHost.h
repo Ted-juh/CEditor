@@ -1,6 +1,7 @@
 #pragma once
 #include "Edits.h"
 #include "PanelTransport.h"
+#include "PanelMidiInput.h"
 #ifdef PROBE_EDITOR
  #include "Editor.h"
 #endif
@@ -150,6 +151,9 @@ struct Engines
 {
     virtual ~Engines() = default;
     bool scriptWrite = false, outputReady = false;
+    MidiInput input;
+    virtual void resetInput() = 0;
+    virtual std::string pageInput() = 0;
     virtual int timerPeriod() const = 0;
     virtual cv::Value session() const = 0;
     virtual void receive (std::string_view, const cv::Value&) = 0;
@@ -303,6 +307,10 @@ struct Instance
         for (uint32_t i = 0; i < count; ++i)
         {
             auto* h = in->get (in, i);
+           #ifdef PANEL_ENGINES
+            if (h && h->time < frames && h->space_id == CLAP_CORE_EVENT_SPACE_ID && engines->input.accept (*h))
+                requestTick();
+           #endif
             if (h && h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_TRANSPORT
                 && h->size >= sizeof (clap_event_transport_t) && h->time < frames)
                 pos = reinterpret_cast<const clap_event_transport_t*> (h);

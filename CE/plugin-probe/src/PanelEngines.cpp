@@ -1,6 +1,7 @@
 #include "PanelHost.h"
 #include "BridgeScriptHost.h"
 #include "TimerManager.h"
+#include "MidiInDecoder.h"
 #include "ControlChange.h"
 #include "Request.h"
 #include "Wire.h"
@@ -217,7 +218,77 @@ struct Player final : Engines
         return nullptr;
     }
 
-    int timerPeriod() const override { return timers.isTicking() ? TimerManager::tickMs : 0; }
+    MidiInDecoder decoder;
+    void resetInput() override { decoder.reset(); }
+
+    int timerPeriod() const override
+    {
+        return timers.isTicking() || decoder.nextDue() ? TimerManager::tickMs : 0;
+    }
+
+    static double seconds()
+    {
+        return std::chrono::duration<double> (std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // Match DeviceService's page events. The host port represents mainSynth.
+    std::string pageInput() override
+    {
+        std::string script;
+        input.drain ([&] (const Bytes& packet)
+        {
+            static constexpr const char* kinds[] = { "noteOff", "noteOn", "polyPressure", "cc",
+                "programChange", "channelPressure", "pitchBend", "system" };
+            bool sysex = packet.front() == 0xf0;
+            std::string hex;
+            for (auto b : packet)
+            {
+                static constexpr char digits[] = "0123456789ABCDEF";
+                if (!hex.empty()) hex += ' ';
+                hex += digits[b >> 4];
+                hex += digits[b & 15];
+            }
+            cv::Object event;
+            event.set ("ok", true);
+            event.set ("deviceRole", "mainSynth");
+            event.set ("messageType", sysex ? "sysex" : kinds[(packet.front() >> 4) - 8]);
+            event.set ("hex", hex);
+            event.set ("timestampSeconds", seconds());
+            auto data = cv::write (event);
+            script += "window.panelReceive('midiInputMessage'," + data + ");";
+            if (sysex) script += "window.panelReceive('sysexInputMessage'," + data + ");";
+        });
+        return script;
+    }
+
+    void incoming (const Bytes& packet)
+    {
+        cv::Array array;
+        for (auto b : packet) array.emplace_back (int (b));
+        cv::Value bytes (std::move (array));
+        if (!runtime.filterMidi (true, bytes) || !bytes.isArray() || bytes.asArray().empty()) return;
+        std::vector<int> raw;
+        for (auto& item : bytes.asArray())
+        {
+            if (!item.isNumber() || !(item.asNumber() >= 0 && item.asNumber() <= 255)) return;
+            raw.push_back (int (item.asNumber()));
+        }
+        cv::Object event;
+        event.set ("bytes", bytes);
+        event.set ("status", raw.front());
+        event.set ("channel", raw.front() & 15);
+        event.set ("from", "mainSynth");
+        runtime.dispatchEvent ("onMidiIn", "", event);
+        auto decoded = decoder.feed ("mainSynth", raw, seconds() * 1000);
+        if ((raw.front() & 0xf0) == 0xb0 && raw.size() >= 3 && !decoded.ccTaken)
+        {
+            event.set ("cc", raw[1]);
+            event.set ("value", raw[2]);
+            runtime.dispatchEvent ("onCcIn", "", event);
+        }
+        for (auto& e : decoded.events) runtime.dispatchEvent (e.name, "", e.payload);
+        if (raw.front() == 0xf0) runtime.dispatchEvent ("onSysexIn", "", bytes);
+    }
 
     cv::Value transportInfo (double bar = 0, double beat = 0) const
     {
@@ -257,6 +328,11 @@ struct Player final : Engines
             }
         }
 
+        if (closed)
+        {
+            input.drain ([this] (const Bytes& packet) { incoming (packet); });
+            for (auto& e : decoder.flush (seconds() * 1000)) runtime.dispatchEvent (e.name, "", e.payload);
+        }
         // While visible the page runs its own timers. TimerManager coalesces
         // missed ticks when the native runtime takes over again.
         if (closed && timers.isTicking()) timers.poll();
