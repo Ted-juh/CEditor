@@ -1,6 +1,7 @@
 #include <map>
 #include <optional>
 #include "PanelHost.h"
+#include "PanelPreset.h"
 #include "BridgeScriptHost.h"
 #include "TimerManager.h"
 #include "MidiInDecoder.h"
@@ -534,6 +535,19 @@ struct Player final : Engines
         return std::chrono::duration<double> (std::chrono::steady_clock::now().time_since_epoch()).count();
     }
 
+    static std::string midiHex (const Bytes& packet)
+    {
+        std::string hex;
+        for (auto b : packet)
+        {
+            static constexpr char digits[] = "0123456789ABCDEF";
+            if (!hex.empty()) hex += ' ';
+            hex += digits[b >> 4];
+            hex += digits[b & 15];
+        }
+        return hex;
+    }
+
     // Match DeviceService's page events. The host port represents mainSynth.
     std::string pageInput() override
     {
@@ -543,14 +557,7 @@ struct Player final : Engines
             static constexpr const char* kinds[] = { "noteOff", "noteOn", "polyPressure", "cc",
                 "programChange", "channelPressure", "pitchBend", "system" };
             bool sysex = packet.front() == 0xf0;
-            std::string hex;
-            for (auto b : packet)
-            {
-                static constexpr char digits[] = "0123456789ABCDEF";
-                if (!hex.empty()) hex += ' ';
-                hex += digits[b >> 4];
-                hex += digits[b & 15];
-            }
+            auto hex = midiHex (packet);
             cv::Object event;
             event.set ("ok", true);
             event.set ("deviceRole", "mainSynth");
@@ -583,6 +590,72 @@ struct Player final : Engines
         ~ScriptInputScope() { active = false; host.enterScript (caller); }
     };
 
+    std::map<std::string, cv::Value> presets;
+    bool notifyingPreset = false;
+
+    void notePreset (const std::string& role, const PresetSlot& preset, const std::string& source)
+    {
+        auto& current = presets[role];
+        if (number (current, "slot", -1) == preset.slot && field (current, "source") == source) return;
+        auto event = preset.state (role, source);
+        current = event;
+        ScriptInputScope scope (bridge, notifyingPreset);
+        runtime.dispatchEvent ("onPresetChange", "", event);
+    }
+
+    cv::Value recallPreset (const std::string& role, const cv::Value& payload)
+    {
+        cv::Object result;
+        auto fail = [&] (const std::string& error)
+        {
+            result.set ("ok", false);
+            result.set ("error", error);
+            return result;
+        };
+        auto* value = payload.find ("slot");
+        double slot = value && value->isNumber() ? std::round (value->asNumber()) : -1;
+        if (!(slot >= 0 && slot <= 2147483647.)) return fail ("Invalid preset slot");
+        result.set ("slot", int (slot));
+        if (notifyingPreset) return fail ("Recursive preset recall");
+        auto* profile = devices.find (role);
+        auto* model = profile ? profile->find ("presets") : nullptr;
+        auto* action = model ? model->find ("recall") : nullptr;
+        if (!action) return fail ("No preset recall action for " + role);
+        PresetSlot info (profile, int (slot));
+        if (info.hasBanks && !info.bank) return fail ("Slot outside preset banks");
+        auto kind = field (*action, "kind");
+        if (kind != "pc" && kind != "bankPc") return fail ("Unsupported preset recall action");
+        auto* vars = profile->find ("variables");
+        auto channel = number (*action, "channel", vars ? number (*vars, "channel", 1) : 1);
+        if (!(channel >= 1 && channel <= 16)) return fail ("Invalid preset channel");
+        Bytes transaction;
+        cv::Array messages;
+        auto add = [&] (Bytes bytes)
+        {
+            messages.emplace_back (midiHex (bytes));
+            transaction.insert (transaction.end(), bytes.begin(), bytes.end());
+        };
+        if (kind == "bankPc" && info.bank)
+        {
+            auto select = [&] (const char* key, uint8_t cc)
+            {
+                if (auto* v = info.bank->find (key); v && v->isNumber())
+                    add ({uint8_t (0xaf + channel), cc, uint8_t (std::clamp (v->asNumber(), 0., 127.))});
+            };
+            select ("bankMsb", 0);
+            select ("bankLsb", 32);
+        }
+        add ({uint8_t (0xbf + channel), uint8_t (info.program)});
+        if (!enqueueProfile (transaction, role, *profile)) return fail ("Cannot queue preset recall");
+        notePreset (role, info, "panel");
+        result.set ("ok", true);
+        result.set ("error", "");
+        result.set ("messages", std::move (messages));
+        result.set ("name", info.name);
+        result.set ("category", info.category);
+        return result;
+    }
+
     bool feeding = false, applyingDump = false;
     void deliverInput (cv::Value bytes)
     {
@@ -606,7 +679,16 @@ struct Player final : Engines
             event.set ("value", raw[2]);
             runtime.dispatchEvent ("onCcIn", "", event);
         }
-        for (auto& e : decoded.events) runtime.dispatchEvent (e.name, "", e.payload);
+        for (auto& e : decoded.events)
+        {
+            if (e.name == "onProgramIn" && !notifyingPreset)
+            {
+                InboundScope inbound (runtime);
+                PresetSlot info (devices.find ("mainSynth"), int (number (e.payload, "program")), &e.payload);
+                notePreset ("mainSynth", info, "device");
+            }
+            runtime.dispatchEvent (e.name, "", e.payload);
+        }
         if (raw.front() == 0xf0)
         {
             runtime.dispatchEvent ("onSysexIn", "", bytes);
@@ -751,6 +833,12 @@ struct Player final : Engines
         {
             auto role = field (payload, "role");
             if (role.empty()) role = "mainSynth";
+            if (query == "preset")
+            {
+                auto found = presets.find (role);
+                return found == presets.end() ? PresetSlot (nullptr, -1).state (role, "") : found->second;
+            }
+            if (query == "recallPreset") return recallPreset (role, payload);
             if (query == "read")
             {
                 auto it = deviceState.find (role);
