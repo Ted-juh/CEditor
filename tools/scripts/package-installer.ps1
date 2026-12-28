@@ -161,7 +161,9 @@ function Build-And-Stage-Templates([string]$RepoRoot, [string]$StageDir, [string
     }
 
     foreach ($ext in @("vst3", "clap", "exe")) {
-        $file = Join-Path $buildDir "plugins\ConspireTemplate.$ext"
+        # On Windows the CLAP and the VST3 land in plugins\CLAP and plugins\VST3; the program in plugins\.
+        $file = Join-Path $buildDir "plugins\$($ext.ToUpper())\ConspireTemplate.$ext"
+        if (-not (Test-Path -LiteralPath $file)) { $file = Join-Path $buildDir "plugins\ConspireTemplate.$ext" }
         Copy-Item -LiteralPath $file -Destination $templatesDir -Recurse -Force -ErrorAction Stop
     }
     $profiles = Join-Path $StageDir "CE\profiles\test"

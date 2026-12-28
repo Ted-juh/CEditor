@@ -89,7 +89,10 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
     const files = [];
     for (const format of selected) {
       const [, filename] = targets.get(format);
-      const src = path.join(build, 'plugins', filename);
+      // On Windows the CLAP and the VST3 land in plugins/CLAP and plugins/VST3; elsewhere in plugins/.
+      const src = [path.join(build, 'plugins', filename),
+                   path.join(build, 'plugins', format.toUpperCase(), filename)].find(p => existsSync(p))
+        ?? path.join(build, 'plugins', filename);
       const temp = path.join(products, filename);
       const dest = assertExportChild(outDir, path.join(outDir, filename));
       if (existsSync(dest) && statSync(dest).isDirectory() !== (format === 'vst3'))
