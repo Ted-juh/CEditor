@@ -4,6 +4,7 @@
 #include "ci/Image.h"
 
 #include <array>
+#include <algorithm>
 
 namespace ci
 {

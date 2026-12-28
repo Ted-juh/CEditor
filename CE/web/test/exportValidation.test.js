@@ -229,6 +229,9 @@ test('the staged Windows exporter works away from the checkout with bundled Node
     writeFileSync(path.join(template, 'moduleinfo.json'), '{}');
     const run = () => execFileSync(path.join(root, 'tools/node/node.exe'), [
       path.join(root, 'tools/scripts/export-panel-template.mjs'), panelFile, 'validation-guid',
+      // The app names the installed templates itself (CE/conspire/src/Exports.cpp); without them the
+      // exporter builds from source, which an installation cannot.
+      '--templates', path.join(root, 'templates'),
       '--out', path.join(root, 'exports'),
     ], { cwd: root, stdio: 'pipe' });
     run();

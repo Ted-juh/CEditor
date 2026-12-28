@@ -19,6 +19,10 @@
 #include <functional>
 #include <iostream>
 #include <sstream>
+#include <array>
+#include <initializer_list>
+#include <map>
+#include <vector>
 
 using namespace conspire::scripting;
 namespace txt = conspire::txt;

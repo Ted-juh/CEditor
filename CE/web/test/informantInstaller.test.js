@@ -36,7 +36,7 @@ test('the installer is a product of its own, not CONspire or HoSTage', () => {
 
 test('every file the installer takes from the repository is there', () => {
   const relative = [...iss.matchAll(/^(?:Source: "|SetupIconFile=)(\.\.\\\.\.\\[^"\r\n]+)/gm)].map((m) => m[1]);
-  assert.ok(relative.length >= 3, 'the icon and both licences are named');
+  assert.ok(relative.length >= 2, 'the icon and the WebView2 loader\'s licence are named');
   for (const file of relative) {
     const onDisk = path.join(repo, 'tools/installer', ...file.split('\\'));
     assert.ok(existsSync(onDisk), `${file} exists`);

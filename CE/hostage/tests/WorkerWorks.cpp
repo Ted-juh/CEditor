@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <thread>
+#include <string>
 
 using namespace conspire::host;
 using namespace conspire::host::plugin_worker;

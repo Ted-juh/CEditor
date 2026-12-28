@@ -12,6 +12,8 @@
 #include <cstdio>
 #include <fstream>
 #include <random>
+#include <filesystem>
+#include <vector>
 
 using namespace conspire::host::worker;
 namespace fs = std::filesystem;

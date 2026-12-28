@@ -370,7 +370,11 @@ export function deriveExportParameters(panel) {
     }
   }
   keepHostParameterIds(out, kept);
-  return out;
+  // Two controls with one name give two parameters with one id: a plug-in the host cannot tell apart.
+  // The first keeps it, as the exporter keeps it (tools/scripts/lib/playerData.mjs), so the list the
+  // editor saves is the list the plug-in gets.
+  const ids = new Set();
+  return out.filter(({ id }) => !ids.has(id) && ids.add(id));
 }
 
 /**

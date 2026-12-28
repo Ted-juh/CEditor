@@ -18,6 +18,10 @@
 #include <cstdlib>
 #include <mutex>
 #include <thread>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
 
 using namespace conspire::host;
 

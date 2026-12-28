@@ -17,6 +17,7 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#include <memory>
 
 namespace assets = conspire::ctrl49::assets;
 

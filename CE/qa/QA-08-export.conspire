@@ -1087,20 +1087,6 @@
       "valueKind": "float",
       "deviceRole": "",
       "deviceParameterId": ""
-    },
-    {
-      "id": "Cutoff.value",
-      "label": "Cutoff",
-      "controlName": "Cutoff",
-      "path": "Cutoff.value",
-      "min": 20,
-      "max": 20000,
-      "defaultValue": 440,
-      "unit": "",
-      "midiCC": null,
-      "valueKind": "float",
-      "deviceRole": "",
-      "deviceParameterId": ""
     }
   ],
   "scripts": [],

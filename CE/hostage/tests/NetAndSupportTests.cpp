@@ -14,6 +14,7 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include <vector>
 
 using namespace conspire::host;
 namespace txt = conspire::txt;

@@ -10,6 +10,7 @@
 
 #include <iostream>
 #include <map>
+#include <cstdio>
 
 using Bytes = std::vector<std::uint8_t>;
 
