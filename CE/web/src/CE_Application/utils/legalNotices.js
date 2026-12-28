@@ -1,4 +1,5 @@
-// legalNotices.js — the two things the program has to say about itself, said once.
+// legalNotices.js — the things the program has to say about itself, said once: its licence, its
+// missing signature, and the third-party code built into it.
 //
 // Both were claimed in RELEASE-NOTES.md ("the app states this in About and on the Export tab")
 // before either existed. About was a `window.alert` with a commit hash in it and the Export tab
@@ -33,7 +34,26 @@ export const SIGNING_NOTICE = {
     + 'warning and can choose More info → Run anyway. A certificate is planned before 1.0.',
 };
 
-/** What About shows, assembled from the build stamp plus the two notices above. */
+/** Third-party code built into the programs and the plug-ins they export, with its licence. Each
+    entry's folder under CE/thirdparty holds the licence text and a VENDORED.md saying which release. */
+export const THIRD_PARTY = [
+  {
+    name: 'QuickJS-ng',
+    use: 'the JavaScript engine that runs panel scripts',
+    licence: 'MIT',
+    copyright: 'Copyright (c) 2017-2026 Fabrice Bellard, (c) 2017-2024 Charlie Gordon, '
+      + '(c) 2023-2026 Ben Noordhuis, (c) 2023-2026 Saúl Ibarra Corretgé',
+    url: 'https://github.com/quickjs-ng/quickjs',
+  },
+];
+
+export const THIRD_PARTY_NOTICE = {
+  title: 'Third-party software',
+  short: `${PRODUCT_NAME} and the plugins it exports include ${THIRD_PARTY.map((t) => t.name).join(', ')}.`,
+  detail: THIRD_PARTY.map((t) => `${t.name} (${t.use}), ${t.licence} licence. ${t.copyright}. ${t.url}`).join('\n'),
+};
+
+/** What About shows, assembled from the build stamp plus the notices above. */
 export function aboutText(buildInfo = {}) {
   return [
     PRODUCT_NAME,
@@ -44,5 +64,7 @@ export function aboutText(buildInfo = {}) {
     `${LICENCE_NOTICE.title} — ${LICENCE_NOTICE.detail}`,
     '',
     `${SIGNING_NOTICE.title} — ${SIGNING_NOTICE.detail}`,
+    '',
+    `${THIRD_PARTY_NOTICE.title} — ${THIRD_PARTY_NOTICE.detail}`,
   ].join('\n');
 }

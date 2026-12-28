@@ -10,7 +10,6 @@
 #include <cw/WebView.h>
 #include <cw/AppWindow.h>
 #include <cm/MidiSystem.h>
-#include <libremidi/libremidi.hpp>
 #include <cv/Json.h>
 #include "DeviceService.h"
 #include "StandaloneState.h"
@@ -173,12 +172,12 @@ int run()
     cm::MidiSystem::Callbacks callbacks {notify, notify,
         [] (const std::string& text) { std::fprintf (stderr, "%s\n", text.c_str()); }};
     std::string error;
-    auto open = cm::MidiSystem::libremidi();
-    auto midi = open (int (libremidi::midi1::default_api()), title(), callbacks, error);
+    auto open = cm::MidiSystem::native();
+    auto midi = open (cm::MidiSystem::defaultApi(), title(), callbacks, error);
     if (!midi)
     {
         std::fprintf (stderr, "No MIDI backend: %s\n", error.c_str());
-        midi = open (int (libremidi::API::DUMMY), title(), {}, error);
+        midi = cm::MidiSystem::offline();
         if (!midi) throw std::runtime_error (error);
     }
     Player player (*midi);

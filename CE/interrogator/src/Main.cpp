@@ -216,7 +216,7 @@ private:
     void startDevices()
     {
         std::string problem;
-        midi = cm::MidiSystem::libremidi() (cm::MidiSystem::defaultApi(), "Interrogator", {}, problem);
+        midi = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "Interrogator", {}, problem);
         if (! midi)
         {
             log ("no MIDI: " + problem);

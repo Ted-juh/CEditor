@@ -1,5 +1,5 @@
 // INFOrmant — a MIDI monitor. The first program of the Modus Operandi plan (step 3), on our own
-// window and web view (CE/core/window) and libremidi.
+// window and web view (CE/core/window) and the native MIDI backend.
 //
 // A window holds a web view, which shows the Svelte page from CE/web (informant.html).
 // The page asks with window.informant_call(command, args); the program answers, and sends
@@ -23,8 +23,8 @@
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
-#include <choc/text/choc_JSON.h>
-#include <cv/Json.h>
+
+#include "Json.h"
 
 #include <algorithm>
 #include <atomic>
@@ -127,22 +127,18 @@ public:
             return;
         }
 
-        // The commands still speak choc's value type; the page's arguments arrive as cv::Value.
-        webview->bind ("informant_call", [this] (const cv::Value& args) -> cv::Value
+        webview->bind ("informant_call", [this] (const cv::Value& arguments) -> cv::Value
         {
-            choc::value::Value answer;
             try
             {
-                const auto& a = args.asArray();
-                auto command = a.size() > 0 && a[0].isString() ? a[0].asString() : std::string();
-                auto argument = a.size() > 1 ? choc::json::parseValue (cv::write (a[1])) : choc::value::Value();
-                answer = handle (command, argument);
+                const auto& args = arguments.asArray();
+                auto command = ! args.empty() && args[0].isString() ? args[0].asString() : std::string();
+                return handle (command, args.size() > 1 ? args[1] : cv::Value());
             }
             catch (const std::exception& e)
             {
-                answer = choc::json::create ("error", std::string (e.what()));
+                return json::error (e.what());
             }
-            return cv::parse (choc::json::toString (answer));
         });
         webview->navigate ({});
 
@@ -268,7 +264,7 @@ private:
         return {};
     }
 
-    choc::value::Value handle (const std::string& command, const choc::value::ValueView& argument)
+    cv::Value handle (const std::string& command, const cv::Value& argument)
     {
         if (command == "pageReady")
         {
@@ -287,41 +283,37 @@ private:
 
         if (command == "readProfile")
         {
-            auto name = argument["fileName"].getWithDefault<std::string> ({});
+            auto name = json::text (argument, "fileName");
             std::string text;
             if (auto error = readProfile (dataFolder, name, text); ! error.empty())
-                return choc::json::create ("error", error);
-            return choc::json::create ("fileName", name, "text", text);
+                return json::error (error);
+            return cv::Object { { "fileName", name }, { "text", text } };
         }
 
         if (command == "setPortOpen" || command == "setPortProfile")
         {
-            PortName port { argument["displayName"].getWithDefault<std::string> ({}),
-                            argument["portName"].getWithDefault<std::string> ({}),
-                            argument["deviceName"].getWithDefault<std::string> ({}) };
+            const auto port = portNameFrom (argument);
             if (command == "setPortProfile")
             {
-                if (! argument["text"].isString())
-                    return choc::json::create ("error", "Expected profile text.");
-                auto error = setPortProfile (dataFolder, settings, port,
-                                             argument["fileName"].getWithDefault<std::string> ({}),
-                                             argument["text"].get<std::string>());
+                if (! json::member (argument, "text").isString())
+                    return json::error ("Expected profile text.");
+                auto error = setPortProfile (dataFolder, settings, port, json::text (argument, "fileName"),
+                                             json::text (argument, "text"));
                 auto result = state();
-                result.addMember ("error", error);
+                result.asObject().set ("error", error);
                 return result;
             }
-            auto error = inputs->setPortWanted (port, argument["open"].getWithDefault<bool> (false),
-                                                argument["handle"].getWithDefault<std::string> ({}));
+            auto error = inputs->setPortWanted (port, json::flag (argument, "open"), json::text (argument, "handle"));
             syncThru();
             saveSoon();
             auto result = state();
-            result.addMember ("error", error);
+            result.asObject().set ("error", error);
             return result;
         }
 
         if (command == "setApi")
         {
-            inputs->setApi (argument.getWithDefault<std::string> ({}));
+            inputs->setApi (argument.isString() ? argument.asString() : std::string());
             startOutputs();
             saveSoon();
             return state();
@@ -329,10 +321,10 @@ private:
 
         if (command == "setFilter")
         {
-            if (argument.hasObjectMember ("showClock"))
-                queue.setShowClock (argument["showClock"].getWithDefault<bool> (false));
-            if (argument.hasObjectMember ("showActiveSensing"))
-                queue.setShowActiveSensing (argument["showActiveSensing"].getWithDefault<bool> (false));
+            if (argument.find ("showClock") != nullptr)
+                queue.setShowClock (json::flag (argument, "showClock"));
+            if (argument.find ("showActiveSensing") != nullptr)
+                queue.setShowActiveSensing (json::flag (argument, "showActiveSensing"));
             saveSoon();
             return state();
         }
@@ -348,16 +340,15 @@ private:
         if (auto answer = handleOutput (command, argument))
             return *answer;
 
-        return choc::json::create ("error", "Unknown command: " + command);
+        return json::error ("Unknown command: " + command);
     }
 
-    static PortName portNameFrom (const choc::value::ValueView& v)
+    static PortName portNameFrom (const cv::Value& v)
     {
-        return { v["displayName"].getWithDefault<std::string> ({}), v["portName"].getWithDefault<std::string> ({}),
-                 v["deviceName"].getWithDefault<std::string> ({}) };
+        return { json::text (v, "displayName"), json::text (v, "portName"), json::text (v, "deviceName") };
     }
 
-    static std::vector<uint8_t> bytesFrom (const choc::value::ValueView& v, std::string& error)
+    static std::vector<uint8_t> bytesFrom (const cv::Value& v, std::string& error)
     {
         std::vector<uint8_t> bytes;
         if (! v.isArray())
@@ -365,9 +356,9 @@ private:
             error = "Expected the bytes of a message.";
             return {};
         }
-        for (uint32_t i = 0; i < v.size(); ++i)
+        for (const auto& item : v.asArray())
         {
-            const auto b = v[i].getWithDefault<int64_t> (-1);
+            const auto b = json::whole (item, -1);
             if (b < 0 || b > 255)
             {
                 error = "A message is bytes from 0 to 255.";
@@ -395,25 +386,25 @@ private:
           Both answer the state, with `warning` beside it when an input passed on has the output's name.
           send      { bytes: [...] } queues one message; answers { ok: true }, or { error } if it cannot
                     go. If the output then does not take it, the state's sendError says so. */
-    std::optional<choc::value::Value> handleOutput (const std::string& command, const choc::value::ValueView& argument)
+    std::optional<cv::Value> handleOutput (const std::string& command, const cv::Value& argument)
     {
         // Interrogate needs to know when the driver took this request, even if a long
         // patch is ahead of it. Report its result separately from ordinary page sends.
         if (command == "sendTracked" || command == "testNote")
         {
-            const auto ticket = argument["ticket"].getWithDefault<int64_t> (0);
+            const auto ticket = json::whole (argument, "ticket", 0);
             if (ticket <= 0)
-                return choc::json::create ("error", "Missing send ticket.");
+                return json::error ("Missing send ticket.");
             auto done = [this, ticket] (std::string problem, MidiOutputs::SendTime started)
             {
                 cw::post ([this, ticket, problem, started]
                 {
                     if (closing || ! webview)
                         return;
-                    const auto result = choc::json::create ("ticket", ticket, "error", problem,
-                                                           "sentAt", problem.empty() ? queue.timestamp (started) : 0.0);
+                    const cv::Value result = cv::Object { { "ticket", ticket }, { "error", problem },
+                                                          { "sentAt", problem.empty() ? queue.timestamp (started) : 0.0 } };
                     webview->evaluateJavascript ("window.informantSent && window.informantSent("
-                                                 + choc::json::toString (result) + ")");
+                                                 + json::toText (result) + ")");
                 });
             };
             std::string error;
@@ -421,25 +412,25 @@ private:
                 error = outputs->testNote (done);
             else
             {
-                auto bytes = bytesFrom (argument["bytes"], error);
+                auto bytes = bytesFrom (json::member (argument, "bytes"), error);
                 if (error.empty())
                     error = outputs->send (bytes, done);
             }
             if (! error.empty())
-                return choc::json::create ("error", error);
-            return choc::json::create ("ok", true);
+                return json::error (error);
+            return cv::Object { { "ok", true } };
         }
 
         if (command == "setOutput")
         {
             std::optional<PortName> port;
-            if (! argument["none"].getWithDefault<bool> (false))
+            if (! json::flag (argument, "none"))
                 port = portNameFrom (argument);
-            auto error = outputs->choose (port, argument["handle"].getWithDefault<std::string> ({}));
+            auto error = outputs->choose (port, json::text (argument, "handle"));
             saveSoon();
             auto result = state();
-            result.addMember ("error", error);
-            result.addMember ("warning", loopWarning());
+            result.asObject().set ("error", error);
+            result.asObject().set ("warning", loopWarning());
             return result;
         }
 
@@ -447,92 +438,93 @@ private:
         {
             const auto port = portNameFrom (argument);
             std::erase_if (settings.thruInputs, [&] (auto& t) { return identityOf (t) == identityOf (port); });
-            if (argument["on"].getWithDefault<bool> (false))
+            if (json::flag (argument, "on"))
                 settings.thruInputs.push_back (port);
             syncThru();
             saveSoon();
             auto result = state();
-            if (argument["on"].getWithDefault<bool> (false))
-                result.addMember ("warning", loopWarning());
+            if (json::flag (argument, "on"))
+                result.asObject().set ("warning", loopWarning());
             return result;
         }
 
         if (command == "send")
         {
             std::string error;
-            auto bytes = bytesFrom (argument["bytes"], error);
+            auto bytes = bytesFrom (json::member (argument, "bytes"), error);
             if (error.empty())
                 error = queueSend (bytes);
             if (! error.empty())
-                return choc::json::create ("error", error);
-            return choc::json::create ("ok", true);   // on its way; the state says if it did not go
+                return json::error (error);
+            return cv::Object { { "ok", true } };   // on its way; the state says if it did not go
         }
 
         return std::nullopt;
     }
 
-    choc::value::Value state()
+    cv::Value state()
     {
-        auto apis = choc::value::createEmptyArray();
+        cv::Array apis;
         for (auto& a : inputs->availableApis())
-            apis.addArrayElement (choc::json::create ("name", a.name, "displayName", a.displayName));
+            apis.push_back (cv::Object { { "name", a.name }, { "displayName", a.displayName } });
 
-        auto ports = choc::value::createEmptyArray();
+        cv::Array ports;
         for (auto& p : inputs->ports())
         {
-            auto entry = choc::json::create ("displayName", p.displayName,
-                                             "label", p.label,
-                                             "portName", p.portName,
-                                             "deviceName", p.deviceName,
-                                             "handle", p.handle,
-                                             "present", p.present,
-                                             "wanted", p.wanted,
-                                             "open", p.open,
-                                             "id", p.id,
-                                             "error", p.error,
-                                             "thru", isThru ({ p.displayName, p.portName, p.deviceName }));
+            cv::Object entry { { "displayName", p.displayName },
+                               { "label", p.label },
+                               { "portName", p.portName },
+                               { "deviceName", p.deviceName },
+                               { "handle", p.handle },
+                               { "present", p.present },
+                               { "wanted", p.wanted },
+                               { "open", p.open },
+                               { "id", p.id },
+                               { "error", p.error },
+                               { "thru", isThru ({ p.displayName, p.portName, p.deviceName }) } };
             auto file = profileFor (settings, { p.displayName, p.portName, p.deviceName });
-            if (! file.empty()) entry.addMember ("profile", choc::json::create ("fileName", file));
-            ports.addArrayElement (entry);
+            if (! file.empty()) entry.set ("profile", cv::Object { { "fileName", file } });
+            ports.push_back (std::move (entry));
         }
 
-        auto outputList = choc::value::createEmptyArray();
+        cv::Array outputList;
         for (auto& o : outputs->ports())
-            outputList.addArrayElement (choc::json::create ("displayName", o.displayName,
-                                                            "label", o.label,
-                                                            "portName", o.portName,
-                                                            "deviceName", o.deviceName,
-                                                            "handle", o.handle,
-                                                            "present", o.present,
-                                                            "chosen", o.chosen,
-                                                            "open", o.open,
-                                                            "error", o.error));
+            outputList.push_back (cv::Object { { "displayName", o.displayName },
+                                               { "label", o.label },
+                                               { "portName", o.portName },
+                                               { "deviceName", o.deviceName },
+                                               { "handle", o.handle },
+                                               { "present", o.present },
+                                               { "chosen", o.chosen },
+                                               { "open", o.open },
+                                               { "error", o.error } });
         const auto counts = outputs->thruCounts();
 
-        return choc::json::create ("program", std::string ("INFOrmant"),
-                                   "version", std::string (INFORMANT_VERSION),
-                                   "apis", apis,
-                                   "api", inputs->currentApiName(),
-                                   "systemProblem", inputs->systemProblem(),
-                                   "systemNote", inputs->systemNote(),
-                                   "settingsProblem", settingsProblem,
-                                   "saveProblem", saveProblem,
-                                   "dataFolder", pathToUTF8 (dataFolder),
-                                   "showClock", queue.getShowClock(),
-                                   "showActiveSensing", queue.getShowActiveSensing(),
-                                   "ports", ports,
-                                   "outputs", outputList,
-                                   "thruSent", static_cast<int64_t> (counts.sent),
-                                   "thruFailed", static_cast<int64_t> (counts.failed),
-                                   "thruDropped", static_cast<int64_t> (counts.dropped),
-                                   "sendError", sendError, "pendingSends", pendingSends);
+        return cv::Object { { "program", "INFOrmant" },
+                            { "version", INFORMANT_VERSION },
+                            { "apis", std::move (apis) },
+                            { "api", inputs->currentApiName() },
+                            { "systemProblem", inputs->systemProblem() },
+                            { "systemNote", inputs->systemNote() },
+                            { "settingsProblem", settingsProblem },
+                            { "saveProblem", saveProblem },
+                            { "dataFolder", pathToUTF8 (dataFolder) },
+                            { "showClock", queue.getShowClock() },
+                            { "showActiveSensing", queue.getShowActiveSensing() },
+                            { "ports", std::move (ports) },
+                            { "outputs", std::move (outputList) },
+                            { "thruSent", static_cast<int64_t> (counts.sent) },
+                            { "thruFailed", static_cast<int64_t> (counts.failed) },
+                            { "thruDropped", static_cast<int64_t> (counts.dropped) },
+                            { "sendError", sendError },
+                            { "pendingSends", pendingSends } };
     }
 
     void sendState()
     {
         if (webview)
             webview->evaluateJavascript ("window.informantState && window.informantState("
-                                         + choc::json::toString (state()) + ")");
+                                         + json::toText (state()) + ")");
     }
 
     void sendBatch()

@@ -15,25 +15,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const thirdparty = path.resolve(here, '../thirdparty');
 
 /**
- * The licences of what INFOrmant is built with, read from the vendored copies. The window and web
- * view are our own (CE/core/window); on Windows they load Microsoft's WebView2Loader, whose licence
- * comes with the WebView2 SDK in CE/thirdparty/webview2.
+ * The licences of what INFOrmant is built with, read from the vendored copies. All of it is our own
+ * code but Microsoft's WebView2Loader, which the web view loads on Windows; its licence comes with
+ * the WebView2 SDK in CE/thirdparty/webview2.
  */
 export function readInformantLicences() {
   const read = (relative) => readFileSync(path.join(thirdparty, relative), 'utf8').replace(/\r\n/g, '\n');
   return [
-    {
-      name: 'choc',
-      what: 'JSON and values. ISC licence.',
-      url: 'https://github.com/Tracktion/choc',
-      text: read('choc/LICENSE.md').trim(),
-    },
-    {
-      name: 'libremidi',
-      what: 'The MIDI ports. BSD 2-clause and MIT licences.',
-      url: 'https://github.com/celtera/libremidi',
-      text: read('libremidi/LICENSE.md').trim(),
-    },
     {
       name: 'WebView2Loader',
       what: "Microsoft's loader for the Windows web view, built into INFOrmant on Windows.",

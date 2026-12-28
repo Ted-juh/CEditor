@@ -233,7 +233,7 @@ struct Window final : Editor
             }
             catch (const std::exception&) { return {}; }
             return {};
-        })) return;
+        }))) return;
         // The initial navigation can precede the host bindings on WebView2.
         browser.navigate ({});
     }
@@ -335,7 +335,7 @@ struct Window final : Editor
                 displayed = -1;
                 requestFlush();
                 return {};
-            })) return;
+            }))) return;
         browser.setHTML (page);
     }
 

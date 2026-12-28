@@ -4,7 +4,7 @@
    * MIDI ports, in Settings, where someone looking for them will look.
    *
    * The plumbing for this has existed the whole time — the C++ device service lists the real
-   * ports (through libremidi), opens them and sends — but the only way to
+   * ports (through the native MIDI backend), opens them and sends — but the only way to
    * reach it was three unlabelled dropdowns in the Device tab's toolbar, and they did not work
    * there. initDeviceProfileBridge registers the LISTENER for the port-list reply; it never asks for
    * the list. Only Player.svelte ever called listMidiDestinations()/listMidiInputs(), so in the

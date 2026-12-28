@@ -1,4 +1,4 @@
-// MidiOutputs.h — one MIDI output, on libremidi: where INFOrmant sends (Modus Operandi plan, step 8,
+// MidiOutputs.h — one MIDI output, on the native MIDI backend: where INFOrmant sends (Modus Operandi plan, step 8,
 // "next": MIDI thru, and the Stash button sending a patch back).
 //
 // The person picks one output. INFOrmant remembers it by its names and opens it whenever it is
@@ -61,7 +61,7 @@ public:
     /** `pageSendDone` is called on the sender thread when a message from send() has gone, with why
         it did not, or an empty string. */
     explicit MidiOutputs (std::function<void()> portsChanged, std::function<void (std::string)> pageSendDone = {},
-                          MidiSystem::Factory = MidiSystem::libremidi());
+                          MidiSystem::Factory = MidiSystem::native());
     ~MidiOutputs();
 
     /** Uses this MIDI system, closing the output and reopening it there. Returns why it cannot be

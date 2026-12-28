@@ -1,5 +1,5 @@
 # INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on our own window
-# and web view (CE/core/window) and libremidi.
+# and web view (CE/core/window), our own MIDI and our own code.
 #
 # A project of its own, configured on its own, so that the old framework is never even found:
 #
@@ -34,26 +34,14 @@ if (MSVC)
 endif()
 
 # ---------------------------------------------------------------------------------------------
-# libremidi (CE/thirdparty/libremidi/VENDORED.md says why each option is set)
-set (BUILD_SHARED_LIBS OFF)
-set (LIBREMIDI_NO_BOOST ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_NETWORK ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_KEYBOARD ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_UDEV ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_PIPEWIRE ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_WINUWP ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_WINMIDI ON CACHE BOOL "" FORCE)
-set (LIBREMIDI_DOWNLOAD_CPPWINRT OFF CACHE BOOL "" FORCE)
-set (LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)
-set (LIBREMIDI_TESTS OFF CACHE BOOL "" FORCE)
-set (LIBREMIDI_NO_JACK ON CACHE BOOL "" FORCE)
-if (NOT TARGET libremidi)
-    add_subdirectory ("${THIRDPARTY}/libremidi" libremidi EXCLUDE_FROM_ALL)
-endif()
-
-# The MIDI seam shared with CONspire (CE/core/midi); it finds the libremidi above.
+# Native MIDI shared with CONspire.
 if (NOT TARGET cm_midi)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
+endif()
+
+# Our value type and JSON (CE/core/value).
+if (NOT TARGET cv_value)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)
 endif()
 
 # ---------------------------------------------------------------------------------------------
@@ -61,9 +49,6 @@ endif()
 if (NOT TARGET ce_window)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
 endif()
-# choc's JSON and value type, header-only, which the commands still speak.
-add_library (informant_choc INTERFACE)
-target_include_directories (informant_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
 
 # ---------------------------------------------------------------------------------------------
 # The page, baked in.
@@ -89,7 +74,7 @@ add_library (informant_core STATIC
     src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC cm_midi informant_choc ce_window)
+target_link_libraries (informant_core PUBLIC cm_midi cv_value ce_window)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)
@@ -122,8 +107,7 @@ include (GNUInstallDirs)
 install (TARGETS INFOrmant
          RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
          BUNDLE DESTINATION .)
-install (FILES "${THIRDPARTY}/choc/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME choc.txt)
-install (FILES "${THIRDPARTY}/libremidi/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME libremidi.txt)
+install (FILES "${THIRDPARTY}/webview2/LICENSE.txt" DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/informant" RENAME WebView2Loader.txt)
 if (UNIX AND NOT APPLE)
     install (FILES packaging/informant.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install (FILES packaging/informant.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
@@ -141,6 +125,9 @@ if (INFORMANT_TESTS)
     add_executable (INFOrmantMidiLoopTests tests/MidiLoopTest.cpp)
     target_link_libraries (INFOrmantMidiLoopTests PRIVATE informant_core)
     add_test (NAME INFOrmantMidiLoop COMMAND INFOrmantMidiLoopTests)
+    add_executable (NativeMidiTests ../core/midi/tests/NativeTest.cpp)
+    target_link_libraries (NativeMidiTests PRIVATE cm_midi)
+    add_test (NAME NativeMidi COMMAND NativeMidiTests)
 
     # Plan 7.1: a test that fails when this target includes, links or mentions the old framework.
     add_test (NAME INFOrmantHasNoJuce

@@ -11,7 +11,7 @@
 #include "Settings.h"
 #include "Stash.h"
 
-#include <choc/text/choc_JSON.h>
+#include "Json.h"
 
 #include <atomic>
 #include <chrono>
@@ -116,33 +116,33 @@ static void stashRoundTrip()
     const auto root = freshFolder ("stash");
     auto call = [&] (const std::string& command, const std::string& args)
     {
-        return handleStash (command, choc::json::parse (args), root, queue).value();
+        return handleStash (command, cv::parse (args), root, queue).value();
     };
     CHECK (! handleStash ("send", {}, root, queue).has_value());
-    CHECK (call ("stashList", "{}")["names"].size() == 0);
+    CHECK (json::member (call ("stashList", "{}"), "names").asArray().empty());
     CHECK (! fs::exists (root / "Stash"));
     const auto patch = root / "Stash/Bass 1.syx";
-    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,65,0,127,247]})")["ok"].getWithDefault<bool> (false));
-    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,2,247]})")["error"].isString());
+    CHECK (json::flag (call ("stashSave", R"({"name":"Bass 1","bytes":[240,65,0,127,247]})"), "ok"));
+    CHECK (json::member (call ("stashSave", R"({"name":"Bass 1","bytes":[240,2,247]})"), "error").isString());
     CHECK (contents (patch) == std::string ("\xf0\x41\x00\x7f\xf7", 5));
-    CHECK (call ("stashList", "{}")["names"][0].getWithDefault<std::string> ("") == "Bass 1");
+    CHECK (json::member (call ("stashList", "{}"), "names").asArray().at (0) == cv::Value ("Bass 1"));
     for (auto bad : { "../bad", "CON", "x.syx", "x/y", "Nul", "lpt1", " ", "x:" })
-        CHECK (call ("stashSave", std::string (R"({"bytes":[240,1,247],"name":")") + bad + "\"}")["error"].isString());
+        CHECK (json::member (call ("stashSave", std::string (R"({"bytes":[240,1,247],"name":")") + bad + "\"}"), "error").isString());
     for (auto bad : { "[240,1]", "[1,2,247]", "[240,128,247]", "[240,1.5,247]", "[240,256,247]", "[]" })
-        CHECK (call ("stashSave", std::string (R"({"name":"Bad","bytes":)") + bad + "}")["error"].isString());
-    CHECK (call ("stashDelete", R"({"name":"Bass 1"})")["ok"].getWithDefault<bool> (false));
+        CHECK (json::member (call ("stashSave", std::string (R"({"name":"Bad","bytes":)") + bad + "}"), "error").isString());
+    CHECK (json::flag (call ("stashDelete", R"({"name":"Bass 1"})"), "ok"));
     CHECK (! fs::exists (patch));
-    CHECK (call ("stashRead", R"({"name":"Bass 1"})")["error"].isString());
+    CHECK (json::member (call ("stashRead", R"({"name":"Bass 1"})"), "error").isString());
    #if ! defined(_WIN32)
     std::ofstream (root / "outside") << "keep";
     fs::create_symlink (root / "outside", patch);
-    CHECK (call ("stashDelete", R"({"name":"Bass 1"})")["error"].isString());
-    CHECK (call ("stashSave", R"({"name":"Bass 1","bytes":[240,1,247]})")["error"].isString());
+    CHECK (json::member (call ("stashDelete", R"({"name":"Bass 1"})"), "error").isString());
+    CHECK (json::member (call ("stashSave", R"({"name":"Bass 1","bytes":[240,1,247]})"), "error").isString());
     CHECK (contents (root / "outside") == "keep");
     fs::remove (patch);
    #endif
     std::ofstream (patch) << "incomplete";
-    CHECK (call ("stashRead", R"({"name":"Bass 1"})")["error"].isString());
+    CHECK (json::member (call ("stashRead", R"({"name":"Bass 1"})"), "error").isString());
 
     std::vector<uint8_t> dump (5000, 0x12);
     dump[0] = 0xf0;
@@ -151,13 +151,13 @@ static void stashRoundTrip()
     queue.push (3, std::move (owned));
     auto batch = queue.takeBatch();
     CHECK (MessageQueue::toJSON (batch).find ("\"capture\":1") != std::string::npos);
-    CHECK (call ("stashSave", R"({"name":"Pad","capture":1})")["ok"].getWithDefault<bool> (false));
+    CHECK (json::flag (call ("stashSave", R"({"name":"Pad","capture":1})"), "ok"));
     const auto read = call ("stashRead", R"({"name":"Pad"})");
-    auto bytes = read["bytes"];
+    const auto& bytes = json::member (read, "bytes").asArray();
     CHECK (bytes.size() == dump.size());
     bool equal = bytes.size() == dump.size();
-    for (uint32_t i = 0; equal && i < bytes.size(); ++i)
-        equal = bytes[i].getWithDefault<int> (-1) == dump[i];
+    for (std::size_t i = 0; equal && i < bytes.size(); ++i)
+        equal = json::whole (bytes[i], -1) == dump[i];
     CHECK (equal);
     std::vector<uint8_t> sent;
     const auto send = [&] (std::span<const uint8_t> b)
@@ -165,18 +165,18 @@ static void stashRoundTrip()
         sent.assign (b.begin(), b.end());
         return std::string();
     };
-    auto pad = choc::json::parse (R"({"name":"Pad"})");
+    auto pad = cv::parse (R"({"name":"Pad"})");
     auto queued = handleStash ("stashSend", pad, root, queue, send).value();
-    CHECK (queued["ok"].getWithDefault<bool> (false) && queued["bytes"].isVoid());
+    CHECK (json::flag (queued, "ok") && queued.find ("bytes") == nullptr);
     CHECK (sent == dump);
     auto failed = handleStash ("stashSend", pad, root, queue, [] (auto) { return "Output closed"; }).value();
-    CHECK (failed["error"].getWithDefault<std::string> ("") == "Output closed");
+    CHECK (json::text (failed, "error") == "Output closed");
     sent.clear();
-    auto broken = choc::json::parse (R"({"name":"Bass 1"})");
-    CHECK (handleStash ("stashSend", broken, root, queue, send).value()["error"].isString());
+    auto broken = cv::parse (R"({"name":"Bass 1"})");
+    CHECK (json::member (handleStash ("stashSend", broken, root, queue, send).value(), "error").isString());
     CHECK (sent.empty());
     for (int n = 0; n < 128; ++n) push (queue, 3, dump);
-    CHECK (call ("stashSave", R"({"name":"Stale","capture":1})")["error"].isString());
+    CHECK (json::member (call ("stashSave", R"({"name":"Stale","capture":1})"), "error").isString());
     CHECK (! fs::exists (root / "Stash/Stale.syx"));
     fs::remove_all (root.parent_path());
 }
@@ -188,13 +188,19 @@ static void batchJSONIsWhatThePageReads()
     batch.messages.push_back ({ 2, 1000.0, { 0xF0, 0x7E, 0xF7 }, 9000 });
     batch.dropped = 4;
 
-    auto json = MessageQueue::toJSON (batch);
-    CHECK (json == "{\"messages\":[{\"port\":7,\"t\":12.3,\"hex\":\"90 3C 0A\",\"length\":3},"
+    auto text = MessageQueue::toJSON (batch);
+    CHECK (text == "{\"messages\":[{\"port\":7,\"t\":12.3,\"hex\":\"90 3C 0A\",\"length\":3},"
                    "{\"port\":2,\"t\":1000.0,\"hex\":\"F0 7E F7\",\"length\":9000}],\"dropped\":4}");
 
-    auto parsed = choc::json::parse (json);
-    CHECK (parsed["messages"].size() == 2);
-    CHECK (parsed["dropped"].getWithDefault<int> (0) == 4);
+    auto parsed = cv::parse (text);
+    CHECK (json::member (parsed, "messages").asArray().size() == 2);
+    CHECK (json::whole (parsed, "dropped", 0) == 4);
+    // A number outside int64's range, or at its open upper end, gives the fallback, not an undefined cast.
+    CHECK (json::whole (cv::parse ("1e100"), -1) == -1);
+    CHECK (json::whole (cv::parse ("-1e100"), -1) == -1);
+    CHECK (json::whole (cv::parse ("9223372036854775808.0"), -1) == -1);
+    CHECK (json::whole (cv::parse ("-9223372036854775808.0"), -1) == INT64_MIN);
+    CHECK (json::whole (cv::parse ("42.75"), -1) == 42);
 
     CHECK (MessageQueue::toJSON ({}) == "{\"messages\":[],\"dropped\":0}");
 }
@@ -700,7 +706,7 @@ static void aPortInUseIsExplainedInPlainWords()
 
 static void aJackPortIsLabelledWithItsOwner()
 {
-    // JACK: the client is in the port's system name, and libremidi's client field is INFOrmant's own.
+    // JACK: the client is in the port's system name, and the saved client field is INFOrmant's own.
     CHECK (MidiInputs::labelFor ({ "out", "Sequencer:out", "INFOrmant" }) == "Sequencer: out");
     // ALSA: the client is apart; a port name that already holds it is left alone.
     CHECK (MidiInputs::labelFor ({ "out", "out", "Sequencer" }) == "Sequencer: out");

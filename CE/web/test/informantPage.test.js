@@ -165,11 +165,9 @@ test("the editor's MIDI readers the page uses import none of the editor's stores
 
 test('the licences are read from the vendored libraries, whole', () => {
   const licences = readInformantLicences();
-  assert.deepEqual(licences.map((l) => l.name), ['choc', 'libremidi', 'WebView2Loader']);
-  assert.match(licences[0].text, /ISC|Permission to use, copy, modify/);
-  assert.match(licences[1].text, /RtMidi/);
-  assert.match(licences[2].text, /^Copyright \(C\) Microsoft Corporation/);
-  assert.match(licences[2].text, /POSSIBILITY OF SUCH DAMAGE\.$/);
+  assert.deepEqual(licences.map((l) => l.name), ['WebView2Loader']);
+  assert.match(licences[0].text, /^Copyright \(C\) Microsoft Corporation/);
+  assert.match(licences[0].text, /POSSIBILITY OF SUCH DAMAGE\.$/);
 });
 
 test("INFOrmant is not one of CONspire's pages", () => {
@@ -227,7 +225,7 @@ test('the page asks the program for the output, thru and send by the names Main.
   assert.match(program, /command == "setOutput"/);
   assert.match(page, /call\('setThru'/);
   assert.match(program, /command == "setThru"/);
-  assert.match(program, /addMember \("warning", loopWarning\(\)\)/);
+  assert.match(program, /set \("warning", loopWarning\(\)\)/);
   for (const field of ['"outputs"', '"thru"', '"thruSent"', '"thruFailed"', '"thruDropped"', '"sendError"', '"chosen"'])
     assert.ok(program.includes(field), `the program's state carries ${field}`);
 });

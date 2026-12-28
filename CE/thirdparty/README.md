@@ -1,18 +1,10 @@
 # Vendored third-party SDKs
 
-## choc
+## quickjs
 
-Header-only C++ helpers from Tracktion, ISC licence: JSON and values where they are still used, QuickJS for the
-scripting runtime, and the player's script-MIDI output queue. The programs' windows and web views are no
-longer choc's but our own, `CE/core/window` (plan step 17), and a test (`suiteHasNoChocGui`) keeps choc's
-window, web view and message loop out of them. Which headers, which commits, and the local patches to the
-FIFO are in [`choc/VENDORED.md`](choc/VENDORED.md).
-
-## libremidi
-
-MIDI ports on every system's own MIDI API, BSD 2-clause and MIT. The MIDI ports of every program, through
-CE/core/midi. The release, what was left out and the build options INFOrmant sets are in
-[`libremidi/VENDORED.md`](libremidi/VENDORED.md).
+QuickJS-ng, the JavaScript engine that runs panel scripts, MIT licence, used by its C API from
+`CE/core/scripting/src/JsScriptEngine.cpp`. The release, why this one, the files kept and the one local patch are in
+[`quickjs/VENDORED.md`](quickjs/VENDORED.md).
 
 ## lv2
 

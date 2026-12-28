@@ -1,6 +1,6 @@
 // MessageQueue.h — incoming MIDI, handed from the MIDI threads to the page in batches.
 //
-// libremidi calls back on a thread of its own, one per open port. The page can only be told
+// The MIDI backend calls back on a MIDI thread. The page can only be told
 // things on the message thread. So each callback appends here under a lock, and a timer on the
 // message thread takes everything waiting (takeBatch) and sends it as one JSON array. MIDI is a
 // few thousand messages a second at most, so a plain mutex is enough; the cap keeps a flood from

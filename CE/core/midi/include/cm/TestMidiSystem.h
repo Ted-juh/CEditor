@@ -10,7 +10,7 @@
 //   - Adding or removing a port calls every system's callback at once, as an observer would.
 //
 // No timing is involved: a message reaches an open input before play() returns, and a closed input
-// gets nothing more once it is destroyed. That is what MidiSystem promises, and what libremidi's
+// gets nothing more once it is destroyed. That is what MidiSystem promises, and what the system's
 // backends give; the JACK loop test this replaces could only hope for it.
 
 #pragma once

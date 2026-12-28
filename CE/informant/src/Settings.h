@@ -31,7 +31,7 @@ struct PortProfile
 
 struct Settings
 {
-    std::string api;                    // libremidi's API name, e.g. "alsa_seq"; empty means the default
+    std::string api;                    // the native MIDI backend's API name, e.g. "alsa_seq"; empty means the default
     std::vector<PortName> openInputs;   // the ports that were open, reopened at start
     std::vector<PortProfile> portProfiles;
     bool hasOutput = false;             // whether an output is chosen

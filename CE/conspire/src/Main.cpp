@@ -274,7 +274,7 @@ public:
                 });
             },
             [] (std::function<void()> work) { cw::post (std::move (work)); },
-            cm::MidiSystem::libremidi(),
+            cm::MidiSystem::native(),
             findProfiles (webRoot),
             cb::profilesFolder() });
         pollTimer = cw::Timer (10, [this] { session->poll(); return true; });
