@@ -29,6 +29,9 @@ public:
     // it was built from. Empty when none.
     static std::filesystem::path sourceRoot();
     static std::filesystem::path findNode();
+    /** An installed CONspire's ready-built player templates (templates/ beside the program, with
+        tools/scripts/export-panel-template.mjs), or empty in a source tree. */
+    static std::filesystem::path installedTemplates();
 
 private:
     struct Job

@@ -348,6 +348,42 @@ int main()
         check (answered, "toolchainStatus answers");
     }
 
+    // An installed CONspire (templates/ and tools/scripts/export-panel-template.mjs beside it)
+    // exports from the templates, and buildComplete carries the path EXPORT-RESULT named.
+    if (! cb::findOnPath ("node").empty())
+    {
+        const auto install = cb::programFolder();
+        std::error_code e;
+        const bool hadTemplates = fs::exists (install / "templates", e), hadTools = fs::exists (install / "tools", e);
+        fs::create_directories (install / "templates", e);
+        fs::create_directories (install / "tools" / "scripts", e);
+        cb::writeFileAtomically (install / "tools" / "scripts" / "export-panel-template.mjs",
+            "const a = process.argv.slice(2);\n"
+            "const t = a[a.indexOf('--templates') + 1], o = a[a.indexOf('--out') + 1];\n"
+            "console.log('templates ' + t);\n"
+            "console.log('EXPORT-RESULT ' + JSON.stringify({ ok: true, outDir: o, clap: o + '/Panel.clap' }));\n");
+        Fixture f (root / "export");
+        f.send ("buildVst3", cv::Value (cv::Object { { "data", "{}" }, { "guid", "0123456789abcdef0123456789abcdef" }, { "productName", "Probe" } }));
+        cv::Value done;
+        bool sawTemplates = false;
+        for (int i = 0; i < 3000 && done.isNull(); ++i)
+        {
+            f.session->poll();
+            for (auto& ev : f.sent)
+            {
+                if (ev.name == "buildComplete") done = ev.payload;
+                if (ev.name == "buildProgress" && cv::write (ev.payload).find ("templates ") != std::string::npos) sawTemplates = true;
+            }
+            if (done.isNull()) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        }
+        check (! done.isNull() && done.find ("ok") != nullptr && done.find ("ok")->asBool(), "an installed export completes");
+        check (sawTemplates, "it ran the template exporter with --templates");
+        const auto* path = done.isNull() ? nullptr : done.find ("path");
+        check (path != nullptr && path->isString() && path->asString().find ("Panel.clap") != std::string::npos, "buildComplete names the exported plug-in");
+        if (! hadTools) fs::remove_all (install / "tools", e);
+        if (! hadTemplates) fs::remove_all (install / "templates", e);
+    }
+
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.
     {
         Fixture f (root / "quit");
