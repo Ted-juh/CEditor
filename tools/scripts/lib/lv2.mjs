@@ -9,6 +9,7 @@ const prefixes = `@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
 @prefix atom: <http://lv2plug.in/ns/ext/atom#> .
 @prefix midi: <http://lv2plug.in/ns/ext/midi#> .
 @prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
+@prefix time: <http://lv2plug.in/ns/ext/time#> .
 @prefix state: <http://lv2plug.in/ns/ext/state#> .
 @prefix urid: <http://lv2plug.in/ns/ext/urid#> .
 @prefix doap: <http://usefulinc.com/ns/doap#> .
@@ -30,7 +31,7 @@ export function writeLv2(bundle, binary, id, name, panel) {
       port('lv2:' + dir + 'Port, lv2:AudioPort', (dir + '_' + side).toLowerCase(), side + ' ' + dir);
   for (const dir of ['Input', 'Output'])
     port('lv2:' + dir + 'Port, atom:AtomPort', 'midi_' + dir.toLowerCase(), 'MIDI ' + dir,
-      ' ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent');
+      ' ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent' + (dir === 'Input' ? ', time:Position' : ''));
   for (const param of panel.exportParameters ?? []) {
     const min = Number(param.min ?? 0), max = Number(param.max ?? 1);
     const value = Math.min(max, Math.max(min, Number(param.defaultValue ?? min)));

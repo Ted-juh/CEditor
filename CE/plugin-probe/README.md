@@ -408,5 +408,15 @@ X11 and Windows hosts need parent embedding and the UI idle interface.
 The LV2 State interface stores panel and local script settings and DAW
 hook data as a portable UTF-8 JSON string under
 `urn:conspire:player:scriptSession`. The host saves control ports separately.
-An empty state restores the initial script session. Host transport and
-closed-editor callbacks are still pending.
+An empty state restores the initial script session.
+
+Input port 4 also accepts LV2 time:Position objects alongside MIDI. The
+player tracks speed, tempo, meter and musical position between updates.
+For beat and bar events supply time:beat or time:bar and time:barBeat
+with time:beatsPerBar. The latter assumes a constant meter when deriving
+the global beat number. Frame-only seeks do not establish musical time.
+PanelHost receives the latest position per block.
+
+With the UI closed, an instance worker dispatches script callbacks off
+the audio thread. MIDI from these scripts reaches a subsequent processing
+block. Opening the editor returns dispatch to the UI idle loop.
