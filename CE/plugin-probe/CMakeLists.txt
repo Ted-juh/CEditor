@@ -137,6 +137,7 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         add_library(PanelLV2 MODULE src/Lv2.cpp)
         target_include_directories(PanelLV2 PRIVATE ../thirdparty/lv2/include)
         target_link_libraries(PanelLV2 PRIVATE probe-core)
+        target_link_options(PanelLV2 PRIVATE ${panel_module_link_options})
         set_target_properties(PanelLV2 PROPERTIES PREFIX "" OUTPUT_NAME "player"
             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/${PANEL_NAME}.lv2")
         if(CE_VST_PANEL_PATH)
