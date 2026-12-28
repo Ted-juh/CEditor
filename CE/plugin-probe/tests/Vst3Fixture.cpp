@@ -116,7 +116,7 @@ const clap_plugin_params_t params {
         if (index) return false;
         *info = {};
         info->id = 1;
-        info->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED;
+        info->flags = CLAP_PARAM_IS_AUTOMATABLE;
         std::strcpy (info->name, "Value");
         info->max_value = 127;
         info->default_value = 64;
