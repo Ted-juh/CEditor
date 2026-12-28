@@ -1,6 +1,8 @@
 // LV2 ABI for the same in-process player used by the other formats.
 // Port order matches tools/scripts/lib/lv2.mjs. No CLAP module is loaded.
-#include <clap/clap.h>
+#include "Lv2Time.h"
+#include <mutex>
+#include <thread>
 #include <lv2/atom/util.h>
 #include <lv2/core/lv2.h>
 #include <lv2/instance-access/instance-access.h>
@@ -70,13 +72,45 @@ struct Player
     bool active = false, started = false;
     LV2UI_Write_Function write = nullptr;
     LV2UI_Controller controller = nullptr;
-    std::atomic<bool> callback {};
+    lv2player::Time time;
+    std::atomic<bool> callback {}, wake {};
+    std::mutex dispatch;
+    bool uiOpen = false;
+    std::jthread worker;
+
+    void signal()
+    {
+        wake.store (true);
+        wake.notify_one();
+    }
+
+    // LV2 has no host main-thread callback outside the UI. The audio path
+    // only signals work. A single consumer runs native scripts while the
+    // window is closed, handing back to the UI idle loop when it opens.
+    void dispatchClosed (std::stop_token stop)
+    {
+        for (;;)
+        {
+            wake.wait (false);
+            wake.store (false);
+            if (stop.stop_requested()) return;
+            std::lock_guard guard (dispatch);
+            if (!uiOpen && callback.exchange (false)) plugin->on_main_thread (plugin);
+        }
+    }
+
     clap_id timer = CLAP_INVALID_ID;
     bool creatingUI = false;
     unsigned gtkTimer = 0;
 
     ~Player()
     {
+        if (worker.joinable())
+        {
+            worker.request_stop();
+            signal();
+            worker.join();
+        }
         stop();
         if (plugin) plugin->destroy (plugin);
     }
@@ -99,6 +133,7 @@ struct Player
 
     bool initialise (double rate, LV2_URID_Map& map)
     {
+        time.init (map, rate);
         midi = map.map (map.handle, LV2_MIDI__MidiEvent);
         sequence = map.map (map.handle, LV2_ATOM__Sequence);
         sessionKey = map.map (map.handle, "urn:conspire:player:scriptSession");
@@ -106,7 +141,10 @@ struct Player
         if (!sessionKey || !stringType) return false;
         host = { CLAP_VERSION, this, "CONspire LV2", "Modus Operandi", "https://github.com/Ted-juh/CEditor", "1",
                  extension, [] (const clap_host_t*) {}, [] (const clap_host_t*) {},
-                 [] (const clap_host_t* h) { from (h).callback.store (true); } };
+                 [] (const clap_host_t* h) {
+                     auto& p = from (h);
+                     if (!p.callback.exchange (true)) p.signal();
+                 } };
         auto* d = factory()->get_plugin_descriptor (factory(), 0);
         if (!d || !midi || !sequence) return false;
         plugin = factory()->create_plugin (factory(), &host, d->id);
@@ -125,6 +163,7 @@ struct Player
             controls[i].previous = static_cast<float> (info.default_value);
         }
         active = plugin->activate (plugin, rate, 1, INT32_MAX);
+        if (active) worker = std::jthread ([this] (std::stop_token stop) { dispatchClosed (stop); });
         return active;
     }
 
@@ -230,6 +269,7 @@ struct Player
             e.note_id = e.port_index = e.channel = e.key = -1;
             e.value = *value;
         }
+        uint32_t offset = 0;
         auto* in = static_cast<const LV2_Atom_Sequence*> (ports[4]);
         if (in && in->atom.type == sequence && in->atom.size >= sizeof in->body)
         {
@@ -239,6 +279,7 @@ struct Player
             {
                 auto bytes = sizeof (*e) + ((uint64_t (e->body.size) + 7) & ~uint64_t (7));
                 if (bytes > left) break;
+                time.accept (*e, frames, offset);
                 left -= bytes;
                 ++events;
             }
@@ -252,8 +293,9 @@ struct Player
         float* samples[4];
         for (int i = 0; i < 4; ++i) samples[i] = static_cast<float*> (ports[i]);
         clap_audio_buffer_t audioIn {samples, nullptr, 2, 0, 0}, audioOut {samples + 2, nullptr, 2, 0, 0};
-        clap_process_t block {-1, frames, nullptr, &audioIn, &audioOut, 1, 1, &input, &output};
+        clap_process_t block {-1, frames, time.snapshot(), &audioIn, &audioOut, 1, 1, &input, &output};
         plugin->process (plugin, &block);
+        time.advance (frames - offset);
     }
 
     const clap_plugin_gui_t* gui() const
@@ -368,6 +410,7 @@ LV2_SYMBOL_EXPORT const LV2UI_Descriptor* lv2ui_descriptor (uint32_t index)
             window.api = CLAP_WINDOW_API_X11;
             window.x11 = reinterpret_cast<uintptr_t> (parent);
            #endif
+            std::unique_lock guard (p->dispatch);
             p->creatingUI = true;
             bool created = gui && gui->create (p->plugin, window.api, false);
             p->creatingUI = false;
@@ -378,6 +421,8 @@ LV2_SYMBOL_EXPORT const LV2UI_Descriptor* lv2ui_descriptor (uint32_t index)
                 gui->destroy (p->plugin);
                 return nullptr;
             }
+            p->uiOpen = true;
+            guard.unlock();
             p->write = write;
             p->controller = controller;
            #ifdef __linux__
@@ -400,7 +445,10 @@ LV2_SYMBOL_EXPORT const LV2UI_Descriptor* lv2ui_descriptor (uint32_t index)
             if (p->gtkTimer) g_source_remove (p->gtkTimer);
             p->gtkTimer = 0;
            #endif
+            std::lock_guard guard (p->dispatch);
             p->gui()->destroy (p->plugin);
+            p->uiOpen = false;
+            p->signal();
         },
         nullptr,
         [] (const char* key) -> const void* {
