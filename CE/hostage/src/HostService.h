@@ -2950,6 +2950,34 @@ private:
 
     InstrumentHostService (const InstrumentHostService&) = delete;
     InstrumentHostService& operator= (const InstrumentHostService&) = delete;
+
+    // == Additions by the eight range ports ==========================================================
+    // Each range adds the declarations it finds missing under its own marker, and nowhere else, so
+    // eight ports can add at once and merge cleanly.
+
+    // -- range 1 additions (HostService_1.cpp) --
+    // (none yet: range 1)
+
+    // -- range 2 additions (HostService_2.cpp) --
+    // (none yet: range 2)
+
+    // -- range 3 additions (HostService_3.cpp) --
+    // (none yet: range 3)
+
+    // -- range 4 additions (HostService_4.cpp) --
+    // (none yet: range 4)
+
+    // -- range 5 additions (HostService_5.cpp) --
+    // (none yet: range 5)
+
+    // -- range 6 additions (HostService_6.cpp) --
+    // (none yet: range 6)
+
+    // -- range 7 additions (HostService_7.cpp) --
+    // (none yet: range 7)
+
+    // -- range 8 additions (HostService_8.cpp) --
+    // (none yet: range 8)
 };
 
 } // namespace conspire::host

@@ -63,4 +63,30 @@ const cv::Value& sequenceDefinition (const cv::Value& step);
 /** The audition phrase as (interval above the root, start in ms) pairs. */
 std::vector<std::pair<int, double>> auditionPhraseNotes (const PresetAuditionSettings& settings);
 
+// == Additions by the eight range ports: each under its own marker ==
+
+// -- range 1 additions --
+// (none yet: range 1)
+
+// -- range 2 additions --
+// (none yet: range 2)
+
+// -- range 3 additions --
+// (none yet: range 3)
+
+// -- range 4 additions --
+// (none yet: range 4)
+
+// -- range 5 additions --
+// (none yet: range 5)
+
+// -- range 6 additions --
+// (none yet: range 6)
+
+// -- range 7 additions --
+// (none yet: range 7)
+
+// -- range 8 additions --
+// (none yet: range 8)
+
 } // namespace conspire::host
