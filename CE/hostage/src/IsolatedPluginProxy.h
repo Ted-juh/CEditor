@@ -184,7 +184,7 @@ private:
     class RemoteParameter;
     struct Connection;
 
-    IsolatedPluginProxy (Metadata, std::unique_ptr<Connection>, int initialBlockSize);
+    IsolatedPluginProxy (Metadata, std::unique_ptr<Connection>, int initialBlockSize, double initialRate);
 
     static Metadata parseMetadata (const cv::Value&, std::string& error);
     bool request (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
@@ -224,6 +224,10 @@ private:
     std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
     std::atomic<bool> controlFailed { false };
+    // Audio thread only until workerFailed publishes the first failure to shutdown.
+    struct BlockTiming { double sentMs = 0, periodMs = 0; };
+    BlockTiming timings[plugin_worker::dataPlaneSlotCount] {};
+    double streamRate = 0, failurePeriodMs = 0, failureAgeMs = 0;
     std::atomic<int> workerFailureReason { 0 };
     std::atomic<bool> workerFailed { false };
     std::recursive_mutex requestLock;

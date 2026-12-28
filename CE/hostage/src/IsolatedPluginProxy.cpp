@@ -234,7 +234,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
 
 IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
                                           std::unique_ptr<Connection> connectionToUse,
-                                          int initialBlockSize)
+                                          int initialBlockSize, double initialRate)
     : metadata (std::move (metadataToUse)),
       connection (std::move (connectionToUse)), programNames (metadata.programNames),
       currentProgram (metadata.currentProgram)
@@ -260,6 +260,7 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
         remoteParameters.push_back (remote.get());
         ownedParameters.push_back (std::move (remote));
     }
+    streamRate = initialRate;
     latencySamples.store (metadata.latencySamples + initialBlockSize);
 }
 
@@ -268,6 +269,17 @@ IsolatedPluginProxy::~IsolatedPluginProxy()
     alive->store (false);
     if (connection == nullptr)
         return;
+    if (processFailed())
+    {
+        const auto reason = static_cast<PluginWorkerBlockBridge::FailureReason> (workerFailureReason.load());
+        auto detail = PluginWorkerBlockBridge::failureReasonText (reason)
+                    + " period_ms=" + std::to_string (failurePeriodMs);
+        // The worker may still be running. This is a lower bound at detection.
+        if (failureAgeMs > 0)
+            detail += " outstanding_ms=" + std::to_string (failureAgeMs)
+                    + " late_by_at_least_ms=" + std::to_string (std::max (0.0, failureAgeMs - failurePeriodMs));
+        logDiagnostic ("audio_block_failed", detail);
+    }
     logDiagnostic ("shutdown_requested");
     try
     {
@@ -504,7 +516,7 @@ void IsolatedPluginProxy::launchAsync (const fs::path& workerExecutable,
                                                         metadata.parameters.size()))
                                                     + " parameters");
                                             result.reset (new IsolatedPluginProxy (
-                                                std::move (metadata), std::move (connection), blockSize));
+                                                std::move (metadata), std::move (connection), blockSize, sampleRate));
                                         }
                                     }
                                 }
@@ -755,6 +767,7 @@ void IsolatedPluginProxy::prepareToPlay (double sampleRate, int blockSize)
     object.set ("blockSize", blockSize);
     requestOrThrow (MessageType::prepare, jsonPayload (cv::Value (std::move (object))),
                     MessageType::prepare, 5000);
+    streamRate = sampleRate;
     blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize));
     latencySamples.store (metadata.latencySamples + blockSize, std::memory_order_release);
     // Seed the fallback now, while the worker's message thread is certainly free: the first
@@ -884,8 +897,19 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
         [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },
         [this] { return connection->mapping->signalInputReady(); });
     applyWorkerParameterEvents (result);
-    if (result.workerFailed)
+    const auto now = cb::counterMs();
+    const auto period = 1000.0 * audio.frames() / streamRate;
+    auto& slot = timings[result.publishedSequence % plugin_worker::dataPlaneSlotCount];
+    if (! result.workerFailed)
+        slot = { now, period };
+    else if (! processFailed())
     {
+        failurePeriodMs = period;
+        if (result.failureReason == PluginWorkerBlockBridge::FailureReason::slotStillOwned && slot.periodMs > 0)
+        {
+            failurePeriodMs = slot.periodMs;
+            failureAgeMs = now - slot.sentMs;
+        }
         // The audio thread builds no string and throws nothing: the reason is kept, and the rack
         // reads processFailed() and bypasses the part (as it did on the old throw).
         workerFailureReason.store (static_cast<int> (result.failureReason),
