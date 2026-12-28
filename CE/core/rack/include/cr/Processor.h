@@ -34,6 +34,10 @@ public:
 
     virtual void prepare (double sampleRate, int maxFrames) = 0;
     virtual void process (AudioBlock& audio, MidiEvents& midi) = 0;
+    /** A processor that failed inside process() without throwing (an out-of-process one whose
+        worker died, say) answers true from then on; the rack treats it as a throw, so the audio
+        thread never has to build an exception. */
+    virtual bool processFailed() const noexcept { return false; }
     virtual void release() {}
     /** Samples of delay the processor adds; the rack lines parallel paths up by it. */
     virtual int latency() const { return 0; }

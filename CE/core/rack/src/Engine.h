@@ -197,7 +197,8 @@ struct InstrumentUnit final : ProcessorUnit
         midi.clear();
         if (midiIn != nullptr) midi.addAll (*midiIn);
         try { auto block = audio; processor->process (block, midi); }
-        catch (...) { trip(); audio.clear(); }
+        catch (...) { trip(); audio.clear(); return; }
+        if (processor->processFailed()) { trip(); audio.clear(); }
     }
 };
 
@@ -289,8 +290,11 @@ struct EffectUnit final : ProcessorUnit
         }
 
         if (processWet && ! isDisabled())
+        {
             try { auto block = audio; processor->process (block, midi); }
             catch (...) { trip(); }
+            if (! isDisabled() && processor->processFailed()) trip();
+        }
 
         if (! isDisabled())
         {

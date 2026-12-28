@@ -885,10 +885,17 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
     applyWorkerParameterEvents (result);
     if (result.workerFailed)
     {
+        // The audio thread builds no string and throws nothing: the reason is kept, and the rack
+        // reads processFailed() and bypasses the part (as it did on the old throw).
         workerFailureReason.store (static_cast<int> (result.failureReason),
                                    std::memory_order_release);
-        throwFailure ("live plug-in worker crashed, disconnected or missed its deadline");
+        workerFailed.store (true, std::memory_order_release);
     }
+}
+
+bool IsolatedPluginProxy::processFailed() const noexcept
+{
+    return workerFailed.load (std::memory_order_acquire);
 }
 
 std::string IsolatedPluginProxy::getName() const { return metadata.name; }

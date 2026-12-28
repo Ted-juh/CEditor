@@ -5,6 +5,8 @@
 // loopback probe, MIDI outputs and port learn.
 
 #include "HostServiceAll.h"
+#include <array>
+#include <thread>
 
 #include <fstream>
 
@@ -3082,6 +3084,11 @@ void InstrumentHostService::hideEditor (const std::string& targetId)
 // ca::AudioDevice runs one callback, so the service's device runs this list, which does that.
 struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
 {
+    // The audio thread reads a fixed array of slots and never takes `guard`. A writer (main thread)
+    // takes `guard` among writers, fills or clears a slot, and after clearing one waits until no
+    // block is running, so a removed callback is never called once remove() returns.
+    static constexpr int kSlots = 16;
+
     void add (ca::AudioCallback* callback)
     {
         if (callback == nullptr) return;
@@ -3089,13 +3096,24 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
         bool start = false;
         {
             const std::scoped_lock lock (guard);
-            if (std::find (callbacks.begin(), callbacks.end(), callback) != callbacks.end()) return;
+            for (auto& slot : slots)
+                if (slot.load (std::memory_order_relaxed) == callback) return;
             start = running;
             info = stream;
         }
         if (start) callback->aboutToStart (info);
         const std::scoped_lock lock (guard);
-        callbacks.push_back (callback);
+        // After the last used slot, so the order callbacks were added in is the order they run.
+        int last = -1;
+        for (int i = 0; i < kSlots; ++i)
+            if (slots[(size_t) i].load (std::memory_order_relaxed) != nullptr) last = i;
+        if (last + 1 >= kSlots && ! running)
+            last = compactLocked() - 1;   // gaps closed only while no block can run
+        if (last + 1 < kSlots)
+            slots[(size_t) (last + 1)].store (callback, std::memory_order_release);
+        else
+            for (auto& slot : slots)      // full while running: the first gap
+                if (slot.load (std::memory_order_relaxed) == nullptr) { slot.store (callback, std::memory_order_release); break; }
     }
 
     void remove (ca::AudioCallback* callback)
@@ -3103,11 +3121,14 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
         bool wasRunning = false;
         {
             const std::scoped_lock lock (guard);
-            const auto found = std::find (callbacks.begin(), callbacks.end(), callback);
-            if (found == callbacks.end()) return;
-            callbacks.erase (found);
+            bool found = false;
+            for (auto& slot : slots)
+                if (slot.load (std::memory_order_relaxed) == callback) { slot.store (nullptr, std::memory_order_release); found = true; }
+            if (! found) return;
             wasRunning = running;
         }
+        while (inProcess.load (std::memory_order_acquire))
+            std::this_thread::yield();
         if (wasRunning) callback->stopped();
     }
 
@@ -3122,17 +3143,19 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
             scratch.assign (std::max<size_t> (1, info.activeOutputs.size()), std::vector<float> (frames, 0.0f));
             scratchChannels.clear();
             for (auto& channel : scratch) scratchChannels.push_back (channel.data());
-            now = callbacks;
+            now = snapshotLocked();
         }
         for (auto* callback : now) callback->aboutToStart (info);
     }
 
     void process (const float* const* in, int numIn, float* const* out, int numOut, int numFrames) override
     {
-        const std::scoped_lock lock (guard);
+        inProcess.store (true, std::memory_order_release);
         bool first = true;
-        for (auto* callback : callbacks)
+        for (auto& slot : slots)
         {
+            auto* callback = slot.load (std::memory_order_acquire);
+            if (callback == nullptr) continue;
             if (first)
             {
                 callback->process (in, numIn, out, numOut, numFrames);
@@ -3149,6 +3172,10 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
                     for (int i = 0; i < numFrames; ++i)
                         out[ch][i] += scratchChannels[(size_t) ch][i];
         }
+        if (first)
+            for (int ch = 0; ch < numOut; ++ch)
+                if (out[ch] != nullptr) std::fill (out[ch], out[ch] + numFrames, 0.0f);
+        inProcess.store (false, std::memory_order_release);
     }
 
     void stopped() override
@@ -3158,13 +3185,32 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
             const std::scoped_lock lock (guard);
             if (! running) return;
             running = false;
-            now = callbacks;
+            now = snapshotLocked();
         }
         for (auto* callback : now) callback->stopped();
     }
 
+    std::vector<ca::AudioCallback*> snapshotLocked() const
+    {
+        std::vector<ca::AudioCallback*> now;
+        for (auto& slot : slots)
+            if (auto* callback = slot.load (std::memory_order_relaxed)) now.push_back (callback);
+        return now;
+    }
+
+    // Closes the gaps removals left, keeping the order; only while the device is not running.
+    // Returns how many slots are used.
+    int compactLocked()
+    {
+        auto now = snapshotLocked();
+        for (int i = 0; i < kSlots; ++i)
+            slots[(size_t) i].store (i < (int) now.size() ? now[(size_t) i] : nullptr, std::memory_order_release);
+        return (int) now.size();
+    }
+
     std::mutex guard;
-    std::vector<ca::AudioCallback*> callbacks;
+    std::array<std::atomic<ca::AudioCallback*>, kSlots> slots {};
+    std::atomic<bool> inProcess { false };
     ca::StreamInfo stream;
     bool running = false;
     std::vector<std::vector<float>> scratch;

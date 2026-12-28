@@ -62,6 +62,7 @@ public:
     // cr::Processor
     void prepare (double sampleRate, int maxFrames) override { prepareToPlay (sampleRate, maxFrames); }
     void process (cr::AudioBlock& audio, cr::MidiEvents& midi) override;
+    bool processFailed() const noexcept override;
     void release() override { releaseResources(); }
     int latency() const override { return latencySamples.load (std::memory_order_acquire); }
     int inputChannels() const override { return metadata.inputs; }
@@ -219,6 +220,7 @@ private:
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
     std::atomic<bool> controlFailed { false };
     std::atomic<int> workerFailureReason { 0 };
+    std::atomic<bool> workerFailed { false };
     std::recursive_mutex requestLock;
     // The last opaque state fetched from or applied to the worker. What getStateInformation
     // hands out when the worker is merely busy — building its editor — rather than throwing,
