@@ -120,7 +120,15 @@ bool inflateZlib (const std::uint8_t* data, std::size_t size, std::vector<std::u
     if (data[1] & 0x20)
         { error = "The compressed data asks for a preset dictionary."; return false; }
 
-    BitReader in { data + 2, size - 2 };
+    // The Adler-32 after the data is not checked: a picture that inflated whole is used.
+    return inflateRaw (data + 2, size - 2, out, maxOutput, error);
+}
+
+bool inflateRaw (const std::uint8_t* data, std::size_t size, std::vector<std::uint8_t>& out,
+                 std::size_t maxOutput, std::string& error)
+{
+    out.clear();
+    BitReader in { data, size };
     Code lit, dist;
     const auto tooBig = [&] { error = "The picture's data is larger than its size says."; return false; };
 
@@ -216,7 +224,6 @@ bool inflateZlib (const std::uint8_t* data, std::size_t size, std::vector<std::u
             }
         }
     }
-    // The Adler-32 after the data is not checked: a picture that inflated whole is used.
     return true;
 }
 

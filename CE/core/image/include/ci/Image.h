@@ -72,4 +72,9 @@ Decoded decodeGif (const std::uint8_t* data, std::size_t size, const Limits& lim
 bool inflateZlib (const std::uint8_t* data, std::size_t size, std::vector<std::uint8_t>& out,
                   std::size_t maxOutput, std::string& error);
 
+// The same without the zlib wrapper: a bare deflate stream (RFC 1951), as a plug-in's own state
+// may hold one.
+bool inflateRaw (const std::uint8_t* data, std::size_t size, std::vector<std::uint8_t>& out,
+                 std::size_t maxOutput, std::string& error);
+
 } // namespace ci
