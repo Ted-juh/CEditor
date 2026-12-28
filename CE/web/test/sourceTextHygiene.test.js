@@ -27,8 +27,7 @@ const web = resolve(here, '..');
 const repo = resolve(web, '..', '..');
 // Every JavaScript the repository has, including the root `tools/` scripts — the generators and
 // recorders there are exactly where somebody pastes a control character into a string and does not
-// look at the diff afterwards. Reaching outside CE/web has precedent: vendoredJuceHelpers.test.js
-// reads the repository's .gitignore.
+// look at the diff afterwards.
 const ROOTS = [join(web, 'src'), join(web, 'test'), join(web, 'scripts'), join(repo, 'tools')];
 const EXTENSIONS = ['.js', '.mjs', '.ts', '.svelte'];
 

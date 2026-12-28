@@ -349,7 +349,7 @@ async function validatePython() {
 
 const repoRoot = path.resolve(webRoot, '../..');
 const nativeDir = path.join(repoRoot, 'tools', 'scripts', 'nativeHandlers');
-const abiDir = path.join(repoRoot, 'CE', 'src', 'Scripting');
+const abiDir = path.join(repoRoot, 'CE', 'core', 'scripting', 'src');
 const NATIVE_SCRIPTS = (language) => [
   { id: 'canonical', name: 'canonical', event: 'onValueChanged', source: SOURCES[language] },
   { id: 'core', name: 'core', event: 'onValueChanged', source: CORE_SOURCES[language] },

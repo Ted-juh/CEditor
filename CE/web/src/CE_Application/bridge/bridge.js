@@ -134,8 +134,8 @@ export function openPanel() {
 }
 
 /**
- * The interface size, Settings → General, in percent. WebViewHost sets the window's page zoom from
- * it (WebView2's ZoomFactor, JUCE/VENDORED.md patch 10); the engine's own Ctrl+wheel zoom is off.
+ * The interface size, Settings → General, in percent. The program sets the window's page zoom from
+ * it (choc's WebView::setZoom); the engine's own Ctrl+wheel zoom is blocked by pageZoomGuard.js.
  */
 export function setInterfaceZoom(percent) {
   if (!isHostAvailable()) return;

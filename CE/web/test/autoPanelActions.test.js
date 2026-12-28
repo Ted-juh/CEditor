@@ -46,7 +46,7 @@ test('a profile whose source arrives late is still generated from', async () => 
 });
 
 test('a source that never arrives resolves null rather than hanging the menu', async () => {
-  // With no JUCE backend the request goes nowhere, so this is the real no-engine path. It must
+  // With no program the request goes nowhere, so this is the real no-engine path. It must
   // return, and the caller must be able to say why.
   assert.equal(await profileById(''), null);
 });

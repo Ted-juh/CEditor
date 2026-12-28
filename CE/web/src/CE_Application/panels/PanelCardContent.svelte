@@ -254,7 +254,7 @@
 
   function handleExportChange(key, e) {
     let value = e.target.value;
-    // Manufacturer code is a fixed 4-char field (JUCE requirement).
+    // Manufacturer code is a fixed 4-char field (AudioUnit requirement).
     if (key === 'manufacturerCode') value = value.slice(0, 4);
     setExportSetting(key, value);
   }
@@ -936,7 +936,7 @@
                onfocus={(e) => e.target.select()}
                onchange={(e) => handleExportChange('vendor', e)} />
       </PropertyCell>
-      <PropertyCell label="Mfr Code" span={2} hint="Exactly 4 characters, at least one uppercase (JUCE / AudioUnit requirement)">
+      <PropertyCell label="Mfr Code" span={2} hint="Exactly 4 characters, at least one uppercase (AudioUnit requirement)">
         <input class="val val-mono" type="text" maxlength="4"
                value={panel.exportSettings?.manufacturerCode ?? ''}
                placeholder="MdOp"

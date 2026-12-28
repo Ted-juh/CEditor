@@ -2,7 +2,7 @@
 // with. docs/design/script-editor-value-editors.md, "Two readers", is the background.
 //
 // TWO READERS, AND THEY READ DIFFERENTLY. The panel reads a colour property with
-// canvasControlStyles.parseHexColor: 6 hex digits are RRGGBB, 8 are AARRGGBB (JUCE's order, the
+// canvasControlStyles.parseHexColor: 6 hex digits are RRGGBB, 8 are AARRGGBB (alpha first, the
 // panel's own stored form), one leading "#" is dropped, and anything else paints white. The script
 // draw overlay hands its string to SVG, which reads CSS: "#" with 3, 4, 6 or 8 digits (the 8 being
 // RRGGBBAA, the same bytes in the other order), rgb(), hsl() and the named colours.

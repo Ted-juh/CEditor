@@ -8,10 +8,8 @@
 // of a `template`. A device request is NOT a message recipe — DeviceProfileEngine::compileDeviceRequest
 // walks a flat token list of literal bytes and one-byte `$variable`s, with no $address, no $size and
 // no $checksum — so validate() raised an ERROR, loadFromJson refused the whole file, and
-// loadInternalTestProfiles threw the message away:
-//
-//     juce::String error;
-//     loadProfileFile (file, error);        // <- error never read
+// loadInternalTestProfiles threw the message away: it handed loadProfileFile a string for the
+// error and never read it.
 //
 // A profile that fails to load is indistinguishable from a profile that was never written. Nothing
 // in the app says so, and nothing in the test suite did either, because every other test loads a

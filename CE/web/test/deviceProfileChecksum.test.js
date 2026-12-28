@@ -1,6 +1,6 @@
 // deviceProfileChecksum.test.js — the SysEx recipe builder (design doc §48).
 //
-// deviceProfileLocalEngine is the fallback that runs when the JUCE bridge is absent or a draft source
+// deviceProfileLocalEngine is the fallback that runs when the program's bridge is absent or a draft source
 // is being edited — i.e. the browser editor, and the Device Profile Designer while you are writing
 // the profile. It built a DIFFERENT message from DeviceProfileEngine.cpp, which is the one thing a
 // fallback must never do: the preview disagreed with the export, so you would "fix" a working profile

@@ -190,7 +190,7 @@ test('the editor area shows it for the documentation tab', () => {
 
 // --- the stores ----------------------------------------------------------------------------------
 
-function withJuce(fn) {
+function withBridge(fn) {
   const events = [];
   const previous = globalThis.window;
   globalThis.window = { __conspire__: { backend: {
@@ -228,7 +228,7 @@ test('a named section is a request the viewer follows; a bare reopen of an open 
 });
 
 test('Own window moves the same section into the native window and closes the tab', () => {
-  withJuce((events) => {
+  withBridge((events) => {
     documentationPlace.set('tab');
     openDocumentation();
     assert.equal(moveDocumentationToWindow({ doc: 'hostage-manual', anchor: 'racks' }), true);

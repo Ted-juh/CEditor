@@ -26,7 +26,7 @@ export const IDENTITY_DEFAULTS = {
   vendor: COMPANY_NAME,
   manufacturerCode: 'MdOp',
   version: '1.0.0',
-  /** JUCE requires exactly four characters; the exporter has always padded with 'x'. */
+  /** A manufacturer code is exactly four characters (an AudioUnit rule); the exporter has always padded with 'x'. */
   padManufacturerCode: (code) => (code + 'xxxx').slice(0, 4),
 };
 

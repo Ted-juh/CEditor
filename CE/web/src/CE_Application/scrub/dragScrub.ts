@@ -1,9 +1,9 @@
 /**
  * dragScrub — pointer-drag value scrubbing for continuous and stepped controls.
  *
- * Pure logic: no DOM, no Svelte, no JUCE. Feed it pointer samples, it hands
+ * Pure logic: no DOM, no Svelte, no backend. Feed it pointer samples, it hands
  * back values. Works in normalised space (0..1 by default) so it drops
- * straight into a JUCE WebSliderRelay without a conversion layer.
+ * straight into a host parameter without a conversion layer.
  */
 
 export type Axis = 'x' | 'y' | 'both' | 'radial' | 'rotary';

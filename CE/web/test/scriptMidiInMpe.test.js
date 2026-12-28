@@ -96,7 +96,7 @@ test('ce.mpe plays through the panel\'s send path, and the panel closing ends it
     assert.equal(api.ce.mpe.zone({ members: 2, send: false }), true);
     const id = api.ce.mpe.noteOn('C4', 100);
     assert.equal(id, 1);
-    assert.deepEqual(sent().map((m) => m.replace(/\s+\(no JUCE host.*$/, '')), [
+    assert.deepEqual(sent().map((m) => m.replace(/\s+\(no program to send it.*$/, '')), [
       '→ mpe: E1 00 40', '→ mpe: B1 4A 40', '→ mpe: D1 00', '→ mpe: 91 3C 64',
     ]);
     assert.deepEqual(api.ce.mpe.notes().map((n) => [n.id, n.note, n.channel]), [[1, 60, 2]]);

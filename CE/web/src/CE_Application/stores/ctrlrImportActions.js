@@ -4,7 +4,7 @@
 // that translates one had been built and tested for months — behind a command line nobody using the
 // editor would find. This is the same four stages (ctrlrImport/), run from the File menu:
 //
-//   S1  read     a .panel (XML), a .bpanelz or .bpanel (JUCE's binary tree), or a program or plug-in
+//   S1  read     a .panel (XML), a .bpanelz or .bpanel (Ctrlr's binary tree), or a program or plug-in
 //                Ctrlr exported, which carries its panel inside; what is in it, said in the Console
 //   S2  harvest  its modulators as a device profile, saved into the engine as a new profile
 //                (DeviceProfileService gives it a file of its own on its first save)

@@ -3527,7 +3527,7 @@ its handles, the dashed "component" outlines and hidden controls. Choose:
   and whatever is behind them, including the plate of a container they sit in. **Margin** adds room
   around them.
 - **A filmstrip of the selected control**: the control at every position, one frame after another
-  in one picture. This is how JUCE's LookAndFeel, HISE and KnobMan read a knob, a fader or a switch.
+  in one picture. This is how plug-in frameworks, HISE and KnobMan read a knob, a fader or a switch.
   A knob, a slider, a meter or a component with a number for its value gets as many **Frames** as you
   ask for (64 is usual), from its lowest value to its highest, evenly along its travel. A switch gets
   two (off and on), a button two (up and pressed), and a component whose value is a list one for each
@@ -3743,7 +3743,7 @@ CONspire is a beta. Things to know before you rely on it:
 - **Untested on real hardware.** The MIDI has been checked in software, not yet against real synths.
 - **Unsigned.** There is no code-signing certificate yet, so Windows SmartScreen warns about the
   installer and about every plugin you export. Choose **More info → Run anyway**.
-- **Licence.** CONspire is AGPL-3.0, and exported plugins include JUCE, so they carry the AGPL too: if
+- **Licence.** CONspire is AGPL-3.0, and exported plugins are built on its player, so they carry the AGPL too: if
   you give an exported plugin to others, you must offer its source. Your `.conspire` designs are your
   own.
 - **Interrogator (device profiles) is partly built.** It edits the profiles it was built with, new ones

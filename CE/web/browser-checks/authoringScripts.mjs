@@ -124,7 +124,7 @@ try {
       embeddedInPanel: String(embedded?.source ?? '').includes('authored') });
 
   await kit.page.evaluate(() => {
-    window.__scriptSavePreviousJuce = window.__conspire__;
+    window.__scriptSavePreviousBridge = window.__conspire__;
     window.__scriptSaveEvents = [];
     window.__conspire__ = { backend: { emitEvent: (name, payload) => window.__scriptSaveEvents.push({ name, payload }) } };
   });
@@ -143,7 +143,7 @@ try {
   await kit.page.getByRole('button', { name: 'Save file' }).click();
   const savedPanel = await kit.page.evaluate(() => {
     const event = window.__scriptSaveEvents.find((entry) => entry.name === 'savePanelAs' || entry.name === 'savePanel');
-    window.__conspire__ = window.__scriptSavePreviousJuce;
+    window.__conspire__ = window.__scriptSavePreviousBridge;
     return event ? JSON.parse(event.payload.data) : null;
   });
   led.check(S, 'Save file includes the authored script', 'the Behavior Designer Save file button submits a .conspire containing the script, rather than a separate workspace file',

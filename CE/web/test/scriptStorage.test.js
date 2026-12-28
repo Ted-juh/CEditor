@@ -105,7 +105,7 @@ test('a private setting still lives in the panel store, so it persists and trave
   });
 });
 
-test('the private-key prefix is U+0001, because U+0000 would not survive juce::String', () => {
+test('the private-key prefix is U+0001, because U+0000 would not survive a C string', () => {
   withPanel((a, _b, panel) => {
     a.saveSetting('k', 1, { scope: 'script' });
     const stored = Object.keys(panel.scripting.settings)[0];

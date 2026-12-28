@@ -9,9 +9,8 @@
  *
  * A trackpad pinch arrives as a Ctrl+wheel too, so it is covered by the same test. The listener
  * is on the window and not passive, so it runs after every view's own handler and can still cancel
- * the engine's zoom; a view that zooms has done its zooming by then. On Windows the engine's own
- * zoom is also switched off natively (JUCE/VENDORED.md, patch 10); this is the same rule for every
- * other engine, and for a WebView2 that predates the setting.
+ * the engine's zoom; a view that zooms has done its zooming by then. The program's web view does not
+ * switch the engine's own zoom off natively, so this guard is the rule on every engine.
  */
 export function blockPageZoom(e) {
   if (e.ctrlKey || e.metaKey) e.preventDefault();

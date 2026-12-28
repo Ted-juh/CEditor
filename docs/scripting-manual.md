@@ -4026,7 +4026,7 @@ Example: `ce.daw.host().name` is "Bitwig Studio" in Bitwig.
 
 Good to know:
 
-- Returns { name, format, sampleRate, blockSize, editorOpen }. `name` is the DAW as JUCE knows it, else "Unknown"; `format` is "vst3", "clap", "lv2", "au" or "standalone".
+- Returns { name, format, sampleRate, blockSize, editorOpen }. `name` is the DAW as the plug-in format reports it, else "Unknown"; `format` is "vst3", "clap", "lv2", "au" or "standalone".
 - `sampleRate` and `blockSize` are nothing until the DAW has started the plug-in. Tempo, position and play state are in ce.time.
 - In the editor: nothing.
 

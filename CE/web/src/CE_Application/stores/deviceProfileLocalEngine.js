@@ -1,4 +1,4 @@
-// Local (JUCE-less / draft-source) profile engine: hex parsing, parameter/request/identity
+// Local (no-program / draft-source) profile engine: hex parsing, parameter/request/identity
 // compilation, dump parsing + collection, preset-scan building and source validation.
 // Pure logic, and imports nothing of the editor's: INFOrmant's page uses it to name what a synth
 // sends (test/informantPage.test.js holds that). The editor's fallback to a loaded profile's
@@ -73,8 +73,8 @@ function recipeNumber(value, variables = {}, fallback = 0) {
 /**
  * A value, as the bytes that go on the wire.
  *
- * MIRRORS DeviceProfileEngine.cpp. That is not a nicety here — this engine runs whenever the JUCE
- * bridge is absent or a draft is being edited, so a disagreement means the DPD preview shows a
+ * MIRRORS DeviceProfileEngine.cpp. That is not a nicety here — this engine runs whenever the
+ * program's bridge is absent or a draft is being edited, so a disagreement means the DPD preview shows a
  * different message from the one the export sends, and someone "fixes" a working profile to match a
  * broken picture of it. The file already carries a comment listing four such divergences in the
  * sysex FRAMING. This is the same class, one level down, in the value ENCODING:
@@ -334,19 +334,19 @@ function decodeWireValue(parameter, bytes) {
 const NUMERIC_TYPES = new Set(['integer', 'float', 'bipolar']);
 
 /**
- * A value as a number, read the way `(double) juce::var` reads it — because C++ decides what to
- * refuse from THAT number, and this engine has to decide from the same one.
+ * A value as a number, read the way the C++ engine read one when this was written — because C++
+ * decides what to refuse from THAT number, and this engine has to decide from the same one.
  *
  * Plain `Number()` disagrees in the cases that reach it: an absent value (a property the bridge
- * dropped) is 0 to JUCE and NaN to Number; so is a word; "12 dB" is 12 to JUCE; "inf" is infinite
- * to JUCE and NaN to Number. Read with Number(), each would be refused here and sent by C++ — the
+ * dropped) is 0 to C++ and NaN to Number; so is a word; "12 dB" is 12 to C++; "inf" is infinite
+ * to C++ and NaN to Number. Read with Number(), each would be refused here and sent by C++ — the
  * same disagreement as the one this replaces, pointing the other way.
  */
-function numberAsJuceReadsIt(value) {
+function numberAsCppReadsIt(value) {
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return value ? 1 : 0;
   if (typeof value !== 'string') return 0;              // void, null, an object or a list
-  // String::getDoubleValue: leading space, a sign, then "nan", "inf" or the leading number.
+  // Leading space, a sign, then "nan", "inf" or the leading number.
   const text = value.trimStart();
   const unsigned = text.replace(/^[+-]/, '');
   if (/^nan/i.test(unsigned)) return NaN;
@@ -358,7 +358,7 @@ function numberAsJuceReadsIt(value) {
 /** std::round, which takes a half away from zero. Math.round takes -2.5 to -2; C++ to -3. */
 const roundAsCpp = (n) => Math.sign(n) * Math.round(Math.abs(n));
 
-/** A bound as `juce::String (double)` writes it: an ostream's default, six significant digits. */
+/** A bound as C++ writes a double: an ostream's default, six significant digits. */
 function cppNumberText(n) {
   if (!Number.isFinite(n)) return String(n);
   const [mantissa, power] = n.toExponential(5).split('e');
@@ -387,8 +387,8 @@ function rangeRefusal(parameter, number) {
   if (!Number.isFinite(number)) return `Value is not numeric for ${id}`;
   const range = parameter?.range && typeof parameter.range === 'object' && !Array.isArray(parameter.range)
     ? parameter.range : null;
-  const min = range ? numberAsJuceReadsIt(range.min) : 0;
-  const max = range ? numberAsJuceReadsIt(range.max) : 127;
+  const min = range ? numberAsCppReadsIt(range.min) : 0;
+  const max = range ? numberAsCppReadsIt(range.max) : 127;
   if (number < min || number > max) {
     return `Value outside range ${cppNumberText(min)}-${cppNumberText(max)} for ${id}`;
   }
@@ -410,7 +410,7 @@ export function encodeParameterValue(parameter, value) {
   // The range is the value's as the player sees it, checked before a table or a transform turns it
   // into the number on the wire, as DeviceProfileEngine.cpp's validateAndEncodeValue checks it.
   if (NUMERIC_TYPES.has(type)) {
-    const refused = rangeRefusal(parameter, numberAsJuceReadsIt(value));
+    const refused = rangeRefusal(parameter, numberAsCppReadsIt(value));
     if (refused) return { error: refused };
   }
   if (Array.isArray(parameter?.encoding?.table) && type !== 'text' && type !== 'choice') {
@@ -489,7 +489,7 @@ function encodeWireValue(parameter, value) {
     if (!Number.isInteger(number) || number < 0 || number > 127) return { error: `Boolean wire value outside MIDI data byte range for ${parameter?.id ?? ''}` };
     return { bytes: [number], number, normalized: on ? 1 : 0, displayed: on ? 'On' : 'Off' };
   }
-  const numeric = numberAsJuceReadsIt(value);
+  const numeric = numberAsCppReadsIt(value);
   // Rounded once, as C++ does, and compared as a whole: NaN is in no byte's range, so a type that is
   // not range-checked still cannot send one.
   const rounded = roundAsCpp(numeric);
@@ -703,7 +703,7 @@ export function localCompileParameter(profile, request = {}, lookup = null) {
     }
   } else if (kind === 'sysex') {
     // This built a DIFFERENT message from DeviceProfileEngine.cpp, which is the one thing a fallback
-    // engine is not allowed to do — it runs when the JUCE bridge is absent or a draft is being
+    // engine is not allowed to do — it runs when the program's bridge is absent or a draft is being
     // edited, so the DPD preview disagreed with the export and you would "fix" a working profile to
     // match a broken picture of it. Four divergences, all of them here:
     //

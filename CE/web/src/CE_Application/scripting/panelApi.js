@@ -1101,7 +1101,7 @@ export const COMMANDS = [
      (scriptColours.storedColour): "RRGGBB", "AARRGGBB" or "#RRGGBB" as written (6 or 8 hex digits,
      one "#" at most), and CSS's short forms written out first, as set() writes them out ("#abc",
      "red", rgb(), hsl()); anything else is refused with a message. Each returns "#RRGGBB", which
-     CSS, SVG and a panel property all accept. The app STORES colours as AARRGGBB (JUCE's order:
+     CSS, SVG and a panel property all accept. The app STORES colours as AARRGGBB (alpha first:
      "66FFFFFF" is a 40%-opaque white in every panel document) while CSS wants #RRGGBBAA — the same
      four bytes the other way round. So exactly one verb, `alpha`, returns the panel's form, and
      making a DRAWING translucent is ce.draw.opacity(), a different question with a different
@@ -2929,7 +2929,7 @@ export const COMMANDS = [
   // ci
   // MIDI-CI for scripts (docs/design/ce-ci-module.md). The session lives once, in the device layer in
   // C++ (DeviceProfileService::ciCommand); ciCore.js checks a call and hands back the answers, the same
-  // in every runtime. Not yet tried against a real MIDI-CI device: only against JUCE's own, in a loopback.
+  // in every runtime. Not yet tried against a real MIDI-CI device: only in a loopback.
   {
     id: 'ciDiscover', category: 'MIDI-CI', signature: 'ciDiscover([opts,] fn) -> boolean', refusal: 'false',
     summary: 'Ask which MIDI-CI devices are there, and get the ones that answer.',
@@ -3183,7 +3183,7 @@ export const COMMANDS = [
     summary: 'What the exported plug-in is running in: the DAW\'s name, the plug-in format, the sample rate and block size, and whether its window is open.',
     example: '`ce.daw.host().name` is "Bitwig Studio" in Bitwig.',
     notes: [
-      'Returns { name, format, sampleRate, blockSize, editorOpen }. `name` is the DAW as JUCE knows it, else "Unknown"; `format` is "vst3", "clap", "lv2", "au" or "standalone".',
+      'Returns { name, format, sampleRate, blockSize, editorOpen }. `name` is the DAW as the plug-in format reports it, else "Unknown"; `format` is "vst3", "clap", "lv2", "au" or "standalone".',
       '`sampleRate` and `blockSize` are nothing until the DAW has started the plug-in. Tempo, position and play state are in ce.time.',
       'In the editor: nothing.',
     ],
@@ -7134,7 +7134,7 @@ export const HELPERS = [
     ],
   },
 
-  // Byte lists: what JUCE's MemoryBlock does, over the lists scripts already pass bytes in
+  // Byte lists: what a block of bytes offers, over the lists scripts already pass bytes in
   // (docs/design/script-bytes.md says why lists and not a block object). Shared rules, stated in
   // the parameters and notes that need them: offsets and bit positions count from 0 in every language, Lua
   // included, as dump layouts do; a list may be hex text; a mistake answers nothing and says why;
@@ -7271,8 +7271,8 @@ export const HELPERS = [
 // earns its keep is ce.components.*, where `setlistNext` becomes `ce.components.setlist.next`.
 //
 // `ce.core` is `global: true` — its members are never namespaced. Those are the verbs used on every
-// line of every script, and prefixing them would cost more than it buys. This is `using namespace
-// juce;`: JUCE does not make you write juce::String either.
+// line of every script, and prefixing them would cost more than it buys: a `using namespace` the
+// script does not have to write.
 //
 // THIRD-PARTY modules install into the app and live under `ce.ext.*` — `ce.ext.roland_sysex` — so
 // provenance is visible and `ce.<module>` stays first-party. The manifest carries id/version/

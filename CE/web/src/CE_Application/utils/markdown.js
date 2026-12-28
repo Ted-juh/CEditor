@@ -44,7 +44,7 @@ export function safeHref(href) {
  *
  * THE BUG THIS SHAPE FIXES. Every link used to get `target="_blank"`. The documents' links are
  * almost all in-page anchors (`[Hooks](#3-when-a-script-runs)`), and in the app a `_blank` anchor
- * is a new-window request for `https://juce.backend/#3-when-a-script-runs` — which the native side
+ * is a new-window request for the app's own origin (`…/#3-when-a-script-runs`) — which the native side
  * hands to the user's default browser, where that origin does not exist. Every link in the manual
  * opened a "not found" page.
  *

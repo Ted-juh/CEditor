@@ -6,7 +6,7 @@
 // "lt(modulatorValue, 0, 16384 + modulatorValue, modulatorValue)". The harvester turns each into
 // something a device profile says (harvest.js); this is what tells it what the formula DOES.
 //
-// THE LANGUAGE is JUCE's Expression (numbers, + - * /, unary minus, parentheses, symbols and
+// THE LANGUAGE is Ctrlr's expression language (numbers, + - * /, unary minus, parentheses, symbols and
 // function calls) with Ctrlr's functions (CtrlrEvaluationScopes.cpp, evaluateFormulaFunction):
 //
 //   lt gt lte gte eq (a, b, then, else)     abs ceil floor     mod (integer) fmod pow     min max
@@ -124,7 +124,7 @@ function evaluate(node, scope) {
     case '*': return evaluate(node.a, scope) * evaluate(node.b, scope);
     case '/': {
       const divisor = evaluate(node.b, scope);
-      // JUCE's Expression divides as doubles; a zero divisor is an infinity Ctrlr then sends as
+      // Ctrlr's expressions divide as doubles; a zero divisor is an infinity Ctrlr then sends as
       // garbage. Refused here instead.
       if (divisor === 0) throw new Error('the formula divides by zero');
       return evaluate(node.a, scope) / divisor;

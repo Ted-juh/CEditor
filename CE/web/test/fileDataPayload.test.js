@@ -3,9 +3,9 @@
 // Everything crosses base64-encoded, and it is worth knowing why before deciding that is silly for
 // text. Sending text as text was tried — no encode, no decode, a third fewer bytes — and the 790 KB
 // GAIA profile then took 55,298 ms to cross, with the window unresponsive for two minutes at a time.
-// JUCE's emitEvent escapes the payload with String::replace, which is O(occurrences x length), and
-// JSON::toString had turned each of that profile's 77,554 quotes into \". Base64 has no backslash
-// and no apostrophe, so the same escape finds nothing and returns after one scan.
+// The bridge the program had then escaped the payload with a replace that was O(occurrences x
+// length), and the JSON had turned each of that profile's 77,554 quotes into \". Base64 has no
+// backslash and no apostrophe, so the same escape found nothing and returned after one scan.
 //
 // Both shapes still have to READ here, because the C++ and the frontend ship separately: an install
 // with a new frontend and an old backend is an ordinary thing to have on a machine, and a panel that
@@ -78,8 +78,8 @@ test('a size is still produced when C++ did not send one', () => {
 });
 
 test('a profile source arrives base64-encoded, and that is not an optimisation to undo', () => {
-  // The 790 KB GAIA profile crossed this bridge as plain text once. JUCE's emitEvent escapes the
-  // payload with String::replace, which is O(occurrences x length), and JSON::toString had turned
+  // The 790 KB GAIA profile crossed this bridge as plain text once. The bridge then escaped the
+  // payload with a replace that was O(occurrences x length), and the JSON writer had turned
   // each of the profile's 77,554 quotes into \" — 61.3 billion character operations, measured at
   // 55,298 ms with the window frozen throughout. Base64 has no backslash and no apostrophe, so the
   // same escape finds nothing. The encoding is the transport's constraint, not its naivety.

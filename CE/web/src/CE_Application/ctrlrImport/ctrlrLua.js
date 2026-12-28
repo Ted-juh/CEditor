@@ -3,8 +3,8 @@
 // Ctrlr runs a panel's methods in LuaJIT (CtrlrX; Lua 5.1 in the original), against objects its C++
 // binds with luabind: the panel, its modulators and components, CtrlrMidiMessage, MemoryBlock and
 // a few hundred more. This file is the Lua half of a stand-in for those objects, written from
-// CtrlrX's own bindings (Source/Lua/CtrlrLuaManager.cpp, Source/MIDI/CtrlrMidiMessage.cpp,
-// Source/Lua/JuceClasses/LMemory.cpp), so the panel's code runs as written. Two parts:
+// CtrlrX's own bindings (Source/Lua/CtrlrLuaManager.cpp, Source/MIDI/CtrlrMidiMessage.cpp and
+// its MemoryBlock binding, LMemory.cpp), so the panel's code runs as written. Two parts:
 //
 //   PRELUDE   what Lua 5.1 and LuaJIT have and 5.4 does not, or does differently: unpack,
 //             loadstring, the `bit` library (LuaJIT's BitOp, signed 32-bit results), and integer
@@ -299,7 +299,7 @@ end
 -- the error. A class Ctrlr draws (a component, the canvas) names the lists in ctrlrBindings.js it
 -- has from CtrlrX; a method on those that the stand-in leaves undone is absorbed, recorded as
 -- "Class:method": as drawing, or, if it reads or moves a value, as not reproduced. A class of data
--- (data = true: JUCE's String) absorbs nothing as drawing.
+-- (data = true: Ctrlr's String) absorbs nothing as drawing.
 local VALUE_METHODS = {}
 for _, k in ipairs(__CTRLR_VALUE_METHODS) do VALUE_METHODS[k] = true end
 local function class(name, lists, data)
@@ -596,12 +596,12 @@ Component.getComponentValue = function(self) return self.mod:getValue() end
 Component.setComponentValue = function(self, v, notify) self.mod:setValue(v, true, not notify) end
 Component.getValue = Component.getComponentValue
 Component.setValue = Component.setComponentValue
--- A combo box, as JUCE numbers it: item ids from 1, indexes from 0; the control's value is the index.
+-- A combo box, as Ctrlr numbers it: item ids from 1, indexes from 0; the control's value is the index.
 Component.getSelectedId = function(self) return toint(self.mod:getValue()) + 1 end
 Component.getSelectedItemIndex = function(self) return toint(self.mod:getValue()) end
 -- A button is on when its value is not 0.
 Component.getToggleState = function(self) return toint(self.mod:getValue()) ~= 0 end
--- The JUCE box inside a CtrlrCombo: its items are the control's list.
+-- The box inside a CtrlrCombo: its items are the control's list.
 local ComboBox = class('ComboBox', { 'component', 'comboBox' })
 Component.getOwnedComboBox = function(self) return setmetatable({ mod = self.mod }, ComboBox) end
 ComboBox.getNumItems = function(self) local l = rawget(self.mod, 'texts') return l and #l or 0 end
@@ -780,7 +780,7 @@ do
 end
 _G.utils = setmetatable({}, Utils)
 
--- juce::BigInteger, as panels use it: a field of bits (up to 64 here).
+-- BigInteger, as panels use it: a field of bits (up to 64 here).
 local Big = class('BigInteger')
 local function newBig(v) return setmetatable({ v = toint(tonumber(v) or 0) }, Big) end
 Big.setBit = function(self, i, value) i = toint(i) if value == false then self.v = self.v & ~(1 << i) else self.v = self.v | (1 << i) end return self end
@@ -853,7 +853,7 @@ _G.resources = setmetatable({}, class('CtrlrPanelResourceManager', { 'resources'
 _G.CtrlrLuaComponentAnimator = function() return setmetatable({}, class('CtrlrLuaComponentAnimator', { 'animator' })) end
 _G.BubbleMessageComponent = function() return setmetatable({}, class('BubbleMessageComponent', { 'component', 'bubble' })) end
 
--- juce::String as CtrlrX binds it: made from text, or from a number as JUCE writes one (%g, or so
+-- String as CtrlrX binds it: made from text, or from a number as Ctrlr writes one (%g, or so
 -- many decimals); its methods count from 0 and hand back Lua strings, as CtrlrX's converter does.
 -- It has + but no .. and no tostring, as in Ctrlr.
 local JString = class('String', { 'string' }, true)
@@ -904,7 +904,7 @@ JString.trimEnd = function(self) return (self.s:gsub('%s+$', '')) end
 JString.getIntValue = function(self) local n = self.s:match('^%s*([%+%-]?%d+)') return n and toint(tonumber(n)) or 0 end
 JString.getDoubleValue = function(self) local n = self.s:match('^%s*([%+%-]?%d*%.?%d+[eE]?[%+%-]?%d*)') return n and tonumber(n) or 0 end
 JString.getFloatValue = JString.getDoubleValue
--- Every hex digit in the text, whatever is between them, as JUCE reads it; 32 bits, signed.
+-- Every hex digit in the text, whatever is between them, as Ctrlr reads it; 32 bits, signed.
 JString.getHexValue32 = function(self)
   local v = 0
   for d in self.s:gmatch('%x') do v = ((v << 4) | tonumber(d, 16)) & 0xFFFFFFFF end
@@ -942,7 +942,7 @@ JString.paddedRight = function(self, c, n) c = jtext(c):sub(1, 1) return self.s 
 setmetatable(JString, { __call = function(_, ...) return newJString(...) end })
 _G.String = JString
 
--- juce::StringArray: counted from 0; an index past the end of set() appends, as JUCE's Array does.
+-- StringArray: counted from 0; an index past the end of set() appends, as Ctrlr's does.
 local JStringArray = class('StringArray', { 'stringArray' }, true)
 _G.StringArray = setmetatable(JStringArray, { __call = function(_, ...)
   local a = setmetatable({ items = {} }, JStringArray)
@@ -980,7 +980,7 @@ _G.CtrlrLuaObjectWrapper = function(t)
   return setmetatable(copy, { __index = { getObject = function(self) return self end } })
 end
 
--- juce::File, as a panel sees the files around it: none exist here. Asking where things are and
+-- File, as a panel sees the files around it: none exist here. Asking where things are and
 -- whether they exist is harmless; reading or writing one is recorded, so a control whose bytes
 -- would come from a file is not learned.
 local File = class('File')

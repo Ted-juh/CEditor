@@ -64,7 +64,7 @@ test('with no name anywhere, the product name is built from the file name', () =
 });
 
 test('a short manufacturer code is padded with x to exactly four', () => {
-  // Mirrored by "a short manufacturer code is padded with 'x' to four". JUCE requires four
+  // Mirrored by "a short manufacturer code is padded with 'x' to four". A manufacturer code is four
   // characters; a three-character code would produce a fourcc with a zero byte in it.
   assert.equal(identityInputsFromPanel({ panelGuid: 'g', exportSettings: { manufacturerCode: 'Ab' } }).manufacturerCode, 'Abxx');
   assert.equal(IDENTITY_DEFAULTS.padManufacturerCode('A'), 'Axxx');
