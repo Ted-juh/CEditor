@@ -71,7 +71,7 @@ struct Player final : Engines
     unsigned read = 0;
     cv::Object panelSettings, localSettings;
     cv::Value dawState { cv::Object {} };
-    bool pageWroteState = false;
+    bool nativeRestorePending = false;
     cv::Array controls;
     Position position;
     double lastBeat = -1, lastBar = -1;
@@ -116,13 +116,14 @@ struct Player final : Engines
         localSettings = storage.find ("local")->asObject();
         dawState = *sessionData.find ("dawState");
         restored = true;
-        pageWroteState = false;
-        runtime.onDawRestoreState (dawState);
+        // The page owns the active scripts until the editor closes. Running
+        // both hooks here would also send the native hook's MIDI to the host.
+        nativeRestorePending = true;
     }
 
     void resumeScripts() override
     {
-        if (std::exchange (pageWroteState, false)) runtime.onDawRestoreState (dawState);
+        if (std::exchange (nativeRestorePending, false)) runtime.onDawRestoreState (dawState);
     }
 
     cv::Value session() const override
@@ -157,7 +158,7 @@ struct Player final : Engines
             if (auto* state = data.find ("state"); state && state->isObject())
             {
                 dawState = *state;
-                pageWroteState = true;
+                nativeRestorePending = true;
             }
         }
     }
