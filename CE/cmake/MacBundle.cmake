@@ -10,7 +10,8 @@ function(ce_mac_bundle target identifier)
         MACOSX_BUNDLE_BUNDLE_NAME "${target}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${version}"
         MACOSX_BUNDLE_BUNDLE_VERSION "1"
-        MACOSX_BUNDLE_INFO_STRING "${target}")
+        MACOSX_BUNDLE_INFO_STRING "${target}"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/MacInfo.plist.in")
     target_link_libraries(${target} PRIVATE "-framework AppKit" "-framework WebKit" "-framework CoreServices")
     foreach(relative IN LISTS ARGN)
         set(source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../${relative}")
