@@ -192,6 +192,7 @@ private:
                     incoming.queue.pop_front();
                 }
                 incoming.waiting = 0;
+                backlog = out.waiting;   // counted against the cap from the moment it leaves `incoming`
             }
             const bool ok = out.flush (fd);
             {
