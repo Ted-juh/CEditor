@@ -15,7 +15,9 @@
  #endif
  #include <windows.h>
 #endif
-#include <cw/EmbeddedView.h>
+#include "EditorView.h"
+#include <cv/Json.h>
+#include <cmath>
 #include <cstring>
 
 namespace probe
@@ -64,10 +66,10 @@ struct Window final : Editor
 #endif
     const clap_host_timer_support_t* timers;
     clap_id timer = CLAP_INVALID_ID;
-    // The page in the host's window: cw::EmbeddedView borrows the host's window and its loop, and
-    // never runs or stops a loop of its own.
-    std::unique_ptr<cw::EmbeddedView> embedded;
-    cw::WebView* view = nullptr;
+    // The page in the host's window (EditorView.h): in this process, it borrows the host's window
+    // and its loop, and never runs or stops a loop of its own; on Linux in a GTK 2 host it is in a
+    // helper process of its own.
+    std::unique_ptr<EditorView> view;
     bool ready = false;
 
 #ifdef BAKED_PANEL
@@ -82,14 +84,13 @@ struct Window final : Editor
     ~Window() override
     {
         if (timer != CLAP_INVALID_ID) timers->unregister_timer (host, timer);
-        view = nullptr;
-        embedded.reset();
+        view.reset();
     }
 
     bool attach (const clap_window_t& parent) override
     {
         if (!supports (parent.api, false)) return false;
-        if (embedded->isAttached()) resetDrag(); // VST3 hosts can reattach without a preceding hide.
+        if (view->isAttached()) resetDrag(); // VST3 hosts can reattach without a preceding hide.
 #ifdef _WIN32
         const auto handle = reinterpret_cast<std::uintptr_t> (parent.win32);
 #elif defined(PANEL_AU)
@@ -97,23 +98,23 @@ struct Window final : Editor
 #else
         const auto handle = static_cast<std::uintptr_t> (parent.x11);
 #endif
-        return embedded->attach (handle, int (width), int (height));
+        return view->attach (handle, int (width), int (height));
     }
 
     void* nativeWidget (bool gtk) override
     {
-        if (gtk) return embedded->gtkWidget();
+        if (gtk) return view->gtkWidget();
        #ifdef __linux__
-        return reinterpret_cast<void*> (static_cast<std::uintptr_t> (embedded->x11Window()));
+        return reinterpret_cast<void*> (static_cast<std::uintptr_t> (view->x11Window()));
        #else
-        return embedded->nativeHandle();
+        return view->nativeHandle();
        #endif
     }
 
     bool show (bool visible) override
     {
         if (!visible) resetDrag();
-        return embedded->setVisible (visible);
+        return view->setVisible (visible);
     }
 
     void requestFlush()
@@ -149,7 +150,7 @@ struct Window final : Editor
         else if (param.edits.finish()) requestFlush();
     }
 
-    void load (cw::WebView& browser)
+    void load (EditorView& browser)
     {
         if (!browser.bind ("panelEvent", [this] (const cv::Value& args) -> cv::Value
         {
@@ -162,12 +163,12 @@ struct Window final : Editor
             {
                 const auto data = cv::parse (a[1].asString());
                #ifdef _WIN32
-                if (event == "hostKey" && embedded->nativeHandle())
+                if (event == "hostKey" && view->nativeHandle())
                 {
                     auto code = baked::number (data, "keyCode");
                     bool up = baked::field (data, "type") == "up";
                     if (code > 0 && code < 256)
-                        if (auto parent = GetParent (static_cast<HWND> (embedded->nativeHandle())))
+                        if (auto parent = GetParent (static_cast<HWND> (view->nativeHandle())))
                             PostMessageW (parent, up ? WM_KEYUP : WM_KEYDOWN, WPARAM (code),
                                           1 | (MapVirtualKeyW (UINT (code), MAPVK_VK_TO_VSC) << 16)
                                             | (up ? 0xc0000000u : 0u));
@@ -235,7 +236,7 @@ struct Window final : Editor
             return {};
         })) return;
         // The initial navigation can precede the host bindings on WebView2.
-        browser.navigate ({});
+        browser.navigate ("");
     }
 
     void refresh()
@@ -255,7 +256,7 @@ struct Window final : Editor
            #endif
             cv::Object info;
             if (auto* params = player.panel.find ("exportParameters")) info.set ("parameters", *params);
-            view->evaluateJavascript (init + "window.panelReceive('dawInfo'," + cv::write (info)
+            view->evaluate (init + "window.panelReceive('dawInfo'," + cv::write (info)
                                       + ");window.panelReceive('loadPanel'," + cv::write (baked::document()) + ")");
         }
         if (!ready) return;
@@ -290,7 +291,7 @@ struct Window final : Editor
         if (player.engines->notifyPage)
             script += "window.panelReceive('scriptDawRestore'," + cv::write (player.engines->session()) + ");";
        #endif
-        if (!script.empty() && !view->evaluateJavascript (script)) clearDisplay();
+        if (!script.empty() && !view->evaluate (script)) clearDisplay();
        #ifdef PANEL_ENGINES
         else player.engines->notifyPage = false;
        #endif
@@ -300,12 +301,12 @@ struct Window final : Editor
     {
         displayed = -1;
         if (ready && view)
-            view->evaluateJavascript ("window.cancelDrag?.()");
+            view->evaluate ("window.cancelDrag?.()");
         if (edits.finish()) requestFlush();
         refresh();
     }
 
-    void load (cw::WebView& browser)
+    void load (EditorView& browser)
     {
         if (!browser.bind ("probeReady", [this] (const cv::Value&) -> cv::Value
             {
@@ -343,7 +344,7 @@ struct Window final : Editor
     {
         const auto value = knob.value();
         if (ready && view && !edits.latest.load() && !edits.dragging.load() && displayed != value
-            && view->evaluateJavascript ("window.showCutoff(" + std::to_string (value) + ")"))
+            && view->evaluate ("window.showCutoff(" + std::to_string (value) + ")"))
             displayed = value;
     }
 
@@ -352,7 +353,7 @@ struct Window final : Editor
     {
         if (timer != id || !view) return;
         // On Linux, GTK's events when the host's loop is not GLib's (the CLAP timer is the pump).
-        embedded->pump();
+        view->pump();
         refresh();
     }
 };
@@ -369,21 +370,20 @@ std::unique_ptr<Editor> Editor::create (const clap_host_t* host, const Knob& kno
     auto result = std::make_unique<Window> (host, knob, edits);
 #endif
     if (!result->timers) return {};
-    cw::WebView::Options options;
+    EditorView::Fetch fetch;
 #ifdef BAKED_PANEL
-    options.fetchResource = [] (const std::string& path) -> std::optional<cw::Resource>
+    // From a thread of the plug-in's when the page is in the helper: baked::asset only reads.
+    fetch = [] (const std::string& path) -> std::optional<Asset>
     {
         std::string type;
         auto data = baked::asset (path == "/" ? "/player.html" : path, type);
         if (type.empty()) return {};
-        return cw::Resource { std::move (data), type };
+        return Asset { std::move (data), type };
     };
 #endif
     // The web view keeps what load() asks until it is ready (WebView2 makes itself a moment later).
-    // On Linux EmbeddedView asks GTK for X11 first: the view embeds through GtkPlug.
-    result->embedded = std::make_unique<cw::EmbeddedView> (options);
-    if (!result->embedded->loadedOK() || !result->embedded->view().nativeHandle()) return {};
-    result->view = &result->embedded->view();
+    result->view = EditorView::make (std::move (fetch));
+    if (!result->view || !result->view->loadedOK()) return {};
     result->load (*result->view);
     clap_id id;
     if (!result->timers->register_timer (host, 33, &id)) return {};

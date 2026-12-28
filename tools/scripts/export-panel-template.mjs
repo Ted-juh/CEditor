@@ -216,6 +216,14 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       const dest = format.folder ? path.join(root, safeName + format.ext) : root;
       mkdirSync(path.dirname(dest), { recursive: true });
       cpSync(template, dest, { recursive: format.bundle });
+      // A Linux CLAP is one file: its editor's module and helper program sit beside it, as they sit
+      // beside the binary inside a VST3 or LV2 bundle (CE/plugin-probe/src/EditorLinux.cpp).
+      if (format.id === 'clap') {
+        for (const part of ['conspire-editor', 'conspire-editor-gtk.so']) {
+          const from = path.join(path.dirname(template), part);
+          if (existsSync(from)) cpSync(from, path.join(path.dirname(dest), part));
+        }
+      }
 
       // A VST3 loader derives the module's name from its enclosing bundle's: Contents/<arch>-win/<Name>.vst3
       // on Windows, Contents/<arch>-linux/<Name>.so on Linux. Renaming only the outer directory makes an
