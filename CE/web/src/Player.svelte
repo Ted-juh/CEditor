@@ -39,7 +39,7 @@
   import { activeMidiControlBindings, matchesMidiControl, midiControlValue } from './CE_Application/utils/midiControlBindings.js';
   import { EMPTY_NRPN_STATE, applyNrpnEvents } from './CE_Application/utils/nrpn.js';
   import { expressionEventsFromHex } from './CE_Application/utils/midiNoteInput.js';
-  import { getDeviceSessionState } from './CE_Application/bridge/bridge.js';
+  import { getDeviceSessionState, onDeviceRoleMappingSet } from './CE_Application/bridge/bridge.js';
   import { listMidiDestinations, listMidiInputs, listDeviceProfiles, listProfileParameters, onMidiInputMessage, onSysexInputMessage, triggerRawMidiAction } from './CE_Application/bridge/bridge.js';
   // The GAIA-specific inbound maps this used to decode with. Now only a fallback for the window
   // before the profile source arrives — see the index below, which covers any profile.
@@ -78,6 +78,9 @@
   // re-map) so the SH-01 selection survives a project reload instead of resetting to Preview Only.
   let mappingAdopted = false;
   let waitingForOutput = $state('');
+  let replacingOutput = $state(false);
+  let availableOutputs = $derived(ports.filter((p) => p.type === 'hardwareOutput'
+    && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? '')));
   let currentSession = {};
 
   // --- Total Recall S2: the restore question ---
@@ -468,11 +471,31 @@
     // Load this profile's parameter list so resolveParameterSend recognizes the bound params.
     if (profileId) listProfileParameters({ profileId, deviceRole });
     // The startup read runs once the port is open — see the effect above.
-    portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
+    if (!replacingOutput) portOpen = dest.type === 'hardwareOutput' ? dest.id : null;
   }
   function selectPort(id) {
     selectedOut = id;
     mapRole();
+  }
+
+  function changeOutput(id) {
+    if (!waitingForOutput || replacingOutput || !availableOutputs.some((p) => p.id === id)) return;
+    replacingOutput = true;
+    mappingAdopted = true;
+    selectPort(id);
+  }
+
+  function outputMapped(reply) {
+    if (!replacingOutput || (reply?.deviceRole ?? reply?.role) !== deviceRole) return;
+    replacingOutput = false;
+    if (reply.ok) {
+      waitingForOutput = '';
+      portOpen = selectedOut;
+    } else {
+      mappingAdopted = false;
+      selectedOut = 'previewOnly';
+      waitingForOutput = reply.error || 'Could not open MIDI output';
+    }
   }
 
   // Adopt a hardware port the processor restored from plugin state: reflect it in the dropdown and
@@ -501,8 +524,7 @@
   function autoConnect() {
     if (!panel || mappingAdopted || !hasBridge) return;
     // Real hardware outputs only (ignore Windows' built-in GM/GS synths).
-    const hw = ports.filter((p) => p.type === 'hardwareOutput'
-      && !/microsoft|wavetable|gs synth|gm |general midi/i.test(p.name ?? ''));
+    const hw = availableOutputs;
     // Standalone remembers a successful mapping. Live handles can be reassigned
     // between launches, so wait for a unique match on all three native names.
     const saved = window.__CE_PLAYER_SESSION__?.outputs?.[deviceRole];
@@ -674,6 +696,7 @@
     let portsUnsub = null;
     let inputsUnsub = null;
     let inMsgUnsub = null;
+    let mappingUnsub = null;
     let sysexUnsub = null;
     let sessionsUnsub = null;
     let paramSyncToken = null;
@@ -700,6 +723,7 @@
         // paired (so the synth's knob couldn't move the panel). Re-pair now that inputs exist.
         if (mappingAdopted && ports.some((p) => p.id === selectedOut && p.type === 'hardwareOutput')) mapRole();
       });
+      mappingUnsub = onDeviceRoleMappingSet(outputMapped);
       inMsgUnsub = onMidiInputMessage(applyIncomingMidi);   // panel follows synth: incoming CC -> control
       sysexUnsub = onSysexInputMessage(applyIncomingSysex); // panel follows synth: incoming DT1 SysEx -> control
       // Host parameter <-> control (M2 two-way): user moves a control -> emitChangedParams records
@@ -776,6 +800,7 @@
       if (portsUnsub) portsUnsub();
       if (inputsUnsub) inputsUnsub();
       if (inMsgUnsub) inMsgUnsub();
+      mappingUnsub?.();
       if (sysexUnsub) sysexUnsub();
       if (sessionsUnsub) sessionsUnsub();
       // A press the page never finished must not hold a DAW parameter in touch mode (the processor
@@ -790,9 +815,20 @@
 </script>
 
 <div class="player-root">
-  <!-- No MIDI-out picker: the plugin auto-connects to the synth's hardware port (see autoConnect). -->
+  <!-- Only standalone sessions with an unavailable saved output need a replacement. -->
   {#if waitingForOutput}
-    <div class="restore-bar" role="status"><span class="restore-text">{waitingForOutput}</span></div>
+    <div class="restore-bar output-choice">
+      <span class="restore-text" role="status">{waitingForOutput}</span>
+      {#if availableOutputs.length}
+        <select class="restore-btn" aria-label="Change MIDI output" disabled={replacingOutput}
+          onchange={(event) => { changeOutput(event.currentTarget.value); event.currentTarget.selectedIndex = 0; }}>
+          <option value="" disabled selected>Use another output…</option>
+          {#each availableOutputs as port}
+            <option value={port.id}>{port.name}{availableOutputs.some((p) => p !== port && p.name === port.name) ? ' (' + port.id.replaceAll('\n', ' ') + ')' : ''}</option>
+          {/each}
+        </select>
+      {/if}
+    </div>
   {/if}
   {#if restorePromptDevice}
     <!-- A bar rather than a modal: the panel behind it is the thing the question is about, and a
@@ -880,6 +916,8 @@
     font-size: 12px;
     color: #D6DDE4;
   }
+  .output-choice { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .output-choice select { max-width: 100%; }
   .restore-text { flex: 1; }
   .restore-text strong { color: #FFF; }
   .restore-btn {
