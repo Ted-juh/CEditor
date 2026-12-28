@@ -156,6 +156,10 @@ struct Engines
     virtual std::string pageInput() = 0;
     virtual int timerPeriod() const = 0;
     virtual cv::Value session() const = 0;
+    virtual void snapshotScripts() = 0;
+    virtual void restoreScripts (const cv::Value&) = 0;
+    virtual void resumeScripts() = 0;
+    bool restored = false, notifyPage = false;
     virtual void receive (std::string_view, const cv::Value&) = 0;
     virtual void dispatch (bool closed, Position) = 0;
     virtual void drain (const clap_output_events_t*) noexcept = 0;
@@ -241,6 +245,15 @@ struct Instance
     ~Instance() { stopClock(); }
    #endif
 
+    bool pageOpen() const
+    {
+       #ifdef PROBE_EDITOR
+        return editor != nullptr;
+       #else
+        return false;
+       #endif
+    }
+
     void mainThread()
     {
        #ifdef PANEL_ENGINES
@@ -248,11 +261,7 @@ struct Instance
         position = transport.read();
         try
         {
-           #ifdef PROBE_EDITOR
-            engines->dispatch (!editor, position);
-           #else
-            engines->dispatch (true, position);
-           #endif
+            engines->dispatch (!pageOpen(), position);
             syncClock();
             if (std::exchange (engines->scriptWrite, false))
                 if (auto* ext = static_cast<const clap_host_params_t*> (host->get_extension (host, CLAP_EXT_PARAMS)))
@@ -384,8 +393,16 @@ inline const clap_plugin_state_t state {
         try
         {
             cv::Object values;
-            for (auto& param : instance (p).parameters) values.set (param.key, param.value.load());
-            auto data = cv::write (values);
+            auto& self = instance (p);
+            cv::Object project;
+           #ifdef PANEL_ENGINES
+            if (!self.pageOpen()) self.engines->snapshotScripts();
+            project.set ("scripts", self.engines->session());
+           #endif
+            for (auto& param : self.parameters) values.set (param.key, param.value.load());
+            project.set ("parameters", values);
+            auto data = cv::write (project);
+            if (data.size() > 16777216) return false;
             for (size_t pos = 0; pos < data.size();)
             {
                 auto n = stream->write (stream, data.data() + pos, data.size() - pos);
@@ -409,12 +426,27 @@ inline const clap_plugin_state_t state {
                 if (n < 0 || uint64_t (n) > sizeof chunk || data.size() + n > 16777216) return false;
                 data.append (chunk, size_t (n));
             }
-            auto values = cv::parse (data);
+            auto project = cv::parse (data);
+            auto* values = project.find ("parameters");
+            if (!values || !values->isObject()) return false;
+           #ifdef PANEL_ENGINES
+            auto* scripts = project.find ("scripts");
+            auto* storage = scripts ? scripts->find ("storage") : nullptr;
+            auto* state = scripts ? scripts->find ("dawState") : nullptr;
+            if (!storage || !state || !state->isObject()) return false;
+            for (auto key : { "panel", "local" })
+                if (!storage->find (key) || !storage->find (key)->isObject()) return false;
+           #endif
             auto& self = instance (p);
             std::vector<std::pair<Parameter*, double>> changes;
             for (auto& param : self.parameters)
-                if (auto* v = values.asObject().find (param.key)) changes.emplace_back (&param, param.constrain (v->asNumber()));
+                if (auto* v = values->find (param.key)) changes.emplace_back (&param, param.constrain (v->asNumber()));
             for (auto [param, v] : changes) { param->edits.cancel(); param->value.store (v); param->pending.store (true); }
+           #ifdef PANEL_ENGINES
+            self.engines->restoreScripts (*scripts);
+            self.engines->notifyPage = self.pageOpen();
+            self.requestTick();
+           #endif
             if (auto* ext = static_cast<const clap_host_params_t*> (self.host->get_extension (self.host, CLAP_EXT_PARAMS)))
                 ext->rescan (self.host, CLAP_PARAM_RESCAN_VALUES);
             return true;

@@ -714,7 +714,9 @@
       // A project restored while the window is open: the page's scripts hear it as the window-shut
       // engines do (the processor sends the store after its own engines have had it).
       dawRestoreToken = backend.addEventListener('scriptDawRestore', (payload) => {
-        if (payload?.state && typeof payload.state === 'object') raiseDawRestoreState(payload.state);
+        if (payload?.storage) instanceStorage?.restore(payload.storage);
+        const state = payload?.dawState ?? payload?.state;
+        if (state && typeof state === 'object') raiseDawRestoreState(state);
       });
       sessionToken = backend.addEventListener('sessionRestored', () => {
         sessionRestored = true;

@@ -249,7 +249,12 @@ const clap_plugin_gui_t gui {
         catch (...) { return false; }
         if (self.editor) self.guiThread.store (&threadToken);
        #ifdef PANEL_ENGINES
-        if (self.editor) { self.stopClock(); self.engines->resetInput(); }
+        if (self.editor)
+        {
+            self.stopClock();
+            self.engines->resetInput();
+            try { self.engines->snapshotScripts(); } catch (...) {}
+        }
        #endif
         return self.editor != nullptr;
     },
@@ -260,6 +265,7 @@ const clap_plugin_gui_t gui {
         self.editor.reset();
        #ifdef PANEL_ENGINES
         self.endGestures();
+        try { self.engines->resumeScripts(); } catch (...) {}
         p->on_main_thread (p);
        #else
         if (self.endGestures()) p->on_main_thread (p);

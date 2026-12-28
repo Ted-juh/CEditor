@@ -251,7 +251,10 @@ struct Window final : Editor
             own.clear();
             std::string init;
            #ifdef PANEL_ENGINES
-            init = "window.__CE_PLAYER_SESSION__=" + cv::write (player.engines->session()) + ";";
+            auto session = player.engines->session();
+            session.asObject().set ("restored", player.engines->restored);
+            init = "window.__CE_PLAYER_SESSION__=" + cv::write (session) + ";";
+            player.engines->notifyPage = false;
            #endif
             cv::Object info;
             if (auto* params = player.panel.find ("exportParameters")) info.set ("parameters", *params);
@@ -261,6 +264,13 @@ struct Window final : Editor
         if (!ready) return;
         std::string script;
        #ifdef PANEL_ENGINES
+        if (player.engines->notifyPage)
+        {
+            script += "window.panelReceive('sessionRestored',{});window.panelReceive('scriptDawRestore',"
+                    + cv::write (player.engines->session()) + ");";
+            clearDisplay();
+            own.clear();
+        }
         script += player.engines->pageInput();
         if (sentPosition != player.position)
         {
@@ -280,6 +290,9 @@ struct Window final : Editor
                     + ",value:" + cv::write (value) + (echo ? ",host:false});" : "});");
         }
         if (!script.empty() && !view->evaluateJavascript (script)) clearDisplay();
+       #ifdef PANEL_ENGINES
+        else player.engines->notifyPage = false;
+       #endif
     }
 #else
     void resetDrag() override
