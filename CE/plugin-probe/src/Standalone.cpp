@@ -6,9 +6,9 @@
  #endif
  #include <windows.h>
 #endif
-#include <choc/gui/choc_MessageLoop.h>
-#include <choc/gui/choc_DesktopWindow.h>
-#include <choc/gui/choc_WebView.h>
+#include <cw/MessageLoop.h>
+#include <cw/WebView.h>
+#include <cw/AppWindow.h>
 #include <cm/MidiSystem.h>
 #include <libremidi/libremidi.hpp>
 #include <cv/Json.h>
@@ -30,7 +30,7 @@ std::string asset (std::string_view, std::string&);
 
 namespace
 {
-using View = choc::ui::WebView;
+using View = cw::WebView;
 
 int dimension (const cv::Value& panel, const char* key, int fallback)
 {
@@ -46,7 +46,7 @@ struct Player
     bool load = false, ready = false, sync = false;
     cm::MidiSystem& system;
     conspire::device::DeviceService devices;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
+    std::unique_ptr<cw::AppWindow> window;
     std::unique_ptr<View> page;
 
     explicit Player (cm::MidiSystem& midi)
@@ -54,45 +54,43 @@ struct Player
     {
         auto bundled = cv::parse (profiles());
         for (auto& [role, profile] : bundled.asObject()) devices.addProfile (profile);
-        window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds {
+        window = std::make_unique<cw::AppWindow> (cw::Bounds {
             60, 60, dimension (panel, "width", 800) + 32, dimension (panel, "height", 600) + 32 });
-        window->setWindowTitle (title());
+        window->setTitle (title());
         window->setResizable (true);
-        window->windowClosed = [] { choc::messageloop::stop(); };
+        window->onCloseRequested = [] { cw::stop(); };
 
         View::Options options;
-        options.shouldAllowRequest = [] (const auto&) { return false; };
-        options.fetchResource = [] (const std::string& path) -> std::optional<View::Options::Resource>
+        options.allowNavigation = [] (const std::string&) { return false; };
+        options.fetchResource = [] (const std::string& path) -> std::optional<cw::Resource>
         {
             std::string type;
             auto data = asset (path == "/" ? "/player.html" : path, type);
             if (type.empty()) return {};
-            return View::Options::Resource (data, type);
-        };
-        options.webviewIsReady = [this] (View& browser)
-        {
-            if (!browser.bind ("standaloneEvent", [this] (const choc::value::ValueView& args) -> choc::value::Value
-            {
-                if (args.size() != 2 || !args[0].isString() || !args[1].isString()) return {};
-                auto event = args[0].getString();
-                if (event == "playerReady") { load = true; return {}; }
-                if (event == "paramGesture") return {};
-                if (event == "requestParamSync") { sync = true; return {}; }
-                try
-                {
-                    auto data = cv::parse (args[1].getString());
-                    if (event == "scriptSetting" || event == "paramChanged")
-                        state.change (event == "paramChanged", data);
-                    else devices.handle (event, data);
-                }
-                catch (const std::exception& error) { std::fprintf (stderr, "%s\n", error.what()); }
-                return {};
-            })) return;
-            browser.navigate ({});
+            return cw::Resource { std::move (data), type };
         };
         page = std::make_unique<View> (options);
         if (!page->loadedOK()) throw std::runtime_error ("Could not open the player web view");
-        window->setContent (page->getViewHandle());
+        page->bind ("standaloneEvent", [this] (const cv::Value& args) -> cv::Value
+        {
+            const auto& a = args.asArray();
+            if (a.size() != 2 || !a[0].isString() || !a[1].isString()) return {};
+            const auto& event = a[0].asString();
+            if (event == "playerReady") { load = true; return {}; }
+            if (event == "paramGesture") return {};
+            if (event == "requestParamSync") { sync = true; return {}; }
+            try
+            {
+                auto data = cv::parse (a[1].asString());
+                if (event == "scriptSetting" || event == "paramChanged")
+                    state.change (event == "paramChanged", data);
+                else devices.handle (event, data);
+            }
+            catch (const std::exception& error) { std::fprintf (stderr, "%s\n", error.what()); }
+            return {};
+        });
+        page->navigate ({});
+        window->setContent (*page);
         window->setVisible (true);
     }
 
@@ -169,8 +167,7 @@ struct Player
 
 int run()
 {
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
+    if (!cw::initialise()) throw std::runtime_error ("There is no display to show the player on");
     auto changed = std::make_shared<std::atomic<bool>> (false);
     auto notify = [changed] { changed->store (true); };
     cm::MidiSystem::Callbacks callbacks {notify, notify,
@@ -185,8 +182,8 @@ int run()
         if (!midi) throw std::runtime_error (error);
     }
     Player player (*midi);
-    choc::messageloop::Timer timer (10, [&] { player.tick (changed->exchange (false)); return true; });
-    choc::messageloop::run();
+    cw::Timer timer (10, [&] { player.tick (changed->exchange (false)); return true; });
+    cw::run();
     return 0;
 }
 }

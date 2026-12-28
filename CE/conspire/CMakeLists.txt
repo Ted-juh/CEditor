@@ -1,4 +1,4 @@
-# CONspire on choc and our own code (Modus Operandi plan, step 10). A project of its own, as
+# CONspire on our own code (Modus Operandi plan, step 10). A project of its own, as
 # INFOrmant is, so the old framework is never even found:
 #
 #   (cd CE/web && npm ci && npm run build)
@@ -38,18 +38,8 @@ if (NOT TARGET conspire_device_profile)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/deviceprofile" conspire_device_profile)
 endif()
 
-add_library (conspire_choc INTERFACE)
-target_include_directories (conspire_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
-if (WIN32)
-    target_link_libraries (conspire_choc INTERFACE ole32 oleaut32 shell32 user32 gdi32 uuid advapi32 version)
-elseif (APPLE)
-    target_link_libraries (conspire_choc INTERFACE "-framework WebKit" "-framework CoreServices")
-else()
-    find_package (PkgConfig REQUIRED)
-    pkg_check_modules (gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-    pkg_check_modules (webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    find_package (Threads REQUIRED)
-    target_link_libraries (conspire_choc INTERFACE PkgConfig::gtk3 PkgConfig::webkit2 Threads::Threads)
+if (NOT TARGET ce_window)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
 endif()
 
 # Everything but main(), so the tests use the same code.
@@ -64,7 +54,7 @@ endif()
 
 include ("${CMAKE_CURRENT_SOURCE_DIR}/cmake/MacDialogs.cmake")
 add_executable (CONspire WIN32 MACOSX_BUNDLE src/Main.cpp src/Platform.cpp)
-target_link_libraries (CONspire PRIVATE conspire_core conspire_choc)
+target_link_libraries (CONspire PRIVATE conspire_core ce_window)
 conspire_mac_dialogs (CONspire)
 if (MSVC)
     target_link_options (CONspire PRIVATE /ENTRY:mainCRTStartup)

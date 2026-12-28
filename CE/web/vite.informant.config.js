@@ -15,19 +15,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const thirdparty = path.resolve(here, '../thirdparty');
 
 /**
- * The licences of what INFOrmant is built with, read from the vendored copies. Microsoft's
- * WebView2Loader licence is cut out of choc's web view header, which embeds that DLL for Windows
- * and quotes the licence beside it; the rest of that header (a megabyte of DLL bytes) stays out.
+ * The licences of what INFOrmant is built with, read from the vendored copies. The window and web
+ * view are our own (CE/core/window); on Windows they load Microsoft's WebView2Loader, whose licence
+ * comes with the WebView2 SDK in CE/thirdparty/webview2.
  */
 export function readInformantLicences() {
   const read = (relative) => readFileSync(path.join(thirdparty, relative), 'utf8').replace(/\r\n/g, '\n');
-  const webViewHeader = read('choc/choc/gui/choc_WebView.h');
-  const loader = /CHOC_REGISTER_OPEN_SOURCE_LICENCE \(WebView2Loader, R"\(([\s\S]*?)\)"\)/.exec(webViewHeader);
-  if (!loader) throw new Error('The WebView2Loader licence was not found in choc_WebView.h; was choc updated?');
   return [
     {
       name: 'choc',
-      what: 'The window and the web view. ISC licence.',
+      what: 'JSON and values. ISC licence.',
       url: 'https://github.com/Tracktion/choc',
       text: read('choc/LICENSE.md').trim(),
     },
@@ -41,7 +38,7 @@ export function readInformantLicences() {
       name: 'WebView2Loader',
       what: "Microsoft's loader for the Windows web view, built into INFOrmant on Windows.",
       url: 'https://developer.microsoft.com/microsoft-edge/webview2/',
-      text: loader[1].trim().replace(/^=+\n/, ''),
+      text: read('webview2/LICENSE.txt').trim(),
     },
   ];
 }

@@ -42,8 +42,10 @@ set (CA_AUDIO_TESTS ON)
 set (CP_PERF_TESTS ON)
 set (CONSPIRE_SCRIPTING_TESTS ON)
 set (DEVICE_PROFILE_TESTS ON)
+set (CE_WINDOW_TESTS ON)
 add_subdirectory (CE/core/value)
 add_subdirectory (CE/core/base)
+add_subdirectory (CE/core/window)
 add_subdirectory (CE/core/osc)
 add_subdirectory (CE/core/midi)
 add_subdirectory (CE/core/deviceprofile)
@@ -80,6 +82,12 @@ endif()
 if (CONSPIRE_SUITE_PROBE)
     add_subdirectory (CE/plugin-probe)
 endif()
+
+# Every program shows its windows and pages through CE/core/window, not choc's.
+add_test (NAME suiteHasNoChocGui
+          COMMAND "${CMAKE_COMMAND}"
+                  "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}/CE/conspire;${CMAKE_CURRENT_SOURCE_DIR}/CE/hostage;${CMAKE_CURRENT_SOURCE_DIR}/CE/informant;${CMAKE_CURRENT_SOURCE_DIR}/CE/interrogator;${CMAKE_CURRENT_SOURCE_DIR}/CE/forger;${CMAKE_CURRENT_SOURCE_DIR}/CE/plugin-probe;${CMAKE_CURRENT_SOURCE_DIR}/CE/core"
+                  -P "${CMAKE_CURRENT_SOURCE_DIR}/CE/core/window/cmake/CheckNoChocGui.cmake")
 
 # Installing CONspire (tools/scripts/package-installer.ps1 runs `cmake --install --component
 # CONspire`): the program, its page and the files it opens. The layout is the one

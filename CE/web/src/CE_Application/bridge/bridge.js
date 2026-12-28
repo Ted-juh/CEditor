@@ -135,7 +135,7 @@ export function openPanel() {
 
 /**
  * The interface size, Settings → General, in percent. The program sets the window's page zoom from
- * it (choc's WebView::setZoom); the engine's own Ctrl+wheel zoom is blocked by pageZoomGuard.js.
+ * it (cw::WebView::setZoom); the engine's own Ctrl+wheel zoom is blocked by pageZoomGuard.js.
  */
 export function setInterfaceZoom(percent) {
   if (!isHostAvailable()) return;

@@ -1,4 +1,4 @@
-# Forger: the one-component designer of the Modus Operandi plan (step 11), on choc and our own code.
+# Forger: the one-component designer of the Modus Operandi plan (step 11), on our own code.
 # A project of its own, as INFOrmant and CONspire are, so the old framework is never even found:
 #
 #   (cd CE/web && npm ci && npm run build:forger)
@@ -33,18 +33,8 @@ if (NOT TARGET cb_base)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/base" cb_base)
 endif()
 
-add_library (forger_choc INTERFACE)
-target_include_directories (forger_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
-if (WIN32)
-    target_link_libraries (forger_choc INTERFACE ole32 oleaut32 shell32 user32 gdi32 uuid advapi32 version dwmapi)
-elseif (APPLE)
-    target_link_libraries (forger_choc INTERFACE "-framework WebKit" "-framework CoreServices")
-else()
-    find_package (PkgConfig REQUIRED)
-    pkg_check_modules (gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-    pkg_check_modules (webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    find_package (Threads REQUIRED)
-    target_link_libraries (forger_choc INTERFACE PkgConfig::gtk3 PkgConfig::webkit2 Threads::Threads)
+if (NOT TARGET ce_window)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
 endif()
 
 add_executable (Forger WIN32 MACOSX_BUNDLE
@@ -55,7 +45,10 @@ add_executable (Forger WIN32 MACOSX_BUNDLE
     "${CONSPIRE_SRC}/Platform.cpp")
 conspire_mac_dialogs (Forger)
 target_include_directories (Forger PRIVATE "${CONSPIRE_SRC}")
-target_link_libraries (Forger PRIVATE cv_value cb_base forger_choc)
+target_link_libraries (Forger PRIVATE cv_value cb_base ce_window)
+if (WIN32)
+    target_link_libraries (Forger PRIVATE dwmapi)
+endif()
 if (MSVC)
     target_compile_options (Forger PRIVATE /utf-8 /permissive- /W4 /EHsc /bigobj)
     target_link_options (Forger PRIVATE /ENTRY:mainCRTStartup)

@@ -1,4 +1,4 @@
-// Forger: the one-component designer, on choc and our own code (Modus Operandi plan, step 11).
+// Forger: the one-component designer, on our own code (Modus Operandi plan, step 11).
 //
 // A window and a web view showing Forger's page (CE/web/forger.html, built into CE/web/dist-forger),
 // and the events between them over CONspire's bridge (CE/conspire/src/Bridge.h): the component's
@@ -19,12 +19,15 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
-// The message loop first: on Linux it brings in GTK, which the window needs.
-#include "choc/gui/choc_MessageLoop.h"
-#include "choc/gui/choc_DesktopWindow.h"
-#include "choc/gui/choc_WebView.h"
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
 
 #if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
  #include <dwmapi.h>
 #endif
 
@@ -89,16 +92,16 @@ fs::path findWebRoot()
     return {};
 }
 
-using Resource = choc::ui::WebView::Options::Resource;
+using Resource = cw::Resource;
 
 std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& requested)
 {
     if (webRoot.empty())
-        return Resource (
+        return Resource {
             "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em;background:#1e1e1e;color:#ddd'>"
             "<h2>Forger could not find its page</h2><p>Build it with <code>npm run build:forger</code> in "
             "<code>CE/web</code>, or set <code>FORGER_WEB_ROOT</code> to a built <code>dist-forger</code> folder.</p>",
-            "text/html");
+            "text/html" };
 
     auto path = requested.empty() || requested == "/" ? std::string ("/forger.html") : requested;
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
@@ -114,7 +117,7 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
         log ("not found: " + path);
         return {};
     }
-    return Resource (std::move (*bytes), mimeType (relative));
+    return Resource { std::move (*bytes), mimeType (relative) };
 }
 
 // "Knob" and "Knob.json" both become "Knob.mo-component.json"; "Knob.mo-component.json" stays.
@@ -140,7 +143,7 @@ class App
 public:
     App()
         : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
-                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+                  [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         webRoot = findWebRoot();
@@ -150,65 +153,49 @@ public:
 
         answerThePage();
 
-        window = std::make_unique<choc::ui::DesktopWindow> (choc::ui::Bounds { 60, 40, 1480, 920 });
-        window->setWindowTitle ("Forger");
+        window = std::make_unique<cw::AppWindow> (cw::Bounds { 60, 40, 1480, 920 });
+        window->setTitle ("Forger");
         window->setResizable (true);
         window->setMinimumSize (900, 600);
+        // The close button asks first: the window stays open while the page decides.
+        window->onCloseRequested = [this] { requestClose(); };
        #if defined(_WIN32)
-        // The close button asks first: on Windows choc reports it and leaves the window open.
-        window->windowClosed = [this] { requestClose(); };
         BOOL dark = TRUE;
-        DwmSetWindowAttribute (static_cast<HWND> (window->getWindowHandle()), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof (dark));
-       #elif ! defined(__APPLE__)
-        // On GTK choc reports only that the window is gone. The close button is held here instead,
-        // so the page can ask about unsaved work while the window is still there.
-        g_signal_connect (G_OBJECT (window->getWindowHandle()), "delete-event",
-                          G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer self) -> gboolean
-                          {
-                              static_cast<App*> (self)->requestClose();
-                              return TRUE;
-                          }), this);
-        window->windowClosed = [] { choc::messageloop::stop(); };
-       #else
-        window->windowClosed = [] { choc::messageloop::stop(); };
+        DwmSetWindowAttribute (static_cast<HWND> (window->nativeHandle()), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof (dark));
        #endif
 
-        choc::ui::WebView::Options options;
-        options.enableDebugMode = std::getenv ("FORGER_DEBUG") != nullptr;
-        options.enableDefaultClipboardKeyShortcutsInSafari = true;
+        cw::WebView::Options options;
+        options.developerTools = std::getenv ("FORGER_DEBUG") != nullptr;
         const auto devUrl = std::getenv ("FORGER_DEV_URL");
         if (devUrl == nullptr || *devUrl == 0)
             options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
 
-        // Bound once the web view is ready: WebView2 makes itself after the constructor returns.
-        options.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
-        {
-            view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
-            view.bind (nativeFunctionName, [this] (const choc::value::ValueView& args) -> choc::value::Value
-            {
-                if (args.size() >= 2)
-                {
-                    if (! pageSpoke)
-                    {
-                        pageSpoke = true;
-                        bridge.pageReady();
-                        log ("page ready");
-                    }
-                    bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
-                }
-                return {};
-            });
-            view.navigate (dev.empty() ? std::string() : dev);
-        };
-
-        webview = std::make_unique<choc::ui::WebView> (options);
+        webview = std::make_unique<cw::WebView> (options);
         if (! webview->loadedOK())
         {
             std::fprintf (stderr, "Forger could not create its web view, so it cannot show its window.\n");
             failedToStart = true;
             return;
         }
-        window->setContent (webview->getViewHandle());
+        // The web view keeps these until it is ready (WebView2 makes itself on the message loop).
+        webview->addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
+        webview->bind (nativeFunctionName, [this] (const cv::Value& args) -> cv::Value
+        {
+            const auto& a = args.asArray();
+            if (a.size() >= 2 && a[0].isString() && a[1].isString())
+            {
+                if (! pageSpoke)
+                {
+                    pageSpoke = true;
+                    bridge.pageReady();
+                    log ("page ready");
+                }
+                bridge.receive (a[0].asString(), a[1].asString());
+            }
+            return {};
+        });
+        webview->navigate (devUrl != nullptr ? std::string (devUrl) : std::string());
+        window->setContent (*webview);
         window->setVisible (true);
     }
 
@@ -224,14 +211,14 @@ public:
 private:
     conspire::Bridge bridge;
     conspire::FileAccess access;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
     fs::path webRoot, libraryFolder;
     bool pageSpoke = false;
     int closeGeneration = 0;
     bool closing = false;
 
-    void* parent() const { return window ? window->getWindowHandle() : nullptr; }
+    void* parent() const { return window ? window->nativeHandle() : nullptr; }
 
     static cv::Value initialisationData()
     {
@@ -253,7 +240,7 @@ private:
 
     // Each event is answered after the one that asked has been handled: a dialog runs a loop of
     // its own, and is not to be run from inside the web view's call into the program.
-    void later (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); }
+    void later (std::function<void()> work) { cw::post (std::move (work)); }
 
     void answerThePage()
     {
@@ -283,12 +270,12 @@ private:
         bridge.on ("setTitle", [this] (const cv::Value& p)
         {
             if (window)
-                window->setWindowTitle (text (p, "title"));
+                window->setTitle (text (p, "title"));
         });
         // The editor's script workspace store reports its open documents; Forger keeps none.
         bridge.on ("updateOpenScriptWorkspaces", [] (const cv::Value&) {});
         bridge.on ("closeAck", [this] (const cv::Value&) { ++closeGeneration; }); // the page is asking: no time limit
-        bridge.on ("closeNow", [] (const cv::Value&) { choc::messageloop::stop(); });
+        bridge.on ("closeNow", [] (const cv::Value&) { cw::stop(); });
     }
 
     // The window's close button. The page decides (it asks about unsaved work); a page that does
@@ -297,16 +284,16 @@ private:
     {
         if (! pageSpoke)
         {
-            choc::messageloop::stop();
+            cw::stop();
             return;
         }
         const int generation = ++closeGeneration;
         closing = true;
         bridge.emit ("closeRequested", cv::Value (cv::Object {}));
-        choc::messageloop::setTimeout (closeAnswerMilliseconds, [this, generation]
+        cw::after (closeAnswerMilliseconds, [this, generation]
         {
             if (closing && generation == closeGeneration)
-                choc::messageloop::stop();
+                cw::stop();
         });
     }
 
@@ -381,13 +368,16 @@ private:
 
 int main()
 {
-    choc::ui::setWindowsDPIAwareness();
-    choc::messageloop::initialise();
+    if (! cw::initialise())
+    {
+        std::fprintf (stderr, "Forger found no display to show its window on.\n");
+        return 1;
+    }
     {
         App app;
         if (app.failedToStart)
             return 1;
-        choc::messageloop::run();
+        cw::run();
     }
     return 0;
 }

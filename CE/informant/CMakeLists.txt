@@ -1,4 +1,5 @@
-# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on choc and libremidi alone.
+# INFOrmant — a MIDI monitor, and the first program of the Modus Operandi plan (step 3), on our own window
+# and web view (CE/core/window) and libremidi.
 #
 # A project of its own, configured on its own, so that the old framework is never even found:
 #
@@ -56,21 +57,13 @@ if (NOT TARGET cm_midi)
 endif()
 
 # ---------------------------------------------------------------------------------------------
-# The window and the web view: choc, header-only.
+# The window and the web view: our own (CE/core/window).
+if (NOT TARGET ce_window)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/window" ce_window)
+endif()
+# choc's JSON and value type, header-only, which the commands still speak.
 add_library (informant_choc INTERFACE)
 target_include_directories (informant_choc SYSTEM INTERFACE "${THIRDPARTY}/choc")
-
-if (WIN32)
-    target_link_libraries (informant_choc INTERFACE ole32 oleaut32 shell32 user32 gdi32 uuid advapi32 version)
-elseif (APPLE)
-    target_link_libraries (informant_choc INTERFACE "-framework WebKit" "-framework CoreServices")
-else()
-    find_package (PkgConfig REQUIRED)
-    pkg_check_modules (gtk3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-    pkg_check_modules (webkit2 REQUIRED IMPORTED_TARGET webkit2gtk-4.1)
-    find_package (Threads REQUIRED)
-    target_link_libraries (informant_choc INTERFACE PkgConfig::gtk3 PkgConfig::webkit2 Threads::Threads)
-endif()
 
 # ---------------------------------------------------------------------------------------------
 # The page, baked in.
@@ -96,7 +89,7 @@ add_library (informant_core STATIC
     src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC cm_midi informant_choc)
+target_link_libraries (informant_core PUBLIC cm_midi informant_choc ce_window)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)

@@ -14,7 +14,7 @@ if (WIN32)
 endif()
 
 add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
-target_link_libraries (HoSTage PRIVATE hostage_service hostage_choc hostage_link)
+target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_link)
 if (TARGET hostage_pipewire)
     target_link_libraries (HoSTage PRIVATE hostage_pipewire)
     target_compile_definitions (hostage_shell PRIVATE HOSTAGE_PIPEWIRE_LISTEN=1)

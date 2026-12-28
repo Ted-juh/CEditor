@@ -208,7 +208,7 @@ https://en.wikipedia.org/wiki/ISC_license
 
 ----
 
-Note that if you use the `choc::ui::WebView` class on Windows, it embeds some Microsoft redistributable code which has its own (permissive) license that you should be aware of. See inside the file `choc_WebView.h` for more details.
+The plug-in's window and web view are its own code (CE/core/window), not choc's. On Windows they use Microsoft's WebView2 loader, under the licence below.
 
 Microsoft WebView2Loader.dll redistributable file license:
 

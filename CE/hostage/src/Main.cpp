@@ -1,4 +1,4 @@
-// HoSTage, on choc and our own code: a window, a web view showing host.html, and the service behind
+// HoSTage, on our own code: a window, a web view showing host.html, and the service behind
 // it (HostService.h), with the page's commands in and its events out through the Bridge CONspire
 // uses. Plan step 13. Ported from the old HostRuntimeMain.cpp and HostRuntimeShell.cpp.
 //
@@ -20,12 +20,15 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
-// The message loop first: on Linux it brings in GTK, which the window needs.
-#include "choc/gui/choc_MessageLoop.h"
-#include "choc/gui/choc_DesktopWindow.h"
-#include "choc/gui/choc_WebView.h"
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
 
 #if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
  #include <dwmapi.h>
 #endif
 #include <cstdio>
@@ -70,7 +73,7 @@ std::string mimeTypeForPage (const fs::path& file)
     return "application/octet-stream";
 }
 
-using Resource = choc::ui::WebView::Options::Resource;
+using Resource = cw::Resource;
 
 fs::path findWebRoot()
 {
@@ -91,10 +94,10 @@ fs::path findWebRoot()
 std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& requested)
 {
     if (webRoot.empty())
-        return Resource ("<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
-                         "<h2>HoSTage could not find its page</h2><p>Build it with <code>npm run build</code> in "
-                         "<code>CE/web</code>, or set <code>HOSTAGE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
-                         "text/html");
+        return Resource { "<!doctype html><meta charset=utf-8><body style='font-family:sans-serif;padding:2em'>"
+                          "<h2>HoSTage could not find its page</h2><p>Build it with <code>npm run build</code> in "
+                          "<code>CE/web</code>, or set <code>HOSTAGE_WEB_ROOT</code> to a built <code>dist</code> folder.</p>",
+                          "text/html" };
     auto path = requested.empty() || requested == "/" ? std::string ("/host.html") : requested;
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
         path.resize (query);
@@ -107,7 +110,7 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
         log ("not found: " + path);
         return {};
     }
-    return Resource (std::move (*bytes), mimeTypeForPage (relative));
+    return Resource { std::move (*bytes), mimeTypeForPage (relative) };
 }
 
 void darkTitleBar ([[maybe_unused]] void* windowHandle)
@@ -118,7 +121,7 @@ void darkTitleBar ([[maybe_unused]] void* windowHandle)
    #endif
 }
 
-choc::ui::Bounds boundsFrom (const std::optional<std::string>& text, choc::ui::Bounds fallback)
+cw::Bounds boundsFrom (const std::optional<std::string>& text, cw::Bounds fallback)
 {
     if (! text) return fallback;
     try
@@ -129,13 +132,13 @@ choc::ui::Bounds boundsFrom (const std::optional<std::string>& text, choc::ui::B
             auto* f = v.find (key);
             return f != nullptr && f->isInt() ? int (f->asInt()) : otherwise;
         };
-        choc::ui::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
+        cw::Bounds b { get ("x", fallback.x), get ("y", fallback.y), get ("width", fallback.width), get ("height", fallback.height) };
         return b.width >= 400 && b.height >= 300 ? b : fallback;
     }
     catch (...) { return fallback; }
 }
 
-std::string boundsText (choc::ui::Bounds b)
+std::string boundsText (cw::Bounds b)
 {
     return cv::write (cv::Value (cv::Object { { "x", b.x }, { "y", b.y }, { "width", b.width }, { "height", b.height } }));
 }
@@ -164,7 +167,7 @@ class App
 public:
     App()
         : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
-                  [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); })
+                  [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         bridge.traceEvents = std::getenv ("HOSTAGE_TRACE_EVENTS") != nullptr;
@@ -201,14 +204,14 @@ public:
             // May fire from the scan thread: the bridge sends from the main thread.
             bridge.emit (eventName, payload);
         };
-        options.post = [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); };
+        options.post = [] (std::function<void()> work) { cw::post (std::move (work)); };
         options.postAfter = [] (int ms, std::function<void()> work)
         {
-            choc::messageloop::setTimeout (ms, [work = std::move (work)] { work(); });
+            cw::after (ms, [work = std::move (work)] { work(); });
         };
         // The auditioner's rule: destroying a plug-in and writing to the library happen on the
         // main thread, never on its own.
-        options.onControlThread = [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); };
+        options.onControlThread = [] (std::function<void()> work) { cw::post (std::move (work)); };
 
         options.pickDirectory = [this] (std::function<void (const std::string&)> done)
         {
@@ -291,59 +294,51 @@ public:
         });
 
         // 30 Hz, as before: parameter changes go to the page in batches.
-        tick = choc::messageloop::Timer (33, [this]
+        tick = cw::Timer (33, [this]
         {
             if (service) service->drainParameterEvents();
             return true;
         });
 
-        window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (cb::readFile (windowStateFile), { 80, 80, 1100, 700 }));
-        window->setWindowTitle (productName);
+        window = std::make_unique<cw::AppWindow> (boundsFrom (cb::readFile (windowStateFile), { 80, 80, 1100, 700 }));
+        window->setTitle (productName);
         window->setResizable (true);
         window->setMinimumSize (800, 500);
-        window->windowClosed = [this] { requestClose(); };
-       #if defined(__linux__)
-        // choc clears the GtkWindow before windowClosed runs. Read its bounds while
-        // GTK still has it, then let the normal destroy and rack-close path run.
-        if (auto* native = handle())
-            g_signal_connect (native, "delete-event", G_CALLBACK (+[] (GtkWidget*, GdkEvent*, gpointer data) -> gboolean
-            {
-                static_cast<App*> (data)->saveWindowBounds();
-                return FALSE;
-            }), this);
-       #endif
-        darkTitleBar (window->getWindowHandle());
+        window->onCloseRequested = [this] { requestClose(); };
+        darkTitleBar (window->nativeHandle());
 
-        choc::ui::WebView::Options webOptions;
-        webOptions.enableDebugMode = std::getenv ("HOSTAGE_DEBUG") != nullptr;
-        webOptions.enableDefaultClipboardKeyShortcutsInSafari = true;
+        cw::WebView::Options webOptions;
+        webOptions.developerTools = std::getenv ("HOSTAGE_DEBUG") != nullptr;
         const auto devUrl = std::getenv ("HOSTAGE_DEV_URL");
         if (devUrl == nullptr || *devUrl == 0)
             webOptions.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
 
-        webOptions.webviewIsReady = [this, dev = std::string (devUrl ? devUrl : "")] (choc::ui::WebView& view)
-        {
-            view.addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
-            view.bind (nativeFunctionName, [this] (const choc::value::ValueView& args) -> choc::value::Value
-            {
-                if (args.size() >= 2)
-                {
-                    if (! pageSpoke) { pageSpoke = true; bridge.pageReady(); }
-                    bridge.receive (args[0].getWithDefault<std::string> ({}), args[1].getWithDefault<std::string> ({}));
-                }
-                return {};
-            });
-            view.navigate (dev.empty() ? std::string() : dev + "/host.html");
-        };
-
-        webview = std::make_unique<choc::ui::WebView> (webOptions);
+        webview = std::make_unique<cw::WebView> (webOptions);
         if (! webview->loadedOK())
         {
             std::fprintf (stderr, "HoSTage could not create its web view, so it cannot show its window.\n");
             failedToStart = true;
             return;
         }
-        window->setContent (webview->getViewHandle());
+        // The web view keeps these until it is ready (WebView2 makes itself on the message loop).
+        webview->addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
+        webview->bind (nativeFunctionName, [this] (const cv::Value& args) -> cv::Value
+        {
+            const auto& a = args.asArray();
+            if (a.size() >= 2 && a[0].isString() && a[1].isString())
+            {
+                if (! pageSpoke)
+                {
+                    pageSpoke = true;
+                    bridge.pageReady();
+                    log ("page ready");
+                }
+                bridge.receive (a[0].asString(), a[1].asString());
+            }
+            return {};
+        });
+        webview->navigate (devUrl != nullptr && *devUrl != 0 ? std::string (devUrl) + "/host.html" : std::string());
+        window->setContent (*webview);
         window->setVisible (true);
     }
 
@@ -368,15 +363,15 @@ private:
     EditorWindows floatingEditors { [this] (const std::string& id) { command ("closeEditorWindow", id); }, log };
     EditorWindows dockedEditors { [this] (const std::string& id) { command ("closeEditor", id); }, log };
     std::unique_ptr<InstrumentHostService> service;
-    choc::messageloop::Timer tick;
-    std::unique_ptr<choc::ui::DesktopWindow> window;
-    std::unique_ptr<choc::ui::WebView> webview;
+    cw::Timer tick;
+    std::unique_ptr<cw::AppWindow> window;
+    std::unique_ptr<cw::WebView> webview;
     fs::path webRoot, keyboardViewFile, windowStateFile;
     std::string productName;
     bool pageSpoke = false;
     bool closeAsked = false;
 
-    void* handle() { return window ? window->getWindowHandle() : nullptr; }
+    void* handle() { return window ? window->nativeHandle() : nullptr; }
 
     void command (const char* name, const std::string& partId)
     {
@@ -393,7 +388,7 @@ private:
     // Asked after the event that wants it has been handled, not inside it.
     void ask (std::string title, std::string question, std::string yes, std::string no, std::function<void (bool)> answer)
     {
-        choc::messageloop::postMessage ([this, title, question, yes, no, answer = std::move (answer)]
+        cw::post ([this, title, question, yes, no, answer = std::move (answer)]
         {
             answer (conspire::askYesNo (handle(), title, question, yes, no));
         });
@@ -418,7 +413,7 @@ private:
             const auto result = service->finishRackClose (keep);
             if (! result.wasOk())
                 log ("rack did not close cleanly: " + result.getErrorMessage());
-            choc::messageloop::stop();
+            cw::stop();
         };
         if (! service->rackChangedForClose())
             return finish (false);
@@ -448,14 +443,17 @@ private:
 
 int main()
 {
-    choc::ui::setWindowsDPIAwareness();
     EditorWindows::preferPluginWindowSystem();
-    choc::messageloop::initialise();
+    if (! cw::initialise())
+    {
+        std::fprintf (stderr, HOSTAGE_PRODUCT_NAME " found no display to show its window on.\n");
+        return 1;
+    }
     {
         App app;
         if (app.failedToStart)
             return 1;
-        choc::messageloop::run();
+        cw::run();
     }
     return 0;
 }

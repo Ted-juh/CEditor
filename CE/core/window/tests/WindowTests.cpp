@@ -1,0 +1,276 @@
+// One run through what the programs use, in three turns of the loop:
+//  1. the loop (post from a thread, after, a timer), an AppWindow holding a web view, a page served
+//     by the program, an init script, bound functions called from the page with their answers back
+//     (one answered later), a rejected call, a script run with its result, and the keyboard focus
+//     on the page once the window is in front;
+//  2. a view closed before it was ready (or before its script's result came): nothing arrives after;
+//  3. two EmbeddedViews in windows they do not own, at once, one of them moved to another parent
+//     without being hidden first.
+// Exits 77 when there is no display (or, on Windows, no WebView2 Runtime) to do it on.
+
+#include "cw/MessageLoop.h"
+#include "cw/WebView.h"
+#include "cw/AppWindow.h"
+#include "cw/EmbeddedView.h"
+
+#include <cv/Json.h>
+
+#ifdef __linux__
+ #include <gtk/gtkx.h>
+#endif
+
+#include <algorithm>
+#include <cstdio>
+#include <optional>
+#include <vector>
+#include <string>
+#include <thread>
+
+namespace
+{
+int failures = 0;
+
+void check (bool condition, const char* what)
+{
+    std::printf ("%s %s\n", condition ? "ok  " : "FAIL", what);
+    if (! condition)
+        ++failures;
+}
+
+const char* const page = R"HTML(<!doctype html><meta charset=utf-8><body>cw test
+<script src="script.js"></script>)HTML";
+
+const char* const script = R"JS(
+(async function () {
+  var report = { init: window.initValue };
+  try { report.sum = await window.add(2, 3); } catch (e) { report.sum = 'error ' + e; }
+  try { await window.fails(); report.rejected = false; } catch (e) { report.rejected = String(e.message); }
+  report.text = await window.echo('naïve ✓', { nested: [1, true, null] });
+  report.later = await Promise.all([window.later(1), window.later(2)]);
+  window.report(report);
+})();
+)JS";
+} // namespace
+
+std::function<void()> waitForFocus;
+
+// Let the loop run for a while, then stop it.
+void runFor (int milliseconds)
+{
+    cw::Timer stop (milliseconds, [] { cw::stop(); return false; });
+    cw::run();
+}
+
+void closedEarly (const cw::WebView::Options& options)
+{
+    bool resultCame = false, readyCame = false, called = false;
+    {
+        auto early = options;
+        early.onReady = [&] (cw::WebView&) { readyCame = true; };
+        cw::WebView view (early);
+        view.bind ("never", [&] (const cv::Value&) { called = true; return cv::Value(); });
+        view.navigate ("");
+        view.evaluateJavascript ("window.never(); 1 + 1", [&] (const cv::Value&, const std::string&) { resultCame = true; });
+        // WebView2 is not ready yet here; WebKitGTK is, but its script's result is still to come.
+    }
+    runFor (1500);
+    check (! resultCame && ! called, "a view closed early gets nothing after it has gone");
+    std::printf ("     (onReady %s before the close)\n", readyCame ? "came" : "did not come");
+}
+
+// The parent a host gives a plug-in's editor: its window's handle; on Linux an XEmbed socket, as
+// GTK hosts give.
+std::uintptr_t parentIn (cw::AppWindow& host)
+{
+   #ifdef __linux__
+    auto* socket = gtk_socket_new();
+    // A host that keeps its socket when an editor leaves it (GTK's default is to destroy it).
+    g_signal_connect (socket, "plug-removed", G_CALLBACK (+[] (GtkSocket*, gpointer) -> gboolean { return TRUE; }), nullptr);
+    gtk_container_add (GTK_CONTAINER (host.nativeHandle()), socket);
+    gtk_widget_show_all (GTK_WIDGET (host.nativeHandle()));
+    return static_cast<std::uintptr_t> (gtk_socket_get_id (GTK_SOCKET (socket)));
+   #else
+    return static_cast<std::uintptr_t> (host.embeddingHandle());
+   #endif
+}
+
+void twoEmbedded()
+{
+    // Two windows stand in for a host's: the views borrow them and the loop.
+    cw::AppWindow hostA ({ 80, 80, 360, 260 }), hostB ({ 480, 80, 360, 260 });
+    hostA.setTitle ("host A");
+    hostB.setTitle ("host B");
+    hostA.setVisible (true);
+    hostB.setVisible (true);
+    const auto parentA = parentIn (hostA), parentB = parentIn (hostB);
+    runFor (300);   // mapped, so the systems have windows to put the views in
+
+    const auto make = [] (const std::string& name)
+    {
+        cw::WebView::Options options;
+        options.fetchResource = [name] (const std::string& path) -> std::optional<cw::Resource>
+        {
+            if (path != "/") return std::nullopt;
+            return cw::Resource { "<!doctype html><body>" + name + "<script>window.hello('" + name
+                                      + "').then(function (t) { window.done(t); });</script>", "text/html" };
+        };
+        return std::make_unique<cw::EmbeddedView> (options);
+    };
+    auto first = make ("first"), second = make ("second");
+    check (first->loadedOK() && second->loadedOK(), "two embedded views are made");
+
+    std::vector<std::string> answers;
+    std::optional<cw::WebView::Reply> keptReply;
+    for (auto* embedded : { first.get(), second.get() })
+    {
+        embedded->view().bindAsync ("hello", [&] (const cv::Value& args, cw::WebView::Reply reply)
+        {
+            keptReply = reply;   // answered once now; answered again after its view has gone, below
+            reply (cv::Value ("hi " + args.asArray().at (0).asString()));
+        });
+        embedded->view().bind ("done", [&] (const cv::Value& args)
+        {
+            answers.push_back (args.asArray().at (0).asString());
+            if (answers.size() == 2) cw::stop();
+            return cv::Value();
+        });
+    }
+
+    check (first->attach (parentA, 340, 240), "a view attaches to a parent");
+    check (first->attach (parentB, 340, 240), "and attaches again to another, without a hide first");
+    check (second->attach (parentA, 340, 240), "a second view attaches beside it");
+    first->setVisible (true);
+    second->setVisible (true);
+    first->view().navigate ("");
+    second->view().navigate ("");
+
+    cw::Timer timeout (60000, [] { cw::stop(); return false; });
+    cw::run();
+    timeout.clear();
+    std::sort (answers.begin(), answers.end());
+    check (answers == std::vector<std::string> { "hi first", "hi second" }, "both pages called the program and had their answers");
+
+    first.reset();
+    second.reset();
+    if (keptReply)
+        (*keptReply) (cv::Value ("too late"));   // dropped: its view has gone
+    runFor (200);
+    std::printf ("ok   a reply after its view has gone is dropped\n");
+}
+
+int main()
+{
+    if (! cw::initialise())
+    {
+        std::printf ("no display: skipped\n");
+        return 77;
+    }
+    if (! cw::WebView::runtimeAvailable())
+    {
+        std::printf ("no web view runtime: skipped\n");
+        return 77;
+    }
+
+    bool posted = false, afterRan = false;
+    int ticks = 0;
+    std::thread ([&] { cw::post ([&] { posted = true; }); }).join();
+    cw::after (10, [&] { afterRan = true; });
+    cw::Timer timer (5, [&] { return ++ticks < 3; });
+
+    cw::AppWindow window ({ 100, 100, 480, 320 });
+    window.setTitle ("cw test");
+    window.setMinimumSize (200, 150);
+    window.setResizable (true);
+
+    cw::WebView::Options options;
+    options.fetchResource = [] (const std::string& path) -> std::optional<cw::Resource>
+    {
+        if (path == "/" || path == "/index.html") return cw::Resource { page, "text/html" };
+        if (path == "/script.js") return cw::Resource { script, "text/javascript" };
+        return std::nullopt;
+    };
+    cw::WebView view (options);
+    check (view.loadedOK(), "the web view is made");
+    if (! view.loadedOK())
+        return 1;
+
+    view.addInitScript ("window.initValue = 42;");
+    view.bind ("add", [] (const cv::Value& args)
+    {
+        return cv::Value (args.asArray().at (0).asInt() + args.asArray().at (1).asInt());
+    });
+    view.bind ("fails", [] (const cv::Value&) -> cv::Value { throw std::runtime_error ("refused"); });
+    view.bind ("echo", [] (const cv::Value& args) { return cv::Value (cv::write (args)); });
+    // Answered from the loop, the second call first: each answer finds its own call by its id.
+    view.bindAsync ("later", [] (const cv::Value& args, cw::WebView::Reply reply)
+    {
+        const auto n = args.asArray().at (0).asInt();
+        cw::after (n == 1 ? 60 : 10, [reply, n] { reply (cv::Value (n * 10)); });
+    });
+    view.bind ("report", [&] (const cv::Value& args)
+    {
+        const auto& r = args.asArray().at (0);
+        std::printf ("report: %s\n", cv::write (r).c_str());
+        auto* init = r.find ("init");
+        check (init != nullptr && init->isInt() && init->asInt() == 42, "the init script ran before the page");
+        auto* sum = r.find ("sum");
+        check (sum != nullptr && sum->isInt() && sum->asInt() == 5, "a bound function answers the page");
+        auto* rejected = r.find ("rejected");
+        check (rejected != nullptr && rejected->isString() && rejected->asString() == "refused", "a throw rejects the page's call");
+        auto* text = r.find ("text");
+        check (text != nullptr && text->isString() && text->asString() == R"(["naïve ✓",{"nested":[1,true,null]}])",
+               "arguments arrive as JSON");
+        auto* later = r.find ("later");
+        check (later != nullptr && cv::write (*later) == "[10,20]", "answers given later reach their own calls");
+        view.evaluateJavascript ("({ a: 1 + 2, b: 'x' })", [&] (const cv::Value& result, const std::string& error)
+        {
+            auto* a = result.find ("a");
+            check (error.empty() && a != nullptr && a->isNumber() && a->asNumber() == 3, "a script's result comes back");
+            waitForFocus();
+        });
+        return cv::Value();
+    });
+    // The keyboard goes to the page once its window is in front.
+    int tries = 0;
+    cw::Timer focusPoll;
+    waitForFocus = [&]
+    {
+        window.toFront();
+        focusPoll = cw::Timer (100, [&]
+        {
+            view.evaluateJavascript ("document.hasFocus()", [&] (const cv::Value& result, const std::string&)
+            {
+                if (! focusPoll.isRunning())
+                    return;
+                if ((result.isBool() && result.asBool()) || ++tries > 50)
+                {
+                    focusPoll.clear();
+                    check (result.isBool() && result.asBool(), "the page has the keyboard when its window is in front");
+                    cw::stop();
+                }
+            });
+            return true;
+        });
+    };
+
+    window.setContent (view);
+    window.setVisible (true);
+    view.navigate ("");
+
+    bool timedOut = false;
+    cw::Timer timeout (60000, [&] { timedOut = true; cw::stop(); return false; });
+    cw::run();
+    timeout.clear();
+
+    check (! timedOut, "the page reported within a minute");
+    check (posted, "post from another thread runs on the main thread");
+    check (afterRan, "after runs once");
+    check (ticks == 3, "a timer stops when its tick says so");
+    const auto b = window.getBounds();
+    check (b.width > 0 && b.height > 0, "the window has bounds");
+
+    closedEarly (options);
+    twoEmbedded();
+    std::printf ("%s\n", failures == 0 ? "all passed" : "failed");
+    return failures == 0 ? 0 : 1;
+}
