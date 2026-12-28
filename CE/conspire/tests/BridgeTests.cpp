@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <exception>
 #include <thread>
 #include <deque>
 #include <mutex>
@@ -104,7 +105,28 @@ struct Fixture
 };
 }
 
+int run();
+
 int main()
+{
+    // Each line goes out as it is printed: a crash must not take the lines before it with it.
+    std::setvbuf (stdout, nullptr, _IONBF, 0);
+    try
+    {
+        return run();
+    }
+    catch (const std::exception& e)
+    {
+        std::printf ("FAIL uncaught exception after %d checks: %s\n", checks, e.what());
+    }
+    catch (...)
+    {
+        std::printf ("FAIL uncaught exception after %d checks\n", checks);
+    }
+    return 1;
+}
+
+int run()
 {
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / cb::pathFromUtf8 ("conspire-bridge-tests \xE2\x99\xAF");
