@@ -264,3 +264,13 @@ also reads dump IDs for validation and supplies the profile layout to
 verification scripts. The default request callback wait covers the profile's
 timeout for all configured attempts plus 500 ms, with a 3 second minimum.
 This adjusts the callback deadline only. The player sends the request once.
+
+## Profile parameter discovery
+
+With the editor closed, `ce.device.parameter("filter.cutoff", role)` looks up
+an exact ID. `ce.device.parameters({group: "filter", access: "writable"})`
+lists matching definitions in profile order. The optional role defaults to
+mainSynth. The query matches part of the name or ID. Group, type and query
+ignore ASCII case. Access accepts `writable`, `readonly` or `realtimeWarning`.
+A positive integer limit caps the filtered profile list. The shared script
+bridge merges script-defined parameters after profile filtering.
