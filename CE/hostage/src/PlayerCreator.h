@@ -46,6 +46,10 @@ struct Template
     fs::path standalone;                    // the standalone program
     std::vector<fs::path> companions;       // the plug-in scanner and the live worker
     fs::path vst3Bundle;                    // a whole .vst3 folder
+    fs::path webRoot;                       // the page HoSTage runs (a web/dist holding host.html)
+    fs::path hardwareCatalogue;             // "Hardware instruments", when there is one beside it
+
+    bool hasPage() const       { return ! webRoot.empty() && fs::is_regular_file (webRoot / "host.html"); }
 
     bool hasStandalone() const { return ! standalone.empty() && fs::is_regular_file (standalone); }
     bool hasVst3() const       { return ! vst3Bundle.empty() && fs::is_directory (vst3Bundle)
@@ -197,6 +201,8 @@ inline StringList problemsWith (const Template& from, const Request& request, bo
         problems.push_back ("This HoSTage has no standalone program to copy.");
     if (request.vst3 && ! from.hasVst3())
         problems.push_back ("This HoSTage has no VST3 to copy.");
+    if (! from.hasPage())
+        problems.push_back ("This HoSTage has no page to copy (web/dist with host.html).");
     if (withDestination && (request.destination.empty() || ! fs::is_directory (request.destination)))
         problems.push_back ("Choose a folder to put the player in.");
     return problems;
@@ -241,6 +247,12 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
         if (fs::is_regular_file (linkLicenses))
             result.operations.push_back ({ Operation::Kind::copyFile, linkLicenses, standalone / linkLicenses.filename(), {} });
         addCompanions (standalone);
+        // The page and the hardware catalogue: the copy looks for both beside itself, as HoSTage does.
+        if (from.hasPage())
+            result.operations.push_back ({ Operation::Kind::copyFolder, from.webRoot, standalone / "web" / "dist", {} });
+        if (! from.hardwareCatalogue.empty() && fs::is_directory (from.hardwareCatalogue))
+            result.operations.push_back ({ Operation::Kind::copyFolder, from.hardwareCatalogue,
+                                           standalone / from.hardwareCatalogue.filename(), {} });
         result.operations.push_back ({ Operation::Kind::writeText, {}, standalone / "hostage.json", contents.manifest });
         addShows (standalone / "shows");
     }
@@ -257,6 +269,10 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
         result.operations.push_back ({ Operation::Kind::remove, {}, resources / "factory-performance.json", {} });
         if (const auto binaries = bundleBinaryFolder (from.vst3Bundle); ! binaries.empty())
             addCompanions (bundle / "Contents" / binaries.filename());
+        // The plug-in looks for its page from its own folder upwards; Contents/web/dist is the first
+        // place it finds inside the bundle. A bundle that already carries one keeps it.
+        if (from.hasPage() && ! fs::is_regular_file (from.vst3Bundle / "Contents" / "web" / "dist" / "host.html"))
+            result.operations.push_back ({ Operation::Kind::copyFolder, from.webRoot, bundle / "Contents" / "web" / "dist", {} });
         result.operations.push_back ({ Operation::Kind::writeText, {}, resources / "hostage.json", contents.manifest });
         addShows (resources / "shows");
     }

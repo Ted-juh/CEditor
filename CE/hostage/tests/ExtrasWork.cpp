@@ -157,6 +157,8 @@ int main()
         touch (from.standalone); touch (from.companions[0]); touch (from.companions[1]);
         touch (from.vst3Bundle / "Contents" / "x86_64-linux" / "HoSTage.so");
         touch (from.vst3Bundle / "Contents" / "Resources" / "shows" / "Theirs.hostageshow");
+        from.webRoot = install / "web" / "dist";
+        touch (from.webRoot / "host.html", "<html></html>");
         touch (folder / "Gig.hostageshow", "{}");
         fs::create_directories (folder / "out");
 
@@ -172,6 +174,8 @@ int main()
         check (result.wasOk() && made.notes.empty() && manifest.player && manifest.appId == "8F3A0000-0000-4000-8000-000000000001"
                && manifest.showFileName == "Gig.hostageshow"
                && fs::is_regular_file (actual / "Standalone" / "Stage Left")
+               && fs::is_regular_file (actual / "Standalone" / "web" / "dist" / "host.html")
+               && fs::is_regular_file (actual / "VST3" / "HoSTage.vst3" / "Contents" / "web" / "dist" / "host.html")
                && fs::is_regular_file (actual / "VST3" / "HoSTage.vst3" / "Contents" / "x86_64-linux" / "HoSTagePluginWorker")
                && ! fs::exists (actual / "VST3" / "HoSTage.vst3" / "Contents" / "Resources" / "shows" / "Theirs.hostageshow")
                && fs::is_regular_file (actual / "VST3" / "HoSTage.vst3" / "Contents" / "Resources" / "shows" / "Gig.hostageshow"),

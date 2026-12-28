@@ -83,6 +83,19 @@ inline player::Template findPlayerTemplate (const HostageManifest& manifest, boo
     for (const auto& helper : { findHostScannerWorker(), findHostLiveWorker() })
         if (fs::is_regular_file (helper, e))
             found.companions.push_back (helper);
+    // The page this HoSTage runs, found the way it finds it: HOSTAGE_WEB_ROOT, else the first
+    // web/dist (or CE/web/dist in a checkout) with host.html, from the program's folder upwards.
+    if (auto root = cb::pathFromEnvironment ("HOSTAGE_WEB_ROOT"); ! root.empty() && fs::is_regular_file (root / "host.html", e))
+        found.webRoot = root;
+    for (auto folder = module.parent_path(); found.webRoot.empty() && ! folder.empty(); folder = folder.parent_path())
+    {
+        for (const auto& candidate : { folder / "web" / "dist", folder / "CE" / "web" / "dist" })
+            if (fs::is_regular_file (candidate / "host.html", e)) { found.webRoot = candidate; break; }
+        if (folder == folder.parent_path())
+            break;
+    }
+    if (const auto catalogue = module.parent_path() / "Hardware instruments"; fs::is_directory (catalogue, e))
+        found.hardwareCatalogue = catalogue;
     return found;
 }
 
