@@ -47,6 +47,11 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
             add_subdirectory("${PANEL_CORE_DIR}/deviceprofile" deviceprofile)
         endif()
         target_link_libraries(probe-core PRIVATE conspire_scripting conspire_device_profile)
+        # Ardour exports its own Lua API. Bind calls to the player's bundled Lua
+        # so a host with a different Lua ABI never receives our lua_State.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TARGET lua_static)
+            target_link_options(probe-core INTERFACE "LINKER:--exclude-libs,$<TARGET_FILE_NAME:lua_static>")
+        endif()
         target_include_directories(probe-core PRIVATE "${PANEL_CORE_DIR}")
         target_sources(probe-core PRIVATE src/PanelEngines.cpp)
         target_compile_definitions(probe-core PRIVATE PANEL_ENGINES=1)
