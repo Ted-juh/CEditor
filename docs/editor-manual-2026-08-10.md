@@ -142,13 +142,10 @@ the same panel produces the same plugin, so a DAW session reloads correctly. Two
 collide, even with the same name — which is the failure that made Ctrlr panels unusable in a DAW.
 Regenerate the GUID only if you want a genuinely separate plugin.
 
-**Formats.** VST3 and LV2 for hosts, Standalone for running without one. AU needs macOS, which
-CONspire does not build for yet; CLAP needs a wrapper JUCE does not ship. The Export tab shows the
-identity reserved for both.
-
-**Two things to know before you share one.** Exports link JUCE under its free-tier licence and
-inherit the **AGPL** — distributing one means offering its source, unless you hold a commercial
-JUCE licence. And builds are **unsigned**, so Windows warns about them on first run.
+**Formats at the time.** The August build offered VST3, LV2 and standalone.
+It reserved identities for AU and CLAP. Its binaries were unsigned.
+See the [original snapshot](https://github.com/Ted-juh/CEditor/blob/ae630da17d04efb83505abe8b0e13477d0f55ab1/docs/editor-manual-2026-08-10.md)
+for the distribution warning specific to that build.
 
 Exporting compiles, so it needs the C++ build environment — run exports from a source checkout.
 
@@ -444,11 +441,11 @@ _On 2 components: `Container`, `Group`._
 | **Plugin Name** | Host-visible plugin name and .vst3 filename. Blank = use the panel name. |
 | **Version** | Plugin version, e.g. 1.0.0 |
 | **Vendor** | Company / manufacturer name shown by the host |
-| **Mfr Code** | Exactly 4 characters, at least one uppercase (JUCE / AudioUnit requirement) |
+| **Mfr Code** | Exactly 4 characters, at least one uppercase (AudioUnit requirement) |
 | **Plugin GUID** | Stable per-panel id behind the plugin FUID. Change it and hosts treat a rebuild as a different plugin. |
 | **Plugin Code** | Derived from the GUID — the VST3 plugin code (4 chars) |
 | **AU Subtype** | Derived from the GUID — the AudioUnit subtype (4 chars). Reserved: AudioUnit is a macOS format and CONspire is Windows-only, so no build here can produce one. |
-| **CLAP Id** | Derived reverse-DNS id for the CLAP format. Reserved: JUCE has no CLAP support, so producing one needs the clap-juce-extensions wrapper added to the build. |
+| **CLAP Id** | Derived reverse-DNS id for the CLAP format. Reserved in the August build. |
 | **LV2 URI** | Derived from the GUID — the URI an LV2 host identifies this plugin by. A URN rather than a URL, because no domain is claimed on your behalf. |
 | **Modules** | Which parts of the scripting API this panel's scripts can reach. Auto follows the scripts — it is the right answer almost always. Manual pins an explicit list; anything left off logs a notice naming the module instead of acting. ce.core (set/get/log/on/run) is always on. |
 | **Missing** | Modules this panel asks for that this install does not have. The rest of the panel is unaffected; calls into these log a notice naming the module instead of acting. |
@@ -457,7 +454,7 @@ _On 2 components: `Container`, `Group`._
 | **Plugin** | Builds the VST3 from this panel into export-out/. Progress streams into the Console panel. |
 | **LV2** | Builds the same panel as an LV2 plugin — the open format Ardour, Reaper, Bitwig and most Linux hosts read. A .lv2 folder holding the binary and the manifest a host scans for. |
 | **Application** | Builds the same panel as a standalone application — the same runtime as the plugin, without a DAW to host it. Lands in a folder of its own so the scripting runtime can sit beside the executable. |
-| **Before you share** | Exported panels link JUCE under its free-tier licence, so they inherit the AGPL: distributing one means offering its source, unless you hold a commercial JUCE licence. |
+| **Before you share** | Check the [licence decision](license-decision.md) for the August build. |
 
 ### Mouse
 

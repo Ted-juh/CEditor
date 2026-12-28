@@ -36,7 +36,7 @@ function edit(text, hit, eol) {
     // PropertiesFile takes its macOS base from osxLibrarySubFolder. On Linux a relative
     // folderName starts at HOME. Use the same explicit config base as PlayerStandaloneApp.
     const prefix = before.trimStart();
-    return replace(['#if JUCE_LINUX', indent + prefix + '~/.config/' + folder(key) + '";',
+    return replace(['#if defined(__linux__)', indent + prefix + '~/.config/' + folder(key) + '";',
       '#else', indent + prefix + folder(key) + '";', '#endif'].join(eol), before.length, 2);
   }
   const child = '.getChildFile ("';
@@ -46,10 +46,11 @@ function edit(text, hit, eol) {
     // Exports live in Documents. The other calls start at userApplicationDataDirectory,
     // which on macOS is Library, one level above Application Support.
     const base = text.slice(0, hit.offset - child.length).trimEnd();
-    if (base.endsWith('juce::File::userDocumentsDirectory)')) return replace(name);
-    if (!base.endsWith('juce::File::userApplicationDataDirectory)'))
+    const location = base.match(/\b(\w+)::File::(userDocumentsDirectory|userApplicationDataDirectory)\)$/);
+    if (location?.[2] === 'userDocumentsDirectory') return replace(name);
+    if (!location)
       throw new Error('Unexpected folder base at ' + file + ':' + hit.line);
-    const support = ['#if JUCE_MAC', indent + child + folders.mac + '")', '#endif', indent].join(eol);
+    const support = ['#if ' + location[1].toUpperCase() + '_MAC', indent + child + folders.mac + '")', '#endif', indent].join(eol);
     const separate = before.trimStart() === child;
     return replace((separate ? '' : eol) + support + child + name + '")',
       separate ? before.length : child.length, profiles?.[0].length ?? 2);

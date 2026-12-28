@@ -143,24 +143,14 @@ See [the reliability record](design/instrument-host-reliability.md) for the whol
 
 ## One thing this policy cannot decide on its own
 
-**Selling this software needs a JUCE commercial licence, and that decision has not been made.**
+The price table and edition ladder above are proposals. The owner decides
+whether to offer them. The repository remains under [AGPLv3](../LICENSE).
+The [original licence decision](license-decision.md) records the reasons
+for that choice. Removing a dependency does not change the repository licence.
 
-The repository is AGPLv3 today, for the reason set out in [the licence
-decision](license-decision.md): JUCE 8 is dual-licensed, nobody has bought the commercial half,
-and AGPLv3 is the only licence that is actually valid without it. AGPLv3 and the commercial model
-described above are not compatible in the way a purchaser would assume — anyone who receives a
-binary is entitled to its source, which includes the licence check.
-
-That does not make the mechanism pointless, and it is worth being exact about why. An offline
-licence check has never been a defence against somebody determined to remove it; anyone willing
-to patch a binary does not need to forge a licence. What it is good for is telling a paying
-customer what they bought, keeping an honest record of their seats, and making casual copying
-take deliberate effort. All of that works under any source licence.
-
-But **the price table and the edition ladder above are a plan, not an offer**, until either a
-JUCE commercial licence is bought or the business model is changed to one AGPLv3 supports. The
-mechanism is built, tested and ready for whichever answer that is. The decision is the owner's
-and it is a commercial one, not an engineering one.
+Review the applicable source distribution and notice obligations for each
+release, including the player and bundled dependencies. Product activation
+and the sunset mechanism do not alter recipients' licence rights.
 
 ## Where this comes from
 

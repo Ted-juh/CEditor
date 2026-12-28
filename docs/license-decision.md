@@ -1,9 +1,10 @@
 # LICENSE decision (open item from the 2026-07-02 review)
 
-> **DECIDED 2026-07-02:** the owner has no JUCE commercial license, so the repo is licensed
-> **AGPLv3** (option 1 below). The canonical license text is in [/LICENSE](../LICENSE) and the
-> README License section points here. If a JUCE commercial license is ever purchased, this can
-> be revisited (the owner holds the copyright and can relicense their own code).
+The repository remains under [AGPLv3](../LICENSE). The following is the
+historical rationale for the July 2026 decision. The dependency and linking
+claims below describe that build. The current player lives in
+[CE/plugin-probe](../CE/plugin-probe/CMakeLists.txt). Review its actual
+dependencies and notices for each distribution.
 
 The repo previously had no LICENSE file. The choice is constrained by dependencies, so it was
 made deliberately rather than defaulted:

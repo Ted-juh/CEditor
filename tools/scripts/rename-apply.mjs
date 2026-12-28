@@ -208,12 +208,12 @@ export function apply(repo, { edits, moves }, decisions = {}, { write = false } 
   return left;
 }
 
-// The headers our patches in vendored JUCE and the CLAP wrapper include. Those patches call
+// The headers used by the former player patches. Those patches call
 // `ceditor::` functions and are not renamed (the trees are left alone), so each header keeps the old
 // namespace as an alias of the new one.
 export const VENDORED_HEADERS = ['CE/src/Export/Lv2SidecarIdentity.h', 'CE/src/Export/Vst3SidecarIdentity.h',
                                  'CE/src/Export/ClapSidecarIdentity.h', 'CE/src/Player/StateLoadReport.h'];
-export const VENDORED_ALIAS = '\n// JUCE/VENDORED.md: our patches in vendored JUCE and the CLAP wrapper name `ceditor::`.\nnamespace ceditor = conspire;\n';
+export const VENDORED_ALIAS = '\n// Preserve the original player namespace for historical patch users.\nnamespace ceditor = conspire;\n';
 
 export function addVendoredAliases(repo) {
   for (const file of VENDORED_HEADERS) {

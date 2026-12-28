@@ -164,7 +164,7 @@ so opening the filter visibly adds harmonics to the trace.
 ## Two things these recordings are not
 
 **They are not a Windows run.** Everything above renders identically off Windows — that is how these
-were recorded — but the `#if JUCE_WINDOWS` branches of the C++ side are not exercised by a picture
+were recorded — but the `#if defined(_WIN32)` branches of the C++ side are not exercised by a picture
 of the web layer. See [wine-compile.md](wine-compile.md) for what does and does not carry over.
 
 **The motion is scripted, not sampled.** The source controls are driven by the periodic functions in

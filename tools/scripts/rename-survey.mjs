@@ -5,8 +5,8 @@
 //   node tools/scripts/rename-survey.mjs --files        every file, by verdict, with its hits
 //   node tools/scripts/rename-survey.mjs --json <out>   everything, as JSON, for the rename script
 //
-// It changes nothing. It reads every file git tracks except other people's code (JUCE/,
-// CE/thirdparty/), finds the old names in file names and in text, and sorts each hit into:
+// It changes nothing. It skips CE/thirdparty/ and scans tracked file names and text.
+// It sorts each hit into the following groups.
 //
 //   must-change      plan 8.1 renames it. Some come with a group: change those together (8.2), or
 //                    change the generator that writes them and run it, never the file.
@@ -193,15 +193,11 @@ export function classify(file, line, hit, decisions = DECISIONS) {
 
   if (READS_OLD_NAMES.test(file))
     return { ...base, verdict: 'must-not-change', reason: 'the converter and the survey read the old names on purpose' };
-  // Our patches inside vendored JUCE and the CLAP wrapper test this macro by name (JUCE/VENDORED.md),
-  // and those trees are not ours to rename; renamed here only, the patches would switch off quietly.
+  // Keep compatibility names in historical inputs to the one-time migration.
   if (hit.compound === 'CEDITOR_SIDECAR_IDENTITY')
-    return { ...base, verdict: 'must-not-change', reason: 'named by our patches in vendored JUCE and the CLAP wrapper' };
-  // The alias rename-apply adds for them (VENDORED_ALIAS), and the comment that says why.
-  if (/^namespace ceditor = conspire;$|^\/\/ JUCE\/VENDORED\.md: our patches in vendored JUCE/.test((line ?? '').trim()))
-    return { ...base, verdict: 'must-not-change', reason: 'the alias our vendored patches use: ceditor:: is conspire::' };
-  if (file === 'CE/web/test/vendoredJucePatches.test.js')
-    return { ...base, verdict: 'must-not-change', reason: 'describes the vendored patches, which keep their names' };
+    return { ...base, verdict: 'must-not-change', reason: 'legacy sidecar identity switch' };
+  if (/^namespace ceditor = conspire;$/.test((line ?? '').trim()))
+    return { ...base, verdict: 'must-not-change', reason: 'legacy namespace alias' };
   // The layered images' XMP prefix, written into files (by the Blender add-on) and read back by name
   // (`<ceditor:linearEdges>`), like the namespace address it stands for.
   if (line != null && hit.form === 'ceditor'
@@ -294,7 +290,7 @@ export function surveyFile(file, text, decisions = DECISIONS) {
 
 // -- running it ---------------------------------------------------------------------------------
 
-const SKIP = /^(JUCE|CE\/thirdparty)\//;
+const SKIP = /^CE\/thirdparty\//;
 
 export function trackedFiles(repo = REPO) {
   return execFileSync('git', ['ls-files', '-z'], { cwd: repo, maxBuffer: 1 << 28 })
@@ -326,7 +322,7 @@ function count(hits, key) {
 
 function summary(hits) {
   const files = (list) => new Set(list.map((h) => h.file)).size;
-  const lines = [`${hits.length} hits in ${files(hits)} files (JUCE/ and CE/thirdparty/ not read)`, ''];
+  const lines = [`${hits.length} hits in ${files(hits)} files (CE/thirdparty/ not read)`, ''];
   for (const [verdict, n] of count(hits, 'verdict'))
     lines.push(`${verdict.padEnd(16)} ${String(n).padStart(6)} hits  ${String(files(hits.filter((h) => h.verdict === verdict))).padStart(5)} files`);
   lines.push('', 'groups (change together, or change the generator):');

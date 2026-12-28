@@ -1,6 +1,6 @@
 # Checking the Windows paths from Linux
 
-This checks the C++20 syntax of INFOrmant and Panel Probe without JUCE. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, the optional KDMAPI backend built by libremidi, choc’s WebView2 headers and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
+This checks the C++20 syntax of INFOrmant and Panel Probe. MinGW-w64 provides the Windows headers. Both compilers select the x64 Windows branches themselves. The check covers WinMM, the optional KDMAPI backend built by libremidi, choc’s WebView2 headers and the Windows file paths. INFOrmant disables WinRT and Windows MIDI Services.
 
 **Still test on Windows.** Neither pass uses Microsoft’s STL or verifies MSVC, linking, the CLAP/VST3 wrapper builds, installer behavior, WebView2 at runtime, MIDI devices or DAWs. Run the Windows instructions in the two programs’ READMEs. Clang with the GNU target and Microsoft extensions is a second parser. It cannot stand in for the MSVC target.
 

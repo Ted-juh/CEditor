@@ -121,7 +121,7 @@ function text(name, content, { x, y, width, height }, { size = 9, colour = 'FFC3
   section._children.Font.family = 'Arial';
   section._children.Font.weightValue = 600;
   section._children.Font.weight = 'SemiBold';
-  // InteractivePartRenderer recognizes `left` / `near`, not JUCE's `centredLeft` spelling. The
+  // InteractivePartRenderer recognizes `left` / `near`, not the old `centredLeft` spelling. The
   // latter silently falls through to centred, which is why short selector labels wandered toward
   // the middle of differently sized controls even though their part x coordinates matched.
   section._children.Position.justification = align === 'left' ? 'left' : 'centred';

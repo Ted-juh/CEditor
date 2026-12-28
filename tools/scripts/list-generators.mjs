@@ -24,7 +24,7 @@ function sources(repo) {
   }).split('\0').filter(Boolean);
   const code = new Map();
   for (const path of names) {
-    if (/(^|\/)(JUCE|thirdparty|node_modules|\.vite|dist|generated)\//.test(path)) continue;
+    if (/(^|\/)(thirdparty|node_modules|\.vite|dist|generated)\//.test(path)) continue;
     if (!/\.(?:[cm]?js|ts|py)$/.test(path) || /\.(?:test|spec)\./.test(path)) continue;
     code.set(path, readFileSync(join(repo, path), 'utf8'));
   }
