@@ -54,7 +54,7 @@ working, ready for review, merged.
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program), codex (page) | 9.1 approved by claude (#101, `8eae3e1`); 9.2 paused at Decision 1 (`83b0f716`, not for merging) | `codex/mo-step-9-dpd` (#101), `claude/mo-step-9-program` | Decision 1 |
 | 10 | CONspire itself without JUCE | | free | | |
 | 11 | Forger | 11.1 map and short plan: codex | both choices approved by Michael | [FORGER.md](FORGER.md) | implementation waits for Decision 1 |
-| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Draft #167 at 3c0f626. Baked host automation sent CC in CLAP and VST3 on Linux. Player page next | `codex/mo-step-12-player` | LV2 pending Question 6 |
+| 12 | Exported panels without JUCE: plugins, standalone player and the exporter | codex | Draft #167 at 099e3ec. CLAP and VST3 MIDI passed. Embedded player loaded and page edit reached CLAP host on Linux. Closed-window scripts and bindings next | `codex/mo-step-12-player` | LV2 pending Question 6 |
 | 13 | HoSTage's own program without JUCE | | free | | Question 7 |
 | 14 | HoSTage's plugin worker without JUCE | | free | | Decision 2 |
 | 15 | A clean repository (proposed) | checklist and local dry run: codex | [checklist](CLEAN-REPO.md), [ready #136](https://github.com/Ted-juh/CEditor/pull/136) at `60d1894f`, local export verified, two HoSTage tests need design records | PLAN.md step 15 | Michael creates the destination before transfer |
