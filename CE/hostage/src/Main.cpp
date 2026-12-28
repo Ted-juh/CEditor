@@ -7,6 +7,7 @@
 // HOSTAGE_LOG=1 writes what happens to stderr.
 
 #include "HostRuntime.h"
+#include "EditorWindows.h"
 #include "IsolatedPluginProxy.h"
 #include "ListenDevice.h"
 #include <cp/LinkSession.h>
@@ -248,6 +249,12 @@ public:
         };
         options.enableAudio = true;   // this program is the Performance Runtime: it owns the device
 
+        // A plug-in's own editor, in a window of ours with the worker's editor inside it. The
+        // docked pane is a window too, for now. A window the user closes asks the service, which
+        // closes it through these same hooks.
+        options.editorWindows = floatingEditors.windowHooks();
+        options.editorPane = dockedEditors.paneHooks();
+
         service = std::make_unique<InstrumentHostService> (std::move (options));
 
         bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
@@ -308,6 +315,10 @@ public:
         if (window)
             cb::writeFileAtomically (windowStateFile, boundsText (window->getBounds()));
         bridge.pageGone();
+        // The editors go while their plug-ins are still there (the service closes only the
+        // floating ones on its way out).
+        dockedEditors.closeAll();
+        floatingEditors.closeAll();
         webview.reset();
         window.reset();
         service.reset();
@@ -317,6 +328,9 @@ public:
 
 private:
     conspire::Bridge bridge;
+    // Before the service: its destructor closes every editor through them.
+    EditorWindows floatingEditors { [this] (const std::string& id) { command ("closeEditorWindow", id); }, log };
+    EditorWindows dockedEditors { [this] (const std::string& id) { command ("closeEditor", id); }, log };
     std::unique_ptr<InstrumentHostService> service;
     choc::messageloop::Timer tick;
     std::unique_ptr<choc::ui::DesktopWindow> window;
@@ -327,6 +341,12 @@ private:
     bool closeAsked = false;
 
     void* handle() { return window ? window->getWindowHandle() : nullptr; }
+
+    void command (const char* name, const std::string& partId)
+    {
+        if (service)
+            service->handleCommand (cv::Value (cv::Object { { "cmd", name }, { "partId", partId } }));
+    }
 
     std::string pick (const conspire::DialogRequest& request)
     {
@@ -387,6 +407,7 @@ private:
 int main()
 {
     choc::ui::setWindowsDPIAwareness();
+    EditorWindows::preferPluginWindowSystem();
     choc::messageloop::initialise();
     {
         App app;
