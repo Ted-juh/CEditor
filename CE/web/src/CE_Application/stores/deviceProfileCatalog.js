@@ -7,7 +7,7 @@ import {
   saveProfileParameterDetail as saveParameterDetail,
   saveDeviceProfileSource,
   validateDeviceProfileSource,
-  isJuceAvailable,
+  isHostAvailable,
 } from '../bridge/bridge.js';
 import {
   deviceProfiles,
@@ -180,7 +180,7 @@ export function importDeviceProfile() {
 export function validateProfileSource(profileId, source) {
   initDeviceProfileBridge();
   latestProfileSourceValidation.set({ profileId, running: true });
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     latestProfileSourceValidation.set(validateLocalProfileSource(profileId, profileSourceText(profileId, source)));
     return;
   }
@@ -194,7 +194,7 @@ export function validateProfileSource(profileId, source) {
 export function saveProfileSource(profileId, source, requestId = `profile_save_${profileId}`) {
   initDeviceProfileBridge();
   latestProfileSourceSave.set({ profileId, requestId, running: true });
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     const parsed = parseProfileSourceText(profileId, source);
     if (!parsed.ok) {
       latestProfileSourceSave.set({ profileId, requestId, ok: false, error: parsed.error });

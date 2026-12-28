@@ -40,8 +40,8 @@ views opened at the same moment (choc issue 116): no commit names it. INFOrmant 
 
 ## Local patches
 
-The first three are in `choc_VariableSizeFIFO.h` and each is marked `CEditor patch N` in the file;
-the fourth is in `choc_javascript_QuickJS.h`, marked `CONspire patch 1`. The
+Patches 1 to 3 are in `choc_VariableSizeFIFO.h`, each marked `CEditor patch N` in the file; patch 4
+is in `gui/choc_WebView.h`, and patch 5 in `choc_javascript_QuickJS.h`, marked `CONspire patch 1`. The
 first two were found by stress-testing the FIFO under AddressSanitizer before using it
 (`docs/design/checkers-run-2026-10-02.md`); both are still in upstream at the commit above.
 
@@ -57,7 +57,11 @@ first two were found by stress-testing the FIFO under AddressSanitizer before us
    shows.
 3. **A missing include.** The header uses `std::memcpy` and `std::memset` without `<cstring>`,
    and compiles only where something else included it first.
-4. **A variable read through a Proxy never threw "not defined".** The JavaScript prelude keeps a
+4. **Page zoom** (`gui/choc_WebView.h`, CONspire's interface size, Settings → General). choc's
+   web view had no way to scale the page. `WebView::setZoom (factor)` calls each system's own:
+   WebView2's `put_ZoomFactor`, WebKitGTK's `webkit_web_view_set_zoom_level`, WKWebView's
+   `setPageZoom:`. Upstream has nothing like it; keep it when updating.
+5. **A variable read through a Proxy never threw "not defined".** The JavaScript prelude keeps a
    name a script assigns without declaring it in that script's own context, behind a Proxy in the
    global object's prototype chain. QuickJS (2021-03-27, as choc carries it) hands a variable read
    that reaches an exotic object to its `get` trap without the "throw if absent" flag (its own

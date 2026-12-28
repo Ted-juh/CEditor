@@ -20,7 +20,7 @@ import { filmstripFrames } from '../utils/filmstripFrames.js';
 import { estimateFilmstripBake } from '../utils/customComponentFilmstripBaker.js';
 import { createInteractionPreviewSession } from './interactionPreview.js';
 import { flatControls } from '../utils/containment.js';
-import { isJuceAvailable, onPictureSaved, savePictureAs } from '../bridge/bridge.js';
+import { isHostAvailable, onPictureSaved, savePictureAs } from '../bridge/bridge.js';
 
 /** The Export Picture window (layout/PictureExportDialog.svelte): `{ panelId, ids }` while open. */
 export const pictureExportRequest = writable(null);
@@ -95,7 +95,7 @@ let pendingSave = null;
 
 /** The bytes to a file the author names. Resolves to { ok, filePath } or { ok: false, cancelled }. */
 export function savePictureFile(suggestedName, bytes) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
     const link = document.createElement('a');
     link.href = url;

@@ -205,6 +205,11 @@ public:
 
 } // namespace
 
+int MidiSystem::defaultApi()
+{
+    return static_cast<int> (libremidi::midi1::default_api());
+}
+
 MidiSystem::Factory MidiSystem::libremidi()
 {
     return [] (int apiValue, const std::string& clientName, Callbacks callbacks, std::string& problem) -> std::unique_ptr<MidiSystem>

@@ -1,7 +1,7 @@
 import { prepareRestoredScriptBinding } from '../scripting/scriptPanelBinding.js';
 import { derived, get, writable } from 'svelte/store';
 import {
-  isJuceAvailable,
+  isHostAvailable,
   loadOpenScriptWorkspaces as bridgeLoadOpenScriptWorkspaces,
   onOpenScriptWorkspacePaths,
   onScriptWorkspaceOpened,
@@ -286,7 +286,7 @@ export function saveScriptWorkspaceDocument(documentId, forceSaveAs = false) {
   const document = get(scriptDocuments).find((entry) => entry.id === documentId);
   if (!document) return;
   const data = serializeScriptWorkspaceDocument(document);
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     fallbackDownload(document);
     return;
   }
@@ -308,7 +308,7 @@ export function saveActiveScriptWorkspaceAs() {
 }
 
 export function openScriptWorkspaceFromFile() {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     fallbackOpenFilePicker();
     return;
   }

@@ -1,4 +1,5 @@
 <script>
+  import { hostBackend } from '../../shared/hostBridge.js';
   /**
    * MIDI ports, in Settings, where someone looking for them will look.
    *
@@ -46,7 +47,7 @@
     latestDeviceRequestTimedOut,
     latestDeviceSyncResult,
   } from '../stores/deviceProfiles.js';
-  import { listMidiDestinations, listMidiInputs, listDeviceProfiles, isJuceAvailable } from '../bridge/bridge.js';
+  import { listMidiDestinations, listMidiInputs, listDeviceProfiles, isHostAvailable } from '../bridge/bridge.js';
   import { panels, updatePanel } from '../stores/panels.js';
   import { deviceRoleRows, profileForDevice, renameRoleInPanel } from '../utils/deviceRoles.js';
   import DeviceProfileTrigger from '../components/DeviceProfileTrigger.svelte';
@@ -77,7 +78,7 @@
   const sendsHardware = (row) => isHardware(outFor(row));
 
   function refresh() {
-    hasBackend = !!isJuceAvailable();
+    hasBackend = !!isHostAvailable();
     if (!hasBackend) return;
     initDeviceProfileBridge();
     listDeviceProfiles();
@@ -233,7 +234,7 @@
         <p>Which synth each panel plays, and which one it listens to.</p>
       </div>
       <!--
-        The honest empty state. In a browser there is no window.__JUCE__.backend, every bridge call
+        The honest empty state. In a browser there is no hostBackend(), every bridge call
         returns immediately, and no port can ever appear no matter how much hardware is attached.
         Saying "no MIDI devices found" here would be a claim about the user's studio.
       -->

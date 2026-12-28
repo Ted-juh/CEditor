@@ -103,3 +103,31 @@ export function updateCheckSummary(result, currentVersion) {
   if (result.updateAvailable) return `${PRODUCT_NAME} ${result.latestVersion} is available. You have ${currentVersion}.`;
   return `You have the newest release (${currentVersion}).`;
 }
+
+/** Where the latest published release is read: GitHub's documented endpoint (CE/src/UpdateCheck.h has the same). */
+export const LATEST_RELEASE_ENDPOINT = 'https://api.github.com/repos/Ted-juh/CEditor/releases/latest';
+
+/**
+ * The fetch, done by the page itself (CONspire's web view reaches the network on its own, so the
+ * program needs no network code for this). Answers what the old program sent as 'updateCheckResult':
+ * `{ ok: true, release }` with GitHub's reply as it came, or `{ ok: false, error }`. Gives up after
+ * eight seconds, as the old one did.
+ */
+export async function fetchLatestRelease(fetchImpl = globalThis.fetch, timeoutMs = 8000) {
+  if (typeof fetchImpl !== 'function') return { ok: false, error: 'Could not reach the update service. Check your connection.' };
+  const abort = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
+  try {
+    const reply = await fetchImpl(LATEST_RELEASE_ENDPOINT, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: abort?.signal,
+    });
+    if (!reply?.ok) return { ok: false, error: `The update service answered ${reply?.status ?? 'nothing'}.` };
+    return { ok: true, release: await reply.json() };
+  } catch {
+    return { ok: false, error: 'Could not reach the update service. Check your connection.' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+

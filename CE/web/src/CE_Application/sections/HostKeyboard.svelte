@@ -1,5 +1,6 @@
 <script module>
-  const nativeView = globalThis.window?.__JUCE__?.initialisationData?.hostKeyboardView;
+  import { hostBackend, hostInitialisationData } from '../../shared/hostBridge.js';
+  const nativeView = hostInitialisationData()?.hostKeyboardView;
   let savedView = nativeView?.[0];
 </script>
 
@@ -192,7 +193,7 @@
 
   function saveKeyboardView() {
     savedView = { baseOctave, playOctaves };
-    if (nativeView) window.__JUCE__.backend.emitEvent('saveHostKeyboardView', savedView);
+    if (nativeView) hostBackend().emitEvent('saveHostKeyboardView', savedView);
   }
 
   function shiftOctave(amount) {

@@ -467,7 +467,7 @@ function ensureHostListener() {
   if (hostListening) return;
   hostListening = true;
   // A no-op outside the exported plugin: onHostTransport returns an empty
-  // unsubscriber when window.__JUCE__ isn't there, so the editor preview just
+  // unsubscriber when no program is listening, so the editor preview just
   // never sees an update and the component says so.
   onHostTransport((payload) => applyHostTransport(payload));
 }

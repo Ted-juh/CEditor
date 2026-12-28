@@ -3,6 +3,8 @@
 DeviceService owns the role mappings and MIDI ports. Supply a cm::MidiSystem that
 outlives the service. Register events() with the page, dispatch through handle(),
 and call poll() on the page thread to drain MIDI and advance preset scans.
+MIDI-CI (MidiCi.h: Discovery, property exchange, profiles) runs one session a role;
+its events (requestMidiCiDiscovery, ciCommand, setMidiCiProfile) are among events().
 Load bundled profiles first, then setUserProfilesFolder and loadProfiles on the
 user directory for overrides. The native import picker passes JSON as source.
 Saves write only to the configured user directory.

@@ -6,7 +6,7 @@
   import {
     requestToolchainStatus, onToolchainStatus,
     provisionToolchains, removeToolchains, onToolchainProgress, onToolchainDone,
-    isJuceAvailable,
+    isHostAvailable,
   } from '../bridge/bridge.js';
   import { PRODUCT_NAME } from '../product.js';
 
@@ -53,7 +53,7 @@
     </p>
   </header>
 
-  {#if !isJuceAvailable()}
+  {#if !isHostAvailable()}
     <div class="note">Toolchain management is only available in the desktop app.</div>
   {:else if nodeMissing}
     <div class="note">Node.js was not found, so scripting toolchains can’t be managed. Reinstall {PRODUCT_NAME}

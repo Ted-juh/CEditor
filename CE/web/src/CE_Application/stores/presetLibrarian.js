@@ -5,7 +5,7 @@
 // refusing to write ROM slots. See docs/preset-model.md and docs/midi-workbench.md §6.
 import { writable, get } from 'svelte/store';
 import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
-import { isJuceAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
+import { isHostAvailable, triggerRawMidiAction } from '../bridge/bridge.js';
 import {
   localCompilePresetRecall,
   parseRawMidiHexText,
@@ -195,7 +195,7 @@ export function canWriteSlot(profile, slot) {
 export function recallPreset(profile, { slot, deviceRole = DEFAULT_DEVICE_ROLE, dryRun = false } = {}) {
   const compiled = localCompilePresetRecall(profile, { slot, deviceRole });
   if (!compiled.ok) return compiled;
-  const live = !dryRun && isJuceAvailable();
+  const live = !dryRun && isHostAvailable();
   if (live) {
     invalidateDeviceFeedback(deviceRole, 'PATCH CHANGED — READ REQUIRED');
     for (const message of compiled.messages) {

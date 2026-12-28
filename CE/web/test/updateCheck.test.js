@@ -156,3 +156,30 @@ test('every outcome has a sentence, including the ones that are not news', () =>
   assert.match(updateCheckSummary({ ok: true, updateAvailable: false }, '0.2.0'), /newest release/);
   assert.match(updateCheckSummary({ ok: true, updateAvailable: true, latestVersion: '0.3.0' }, '0.2.0'), /0\.3\.0 is available/);
 });
+
+// CONspire's page fetches the release itself. What it hands its listeners is what the old program
+// sent: the reply as it came, or a sentence saying why there is none.
+test('the page fetches the latest release itself, and says why when it cannot', async () => {
+  const { fetchLatestRelease, LATEST_RELEASE_ENDPOINT } = await import('../src/CE_Application/utils/updateCheck.js');
+  let asked = null;
+  const release = { tag_name: 'v9.9.9', html_url: 'https://example.invalid/r' };
+  const good = await fetchLatestRelease(async (url, options) => {
+    asked = { url, options };
+    return { ok: true, status: 200, json: async () => release };
+  });
+  assert.equal(asked.url, LATEST_RELEASE_ENDPOINT);
+  assert.equal(asked.options.headers.Accept, 'application/vnd.github+json');
+  assert.deepEqual(good, { ok: true, release });
+
+  const refused = await fetchLatestRelease(async () => ({ ok: false, status: 403 }));
+  assert.deepEqual(refused, { ok: false, error: 'The update service answered 403.' });
+
+  const offline = await fetchLatestRelease(async () => { throw new TypeError('Failed to fetch'); });
+  assert.equal(offline.ok, false);
+  assert.match(offline.error, /Could not reach/);
+
+  const slow = await fetchLatestRelease((url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new Error('aborted')));
+  }), 20);
+  assert.equal(slow.ok, false, 'a reply that never comes gives up');
+});

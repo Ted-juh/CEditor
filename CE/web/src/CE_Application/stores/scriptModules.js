@@ -12,7 +12,7 @@
 import { writable, get } from 'svelte/store';
 import {
   listScriptModules, importScriptModule, installScriptModule, removeScriptModule,
-  onScriptModulesListed, onScriptModuleChanged, isJuceAvailable,
+  onScriptModulesListed, onScriptModuleChanged, isHostAvailable,
 } from '../bridge/bridge.js';
 import {
   installExtension, uninstallExtension, installedExtensions, validateExtensionManifest,
@@ -66,19 +66,19 @@ export function installScriptModuleManifest(manifest) {
   if (!result.ok) return { ok: false, problems: result.problems };
 
   republish();
-  if (isJuceAvailable()) installScriptModule(check.module);
+  if (isHostAvailable()) installScriptModule(check.module);
   return { ok: true, problems: [], module: result.module, replaced: result.replaced };
 }
 
 export function removeScriptModuleById(moduleId) {
   uninstallExtension(moduleId);
   republish();
-  if (isJuceAvailable()) removeScriptModule(moduleId);
+  if (isHostAvailable()) removeScriptModule(moduleId);
 }
 
 /** Ask the host to open a file picker. The result comes back through onScriptModulesListed. */
 export function browseForScriptModule() {
-  if (isJuceAvailable()) importScriptModule();
+  if (isHostAvailable()) importScriptModule();
 }
 
 /** Wire the host's events and ask for the current list. Call once at startup. */

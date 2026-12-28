@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import { requestFileData, onFileData, onImageBrowsed, onPanelOpened, onFontsImported, isJuceAvailable } from '../bridge/bridge.js';
+import { requestFileData, onFileData, onImageBrowsed, onPanelOpened, onFontsImported, isHostAvailable } from '../bridge/bridge.js';
 import { createPerfDebugTimer, logPerfDebug } from '../utils/perfDebug.js';
 import { notify } from './scriptUi.js';
 
@@ -81,7 +81,7 @@ export function loadFile(filePath) {
     return;
   }
 
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     // In browser dev mode, try using the path directly (won't work for local files)
     fileCache.update(c => ({ ...c, [filePath]: filePath }));
     return;

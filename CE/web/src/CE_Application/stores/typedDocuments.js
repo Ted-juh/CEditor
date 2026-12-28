@@ -13,7 +13,7 @@
 // input, and Save to a path cannot happen, so it says so.
 
 import {
-  isJuceAvailable, onTypedDocumentResult,
+  isHostAvailable, onTypedDocumentResult,
   openTypedDocument as bridgeOpen, saveTypedDocument as bridgeSave, saveTypedDocumentAs as bridgeSaveAs,
 } from '../bridge/bridge.js';
 
@@ -56,7 +56,7 @@ export function typedDocumentNameFromFile(kind, fileName) {
 }
 
 export function saveTypedDocumentAs(kind, suggestedName, text) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     const name = typedDocumentFileName(kind, suggestedName);
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -72,12 +72,12 @@ export function saveTypedDocumentAs(kind, suggestedName, text) {
 }
 
 export function saveTypedDocument(kind, filePath, text) {
-  if (!isJuceAvailable() || !filePath) return Promise.resolve({ ok: false, filePath });
+  if (!isHostAvailable() || !filePath) return Promise.resolve({ ok: false, filePath });
   return request((id) => bridgeSave(id, kind, filePath, text));
 }
 
 export function openTypedDocument(kind) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';

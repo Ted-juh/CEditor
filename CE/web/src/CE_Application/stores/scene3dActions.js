@@ -18,7 +18,7 @@ import { applyControlPatch, replaceControlsById, standaloneComponentControl, upd
 import { activeControlSet } from './controlSets.js';
 import { cerror, cinfo } from './console.js';
 import { notify } from './scriptUi.js';
-import { browseImage, isJuceAvailable, onImageBrowsed } from '../bridge/bridge.js';
+import { browseImage, isHostAvailable, onImageBrowsed } from '../bridge/bridge.js';
 import { createComponentDocument } from './componentWorkspace.js';
 import { setActiveEditorTab } from './panels.js';
 import { displayTabRequest } from './displayTab.js';
@@ -311,7 +311,7 @@ function dataUrlOf(bytes, type) {
  * files a .gltf names beside it read from disk), or the browser's (which cannot read those).
  */
 export function chooseModel(handle) {
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     if (typeof window === 'undefined' || !window.document) return;
     const input = window.document.createElement('input');
     input.type = 'file';

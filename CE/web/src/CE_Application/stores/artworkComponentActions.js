@@ -17,7 +17,7 @@ import { setActiveEditorTab } from './panels.js';
 import { cerror, cinfo, cwarn } from './console.js';
 import { notify } from './scriptUi.js';
 import { describeArtworkComponent } from '../utils/artworkComponent.js';
-import { isJuceAvailable, onFileData, requestFileData } from '../bridge/bridge.js';
+import { isHostAvailable, onFileData, requestFileData } from '../bridge/bridge.js';
 
 const baseName = (path, fallback) => String(path ?? '').split(/[\\/]/).pop() || fallback;
 
@@ -82,7 +82,7 @@ export function linkedPicturePath(href, svgPath) {
 }
 
 async function linkedPictures(text, svgPath) {
-  if (!isJuceAvailable() || !svgPath) return {};
+  if (!isHostAvailable() || !svgPath) return {};
   const hrefs = new Set([...String(text).matchAll(/<image\b[^>]*?\s(?:xlink:)?href\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]));
   const files = {};
   for (const href of hrefs) {

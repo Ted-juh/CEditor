@@ -1,4 +1,5 @@
 <script>
+  import { hostInitialisationData } from '../../shared/hostBridge.js';
   import CommandSequenceEditor from "./performance/CommandSequenceEditor.svelte";
   import TouchedPage from './TouchedPage.svelte';
   import { rangeCommand } from '../stores/instrumentHost.js';
@@ -335,7 +336,7 @@
 
   // Keep drags within the embedded view. Native GTK drag-and-drop can hand the
   // pointer to the parent window before the encoder gets a browser drop event.
-  const usePointerDrag = (globalThis.window?.__JUCE__?.initialisationData?.__juce__platform?.[0]
+  const usePointerDrag = ((hostInitialisationData().platform ?? hostInitialisationData().__juce__platform?.[0])
     ?? globalThis.navigator?.platform ?? '').toLowerCase().includes('linux');
   let pointerDrag = null;
   let dragPoint = $state(null);

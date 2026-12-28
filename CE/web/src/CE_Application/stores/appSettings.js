@@ -1,6 +1,6 @@
 import { writable, derived, get } from 'svelte/store';
 import {
-  isJuceAvailable,
+  isHostAvailable,
   loadAppSettings as bridgeLoadAppSettings,
   updateAppSettings as bridgeUpdateAppSettings,
   requestFileData,
@@ -267,7 +267,7 @@ function setFontStatus(id, status, detail = '') {
 }
 
 function persistSettings() {
-  if (!settingsLoaded || !isJuceAvailable()) return;
+  if (!settingsLoaded || !isHostAvailable()) return;
   bridgeUpdateAppSettings(sanitizeSettingsForPersistence(get(appSettings)));
 }
 
@@ -283,7 +283,7 @@ function runScheduledTask(callback, delayMs = 0) {
 }
 
 function scheduleSettingsCompaction(settings) {
-  if (!settingsLoaded || !isJuceAvailable()) return;
+  if (!settingsLoaded || !isHostAvailable()) return;
   if (!shouldCompactPersistedSettings(settings)) return;
   if (settingsCompactionScheduled) return;
 
@@ -860,7 +860,7 @@ export function ensureStoredFontLoaded(font, { allowFeatureBackfill = false, del
   }
 
   if (!font.filePath || loadedLocalFonts.has(font.id)) return;
-  if (!isJuceAvailable()) return;
+  if (!isHostAvailable()) return;
   if ([...pendingFontRequests.values()].some((pending) => pending?.font?.id === font.id)) return;
 
   const requestId = `font_${++fontRequestCounter}`;
@@ -878,7 +878,7 @@ export function initAppSettingsBridge(restoreSessionFromPreferences) {
   if (listenersInitialized) return;
   listenersInitialized = true;
 
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     const normalized = normalizeSettings(createDefaultSettings());
     appSettings.set(normalized);
     setProjectDeviceSession(normalized.deviceSession);

@@ -31,7 +31,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { latestMidiInputMessage } from '../../stores/deviceProfileStores.js';
-  import { isJuceAvailable } from '../../bridge/bridge.js';
+  import { isHostAvailable } from '../../bridge/bridge.js';
   import {
     EMPTY_LISTEN, VERDICT, controllerLabel, judge, listenTo, verifiedParameter, verifyList, verifyProgress,
   } from '../../utils/manualVerify.js';
@@ -287,7 +287,7 @@
   let listening = $state(false);
   let heard = $state(EMPTY_LISTEN);
   let outcome = $derived(checking && listening ? judge(checking, heard.messages) : null);
-  const bridged = isJuceAvailable();
+  const bridged = isHostAvailable();
 
   // Only while listening, and only what arrives after Listen: the store replays its last value on
   // subscribing, and that message moved before anybody was asked to move anything.

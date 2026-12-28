@@ -243,6 +243,9 @@ public:
     /// Returns a platform-specific handle for this view
     void* getViewHandle() const;
 
+    /// Scales the whole page, as a browser's zoom does: 1.0 is normal. (CONspire patch 4)
+    bool setZoom (double factor);
+
 private:
     //==============================================================================
     struct Pimpl;
@@ -428,6 +431,12 @@ struct choc::ui::WebView::Pimpl
 
     bool stillInitialising() const  { return false; }
     void* getViewHandle() const     { return (void*) webview; }
+
+    bool setZoom (double factor)
+    {
+        webkit_web_view_set_zoom_level (WEBKIT_WEB_VIEW (webview), factor);
+        return true;
+    }
 
     std::shared_ptr<DeletionChecker> deletionChecker { std::make_shared<DeletionChecker>() };
 
@@ -672,6 +681,13 @@ struct choc::ui::WebView::Pimpl
 
     bool stillInitialising() const  { return false; }
     void* getViewHandle() const     { return (CHOC_OBJC_CAST_BRIDGED void*) webview; }
+
+    bool setZoom (double factor)
+    {
+        // WKWebView's pageZoom, macOS 11 and later.
+        objc::call<void> (webview, "setPageZoom:", (CGFloat) factor);
+        return true;
+    }
 
     std::shared_ptr<DeletionChecker> deletionChecker { std::make_shared<DeletionChecker>() };
 
@@ -1568,6 +1584,11 @@ struct WebView::Pimpl
     bool stillInitialising() const  { return ! coreWebView; }
     void* getViewHandle() const     { return (void*) hwnd.hwnd; }
 
+    bool setZoom (double factor)
+    {
+        return coreWebViewController != nullptr && coreWebViewController->put_ZoomFactor (factor) == S_OK;
+    }
+
     std::shared_ptr<DeletionChecker> deletionChecker { std::make_shared<DeletionChecker>() };
 
     bool navigate (const std::string& url)
@@ -2149,6 +2170,7 @@ inline bool WebView::evaluateJavascript (const std::string& script, CompletionHa
 }
 
 inline void* WebView::getViewHandle() const                          { return pimpl != nullptr ? pimpl->getViewHandle() : nullptr; }
+inline bool WebView::setZoom (double factor)                          { return pimpl != nullptr && pimpl->setZoom (factor); }
 
 inline bool WebView::bind (const std::string& functionName, CallbackFn&& fn)
 {

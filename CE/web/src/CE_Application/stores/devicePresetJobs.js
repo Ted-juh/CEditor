@@ -6,7 +6,7 @@ import {
   cancelPresetListScan as requestPresetListScanCancel,
   startBulkDumpSend as requestBulkDumpSend,
   cancelBulkDumpSend as requestBulkDumpSendCancel,
-  isJuceAvailable,
+  isHostAvailable,
 } from '../bridge/bridge.js';
 import {
   deviceRoleMappings,
@@ -182,7 +182,7 @@ export function cancelPresetListScan({ scanId = '' } = {}) {
   initDeviceProfileBridge();
   const current = get(latestPresetListScan);
   const resolvedScanId = String(scanId || current?.scanId || '');
-  if (isJuceAvailable() && !current?.local) {
+  if (isHostAvailable() && !current?.local) {
     requestPresetListScanCancel({ scanId: resolvedScanId });
     return;
   }
@@ -254,7 +254,7 @@ export function startBulkDumpSend({
     running: !dryRun,
   });
 
-  if (isJuceAvailable() && !source) {
+  if (isHostAvailable() && !source) {
     requestBulkDumpSend(payload);
     return;
   }
@@ -276,7 +276,7 @@ export function cancelBulkDumpSend({ bulkSendId = '' } = {}) {
   initDeviceProfileBridge();
   const current = get(latestBulkDumpSend);
   const resolvedBulkSendId = String(bulkSendId || current?.bulkSendId || '');
-  if (isJuceAvailable() && !current?.local) {
+  if (isHostAvailable() && !current?.local) {
     requestBulkDumpSendCancel({ bulkSendId: resolvedBulkSendId });
     return;
   }

@@ -1,4 +1,5 @@
-import { isJuceAvailable } from './bridge.js';
+import { isHostAvailable } from './bridge.js';
+import { hostBackend } from '../../shared/hostBridge.js';
 
 /**
  * revealFile.js — "show me where this actually is on disk".
@@ -18,12 +19,12 @@ import { isJuceAvailable } from './bridge.js';
 
 /** True when there is a native side that could plausibly answer. */
 export function canRevealFiles() {
-  return isJuceAvailable();
+  return isHostAvailable();
 }
 
 export function revealFile(filePath) {
   const path = String(filePath ?? '').trim();
-  if (!path || !isJuceAvailable()) return false;
-  window.__JUCE__.backend.emitEvent('revealFile', { filePath: path });
+  if (!path || !isHostAvailable()) return false;
+  hostBackend().emitEvent('revealFile', { filePath: path });
   return true;
 }

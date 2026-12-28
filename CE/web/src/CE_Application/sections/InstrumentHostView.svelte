@@ -1,16 +1,17 @@
 <script>
+  import { hostInitialisationData } from '../../shared/hostBridge.js';
   import {setRehearsalLoop,takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   let bandLink=$state("");
   import {setTalkbackInput} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
-  import { isJuceAvailable } from '../bridge/bridge.js';
+  import { isHostAvailable } from '../bridge/bridge.js';
   import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
   import SoundMark from './SoundMark.svelte';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
   import { hostNativeDock, setNativeDockVisible } from './hostNativeDock.js';
-  const nativeDockSupported = !!globalThis.window?.__JUCE__?.initialisationData?.hostDockLayout?.[0];
+  const nativeDockSupported = !!hostInitialisationData()?.hostDockLayout?.[0];
   let nativeDockVisible = $state(true);
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
@@ -171,7 +172,7 @@
   let routingEditDisabled = $derived($hostState.stageLocked || $hostState.licence.edition !== 'pro');
   let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
   $effect(() => {
-    if (!observePluginFolders || !isJuceAvailable()) return;
+    if (!observePluginFolders || !isHostAvailable()) return;
     const timer = window.setInterval(pollPluginFolders, 15000);
     pollPluginFolders();
     return () => window.clearInterval(timer);
@@ -533,7 +534,7 @@
   });
   // Re-request on target change AND when the returns roster changes — each return adds a
   // send address to every part's registry, and a stale list would hide it until a refocus.
-  let nativeHeldSound = $derived(isJuceAvailable() ? $hostState.heldSoundPart : '');
+  let nativeHeldSound = $derived(isHostAvailable() ? $hostState.heldSoundPart : '');
   let returnsStamp = $derived($hostState.rack.returns.map((r) => r.returnId).join(','));
   $effect(() => {
     returnsStamp;

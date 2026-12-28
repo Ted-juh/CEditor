@@ -1,0 +1,58 @@
+// Exports.h — the page's export and toolchain commands, run as child processes (cb/Process.h): the
+// exporter (tools/scripts/export-panel-vst3.mjs, step 12) and the scripting toolchains
+// (tools/toolchains/languages.mjs). Their lines go to the page as they come.
+//
+//   buildVst3 { data, guid, productName } -> buildProgress { line } ..., buildComplete { ok, code, message, path }
+//   toolchainStatus                       -> toolchainStatus { ...languages.mjs status, or nodeMissing }
+//   provisionToolchains / removeToolchains { languages } -> toolchainProgress { line } ..., toolchainDone { ok, code }
+
+#pragma once
+
+#include "Bridge.h"
+#include "cb/Process.h"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace conspire
+{
+
+class Exports
+{
+public:
+    explicit Exports (Bridge& bridge);
+    // Called often on the main thread: reads what the running jobs wrote.
+    void poll();
+
+    // Where tools/scripts/export-panel-vst3.mjs is: beside the program, above it, or the checkout
+    // it was built from. Empty when none.
+    static std::filesystem::path sourceRoot();
+    static std::filesystem::path findNode();
+    /** An installed CONspire's ready-built player templates (templates/ beside the program, with
+        tools/scripts/export-panel-template.mjs), or empty in a source tree. */
+    static std::filesystem::path installedTemplates();
+
+private:
+    struct Job
+    {
+        cb::ChildProcess process;
+        std::string pending;
+        std::string progressEvent;
+        std::function<void (int code)> finished;
+        std::function<bool (const std::string& line)> filter; // false: keep the line from the page
+    };
+
+    Bridge& bridge;
+    std::unique_ptr<Job> build, toolchain, status;
+    std::string statusOutput;
+    std::string exportResult;     // the exporter's EXPORT-RESULT line, as JSON text
+    std::filesystem::path defaultExportPath;
+
+    void buildVst3 (const cv::Value& payload);
+    void runToolchains (const cv::Value& payload, const char* subcommand);
+    void toolchainStatus();
+    bool pump (std::unique_ptr<Job>& job);
+};
+
+} // namespace conspire

@@ -1,4 +1,5 @@
-import { isJuceAvailable } from './bridge.js';
+import { isHostAvailable } from './bridge.js';
+import { hostBackend } from '../../shared/hostBridge.js';
 
 /**
  * documentationWindow.js — the manual in a window of its own.
@@ -24,32 +25,32 @@ import { isJuceAvailable } from './bridge.js';
 
 /** There is a native side to open a window. In a plain browser there is not, and the action hides. */
 export function canOpenDocumentationWindow() {
-  return !!isJuceAvailable();
+  return !!isHostAvailable();
 }
 
 export function openDocumentationWindow({ doc = '', anchor = '' } = {}) {
-  if (!isJuceAvailable()) return false;
-  window.__JUCE__.backend.emitEvent('openDocumentationWindow', { doc: String(doc ?? ''), anchor: String(anchor ?? '') });
+  if (!isHostAvailable()) return false;
+  hostBackend().emitEvent('openDocumentationWindow', { doc: String(doc ?? ''), anchor: String(anchor ?? '') });
   return true;
 }
 
 /** From the help page: back into the editor, on the document it shows. */
 export function dockDocumentationWindow({ doc = '', anchor = '' } = {}) {
-  if (!isJuceAvailable()) return false;
-  window.__JUCE__.backend.emitEvent('dockDocumentation', { doc: String(doc ?? ''), anchor: String(anchor ?? '') });
+  if (!isHostAvailable()) return false;
+  hostBackend().emitEvent('dockDocumentation', { doc: String(doc ?? ''), anchor: String(anchor ?? '') });
   return true;
 }
 
 /** Listen for the help page asking to go back into a tab. Returns the unsubscribe. */
 export function onDocumentationDocked(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('documentationDocked', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('documentationDocked', callback);
+  return () => hostBackend().removeEventListener(token);
 }
 
 /** On the help page: the open window was asked for a document. Returns the unsubscribe. */
 export function onDocumentationRequest(callback) {
-  if (!isJuceAvailable()) return () => {};
-  const token = window.__JUCE__.backend.addEventListener('documentationRequest', callback);
-  return () => window.__JUCE__.backend.removeEventListener(token);
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('documentationRequest', callback);
+  return () => hostBackend().removeEventListener(token);
 }

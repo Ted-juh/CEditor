@@ -102,7 +102,7 @@ import {
   findFont, fontCatalogue, planAxis, planStyle, resolvedWeight, axisClampWords, axisRefusalWords,
 } from './textStyle.js';
 import {
-  isJuceAvailable, triggerRawMidiAction, parseDumpMessage, onDumpMessageParsed,
+  isHostAvailable, triggerRawMidiAction, parseDumpMessage, onDumpMessageParsed,
   listMidiInputs, listMidiDestinations,
 } from '../bridge/bridge.js';
 import {
@@ -228,6 +228,7 @@ import {
   getChildControls,
 } from '../utils/containment.js';
 import { isHardwareEndpoint } from '../utils/midiEndpoints.js';
+import { hostBackend } from '../../shared/hostBridge.js';
 
 /* --------------------------------------------------------------- path resolution */
 
@@ -3171,7 +3172,7 @@ const activeScriptNotes = new Map(); // token -> { role, channel, note, timerId 
 function sendRawMidi(bytes, actionId) {
   const message = toHexMessage(bytes);
   const role = routedRole ?? DEFAULT_ROLE;
-  if (isJuceAvailable()) {
+  if (isHostAvailable()) {
     // The outbound filters run inside triggerRawMidiAction, not here — a control's own binding
     // sends through that door too, and interceptOut has to see those as well.
     triggerRawMidiAction({ deviceRole: role, actionId, message, dryRun: false });
@@ -3558,7 +3559,7 @@ const midiApi = {
       addScriptTrace('midi', '', `applyDump: filled ${n} control(s) from ${Object.keys(data).length} value(s)`);
       return n;
     }
-    if (isJuceAvailable()) {
+    if (isHostAvailable()) {
       const raw = scriptBytes('applyDump', data, 'nothing was decoded');
       if (!raw) return 0;
       parseDumpMessage({ deviceRole: role, message: toHexMessage(raw) });
@@ -3576,7 +3577,7 @@ const midiApi = {
       addScriptTrace('error', '', refused);
       return;
     }
-    if (isJuceAvailable()) {
+    if (isHostAvailable()) {
       startBulkDumpSend({ deviceRole: role, expectedDumpId: String(kind ?? ''), dryRun: false });
       addScriptTrace('midi', '', `sendDump(${JSON.stringify(kind ?? '')}) → bulk send requested`);
     } else {
@@ -9238,7 +9239,7 @@ function deviceValueWrite(id, value, role) {
     addScriptTrace('error', '', deviceWriteUnknownWords(key, role));
     return false;
   }
-  if (!isJuceAvailable()) {
+  if (!isHostAvailable()) {
     addScriptTrace('error', '',
       `deviceWrite(${JSON.stringify(key)}) needs the device host — encoding a parameter is the device `
       + 'profile\'s codec, which runs in the host. It works in the exported plugin.');
@@ -9499,7 +9500,7 @@ function devicePortsRead(opts = {}) {
   // Nothing but the placeholder rows means the host has never been asked. Request the enumeration
   // and say so — the same asymmetry deviceParameters() states, for the same reason: an empty list
   // from a cold cache and an empty list from a machine with no MIDI interface look identical.
-  if (isJuceAvailable() && !portsRequested && inputs.length + outputs.length <= 2) {
+  if (isHostAvailable() && !portsRequested && inputs.length + outputs.length <= 2) {
     portsRequested = true;
     try { listMidiInputs(); listMidiDestinations(); } catch { /* no bridge */ }
     addScriptTrace('log', '',
@@ -9695,7 +9696,7 @@ function requestDumpImpl(kind, fn, opts, scriptId = '') {
     addScriptTrace('error', '', refused);
     return false;
   }
-  if (isJuceAvailable()) {
+  if (isHostAvailable()) {
     startDeviceSync({ deviceRole: role, request: key });
     addScriptTrace('midi', '', `requestDump(${JSON.stringify(key)}) → device sync requested`);
     return true;
@@ -10348,17 +10349,17 @@ const fileListings = new Map();
 let fileResultsHeard = false;
 
 function fileDialogsFor(scriptId) {
-  if (!fileResultsHeard && isJuceAvailable() && typeof window.__JUCE__.backend.addEventListener === 'function') {
+  if (!fileResultsHeard && isHostAvailable() && typeof hostBackend().addEventListener === 'function') {
     fileResultsHeard = true;
-    window.__JUCE__.backend.addEventListener('scriptFileResult', (result) => {
+    hostBackend().addEventListener('scriptFileResult', (result) => {
       for (const dialogs of fileDialogSet) dialogs.receive(result);
     });
   }
   const dialogs = createFileDialogs({
     say: (level, text) => addScriptTrace(level === 'warn' ? 'warn' : 'error', scriptId, text),
     send: (payload) => {
-      if (!isJuceAvailable()) return false;
-      window.__JUCE__.backend.emitEvent('scriptFile', payload);
+      if (!isHostAvailable()) return false;
+      hostBackend().emitEvent('scriptFile', payload);
       return true;
     },
     call: (fn, ...args) => runScriptCallback(scriptId, 'ce.file', () => fn(...args)),
@@ -10374,8 +10375,8 @@ function fileDialogsFor(scriptId) {
  */
 const ciBridge = createCiBridge({
   send: (name, payload) => {
-    if (!isJuceAvailable()) return false;
-    window.__JUCE__.backend.emitEvent(name, payload);
+    if (!isHostAvailable()) return false;
+    hostBackend().emitEvent(name, payload);
     return true;
   },
   raise: (name, payload) => deliverEmit(name, null, payload),
@@ -10383,10 +10384,10 @@ const ciBridge = createCiBridge({
 let ciHeard = false;
 
 function ciFor(scriptId) {
-  if (!ciHeard && isJuceAvailable() && typeof window.__JUCE__.backend.addEventListener === 'function') {
+  if (!ciHeard && isHostAvailable() && typeof hostBackend().addEventListener === 'function') {
     ciHeard = true;
     for (const name of ['ciCommandAnswered', 'ciReply', 'ciDiscovered', 'ciDeviceRemoved', 'ciProfileChanged']) {
-      window.__JUCE__.backend.addEventListener(name, (payload) => ciBridge.heard(name, payload));
+      hostBackend().addEventListener(name, (payload) => ciBridge.heard(name, payload));
     }
   }
   return ciBridge.forScript({
@@ -12911,7 +12912,7 @@ function oscPanelKey() {
 }
 
 function ensureOscBridge() {
-  const backend = window.__JUCE__?.backend;
+  const backend = hostBackend();
   if (oscBridgeListening || typeof backend?.addEventListener !== 'function') return;
   oscBridgeListening = true;
   backend.addEventListener('oscCommandAnswered', (p) => oscHeard('oscCommandAnswered', p));
@@ -12920,12 +12921,12 @@ function ensureOscBridge() {
 
 /** One command to the transport; false when there is no app or plug-in to send it to. */
 function oscSendCommand(fields, scriptId) {
-  if (!isJuceAvailable()) return false;
+  if (!isHostAvailable()) return false;
   oscRequests += 1;
   const requestId = `osc${oscRequests}`;
   if (scriptId !== null) oscAsked.set(requestId, { scriptId, op: fields.op });
   ensureOscBridge();
-  window.__JUCE__.backend.emitEvent('oscCommand', { ...fields, requestId, panel: oscPanelKey() });
+  hostBackend().emitEvent('oscCommand', { ...fields, requestId, panel: oscPanelKey() });
   return true;
 }
 
@@ -12975,7 +12976,7 @@ function oscFor(scriptId) {
         oscSendCommand({ op: 'status' }, null);
         return { ...oscStatusSeen };
       }
-      if (!isJuceAvailable()) return { ok: false, why: 'OSC needs the app or the plug-in, which have a network port' };
+      if (!isHostAvailable()) return { ok: false, why: 'OSC needs the app or the plug-in, which have a network port' };
       oscSendCommand({ ...fields, op }, scriptId);
       if (op === 'stop') {
         const was = oscStatusSeen.listening === true || oscStatusSeen.waiting === true;
@@ -13092,7 +13093,7 @@ export function oscLearnNext(fn) {
   oscLearnWaiter = typeof fn === 'function' ? fn : null;
   oscBindingsSignature = '';
   syncOscBindings();
-  return oscLearnWaiter !== null && Boolean(isJuceAvailable());
+  return oscLearnWaiter !== null && Boolean(isHostAvailable());
 }
 
 /** Tests: what the runtime does when the panel loads or changes. */
