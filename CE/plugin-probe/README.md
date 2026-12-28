@@ -464,4 +464,8 @@ codesign --verify --strict build/au-test/plugins/QA08.component
 The source exporter accepts an explicit `formats: ['au']` on macOS and prints the
 matching auval command at link time. This draft covers registration, short MIDI input
 and rendering, immediate host parameter changes, project state and the Cocoa panel.
-Sample-offset automation is pending. Full validation has yet to run on a Mac.
+For a timing check, send two immediate parameter events with different sample
+offsets before a render. The player orders these with short MIDI events, preserving
+arrival order at equal offsets. A shorter render carries remaining events forward.
+The queue holds 1,024 events per instance. Ramp scheduling is unsupported.
+Full validation has yet to run on a Mac.
