@@ -2,6 +2,7 @@
 import { filterOutboundMidi } from '../scripting/midiFilters.js';
 import { DEFAULT_DEVICE_ROLE } from '../stores/deviceConstants.js';
 import { hostBackend, isHostAvailable } from '../../shared/hostBridge.js';
+import { fetchLatestRelease } from '../utils/updateCheck.js';
 
 export { isHostAvailable };
 
@@ -58,7 +59,7 @@ export function answerQuit(answer) {
 /** Request a "Save As" dialog for a panel. C++ will emit 'panelSaved' on success. */
 export function savePanelAs(panelId, data) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — savePanelAs ignored');
+    console.warn('[bridge] No program to ask — savePanelAs ignored');
     return;
   }
   hostBackend().emitEvent('savePanelAs', { panelId: String(panelId), data });
@@ -67,7 +68,7 @@ export function savePanelAs(panelId, data) {
 /** Save a panel to its existing file path. C++ will emit 'panelSaved' on success. */
 export function savePanel(panelId, filePath, data) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — savePanel ignored');
+    console.warn('[bridge] No program to ask — savePanel ignored');
     return;
   }
   hostBackend().emitEvent('savePanel', { panelId: String(panelId), filePath, data });
@@ -80,7 +81,7 @@ export function savePanel(panelId, filePath, data) {
  */
 export function buildVst3(panelId, data, guid, productName) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — buildVst3 ignored');
+    console.warn('[bridge] No program to ask — buildVst3 ignored');
     return;
   }
   hostBackend().emitEvent('buildVst3', {
@@ -126,7 +127,7 @@ export function onToolchainDone(callback) {
 /** Request an "Open" dialog. C++ will emit 'panelOpened' on success. */
 export function openPanel() {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — openPanel ignored');
+    console.warn('[bridge] No program to ask — openPanel ignored');
     return;
   }
   hostBackend().emitEvent('openPanel', {});
@@ -163,7 +164,7 @@ export function updateOpenPanels(paths) {
 
 export function saveScriptWorkspaceAs(documentId, data) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — saveScriptWorkspaceAs ignored');
+    console.warn('[bridge] No program to ask — saveScriptWorkspaceAs ignored');
     return;
   }
   hostBackend().emitEvent('saveScriptWorkspaceAs', { documentId: String(documentId), data });
@@ -171,7 +172,7 @@ export function saveScriptWorkspaceAs(documentId, data) {
 
 export function saveScriptWorkspace(documentId, filePath, data) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — saveScriptWorkspace ignored');
+    console.warn('[bridge] No program to ask — saveScriptWorkspace ignored');
     return;
   }
   hostBackend().emitEvent('saveScriptWorkspace', { documentId: String(documentId), filePath, data });
@@ -179,7 +180,7 @@ export function saveScriptWorkspace(documentId, filePath, data) {
 
 export function openScriptWorkspace() {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — openScriptWorkspace ignored');
+    console.warn('[bridge] No program to ask — openScriptWorkspace ignored');
     return;
   }
   hostBackend().emitEvent('openScriptWorkspace', {});
@@ -705,7 +706,7 @@ export function onScriptModuleChanged(callback) {
 
 export function importFonts() {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — importFonts ignored');
+    console.warn('[bridge] No program to ask — importFonts ignored');
     return;
   }
   hostBackend().emitEvent('importFonts', {});
@@ -714,7 +715,7 @@ export function importFonts() {
 /** Request an image file browser dialog. C++ will emit 'imageBrowsed' on success. */
 export function browseImage(requestId, { patterns = '', title = '' } = {}) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — browseImage ignored');
+    console.warn('[bridge] No program to ask — browseImage ignored');
     return;
   }
   // `patterns` ("*.psd") narrows the picker for a caller that reads something other than an image.
@@ -731,7 +732,7 @@ export function onImageBrowsed(callback) {
 /** Request file metadata (size, created, modified). C++ will emit 'fileInfo' with { filePath, size, created, modified }. */
 export function requestFileInfo(filePath) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — requestFileInfo ignored');
+    console.warn('[bridge] No program to ask — requestFileInfo ignored');
     return;
   }
   hostBackend().emitEvent('requestFileInfo', { filePath });
@@ -747,7 +748,7 @@ export function onFileInfo(callback) {
 /** Request a file's contents as a data URL. C++ will emit 'fileData' with { requestId, data, mimeType }. */
 export function requestFileData(requestId, filePath) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — requestFileData ignored');
+    console.warn('[bridge] No program to ask — requestFileData ignored');
     return;
   }
   hostBackend().emitEvent('requestFileData', { requestId, filePath });
@@ -763,7 +764,7 @@ export function onFileData(callback) {
 /** Request a native-rendered text preview for a custom font. */
 export function renderFontPreview(requestId, payload) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — renderFontPreview ignored');
+    console.warn('[bridge] No program to ask — renderFontPreview ignored');
     return;
   }
 
@@ -813,10 +814,16 @@ export function onPanelOpened(callback) {
 // it ever reaches here: a check sends this machine's IP to GitHub, which is unremarkable and still
 // not something the program should do on its own the first time somebody starts it.
 
-/** Ask C++ to fetch the latest release. Answers on 'updateCheckResult'. */
+/** Fetch the latest release. Answers on 'updateCheckResult'. In CONspire the page fetches it itself
+    and hands the answer to its own listeners; the old programs fetch it in C++. */
 export function checkForUpdates() {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — checkForUpdates ignored');
+    console.warn('[bridge] No program to ask — checkForUpdates ignored');
+    return;
+  }
+  const conspire = globalThis.window?.__conspire__;
+  if (conspire) {
+    fetchLatestRelease().then((answer) => conspire._deliver('updateCheckResult', JSON.stringify(answer)));
     return;
   }
   hostBackend().emitEvent('checkForUpdates', {});
@@ -837,7 +844,7 @@ export function onUpdateCheckResult(callback) {
 /** Request a "Share Panel As" dialog. C++ emits 'panelPackageSaved' with { filePath, name, ok }. */
 export function savePanelPackageAs(suggestedName, data) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — savePanelPackageAs ignored');
+    console.warn('[bridge] No program to ask — savePanelPackageAs ignored');
     return;
   }
   hostBackend().emitEvent('savePanelPackageAs', { suggestedName, data });
@@ -850,7 +857,7 @@ export function savePanelPackageAs(suggestedName, data) {
 /** Request a "Save Picture As" dialog. C++ emits 'pictureSaved' with { ok, filePath, cancelled }. */
 export function savePictureAs(suggestedName, base64) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — savePictureAs ignored');
+    console.warn('[bridge] No program to ask — savePictureAs ignored');
     return;
   }
   hostBackend().emitEvent('savePictureAs', { suggestedName, data: base64 });
@@ -866,7 +873,7 @@ export function onPictureSaved(callback) {
 /** Request an "Open Shared Panel" dialog. C++ emits 'panelPackageOpened' with { filePath, name }. */
 export function openPanelPackage() {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — openPanelPackage ignored');
+    console.warn('[bridge] No program to ask — openPanelPackage ignored');
     return;
   }
   hostBackend().emitEvent('openPanelPackage', {});
@@ -932,7 +939,7 @@ export function onFontsImported(callback) {
 /** Send one instrument-host command ({ cmd: 'getState' | 'scan' | 'addPart' | ... }). */
 export function sendInstrumentHostCommand(payload) {
   if (!isHostAvailable()) {
-    console.warn('[bridge] No JUCE backend — instrumentHost command ignored:', payload?.cmd);
+    console.warn('[bridge] No program to ask — instrumentHost command ignored:', payload?.cmd);
     return;
   }
   hostBackend().emitEvent('instrumentHost', payload ?? {});
