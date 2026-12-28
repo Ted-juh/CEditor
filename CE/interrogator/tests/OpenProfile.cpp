@@ -43,6 +43,32 @@ int main (int argc, char** argv)
     };
     if (! listed()) { std::cerr << "not listed: " << id << '\n'; return 2; }
 
+    // Advanced shows the engine's count and a pass/fail row for each test vector.
+    if (const auto* tests = profile.find ("tests"))
+    {
+        cv::Object request;
+        request.set ("profileId", id);
+        service.handle ("runDeviceProfileTests", request);
+        const auto& [event, report] = heard.back();
+        const auto& vectors = tests->asArray();
+        if (event != "deviceProfileTestsFinished" || !report.find ("total") || !report.find ("results")
+            || report.find ("total")->asInt() != static_cast<int> (vectors.size())
+            || report.find ("results")->asArray().size() != vectors.size())
+        {
+            std::cerr << "Missing profile test counts or results: " << cv::write (report) << '\n';
+            return 10;
+        }
+        int passed = 0;
+        for (std::size_t i = 0; i < vectors.size(); ++i)
+        {
+            const auto& row = report.find ("results")->asArray()[i];
+            if (!row.find ("passed") || !row.find ("kind") || !row.find ("name")) return 11;
+            if (row.find ("passed")->asBool()) ++passed;
+        }
+        if (report.find ("passed")->asInt() != passed) return 12;
+        std::cout << passed << "/" << vectors.size() << " profile tests passed\n";
+    }
+
     service.handle ("setDeviceRoleMapping", cv::parse (R"({"role":"mainSynth","profileId":")" + id
         + R"(","midiDestination":{"type":"simulatedDevice","id":"simulatedDevice"},"midiInput":{"type":"none"}})"));
     auto ask = [&] (const std::string& hex)
