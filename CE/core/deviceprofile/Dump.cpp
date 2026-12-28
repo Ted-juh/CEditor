@@ -135,7 +135,7 @@ cv::Object readMappings (const cv::Object& profile, const cv::Object& dump, View
 }
 }
 
-cv::Object dumpValues (const cv::Object& profile, View message)
+cv::Object dumpValues (const cv::Object& profile, View message, std::string* matchedId)
 {
     if (message.size() < 2) throw Error ("Incomplete dump");
     for (const auto& def : required (profile, "dumpDefinitions").asArray())
@@ -162,6 +162,7 @@ cv::Object dumpValues (const cv::Object& profile, View message)
             checkSum (message, checksum->asObject(), pos);
             end = std::min (end, pos);
         }
+        if (matchedId) *matchedId = text (dump, "id");
         const auto& payload = required (dump, "payload").asObject();
         const auto offset = indexOf (payload, "offset", prefix.size());
         if (offset > end) throw Error ("Payload outside dump");

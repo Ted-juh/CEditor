@@ -1,15 +1,18 @@
 # Device profile engine
 
-This standalone C++20 port currently encodes identity requests and selected request
-templates, CC messages, CC sequences, RPN, NRPN and SysEx parameter writes. It packs checksums into MIDI data bytes. It does not open MIDI ports.
-The existing application still uses the original engine and service.
+DeviceService owns the role mappings and MIDI ports. Supply a cm::MidiSystem that
+outlives the service. Register events() with the page, dispatch through handle(),
+and call poll() on the page thread to drain MIDI and advance preset scans.
+Load bundled profiles first, then setUserProfilesFolder and loadProfiles on the
+user directory for overrides. The native import picker passes JSON as source.
+Saves write only to the configured user directory.
 
 From the repository root run
 
 ```sh
 cmake -S CE/core/deviceprofile -B build/deviceprofile -DCMAKE_BUILD_TYPE=Release
-cmake --build build/deviceprofile --config Release
-ctest --test-dir build/deviceprofile -C Release --output-on-failure
+cmake --build build/deviceprofile --config Release --target DeviceServiceSmoke
+build/deviceprofile/DeviceServiceSmoke CE/profiles/test/test-sysex-synth.mo-device.json
 ```
 
 The profile test reads every device file and executes every embedded test in order.
