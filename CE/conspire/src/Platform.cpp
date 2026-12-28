@@ -158,6 +158,15 @@ void revealInFileManager (const fs::path& file)
     ShellExecuteW (nullptr, L"open", file.parent_path().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+bool askYesNo (void* parentWindow, const std::string& title, const std::string& question,
+               const std::string& yes, const std::string& no)
+{
+    // The system's message box has Yes and No; the question names what each means.
+    const auto text = wide (question + "\n\nYes: " + yes + ".   No: " + no + ".");
+    return MessageBoxW (static_cast<HWND> (parentWindow), text.c_str(), wide (title).c_str(),
+                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+}
+
 #elif defined(__APPLE__)
 
 fs::path userFolder (StartFolder which)
@@ -167,6 +176,7 @@ fs::path userFolder (StartFolder which)
 
 std::vector<fs::path> runFileDialog (void*, const DialogRequest&) { return {}; }
 void revealInFileManager (const fs::path&) {}
+bool askYesNo (void*, const std::string&, const std::string&, const std::string&, const std::string&) { return false; }
 
 #else
 
@@ -249,6 +259,20 @@ void revealInFileManager (const fs::path& file)
         g_app_info_launch_default_for_uri (uri, nullptr, nullptr);
         g_free (uri);
     }
+}
+
+bool askYesNo (void* parentWindow, const std::string& title, const std::string& question,
+               const std::string& yes, const std::string& no)
+{
+    auto* dialog = gtk_message_dialog_new (parentWindow != nullptr ? GTK_WINDOW (parentWindow) : nullptr,
+                                           GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE, "%s", question.c_str());
+    gtk_window_set_title (GTK_WINDOW (dialog), title.c_str());
+    gtk_dialog_add_button (GTK_DIALOG (dialog), no.c_str(), GTK_RESPONSE_NO);
+    gtk_dialog_add_button (GTK_DIALOG (dialog), yes.c_str(), GTK_RESPONSE_YES);
+    gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_NO);
+    const bool allowed = gtk_dialog_run (GTK_DIALOG (dialog)) == GTK_RESPONSE_YES;
+    gtk_widget_destroy (dialog);
+    return allowed;
 }
 
 #endif

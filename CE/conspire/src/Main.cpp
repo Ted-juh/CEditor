@@ -244,7 +244,17 @@ public:
                 return conspire::runFileDialog (window ? window->getWindowHandle() : nullptr, request);
             },
             [] (const fs::path& file) { conspire::revealInFileManager (file); },
-            [this] (double factor) { if (webview) webview->setZoom (factor); } });
+            [this] (double factor) { if (webview) webview->setZoom (factor); },
+            [this] (const std::string& title, const std::string& question, const std::string& yes, const std::string& no,
+                     std::function<void (bool)> answer)
+            {
+                // Asked after the page's event has been handled, not inside it.
+                choc::messageloop::postMessage ([this, title, question, yes, no, answer = std::move (answer)]
+                {
+                    answer (conspire::askYesNo (window ? window->getWindowHandle() : nullptr, title, question, yes, no));
+                });
+            },
+            [] (std::function<void()> work) { choc::messageloop::postMessage (std::move (work)); } });
 
         window = std::make_unique<choc::ui::DesktopWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));
         window->setWindowTitle ("CONspire");

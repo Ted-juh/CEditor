@@ -57,6 +57,10 @@ inline DialogRequest saveRequest (std::string title, std::vector<FileFilter> fil
 // dialog asks before replacing a file.
 std::vector<std::filesystem::path> runFileDialog (void* parentWindow, const DialogRequest& request);
 
+// A yes-or-no question in the system's own dialog, modal to `parentWindow`; true for `yes`.
+bool askYesNo (void* parentWindow, const std::string& title, const std::string& question,
+               const std::string& yes, const std::string& no);
+
 // Opens the file manager at the file, selected where the system can, else at its folder.
 void revealInFileManager (const std::filesystem::path& file);
 

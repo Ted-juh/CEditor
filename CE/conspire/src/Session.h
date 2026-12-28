@@ -8,6 +8,8 @@
 
 #include "Bridge.h"
 #include "FileAccess.h"
+
+#include "co/OscService.h"
 #include "Platform.h"
 
 #include <filesystem>
@@ -29,6 +31,12 @@ public:
         std::function<std::vector<std::filesystem::path> (const DialogRequest&)> chooseFiles;
         std::function<void (const std::filesystem::path&)> reveal;
         std::function<void (double factor)> setZoom;
+        // A yes-or-no question in the system's own dialog, answered later on the main thread.
+        // Unset: there is nobody to ask, and nothing is taken for an answer.
+        std::function<void (const std::string& title, const std::string& question, const std::string& yes,
+                            const std::string& no, std::function<void (bool yes)> answer)> askYesNo;
+        // Runs work on the main thread, soon. Unset: run it at once (the tests).
+        std::function<void (std::function<void()>)> post;
     };
 
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);
@@ -51,6 +59,9 @@ private:
     Host host;
     FileAccess access;
     cv::Object settings;
+
+    std::filesystem::path dataFolder;
+    std::unique_ptr<co::OscService> osc; // made on the page's first OSC command
 
     int quitGeneration = 0;
     bool quitPending = false;
@@ -78,6 +89,7 @@ private:
     void savePictureAs (const cv::Value& payload);
     void browseImage (const cv::Value& payload);
     void importFonts();
+    void oscCommand (const cv::Value& payload);
 };
 
 // "Lead" and "Lead.json" both become "Lead.assignment.json"; "Lead.assignment.json" stays.

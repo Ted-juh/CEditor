@@ -21,10 +21,14 @@ namespace
     }
 }
 
-Session::Session (Bridge& b, std::filesystem::path dataFolder, Host h)
-    : bridge (b), settingsFile (dataFolder / "settings.json"), host (std::move (h))
+Session::Session (Bridge& b, std::filesystem::path folder, Host h)
+    : bridge (b), settingsFile (folder / "settings.json"), host (std::move (h)), dataFolder (std::move (folder))
 {
     loadSettings();
+
+    // ce.osc: one script command for the panel's OSC transport. The answer comes back under the
+    // page's requestId; what arrives later comes as "oscMessage".
+    bridge.on ("oscCommand", [this] (const cv::Value& payload) { oscCommand (payload); });
 
     bridge.on ("loadAppSettings", [this] (const cv::Value&)
     {
@@ -615,6 +619,30 @@ void Session::importFonts()
     }
     if (! fonts.empty())
         bridge.emit ("fontsImported", cv::Value (std::move (fonts)));
+}
+
+void Session::oscCommand (const cv::Value& payload)
+{
+    if (! osc)
+    {
+        osc = std::make_unique<co::OscService> ([this] (std::function<void()> work)
+        {
+            if (host.post) host.post (std::move (work));
+            else work();
+        });
+        osc->grantsFile = dataFolder / "osc-grants.json";
+        osc->emit = [this] (const std::string& name, const cv::Value& message) { bridge.emit (name, message); };
+        osc->ask = [this] (const std::string& question, std::function<void (bool)> answer)
+        {
+            if (! host.askYesNo) return false; // nobody to ask: not taken for a no
+            host.askYesNo ("Open Sound Control", question + "\n\nThe answer is kept on this computer, for this panel.",
+                           "Allow", "Don't allow", std::move (answer));
+            return true;
+        };
+    }
+    auto field = [&] (const char* key) { auto* v = payload.find (key); return v != nullptr ? *v : cv::Value(); };
+    bridge.emit ("oscCommandAnswered", cv::Value (cv::Object {
+        { "requestId", field ("requestId") }, { "op", field ("op") }, { "answer", osc->command (payload) } }));
 }
 
 } // namespace conspire

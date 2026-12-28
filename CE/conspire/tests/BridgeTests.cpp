@@ -7,8 +7,13 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
+#include "co/Udp.h"
+
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <deque>
+#include <mutex>
 #include <string>
 
 namespace
@@ -38,6 +43,10 @@ struct Fixture
     std::vector<conspire::DialogRequest> asked;
     double zoom = 0;
     int quits = 0;
+    std::deque<bool> yesNo; // what the next questions are answered
+    std::vector<std::string> questions;
+    std::mutex postedLock;
+    std::deque<std::function<void()>> posted; // work for the main thread, from other threads
     std::filesystem::path folder;
     std::unique_ptr<conspire::Session> session;
 
@@ -56,7 +65,27 @@ struct Fixture
                 return a;
             },
             {},
-            [this] (double f) { zoom = f; } });
+            [this] (double f) { zoom = f; },
+            [this] (const std::string&, const std::string& question, const std::string&, const std::string&, std::function<void (bool)> answer)
+            {
+                questions.push_back (question);
+                const bool yes = ! yesNo.empty() && yesNo.front();
+                if (! yesNo.empty()) yesNo.pop_front();
+                answer (yes);
+            },
+            [this] (std::function<void()> work) { std::scoped_lock hold (postedLock); posted.push_back (std::move (work)); } });
+    }
+
+    // Runs what other threads posted, until `done` or a second has gone.
+    template <typename Done> void pumpUntil (Done done)
+    {
+        for (int i = 0; i < 200 && ! done(); ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (5));
+            std::deque<std::function<void()>> now;
+            { std::scoped_lock hold (postedLock); now.swap (posted); }
+            for (auto& w : now) w();
+        }
     }
 
     void send (const std::string& name, const cv::Value& payload) { bridge.receive (name, cv::write (payload)); }
@@ -221,6 +250,42 @@ int main()
 
         f.send ("setInterfaceZoom", cv::Value (cv::Object { { "factor", 5 } }));
         check (f.zoom == 2.0, "zoom held to 2");
+    }
+
+    // ce.osc: the page's command is answered under its requestId; a message sent to the panel's own
+    // port arrives as "oscMessage"; the network is asked about once, and the answer is kept.
+    {
+        Fixture f (root / "osc");
+        f.send ("oscCommand", cv::parse (R"({"requestId":7,"op":"status"})"));
+        auto answered = f.take();
+        check (answered.name == "oscCommandAnswered", "an OSC command is answered");
+        check (answered.payload.find ("requestId") && answered.payload.find ("requestId")->asInt() == 7, "  under the page's requestId");
+        check (answered.payload.find ("answer") && answered.payload.find ("answer")->find ("listening")
+                   && ! answered.payload.find ("answer")->find ("listening")->asBool(), "  nothing is listening yet");
+
+        int port = 47510;
+        for (; port < 47700; ++port) { co::UdpSocket probe; if (probe.bind (port, false)) break; }
+        const auto ps = std::to_string (port);
+        f.send ("oscCommand", cv::parse (R"({"requestId":8,"op":"listen","port":)" + ps + "}"));
+        auto listened = f.take();
+        check (listened.payload.find ("answer")->find ("ok")->asBool(), "listening on this computer, unasked");
+        f.send ("oscCommand", cv::parse (R"({"requestId":9,"op":"send","to":"127.0.0.1:)" + ps + R"(","address":"/knob/1","args":[0.25],"types":"f"})"));
+        f.take();
+        Sent heard { "(nothing)", {} };
+        f.pumpUntil ([&] { for (auto& s2 : f.sent) if (s2.name == "oscMessage") { heard = s2; return true; } return false; });
+        check (heard.name == "oscMessage", "what was sent to the panel's port arrives as oscMessage");
+        check (heard.name == "oscMessage" && heard.payload.find ("address")->asString() == "/knob/1", "  with its address");
+        f.sent.clear();
+
+        f.yesNo.push_back (true);
+        f.send ("oscCommand", cv::parse (R"({"requestId":10,"op":"listen","port":)" + ps + R"(,"network":true,"panel":"gaia"})"));
+        f.take();
+        check (f.questions.size() == 1 && f.questions[0].find ("from your network") != std::string::npos, "the network is asked about");
+        f.send ("oscCommand", cv::parse (R"({"requestId":11,"op":"status"})"));
+        auto status = f.take();
+        check (status.payload.find ("answer")->find ("network")->asBool(), "  and a yes listens on the network");
+        check (cb::readFile (root / "osc" / "osc-grants.json").value_or ("").find ("gaia|listen") != std::string::npos,
+               "  and the yes is kept beside the settings");
     }
 
     // Quitting asks the page; silence quits, "asking" waits, "stay" stays, "quit" quits.
