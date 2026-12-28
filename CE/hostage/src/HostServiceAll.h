@@ -83,3 +83,29 @@
 #include "VendorPresetDiscovery.h"
 #include "WorkerHash.h"
 #include "ZipWriter.h"
+
+// The performance library (CE/core/perf).
+#include <cp/ArpEngine.h>
+#include <cp/ArticulationManager.h>
+#include <cp/BuildPatternTools.h>
+#include <cp/CompiledPattern.h>
+#include <cp/LinkSession.h>
+#include <cp/MicrotuningMidi.h>
+#include <cp/MidiBacking.h>
+#include <cp/MidiCaptureJournal.h>
+#include <cp/MidiClockOutput.h>
+#include <cp/MidiFile.h>
+#include <cp/MidiFxChain.h>
+#include <cp/MidiInsertRack.h>
+#include <cp/MidiModuleTrace.h>
+#include <cp/MidiRelease.h>
+#include <cp/MpeTransformer.h>
+#include <cp/NoteModules.h>
+#include <cp/PerfMidi.h>
+#include <cp/PerfSupport.h>
+#include <cp/PerformanceEngine.h>
+#include <cp/PracticeScore.h>
+#include <cp/PracticeSession.h>
+#include <cp/RackStages.h>
+#include <cp/TimedParameterBlock.h>
+#include <cp/Transport.h>

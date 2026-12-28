@@ -107,14 +107,14 @@ struct EditorImage;
 // Owner: the performance port (with the rack: the engine runs inside it).
 // The pattern model, Scene, Arrangement, Lane, Microtuning, MidiFxSettings, BackingStem and Quantize
 // are the rack's (cr/PatternModel.h and its neighbours, in conspire::perf), included above.
+// The performance system is CE/core/perf (cp_perf): PerformanceEngine, CapturedMidiEvent (was
+// MidiCaptureJournal::Event), practice::Session. Declared here; HostServiceAll.h includes them.
 namespace conspire::perf
 {
 class PerformanceEngine;
-struct CapturedMidiEvent;               // was MidiCaptureJournal::Event
-struct ShowOscCue;
-struct ShowMidiCue;
+struct CapturedMidiEvent;
 }
 
-namespace conspire::practice { class Session; }          // PracticeSession.h (with its .cpp)
+namespace conspire::practice { class Session; }
 namespace conspire::player { struct Template; struct Request; }   // PlayerCreator.h
 namespace conspire::product { struct Request; }                   // ProductBuilder.h
