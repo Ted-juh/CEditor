@@ -145,15 +145,25 @@ std::string vendorOf (const ttl::Graph& g, const Node& plugin)
 std::vector<long long> versionNumbers (const std::string& text)
 {
     std::vector<long long> numbers;
-    for (std::size_t at = 0; at < text.size();)
+    // A prerelease sorts below its numeric release, regardless of rc number.
+    // Ignore build metadata. Keep comparing numeric runs within a suffix.
+    const auto core = text.substr (0, text.find ('+'));
+    const auto dash = core.find ('-');
+    for (std::size_t at = 0; at < core.size();)
     {
-        if (! std::isdigit ((unsigned char) text[at])) { ++at; continue; }
+        if (at == dash)
+        {
+            while (! numbers.empty() && numbers.back() == 0) numbers.pop_back();
+            numbers.push_back (-2);
+        }
+        if (! std::isdigit ((unsigned char) core[at])) { ++at; continue; }
         long long n = 0;
-        for (; at < text.size() && std::isdigit ((unsigned char) text[at]); ++at)
+        for (; at < core.size() && std::isdigit ((unsigned char) core[at]); ++at)
             n = std::min (n * 10 + (text[at] - '0'), 1000000000000LL);
         numbers.push_back (n);
     }
     while (! numbers.empty() && numbers.back() == 0) numbers.pop_back();   // 1.0 is 1
+    if (dash == std::string::npos) numbers.push_back (-1); // after prereleases, before the next patch
     return numbers;
 }
 
