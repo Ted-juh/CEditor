@@ -1,14 +1,16 @@
 // Preview by default. Close all old programs and run before installing their replacements.
 // For each user data folder, run mo-convert-copies.mjs SOURCE NEW_FOLDER first.
 // To apply, append --remove --copies NEW_FOLDER (repeat --copies for multiple sources).
+// Confirm once at the terminal. Keep the new JSON-lines log with the copies.
 // Paths refer to the last CEditor tree at 60d5fdf.
 // node tools/scripts/mo-old-traces.mjs [--json] [--root DIR ...]
 import { excludedDirectories, digest, receipt, rename } from './mo-convert-copies.mjs';
-import { unlinkSync, rmdirSync, realpathSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { openSync, closeSync, writeFileSync, fsyncSync, unlinkSync, rmdirSync, realpathSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, dirname, resolve, relative, sep, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { deriveIdentity } from '../../CE/web/src/CE_Application/utils/exportIdentity.js';
 
@@ -116,6 +118,7 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
   const windows = platform === 'win32';
   if (!windows && platform !== 'linux') throw new Error('Use Windows or Linux');
   const actions = new Map();
+  const protectedRoots = [];
   const items = new Map();
   const warnings = new Set();
   function inspect(path, read) {
@@ -197,6 +200,11 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
       for (const name of ['CEditor', 'HoSTage']) install(join(base, name));
     }
     const rows = inspect('Windows registry', registry) ?? [];
+    // A custom replacement install can live inside a legacy folder, or contain it.
+    for (const row of rows) {
+      if (row.location && row.id && ![editor, host].includes(row.id))
+        protectedRoots.push(resolve(row.location));
+    }
     const replacement = [env.ProgramFiles, env['ProgramFiles(x86)'], join(local, 'Programs')].filter(Boolean)
       .some(dir => stat(join(dir, 'Modus Operandi', 'HoSTage')) || stat(join(dir, 'CONspire')))
       || rows.some(row => ['6CD338E9-0864-4072-894C-B4AC9BEAE5DF', 'A2A27CEB-3650-443D-AED0-446E9B4F4792'].includes(row.id));
@@ -333,6 +341,16 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
     if (!stat(dir)) warnings.add('Cannot inspect root ' + dir);
     else walk(dir, true);
   }
+  for (const source of actions.keys()) {
+    if (actions.get(source).noCopy && stat(join(source, 'Data'))?.isDirectory()
+        && (actions.get(source).exe || actions.get(source).version)) {
+      actions.delete(source);
+      warnings.add('Portable data requires separate review: ' + source);
+    } else if (protectedRoots.some(root => inside(root, source) || inside(source, root))) {
+      actions.delete(source);
+      warnings.add('Protected installation overlaps ' + source);
+    }
+  }
   for (const item of items.values()) {
     item.action = actions.get(item.path)?.action ?? 'review only';
     for (const source of actions.keys())
@@ -437,7 +455,12 @@ function verify({ source, noCopy }, destination, context) {
   return { files, dirs };
 }
 
-export function removeTraces(context, copies = [], run = execFileSync) {
+function inside(root, path) {
+  const rel = relative(root, path);
+  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
+}
+
+function planRemoval(context, copies) {
   const { actions, warnings } = inventory({ ...context, midi: null });
   if (warnings.length) throw new Error('Incomplete inventory: ' + warnings.join('; '));
   if (!actions.length) throw new Error('No confirmed removal targets');
@@ -456,39 +479,109 @@ export function removeTraces(context, copies = [], run = execFileSync) {
     const dest = folders.get(source);
     if (!dest && !item.noCopy) throw new Error('Missing converter report, supply --copies for ' + source);
     for (const { source: other } of actions) {
-      if ([dest, source === other ? null : source].filter(Boolean).some(path => {
-        const rel = relative(other, path);
-        return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep);
-      })) throw new Error('Overlapping sources or copies: ' + other);
+      if ((dest && inside(other, dest)) || (source !== other && inside(other, source)))
+        throw new Error('Overlapping sources or copies: ' + other);
     }
-    verify(item, dest, context);
   }
+  return actions.map(item => {
+    const destination = folders.get(item.source);
+    return { ...item, destination, ...verify(item, destination, context) };
+  });
+}
+
+export function removeTraces(context, copies = [], run = execFileSync, record = () => {}, approved) {
+  const actions = planRemoval(context, copies);
+  if (approved && JSON.stringify(actions) !== JSON.stringify(approved))
+    throw new Error('Removal plan changed after confirmation. Preview again.');
   // Stop before deleting user data if the program's own uninstall fails.
   for (const item of actions.filter(a => a.exe || a.version)) {
-    verify(item, folders.get(item.source), context);
+    verify(item, item.destination, context);
     if (run === execFileSync && (context.platform !== process.platform || (context.system && context.system !== '/')))
       throw new Error('A simulated system needs a simulated uninstaller');
+    const { source, exe, version } = item;
+    record({ event: 'uninstall started', source, exe, version });
     if (item.exe) run(item.exe, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { stdio: 'inherit' });
     else run('/usr/bin/dpkg', ['--remove', 'hostage'], { stdio: 'inherit' });
+    record({ event: 'uninstaller returned', source, exe, version });
   }
   for (const item of actions.filter(a => !a.exe && !a.version)) {
-    const { files, dirs } = verify(item, folders.get(item.source), context);
-    for (const file of files) unlinkSync(file);
-    for (const dir of dirs) rmdirSync(dir);
+    const { files, dirs } = verify(item, item.destination, context);
+    if (JSON.stringify([files, dirs]) !== JSON.stringify([item.files, item.dirs]))
+      throw new Error('Folder contents changed: ' + item.source);
+    for (const path of files) {
+      unlinkSync(path);
+      record({ event: 'file removed', path });
+    }
+    for (const path of dirs) {
+      rmdirSync(path);
+      record({ event: 'directory removed', path });
+    }
   }
   return actions.map(a => a.source);
 }
 
+export async function confirmRemoval(context, copies = [], log, ask, run = execFileSync) {
+  const plan = planRemoval(context, copies);
+  const path = resolve(log ?? ('old-traces-' + Date.now() + '.jsonl'));
+  checked(dirname(path));
+  const lines = [];
+  for (const item of plan) {
+    if (inside(item.source, path) || (item.destination && inside(item.destination, path)))
+      throw new Error('Keep the log outside removal targets and copies.');
+    lines.push(item.action + ' — ' + JSON.stringify(item.source));
+    if (item.destination) lines.push('  Verified copy ' + JSON.stringify(item.destination));
+    if (item.exe || item.version) lines.push('  ' + JSON.stringify(item.exe ?? 'dpkg --remove hostage'));
+    else for (const entry of [...item.files, ...item.dirs]) lines.push('  ' + JSON.stringify(entry));
+  }
+  lines.push('Log ' + JSON.stringify(path), 'Type REMOVE to continue: ');
+  if (await ask(lines.join('\n')) !== 'REMOVE') throw new Error('Cancelled. Nothing removed.');
+  const fd = openSync(path, 'wx', 0o600);
+  function record(row) {
+    writeFileSync(fd, JSON.stringify({ time: new Date().toISOString(), ...row }) + '\n');
+    fsyncSync(fd);
+  }
+  try {
+    record({ event: 'approved', plan });
+    const removed = removeTraces(context, copies, run, record, plan);
+    record({ event: 'complete' });
+    return { removed, log: path };
+  } catch (error) {
+    record({ event: 'stopped', reason: error.message });
+    throw error;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+async function askAtTerminal(question) {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error('Removal requires an interactive terminal.');
+  const terminal = createInterface({ input: process.stdin, output: process.stderr });
+  try { return await terminal.question(question); }
+  finally { terminal.close(); }
+}
+
 export function options(args) {
-  return parseArgs({ args, options: { remove: { type: 'boolean' }, copies: { type: 'string', multiple: true }, json: { type: 'boolean' }, root: { type: 'string', multiple: true } } }).values;
+  return parseArgs({ args, options: { log: { type: 'string' }, remove: { type: 'boolean' }, copies: { type: 'string', multiple: true }, json: { type: 'boolean' }, root: { type: 'string', multiple: true } } }).values;
 }
 
 export function formatReport(report, json = false) {
   if (json) return JSON.stringify(report, null, 2);
   const lines = ['Preview. Nothing was changed. Folder sizes include their contents.'];
-  for (const { path, what, bytes, evidence, action } of report.items) {
-    const size = bytes === null ? '' : ' (' + bytes.toLocaleString('en-US') + ' bytes)';
-    lines.push(action + ' — ' + what + ' — ' + path + size, '  ' + evidence);
+  const groups = new Map();
+  for (const item of report.items) {
+    if (!groups.has(item.action)) groups.set(item.action, []);
+    groups.get(item.action).push(item);
+  }
+  for (const [action, items] of groups) {
+    lines.push('\n' + action);
+    for (const { path, what, bytes, evidence } of items) {
+      const size = bytes === null ? '' : ' (' + bytes.toLocaleString('en-US') + ' bytes)';
+      lines.push('  ' + what + ' — ' + path + size, '    ' + evidence);
+    }
+  }
+  for (const item of report.verified ?? []) {
+    if (item.exe || item.version) lines.push('Uninstaller ' + JSON.stringify(item.exe ?? 'dpkg --remove hostage'));
+    else for (const path of [...item.files, ...item.dirs]) lines.push('Would remove ' + JSON.stringify(path));
   }
   if (!report.items.length) lines.push('No matches in the locations checked.');
   for (const warning of report.warnings) lines.push('Warning: ' + warning);
@@ -500,9 +593,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const args = options(process.argv.slice(2));
     const context = { platform: process.platform, home: homedir(), temp: tmpdir(), env: process.env, roots: args.root };
     if (args.remove) {
-      const removed = removeTraces(context, args.copies);
-      console.log(args.json ? JSON.stringify({ removed }) : removed.join('\n'));
-    } else console.log(formatReport(inventory(context), args.json));
+      const result = await confirmRemoval(context, args.copies, args.log, askAtTerminal);
+      console.log(args.json ? JSON.stringify(result) : [...result.removed, 'Log ' + result.log].join('\n'));
+    } else {
+      const report = inventory(context);
+      if (args.copies) report.verified = planRemoval(context, args.copies);
+      console.log(formatReport(report, args.json));
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
