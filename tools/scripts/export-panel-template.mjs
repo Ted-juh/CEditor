@@ -200,7 +200,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
   const written = [];
   const paths = {};
   const profiles = path.join(REPO, 'CE/profiles/test');
-  const roleProfiles = JSON.stringify(playerProfiles(panelDoc, profiles));
+  const roleProfiles = playerProfiles(panelDoc, profiles);
   for (const format of formats) {
     const template = findTemplate(templatesDir, format);
     if (!template) {
@@ -261,12 +261,12 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       writeFileSync(path.join(panelDir, 'panel.conspire'), JSON.stringify(panelDoc));
 
       writeFileSync(path.join(panelDir, 'identity.json'), JSON.stringify(identity));
-      writeFileSync(path.join(panelDir, 'profiles.json'), roleProfiles);
+      writeFileSync(path.join(panelDir, 'profiles.json'), JSON.stringify(roleProfiles));
       if (format.id === 'vst3') fixVst3Manifest(dest, log);
       if (format.id === 'lv2') {
         const binary = readdirSync(dest).find(f => /^player\.(so|dll)$/.test(f));
         if (!binary) throw new Error('Missing LV2 player module. Reinstall the player template.');
-        writeLv2(dest, binary, identity.clapId, identity.productName, panelDoc, identity.vendor, identity.version);
+        writeLv2(dest, binary, identity.clapId, identity.productName, panelDoc, identity.vendor, identity.version, roleProfiles);
       }
 
       const size = format.bundle || format.folder ? dirSize(root) : statSync(root).size;

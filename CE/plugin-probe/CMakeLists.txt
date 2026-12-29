@@ -187,11 +187,15 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         set_target_properties(PanelLV2 PROPERTIES PREFIX "" OUTPUT_NAME "player"
             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/${PANEL_NAME}.lv2")
         if(CE_VST_PANEL_PATH)
+            if(TARGET conspire_device_profile AND TARGET conspire_scripting)
+                set(lv2_profiles "${PANEL_PROFILE_DIR}")
+            endif()
             set(lv2_writer "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/scripts/lib/lv2.mjs")
             set_property(TARGET PanelLV2 APPEND PROPERTY LINK_DEPENDS "${lv2_writer}")
             add_custom_command(TARGET PanelLV2 POST_BUILD
                 COMMAND "${NODE}" "${lv2_writer}" "$<TARGET_FILE_DIR:PanelLV2>" "$<TARGET_FILE_NAME:PanelLV2>"
-                        "${PANEL_ID}" "${PANEL_NAME}" "${CE_VST_PANEL_PATH}" "${PANEL_VENDOR}" "${PANEL_VERSION}" VERBATIM)
+                        "${PANEL_ID}" "${PANEL_NAME}" "${CE_VST_PANEL_PATH}" "${PANEL_VENDOR}" "${PANEL_VERSION}"
+                        "${lv2_profiles}" VERBATIM)
         endif()
         if(NOT WIN32)
             target_link_libraries(PanelLV2 PRIVATE PkgConfig::GLib)

@@ -112,10 +112,16 @@ test('LV2 export writes metadata without loading the binary', async () => {
     const panelFile = path.join(root, 'panel.conspire');
     writeFileSync(panelFile, JSON.stringify(scripted('lua', {
       exportSettings: { exportClap: false, exportLv2: true },
+      requiredProfiles: [{ role: 'synth', profileId: 'roland-gaia-sh01' }],
       exportParameters: [
         { id: 'gain', label: 'Gain', min: 0, max: 10, defaultValue: 3 },
         { id: 'enabled', valueKind: 'bool' },
         { id: 'mode', min: 1, max: 2, valueKind: 'choice', choiceLabels: ['Slow', 'Fast'] },
+        { id: 'cutoff', label: 'Cutoff', valueKind: 'float', min: 0, max: 127, defaultValue: 63.5,
+          deviceRole: 'synth', deviceParameterId: 'tone1.filter.cutoff' },
+        { id: 'mix', label: 'Mix', valueKind: 'float', min: 0, max: 1, defaultValue: 0.375 },
+        { id: 'scaled', label: 'Scaled', valueKind: 'float', min: 0, max: 0.5,
+          deviceRole: 'synth', deviceParameterId: 'tone1.filter.cutoff' },
       ],
     })));
     const outDir = path.join(root, 'output');
@@ -135,6 +141,10 @@ test('LV2 export writes metadata without loading the binary', async () => {
     assert.match(dsp, /lv2:enumeration .*rdf:value 0 ; rdfs:label "Off".*rdf:value 1 ; rdfs:label "On"/);
     assert.match(dsp, /lv2:enumeration .*rdf:value 1 ; rdfs:label "Slow".*rdf:value 2 ; rdfs:label "Fast"/);
     assert.match(read('dsp.ttl'), /lv2:index 6 .*lv2:symbol "p_6761696e".*lv2:default 3/);
+    const port = label => dsp.split('\n').find(line => line.includes('lv2:name "' + label + '"'));
+    assert.match(port('Cutoff'), /lv2:default 64 ; lv2:portProperty lv2:integer/);
+    assert.match(port('Mix'), /lv2:default 0\.375/);
+    for (const label of ['Mix', 'Scaled', 'Gain']) assert.doesNotMatch(port(label), /lv2:integer/);
     assert.ok(existsSync(path.join(bundle, 'profiles.json')));
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -275,5 +285,20 @@ test('the staged Windows exporter works away from the checkout with bundled Node
     // assertion had passed. rmSync retries what Windows reports busy, waiting a little longer
     // each time (100 ms, 200 ms and so on, up to five and a half seconds in all).
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test('baked LV2 metadata uses the supplied GAIA profile for whole-step cutoff', () => {
+  const bundle = mkdtempSync(path.join(tmpdir(), 'conspire-gaia-lv2-'));
+  const local = file => fileURLToPath(new URL(file, import.meta.url));
+  try {
+    execFileSync(process.execPath, [
+      local('../../../tools/scripts/lib/lv2.mjs'), bundle, 'player.so', 'org.test.gaia', 'GAIA',
+      local('../../panels/Roland GAIA SH-01.conspire'), 'Test', '1.0.0', local('../../profiles/test/'),
+    ]);
+    const dsp = readFileSync(path.join(bundle, 'dsp.ttl'), 'utf8');
+    assert.match(dsp, /lv2:name "tone1_filter_cutoff" .*lv2:portProperty lv2:integer/);
+  } finally {
+    rmSync(bundle, { recursive: true, force: true });
   }
 });
