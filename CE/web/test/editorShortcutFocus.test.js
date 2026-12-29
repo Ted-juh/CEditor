@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  commitInspectorBeforeSelection,
   isEditorShortcutFocus,
   isSurfaceEditorShortcutAllowed,
 } from '../src/CE_Application/utils/editorShortcutFocus.js';
@@ -45,4 +46,19 @@ test('composite controls retain their navigation keys and text entry keeps every
   const input = focused('INPUT');
   assert.equal(isSurfaceEditorShortcutAllowed({ key: 'Escape', code: 'Escape', target: input }), false);
   assert.equal(isSurfaceEditorShortcutAllowed({ key: 'r', code: 'KeyR', target: input }), false);
+});
+
+test('a canvas press commits only the active inspector field before selection changes', () => {
+  const committed = [];
+  let selection = 'first';
+  const field = (tag, ancestors) => ({
+    ...focused(tag, ancestors),
+    blur() { committed.push(selection); },
+  });
+  commitInspectorBeforeSelection(field('INPUT', ['.properties-panel']));
+  selection = 'second';
+  commitInspectorBeforeSelection(field('INPUT', ['.canvas-viewport']));
+  commitInspectorBeforeSelection(field('BUTTON', ['.properties-panel']));
+  commitInspectorBeforeSelection(null);
+  assert.deepEqual(committed, ['first']);
 });
