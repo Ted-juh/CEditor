@@ -4625,6 +4625,9 @@ test('normalizeHostState carries the licence block', () => {
   });
   assert.equal(state.licence.edition, 'pro');
   assert.equal(normalizeLicence({ edition: 'core' }).edition, 'free', 'there is no Core edition');
+  assert.equal(normalizeLicence({ edition: 'core', editionLabel: 'Core' }).editionLabel, 'Free', 'and it is not shown');
+  assert.equal(normalizeLicence({ edition: 'founder', editionLabel: 'Founder' }).editionLabel, 'Free', 'nor is Founder');
+  assert.equal(normalizeLicence({ edition: 'pro' }).editionLabel, 'Pro', 'a Pro payload without a label shows Pro');
   assert.equal(normalizeLicence({ edition: 'founder' }).edition, 'free', 'nor a Founder edition: the native side reads a founder code as pro');
   assert.ok(hasPro('pro') && !hasPro('free'), 'Pro is the paid edition');
   assert.equal(state.licence.seatsAllowed, 3);

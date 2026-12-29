@@ -2718,9 +2718,13 @@ export function normalizeLicence(payload) {
   const states = ['unlicensed', 'licensed', 'updatesExpired', 'sunsetUnlocked',
                   'wrongProduct', 'tampered'];
 
+  // The label follows the edition, never a word of its own: a payload naming an old edition, or
+  // none, must not show a name that the edition it unlocks does not have.
+  const edition = editions.includes(p.edition) ? p.edition : 'free';
+
   return {
-    edition: editions.includes(p.edition) ? p.edition : 'free',
-    editionLabel: String(p.editionLabel ?? 'Free'),
+    edition,
+    editionLabel: edition === 'pro' ? 'Pro' : 'Free',
     state: states.includes(p.state) ? p.state : 'unlicensed',
     detail: String(p.detail ?? ''),
     licensee: String(p.licensee ?? ''),
