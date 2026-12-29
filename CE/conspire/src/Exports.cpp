@@ -4,6 +4,7 @@
 #include "cv/Json.h"
 
 #include <cstdlib>
+#include <random>
 #include <system_error>
 
 namespace conspire
@@ -32,6 +33,30 @@ std::string safeName (std::string name)
         if (std::string ("\\/:*?\"<>|").find (c) != std::string::npos || static_cast<unsigned char> (c) < 32) c = '_';
     name = trimmed (name);
     return name.empty() ? std::string ("Panel") : name;
+}
+
+// A panel saved in the system temp folder can have the same name as the
+// export. Reserve a new directory before writing anything, even across apps.
+fs::path exportFolder()
+{
+    std::error_code error;
+    const auto root = fs::temp_directory_path (error);
+    if (error) return {};
+    std::mt19937_64 random { std::random_device{}() };
+    for (int attempt = 0; attempt < 8; ++attempt)
+    {
+        const auto folder = root / ("conspire-export-" + std::to_string (random()));
+        if (fs::create_directory (folder, error)) return folder;
+        if (error && error != std::errc::file_exists) break;
+    }
+    return {};
+}
+
+void removeExportInput (const fs::path& file)
+{
+    std::error_code ignored;
+    fs::remove (file, ignored);
+    fs::remove (file.parent_path(), ignored);
 }
 
 std::string quoteForLog (const std::string& arg)
@@ -119,7 +144,6 @@ void Exports::buildVst3 (const cv::Value& payload)
 
     auto productName = trimmed (text (payload, "productName"));
     if (productName.empty()) productName = "Panel";
-    const auto panelFile = fs::temp_directory_path() / cb::pathFromUtf8 (safeName (productName) + ".conspire");
     auto panelText = text (payload, "data");
     if (exportStamp)
     {
@@ -133,8 +157,14 @@ void Exports::buildVst3 (const cv::Value& payload)
         panel.asObject().set ("exportEdition", exportStamp());
         panelText = cv::write (panel);
     }
+    const auto folder = exportFolder();
+    if (folder.empty()) return fail ("Could not create a temporary export folder.");
+    const auto panelFile = folder / cb::pathFromUtf8 (safeName (productName) + ".conspire");
     if (! cb::writeFileAtomically (panelFile, panelText))
+    {
+        removeExportInput (panelFile);
         return fail ("Could not write the temporary panel file: " + cb::utf8FromPath (panelFile));
+    }
 
     exportResult.clear();
     std::vector<std::string> command;
@@ -161,8 +191,9 @@ void Exports::buildVst3 (const cv::Value& payload)
         exportResult = line.substr (resultTag.size());
         return false;
     };
-    build->finished = [this] (int code)
+    build->finished = [this, panelFile] (int code)
     {
+        removeExportInput (panelFile);
         std::string path = cb::utf8FromPath (defaultExportPath);
         if (! exportResult.empty())
             try
@@ -183,6 +214,7 @@ void Exports::buildVst3 (const cv::Value& payload)
     bridge.emit ("buildProgress", cv::Value (cv::Object { { "line", shown } }));
     if (! build->process.start (command, root))
     {
+        removeExportInput (panelFile);
         build.reset();
         fail ("The exporter could not be started.");
     }
