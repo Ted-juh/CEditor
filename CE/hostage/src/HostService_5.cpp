@@ -1156,7 +1156,7 @@ void InstrumentHostService::openHardwareMidi (const std::string& partId, bool re
 
     std::string error;
     const auto resolved = resolveOutput (listMidiOutputsNow(), part->midiOutputId, part->midiOutputName, error);
-    const bool sameDevice = refreshing && previousName == part->midiOutputName;
+    const bool sameDevice = refreshing && ! previousName.empty() && previousName == part->midiOutputName;
     if (sameDevice && open->second == resolved) return;
     resolvedHardwareOutputs.erase (partId);
     auto sink = resolved.empty() ? MidiSink{} : openMidiOutputNow (resolved, error);
