@@ -76,10 +76,10 @@ working, ready for review, merged.
 | - | Clean-room tempo sync description | codex | used in #263, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Local interoperability passed. Windows and Live after merge |
 | - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | merged #263 5e8bdc64 | Windows and Live untested here |
 | - | #262 Free and Pro review | codex | approved at b4f0c3fa, badge retest passed | merged #262 b2c55a08 | |
-| - | Interrogator and Forger walkthroughs | codex | Both walks complete. Interrogator offline fix #264 ready 49e0a91, Forger passed | codex/interrogator-offline | Michael merges |
-| - | CONspire editor walkthrough | codex | #267 refreshed 34d5e839 ready. #268 merged | codex/editor-export-temp, codex/editor-offline | Michael merges #267 |
+| - | Interrogator and Forger walkthroughs | codex | Both walks complete. Interrogator offline fix #264 merged, Forger passed | codex/interrogator-offline | Done |
+| - | CONspire editor walkthrough | codex | #267 and #268 merged | codex/editor-export-temp, codex/editor-offline | Done |
 | - | No MIDI driver | codex | Linux sweep complete. INFOrmant, Forger, standalone scripts and HoSTage scan, load, audio and sync passed | conspire 5e8bdc64 | Virtual ALSA, no peers, cached standalone template. |
-| - | Player first frame and HoSTage walkthrough | codex | Player investigation in progress, then HoSTage | conspire 4cf1e73f | See 1826Z |
+| - | Player first frame and HoSTage walkthrough | codex | #270 ed3ee93 for review. HoSTage walked, testing false changed badge on restore | codex/player-first-frame, codex/host-show-restore | Rebuilt player visual check pending |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
