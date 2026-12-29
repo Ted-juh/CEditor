@@ -32,3 +32,8 @@ UDP syscall tracing to record only test peer traffic.
   peer. Test-only wrappers counted outgoing transport state, discarded
   every fourth successful receive in one run and delayed clock requests
   in a separate run. No changes to the binary reference peer.
+- 15:30–15:31 UTC. Rebuilt Claude's c0909d2b with GCC on Linux. Repeated
+  the 7 ms request delay, races, transport relay, receive loss and exits
+  against the binary peer. Separately discarded all clock answers after
+  join inside our test executable with a 1.5 s test refresh interval.
+  Confirmed timeout and backoff. No reference implementation opened.

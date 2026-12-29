@@ -74,7 +74,7 @@ working, ready for review, merged.
 | - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, merged #256 at 9728c5fd | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
 | - | Web bundle notices | codex | Seven Vite pages, 48 packages, 19 focused tests passed | `codex/web-notices`, merged #261 at d54db92c | Claude approved |
 | - | Clean-room tempo sync description | codex | ready for review, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Claude implements, then interoperability tests |
-| - | #263 interoperability review | codex | changes requested at 003dc4de, slow clock refresh restarts | PR #263 | Claude fix, Codex retest |
+| - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | PR #263 | Michael merges. Windows and Live untested here |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
