@@ -203,16 +203,19 @@ struct InstrumentUnit final : ProcessorUnit
     void run (const AudioBlock& audio, const MidiEvents* midiIn) noexcept override
     {
         produced.clear();
-        if (isDisabled()) { audio.clear(); return; }
+        // A processor that is out of the sound sends no releases of its own: say so, and the
+        // part's plug-in MIDI output lets go of what it was left holding.
+        if (isDisabled()) { audio.clear(); if (emitsMidi) produced.markLost(); return; }
         midi.clear();
         if (midiIn != nullptr) midi.addAll (*midiIn);
         try { auto block = audio; processor->process (block, midi); }
-        catch (...) { trip(); audio.clear(); return; }
-        if (processor->processFailed()) { trip(); audio.clear(); return; }
+        catch (...) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
+        if (processor->processFailed()) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
         if (emitsMidi)
         {
             const auto* own = processor->producedMidi();
             produced.addAll (own != nullptr ? *own : midi);
+            if (processor->producedMidiLost()) produced.markLost();
         }
     }
     /** Only what the plug-in itself sent: never the MIDI it was fed (the part's plug-in MIDI

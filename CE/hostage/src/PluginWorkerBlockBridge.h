@@ -144,6 +144,10 @@ public:
         failed worker's block passed through (the input, handed back) is in the block's list and
         never here. */
     const cr::MidiEvents& producedMidi() const noexcept { return ownMidi; }
+    /** After process(): true when the worker's block due now did not come back in time. It is
+        dropped, never played late, so whatever the plug-in sent in it (a note-off, a pedal up)
+        is lost; a caller that holds notes for the plug-in lets them go. */
+    bool producedMidiLost() const noexcept { return ownMidiLost; }
 
     bool takeFailure() noexcept
     {
@@ -171,6 +175,7 @@ public:
     {
         Result result;
         ownMidi.clear();
+        ownMidiLost = false;
         if (! plane)
         {
             trip (FailureReason::unavailableDataPlane);
@@ -298,6 +303,7 @@ public:
 
         if (! rendered)
         {
+            ownMidiLost = expected != 0;
             queueDelayedFallback (expected, config);
             result.renderedSequence = expected;
             result.fallbackUsed = true;
@@ -526,6 +532,7 @@ private:
     std::vector<std::uint8_t> queuedMidiBytes;
     cr::MidiEvents decodeScratch;
     cr::MidiEvents ownMidi;
+    bool ownMidiLost = false;
     std::uint32_t fifoCapacity = 0;
     std::uint32_t fifoChannels = 0;
     std::uint32_t fifoReadFrame = 0;

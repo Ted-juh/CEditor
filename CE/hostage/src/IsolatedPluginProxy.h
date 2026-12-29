@@ -70,6 +70,7 @@ public:
     bool acceptsMidi() const override;
     bool producesMidi() const override;
     const cr::MidiEvents* producedMidi() const noexcept override;
+    bool producedMidiLost() const noexcept override;
     double tailSeconds() const override { return getTailLengthSeconds(); }
     std::string name() const override { return getName(); }
     std::vector<std::uint8_t> getState() override;

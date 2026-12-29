@@ -360,7 +360,8 @@ public:
     bool setPluginMidiOutput (const std::string& partId, const std::string& portId, const std::string& portName);
     /** Where it goes now (the opened port, or a capture in a test); none = nowhere. The notes the
         plug-in left on the sink it replaces are released there first. */
-    bool setPluginMidiSink (const std::string& partId, MidiSend::Sink sink);
+    bool setPluginMidiSink (const std::string& partId, MidiSend::Sink sink,
+                            MidiSend::Handover handover = MidiSend::Handover::release);
     /** True when the part's loaded plug-in says it sends MIDI. */
     bool instrumentProducesMidi (const std::string& partId) const;
     bool sendHardwareProgram (const std::string& partId);

@@ -66,7 +66,11 @@ public:
         clear();
     }
 
-    void clear() noexcept { count = 0; used = 0; full = false; }
+    void clear() noexcept { count = 0; used = 0; full = false; lost = false; }
+    /** Says that some of the source's events before these were lost (a block that never came
+        back); a reader that tracks what is held lets it go. Cleared by clear(). */
+    void markLost() noexcept { lost = true; }
+    bool lostBefore() const noexcept { return lost; }
     int size() const noexcept { return count; }
     bool empty() const noexcept { return count == 0; }
     int capacity() const noexcept { return (int) entries.size(); }
@@ -175,6 +179,7 @@ private:
     int count = 0;
     std::size_t used = 0;
     bool full = false;
+    bool lost = false;
 };
 
 } // namespace cr

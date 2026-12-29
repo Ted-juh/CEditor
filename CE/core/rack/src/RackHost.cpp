@@ -1104,11 +1104,11 @@ bool RackHost::setPluginMidiOutput (const std::string& partId, const std::string
     return true;
 }
 
-bool RackHost::setPluginMidiSink (const std::string& partId, MidiSend::Sink sink)
+bool RackHost::setPluginMidiSink (const std::string& partId, MidiSend::Sink sink, MidiSend::Handover handover)
 {
     auto* lp = runtime->find (partId);
     if (lp == nullptr) return false;
-    lp->pluginMidiSend->send.setSink (std::move (sink));
+    lp->pluginMidiSend->send.setSink (std::move (sink), handover);
     return true;
 }
 

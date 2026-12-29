@@ -1162,40 +1162,50 @@ void InstrumentHostService::openPluginMidi (const std::string& partId, bool reop
         forgetPluginMidi (partId);
         return;
     }
-    // A port still there stays open: reopening it would release the notes the plug-in holds.
+
+    // The port the part means. An id alone is not enough: a system can hand a port's id to
+    // another device once the first is gone, and this port carries a synth's SysEx. So the saved
+    // id counts only while it still has the saved name; otherwise the one port with that name
+    // does, and with none or several the part stays disconnected and says why.
+    const auto outputs = listMidiOutputsNow();
+    const auto& savedId = part->pluginMidiOutputId;
+    const auto& savedName = part->pluginMidiOutputName;
+    std::string wanted, error;
+    if (const auto at = outputs.find (savedId); at != outputs.end() && (savedName.empty() || at->second == savedName))
+        wanted = savedId;
+    else if (! savedName.empty())
+    {
+        std::vector<std::string> matches;
+        for (const auto& [id, portName] : outputs)
+            if (portName == savedName) matches.push_back (id);
+        if (matches.size() == 1) wanted = matches[0];
+        else if (matches.size() > 1) error = "Several MIDI outputs have this name. Choose the port again.";
+        else error = "MIDI output not found.";
+    }
+    else
+        error = "MIDI output not found.";
+
+    // The same port stays open: reopening it would release the notes the plug-in holds. A
+    // refresh that finds the port under another id carries them over to it; one that finds the
+    // old id gone or someone else's forgets them, so nothing reaches another device.
+    auto handover = cr::MidiSend::Handover::release;
     if (const auto open = resolvedPluginOutputs.find (partId); ! reopen && open != resolvedPluginOutputs.end())
-        if (const auto outputs = listMidiOutputsNow(); outputs.contains (open->second)
-            && (open->second == part->pluginMidiOutputId || ! outputs.contains (part->pluginMidiOutputId)))
-            return;
+    {
+        if (open->second == wanted) return;
+        handover = wanted.empty() ? cr::MidiSend::Handover::forget : cr::MidiSend::Handover::carry;
+    }
 
     forgetPluginMidi (partId);
-    std::string error;
-    auto resolved = part->pluginMidiOutputId;
-    auto sink = resolved.empty() ? MidiSink{} : openMidiOutputNow (resolved, error);
-    if (sink == nullptr && ! part->pluginMidiOutputName.empty())
-    {
-        // The port's id moved (a replug, another interface): its name, if exactly one port has it.
-        std::vector<std::string> matches;
-        for (const auto& [id, portName] : listMidiOutputsNow())
-            if (portName == part->pluginMidiOutputName) matches.push_back (id);
-        if (matches.size() == 1 && matches[0] != resolved)
-        {
-            resolved = matches[0];
-            error.clear();
-            sink = openMidiOutputNow (resolved, error);
-        }
-        else if (matches.size() > 1)
-            error = "Several MIDI outputs have this name. Choose the port again.";
-    }
+    auto sink = wanted.empty() ? MidiSink{} : openMidiOutputNow (wanted, error);
     if (sink == nullptr)
     {
-        rack->setPluginMidiSink (partId, {});
+        rack->setPluginMidiSink (partId, {}, handover == cr::MidiSend::Handover::carry ? cr::MidiSend::Handover::forget : handover);
         pluginMidiErrors[partId] = (! error.empty() ? error : std::string ("Cannot open MIDI output."))
-                                     + (! part->pluginMidiOutputName.empty() ? " (" + part->pluginMidiOutputName + ")" : std::string());
+                                     + (! savedName.empty() ? " (" + savedName + ")" : std::string());
         return;
     }
-    resolvedPluginOutputs[partId] = resolved;
-    rack->setPluginMidiSink (partId, toRackSink (std::move (sink)));
+    resolvedPluginOutputs[partId] = wanted;
+    rack->setPluginMidiSink (partId, toRackSink (std::move (sink)), handover);
 }
 
 bool InstrumentHostService::sendMicrotuningToPart (const std::string& partId, bool reportError, const perf::Microtuning* reset)
