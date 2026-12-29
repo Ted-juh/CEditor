@@ -56,6 +56,13 @@
   // script-driven visual writes replace its shallow shell after mutating the addressed field.
   let panel = $state.raw(null);
   let panelLoadGeneration = $state(0);
+  // A panel exported from CONspire's Free edition says so each time it opens: "Made with CONspire"
+  // over the panel for a few seconds (Michael, 2026-12-29). A Pro export shows nothing. The stamp
+  // is CONspire's (exportEdition, src/Licence.h); a panel without one is not an export of a licensed
+  // CONspire (a checkout, a test) and shows nothing either.
+  const MADE_WITH_SECONDS = 4;
+  let madeWithShown = false;
+  let madeWith = $state(false);
   // The instance storage for the current processor session (see loadPanel).
   let instanceStorage = null;
   let instanceStorageSession = null;
@@ -633,6 +640,11 @@
     try {
       const raw = typeof input === 'string' ? JSON.parse(input) : input;
       loadBakedRenderedLooks(raw?.renderedLookImages);
+      if (raw?.exportEdition?.edition === 'free' && !madeWithShown) {
+        madeWithShown = true;
+        madeWith = true;
+        setTimeout(() => { madeWith = false; }, MADE_WITH_SECONDS * 1000);
+      }
     } catch { /* not JSON: deserializePanel reports it */ }
     let next = null;
     if (typeof input === 'string') {
@@ -959,9 +971,40 @@
   {/if}
   <ScriptNotifications />
   <ScriptDialog />
+  {#if madeWith}
+    <div class="made-with" role="status" data-testid="made-with-conspire">
+      <div class="made-with-card">
+        <div class="made-with-title">Made with CONspire</div>
+        <div class="made-with-line">Free edition · for non-commercial use</div>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
+  .made-with {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 12, 16, 0.82);
+    animation: made-with-out 0.6s ease-in forwards;
+    animation-delay: 3.4s;
+  }
+  .made-with-card {
+    padding: 22px 30px;
+    border-radius: 10px;
+    background: #15181e;
+    border: 1px solid #2c323c;
+    color: #e8ebf0;
+    font: 14px/1.4 system-ui, sans-serif;
+    text-align: center;
+  }
+  .made-with-title { font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
+  .made-with-line { margin-top: 6px; color: #9aa3ae; }
+  @keyframes made-with-out { to { opacity: 0; } }
   .player-root {
     width: 100%;
     height: 100%;

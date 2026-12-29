@@ -120,7 +120,20 @@ void Exports::buildVst3 (const cv::Value& payload)
     auto productName = trimmed (text (payload, "productName"));
     if (productName.empty()) productName = "Panel";
     const auto panelFile = fs::temp_directory_path() / cb::pathFromUtf8 (safeName (productName) + ".conspire");
-    if (! cb::writeFileAtomically (panelFile, text (payload, "data")))
+    auto panelText = text (payload, "data");
+    if (exportStamp)
+    {
+        // Free or Pro, in the panel the player loads: a Free export shows "Made with CONspire"
+        // each time it opens; a Pro one shows nothing and carries the order number of its licence.
+        cv::Value panel;
+        try { panel = cv::parse (panelText); }
+        catch (...) {}
+        if (! panel.isObject())
+            return fail ("The panel to export could not be read.");
+        panel.asObject().set ("exportEdition", exportStamp());
+        panelText = cv::write (panel);
+    }
+    if (! cb::writeFileAtomically (panelFile, panelText))
         return fail ("Could not write the temporary panel file: " + cb::utf8FromPath (panelFile));
 
     exportResult.clear();

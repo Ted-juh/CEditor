@@ -89,6 +89,27 @@ export function buildVst3(panelId, data, guid, productName) {
   });
 }
 
+// --- CONspire's licence (CE/conspire/src/Licence.h) -----------------------------------------------
+// Free or Pro. Every command is answered with 'licenceStatus' { required, edition, editionLabel,
+// state, detail, licensee, orderId, updatesUntil, error? }.
+export function requestLicenceStatus() {
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('licenceStatus', {});
+}
+export function installLicence(code) {
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('installLicence', { code: String(code ?? '') });
+}
+export function removeLicence() {
+  if (!isHostAvailable()) return;
+  hostBackend().emitEvent('removeLicence', {});
+}
+export function onLicenceStatus(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('licenceStatus', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 // --- Scripting Toolchains (Settings → Scripting Toolchains) ---------------------------------------
 /** Ask C++ for per-language toolchain status. C++ replies with the 'toolchainStatus' event. */
 export function requestToolchainStatus() {

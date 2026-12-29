@@ -385,6 +385,8 @@
       // one thing a check costs, which is telling GitHub this machine's IP address. The answer
       // lands in the console and in About.
       { label: 'Check for Updates', action: () => { runUpdateCheck({ userAsked: true }); requestAbout(); } },
+      // Free or Pro, and the code: in About (layout/LicenceSection.svelte).
+      { label: 'Licence…', action: () => requestAbout() },
       { label: `About ${PRODUCT_NAME}`, action: () => requestAbout() },
     ],
   };

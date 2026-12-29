@@ -30,7 +30,7 @@ import { runPool, slotEnv, workerCount } from './parallelSlots.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export const CHECKS = [
-  'run', 'informantPage', 'informantOutput', 'textPlacement', 'playerInbound', 'playerHostKeys', 'playerKeys', 'playerMenu', 'playerMenuBar', 'playerUi', 'playerIcons', 'learnChips', 'monitorNames', 'effectsTab', 'assetsTab',
+  'run', 'informantPage', 'informantOutput', 'textPlacement', 'playerInbound', 'playerHostKeys', 'playerKeys', 'playerMenu', 'playerMenuBar', 'playerUi', 'playerIcons', 'playerMadeWith', 'learnChips', 'monitorNames', 'effectsTab', 'assetsTab',
   'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'animationTab', 'animationDesigner', 'scenePlayback', 'shapeClip', 'panelMotion',
   'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'panelShot', 'tutorial',
   'releaseWorkflow', 'numberCellSelection', 'displayGapReview', 'ctrl49Screen', 'screenLayoutEditor', 'pageSwitches', 'noteModules',
