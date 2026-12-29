@@ -192,6 +192,19 @@ int main()
         check (drain() && changed == std::set<int> { 1 } && sync.edits().empty() && ! sync.countsAsTouch (1),
                "dense playback coalesces to one display refresh without an edit");
         check (! drain(), "playback drains once");
+        synth.listener->processorParameterLabelChanged (&synth, 1);
+        check (drain() && changed == std::set<int> { 1 } && sync.edits().empty() && ! sync.countsAsTouch (1),
+               "a label alone refreshes the display without a touch");
+        check (! drain(), "a label drains once");
+        for (bool labelFirst : { true, false })
+        {
+            if (labelFirst) synth.listener->processorParameterLabelChanged (&synth, 1);
+            synth.listener->processorParameterChanged (&synth, 1, 0.3f);
+            if (! labelFirst) synth.listener->processorParameterLabelChanged (&synth, 1);
+            synth.listener->processorParameterLabelChanged (&synth, 0);
+            check (drain() && changed == std::set<int> { 0, 1 } && sync.edits() == std::set<int> { 1 }
+                   && sync.countsAsTouch (1), "label refresh and hand edit in one drain preserve the edit");
+        }
         synth.listener->processorParameterPlayback (&synth, 0);
         synth.listener->processorParameterChanged (&synth, 1, 0.5f);
         check (drain() && changed.size() == 2 && sync.edits() == std::set<int> { 1 } && sync.countsAsTouch (1),

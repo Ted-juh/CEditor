@@ -184,6 +184,11 @@ public:
         }
         any = any || ! playback.empty();
         playback.clear();
+        // Merge text refreshes only after edits and touches have been classified.
+        // A late answer can arrive with the next hand edit of the same knob.
+        changedIndices.insert (labels.begin(), labels.end());
+        any = any || ! labels.empty();
+        labels.clear();
         return any;
     }
 
@@ -220,7 +225,12 @@ private:
         playback.insert (index);
     }
 
-    std::set<int> playback, edited, held, bracketed;
+    void processorParameterLabelChanged (cr::Processor*, int index) override
+    {
+        labels.insert (index);
+    }
+
+    std::set<int> labels, playback, edited, held, bracketed;
     void processorParameterChanged (cr::Processor*, int index, float) override
     {
         push (index, valueChanged);

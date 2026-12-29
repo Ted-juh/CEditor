@@ -1045,7 +1045,7 @@ void IsolatedPluginProxy::deliverPendingChanges()
         }
     for (const auto index : refreshed)
         for (auto* listener : listeners)
-            listener->processorParameterPlayback (this, index);
+            listener->processorParameterLabelChanged (this, index);
     if (! changed)
         return;
     // A bit set after its word is taken here stays for the next call, and so does the flag

@@ -176,6 +176,7 @@ int main (int argc, char* argv[])
 
             // Listeners hear of a change: the service's parameter sync, as it drains.
             PartParameterSync sync ("part", *processor);
+            (void) first->getCurrentValueAsText(); // prime the label for target
             first->setValueNotifyingHost (before);
             std::set<int> changed;
             std::vector<PartParameterSync::Gesture> gestures;
@@ -192,6 +193,17 @@ int main (int argc, char* argv[])
             cr::AudioBlock block (pointers.data(), channels, 256);
             processor->process (block, midi);
             check (first->getValue() == before, "host touch holds its own parameter against playback");
+            // Leave the async answer for the previous hand position in the
+            // proxy until the next edit. Both notifications drain together.
+            const auto cached = first->getCurrentValueAsText();
+            for (int tries = 0; tries < 100 && first->getCurrentValueAsText() == cached; ++tries)
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            first->setValueNotifyingHost (target);
+            changed.clear();
+            gestures.clear();
+            check (sync.drain (changed, gestures) && changed.contains (index)
+                   && sync.edits().contains (index) && sync.countsAsTouch (index),
+                   "a pending label does not mask the next hand edit");
             first->endChangeGesture();
             std::this_thread::sleep_for (std::chrono::milliseconds (300));
             proxy->automationBlock()->append (index, 0, before);

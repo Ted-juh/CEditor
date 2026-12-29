@@ -22,7 +22,9 @@ public:
     };
 
     virtual void processorParameterChanged (cr::Processor*, int index, float newValue) = 0;
-    // Display refresh only, delivered on the controlling thread by deliverPendingChanges.
+    // Delivered on the controlling thread. Playback changes the value, but
+    // a completed text lookup says nothing about who moved the parameter.
+    virtual void processorParameterLabelChanged (cr::Processor*, int) {}
     virtual void processorParameterPlayback (cr::Processor*, int) {}
     virtual void processorParameterChangeGestureBegin (cr::Processor*, int) {}
     virtual void processorParameterChangeGestureEnd (cr::Processor*, int) {}
