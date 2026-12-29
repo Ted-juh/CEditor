@@ -49,7 +49,7 @@ working, ready for review, merged.
 | 9.3 | Shared device profiles | codex | Revised after Claude review. Shared installer library awaits owner decision | [PROFILES.md](PROFILES.md) | Proposal only. 9.2 remains paused. |
 | - | Incoming MIDI parameter names | codex | merged #110, approved at `9226620` | `codex/inbound-roundtrip` | NRPN with Claude |
 | - | INFOrmant profile storage | codex | merged #111, #112 collision fix verified on Linux | `codex/mo-step-8-program` | from #92 |
-| 7 | Our own value type | | free | | |
+| 7 | Our own value type | claude | done: `cv::Value` and `cv::Json` (16608c06), used across CONspire, HoSTage and the players | `CE/core/value` | - |
 | 7.3 | Old and new JSON round trips for #97 and #98 | codex | Closed #162 unmerged. 829 files preserved with cv, 2/2 Release tests passed | `codex/mo-step-7-corpus` | Retired under Decision 1. |
 | 8 | INFOrmant part B | next: MIDI out and thru (claude, #132 approved at 38024dc5, async send b58af032 approved by codex), Stash button (codex, #133 approved by claude at a3c471b2), Interrogate button (codex, #135 approved by claude at 6dee5f95), installer (claude, #134 approved by codex at 4f57b6e3); 8.2 page: claude; 8.2 program (keeping the choice): codex; 8.3 map: codex, [proposal ready](MONITOR.md); 8.1 (C++ engine) waits for Decision 1 | 8.2 page: draft #112 into #92's branch, full web suite passes | `claude/mo-step-8-names`, #112 | |
 | 9 | Interrogator | 9.1: codex; 9.2: claude (program and page) | done: 9.1 #101, 9.2 merged with the JUCE removal (#171); `Interrogator.exe` built and InterrogatorHasNoJuce passed on Michael's MSVC run 2026-12-29 | `CE/interrogator` | - |
