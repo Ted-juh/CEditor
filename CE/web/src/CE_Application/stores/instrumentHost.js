@@ -2703,19 +2703,28 @@ export function emptyLicence() {
   };
 }
 
+// Pro is the one paid edition, in HoSTage and CONspire alike (Core and Founder are gone).
+export function hasPro(edition) {
+  return edition === 'pro';
+}
+
 export function normalizeLicence(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
 
   // An edition or state this build does not recognise reads as the safe one, exactly as the
   // native side reads it: a licence from a future build must leave the product usable rather
   // than showing a word the panel cannot explain.
-  const editions = ['free', 'founder', 'core', 'pro'];
+  const editions = ['free', 'pro'];
   const states = ['unlicensed', 'licensed', 'updatesExpired', 'sunsetUnlocked',
                   'wrongProduct', 'tampered'];
 
+  // The label follows the edition, never a word of its own: a payload naming an old edition, or
+  // none, must not show a name that the edition it unlocks does not have.
+  const edition = editions.includes(p.edition) ? p.edition : 'free';
+
   return {
-    edition: editions.includes(p.edition) ? p.edition : 'free',
-    editionLabel: String(p.editionLabel ?? 'Free'),
+    edition,
+    editionLabel: edition === 'pro' ? 'Pro' : 'Free',
     state: states.includes(p.state) ? p.state : 'unlicensed',
     detail: String(p.detail ?? ''),
     licensee: String(p.licensee ?? ''),

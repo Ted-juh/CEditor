@@ -1,9 +1,9 @@
 // cl/Entitlements.h — what each edition allows, and what no edition may ever withhold.
 //
 // The free edition is a product, not a nag: the hardware, every control, the display, the pages,
-// the mappings, MIDI routing and diagnostics all work. Its one limit is one plug-in part. Every
-// paid edition loads any number. Pro adds the four features below and nothing else; neverGated()
-// names what Pro must never take away.
+// the mappings, MIDI routing and diagnostics all work. Its one limit is one plug-in part. Pro, the
+// paid edition, loads any number and adds the four features below and nothing else;
+// neverGated() names what it must never take away.
 
 #pragma once
 
@@ -31,11 +31,11 @@ std::string featureRefusal (Feature feature, Edition current);
 struct Entitlements
 {
     Edition edition = Edition::free;
-    // How many parts may hold a plug-in: 1 on free, 1024 (any number) on every paid edition.
+    // How many parts may hold a plug-in: 1 on free, 1024 (any number) on Pro.
     int maxLoadedParts = 1;
 
     bool allows (Feature feature) const;
-    std::string label() const; // "Free", "Founder", "Core", "Pro"
+    std::string label() const; // "Free", "Pro"
 };
 
 Entitlements entitlementsFor (Edition edition);

@@ -2,7 +2,7 @@
   import { hostInitialisationData } from '../../shared/hostBridge.js';
   import {setRehearsalLoop,takeOverBandRig,setBandFollow,setTabletRemote,hardwareOffer,readHardwareControls,importHardwarePanel, importPanelProfile, openHardwarePanel} from "../stores/instrumentHost.js";
   let bandLink=$state("");
-  import {setTalkbackInput} from '../stores/instrumentHost.js';
+  import {setTalkbackInput, hasPro} from '../stores/instrumentHost.js';
   import PluginSwapReview from "./PluginSwapReview.svelte";
   import { isHostAvailable } from '../bridge/bridge.js';
   import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
@@ -170,7 +170,7 @@
   let audition = $derived($hostState.rack.presetAudition);
   let soundBrowser = $state(null);
   let hostMode = $state('build');
-  let routingEditDisabled = $derived($hostState.stageLocked || $hostState.licence.edition !== 'pro');
+  let routingEditDisabled = $derived($hostState.stageLocked || !hasPro($hostState.licence.edition));
   let observePluginFolders = $derived(hostMode === 'build' && !$hostState.stageLocked);
   $effect(() => {
     if (!observePluginFolders || !isHostAvailable()) return;
@@ -1590,7 +1590,7 @@
         <strong>Rack</strong>
         <button type="button" class="toggle" class:on={pinDock} aria-pressed={pinDock}
           title="Keep the dock on this part while playing" onclick={() => pinDock = !pinDock}>Pin dock</button>
-        <button type="button" class="toggle" disabled={$hostState.licence.edition!=='pro'} class:on={$hostState.licence.edition==='pro' && $hostState.surfacePages.knobsFollow}
+        <button type="button" class="toggle" disabled={!hasPro($hostState.licence.edition)} class:on={hasPro($hostState.licence.edition) && $hostState.surfacePages.knobsFollow}
           aria-pressed={$hostState.surfacePages.knobsFollow} onclick={() => setKnobsFollow(!$hostState.surfacePages.knobsFollow)}>Knobs follow</button>
         {#if lastRackNote}<span>{noteName(lastRackNote.note)} · vel {lastRackNote.velocity} · ch {lastRackNote.channel} · {lastRackNote.device}</span>{/if}
           <button type="button" class="toggle" class:on={soundCatalogueOpen} aria-expanded={soundCatalogueOpen}

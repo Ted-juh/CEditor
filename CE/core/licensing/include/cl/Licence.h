@@ -29,19 +29,19 @@ namespace cv { class Value; }
 namespace cl
 {
 
-// The editions, in the order they climb. On paper a name this build does not know reads as
-// free, so a code from a later build leaves the program usable rather than locked.
+// The editions. On paper a name this build does not know reads as free, so a code from a later
+// build leaves the program usable rather than locked. There are two (Michael, 2026-12-29: Core is
+// gone, and Founder is Pro, in CONspire and in HoSTage). A code that says "founder" is Pro.
 enum class Edition
 {
     free,       // the keyboard and one plug-in
-    founder,    // early access: what core allows, under another name
-    core,
     pro
 };
 
 std::string editionName (Edition edition);
 Edition editionFromName (std::string_view name);
-int editionRank (Edition edition); // free 0, founder and core 1, pro 2
+int editionRank (Edition edition); // free 0, pro 1
+inline bool hasPro (Edition edition) { return edition == Edition::pro; }
 
 // Times are milliseconds since 1970-01-01 UTC.
 std::int64_t nowMillis();

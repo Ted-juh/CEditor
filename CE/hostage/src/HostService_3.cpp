@@ -2621,7 +2621,7 @@ bool InstrumentHostService::handleRigCommands (const std::string& cmd, const cv:
 
     if (cmd == "previewMidiModule")
     {
-        if (!stageLocked && !isPlayer() && entitlements().edition==cl::Edition::pro) rack->previewMidiModule(textOf (prop (payload, "partId")),textOf (prop (payload, "type")));
+        if (!stageLocked && !isPlayer() && cl::hasPro (entitlements().edition)) rack->previewMidiModule(textOf (prop (payload, "partId")),textOf (prop (payload, "type")));
         return true;
     }
     if (cmd == "addMidiSlot" || cmd == "splitLegacyShaping" || cmd == "removeMidiSlot" || cmd == "moveMidiSlot"
@@ -2661,7 +2661,7 @@ bool InstrumentHostService::handleRigCommands (const std::string& cmd, const cv:
             }
 
             const auto id=cb::uuid();
-            auto minted = boolOf (prop (payload, "audition")) && entitlements().edition==cl::Edition::pro ? perf::MidiSlot::audition(type,id) : perf::MidiSlot::create(type,id);
+            auto minted = boolOf (prop (payload, "audition")) && cl::hasPro (entitlements().edition) ? perf::MidiSlot::audition(type,id) : perf::MidiSlot::create(type,id);
             // A fresh module reads the part's current scale, exactly as the welded chain's
             // arpeggiator and chorder always did.
             minted.fx.scaleType = part->midiFx.scaleType;

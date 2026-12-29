@@ -2,7 +2,7 @@
 // sunset code, and check a code the way the program would.
 //
 //   keypair --out keys/ [--bits 2048]
-//   issue   --key keys/private.key --product <appId> --edition core --name "..." [--email ...]
+//   issue   --key keys/private.key --product <appId> --edition pro --name "..." [--email ...]
 //           [--order ...] [--activations 3] [--updates-until 2027-08-27] [--out customer.code]
 //   sunset  --key keys/private.key [--out sunset.code]
 //   verify  --key keys/public.key [--product <appId>] (--code <text> | --file customer.code)
@@ -52,7 +52,7 @@ int usage()
              Writes public.key and private.key. Keep the private key OUT of the repository
              and off any machine that does not need to issue codes.
 
-  issue    --key <private.key> --product <appId> --edition free|founder|core|pro
+  issue    --key <private.key> --product <appId> --edition free|pro
            --name "<licensee>" [--email <address>] [--order <reference>]
            [--activations 3] [--updates-until YYYY-MM-DD] [--out <file>]
              Prints the code, and writes it to --out when given. --updates-until is an
@@ -142,7 +142,7 @@ int doIssue (const Args& args, bool sunset)
         document.licensee = argValue (args, "name");
         document.email = argValue (args, "email");
         document.orderId = argValue (args, "order");
-        document.edition = cl::editionFromName (argValue (args, "edition", "core"));
+        document.edition = cl::editionFromName (argValue (args, "edition", "pro"));
         document.activations = std::clamp (std::atoi (argValue (args, "activations", "3").c_str()), 1, 100);
 
         if (document.productId.empty() || document.licensee.empty())
@@ -151,10 +151,10 @@ int doIssue (const Args& args, bool sunset)
             return 64;
         }
         if (! hasArg (args, "edition"))
-            std::cout << "No --edition given; issuing core." << std::endl;
+            std::cout << "No --edition given; issuing pro." << std::endl;
         else if (cl::editionName (document.edition) != argValue (args, "edition"))
         {
-            std::cout << "--edition must be free, founder, core or pro." << std::endl;
+            std::cout << "--edition must be free or pro." << std::endl;
             return 64;
         }
 

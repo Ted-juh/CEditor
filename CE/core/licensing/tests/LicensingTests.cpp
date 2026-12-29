@@ -55,27 +55,28 @@ int main()
     const auto now = *cl::parseIsoTime ("2027-06-01");
     const auto later = *cl::parseIsoTime ("2028-06-01");
 
-    // A core code is accepted, and core is what it unlocks.
-    const auto code = cl::issueCode (sample (Edition::core), keys.privateKey);
+    // A pro code is accepted, and unlocks everything.
+    const auto code = cl::issueCode (sample (Edition::pro), keys.privateKey);
     std::cout << "  code: " << code.substr (0, 60) << "... (" << code.size() << " characters)" << std::endl;
     const auto status = cl::verifyCode (code, keys.publicKey, "com.example.hostage", now);
-    check (status.state == State::licensed && status.edition() == Edition::core, "a code the tool makes is accepted");
-    const auto core = cl::entitlementsFor (status.edition());
-    check (core.maxLoadedParts > 1 && ! core.allows (Feature::patternEngine) && ! core.allows (Feature::scenesAndSetlists),
-           "core: more than one plug-in, no Pro features");
+    check (status.state == State::licensed && status.edition() == Edition::pro, "a code the tool makes is accepted");
+    const auto proEntitlements = cl::entitlementsFor (status.edition());
+    check (proEntitlements.maxLoadedParts > 1 && proEntitlements.allows (Feature::patternEngine)
+               && proEntitlements.allows (Feature::scenesAndSetlists),
+           "pro: more than one plug-in, and the Pro features");
 
     // Spaces and line breaks in a pasted code do not matter.
     check (cl::verifyCode (code.substr (0, 40) + "\n  " + code.substr (40) + "\n", keys.publicKey, "com.example.hostage", now).verified(),
            "a code wrapped over lines still reads");
 
-    // A changed code is refused: the edition in the document turned into "pro", one letter of
+    // A changed code is refused: a free document's edition turned into "pro", one letter of
     // the signature, and a code signed with another key.
     {
-        auto document = sample (Edition::core);
+        auto document = sample (Edition::free);
         const auto genuine = cl::issueCode (document, keys.privateKey);
         document.edition = Edition::pro;
         const auto forged = cl::issueCode (document, keys.privateKey);
-        // the pro document with core's signature
+        // the pro document with the free one's signature
         const auto spliced = forged.substr (0, forged.rfind ('.')) + genuine.substr (genuine.rfind ('.'));
         const auto s = cl::verifyCode (spliced, keys.publicKey, "com.example.hostage", now);
         check (s.state == State::tampered && s.edition() == Edition::free, "an edited document is refused");
@@ -107,14 +108,17 @@ int main()
                    && pro.allows (Feature::scenesAndSetlists) && pro.allows (Feature::advancedRouting)
                    && pro.allows (Feature::advancedScripting),
                "pro: everything");
+
+        check (cl::editionFromName ("founder") == Edition::pro, "a founder code is pro");
+        check (cl::editionFromName ("core") == Edition::free, "there is no core edition");
     }
 
     // After updatesUntil the code still works; only updates stop being included.
     {
         const auto s = cl::verifyCode (code, keys.publicKey, "com.example.hostage", later);
-        check (s.state == State::updatesExpired && s.edition() == Edition::core && ! s.updatesIncluded()
+        check (s.state == State::updatesExpired && s.edition() == Edition::pro && ! s.updatesIncluded()
                    && cl::LicenceStatus::runnable(),
-               "updates lapsed: still core, still runs");
+               "updates lapsed: still pro, still runs");
     }
 
     // The store: a good code is installed and activated here, a forged one does not replace it.
@@ -123,9 +127,9 @@ int main()
         std::filesystem::remove_all (folder);
         cl::LicenceStore store (folder, keys.publicKey, "com.example.hostage");
         check (store.entitlements().edition == Edition::free, "store: free with nothing installed");
-        check (store.install (code, now).empty() && store.entitlements().edition == Edition::core && store.activatedHere(),
+        check (store.install (code, now).empty() && store.entitlements().edition == Edition::pro && store.activatedHere(),
                "store: a good code installs and activates this machine");
-        check (! store.install ("MO1.e30.AAAA", now).empty() && store.entitlements().edition == Edition::core,
+        check (! store.install ("MO1.e30.AAAA", now).empty() && store.entitlements().edition == Edition::pro,
                "store: a bad code is refused and the good one stays");
         cl::LicenceStore reopened (folder, keys.publicKey, "com.example.hostage");
         check (reopened.status().verified() && reopened.seatsUsed() == 1, "store: read back from disk");

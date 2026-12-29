@@ -34,7 +34,7 @@ CEditor  ──(HoSTage Creator licence)──►  HoSTage installer
   │ the development instance                │
   │ (the Hostage tab)                       ▼
   │                              HoSTage, installed: editor + player
-  │                                         │  Free / Core / Founder / Pro
+  │                                         │  Free / Pro              
   │                                         ▼
   │                              Created player: standalone + VST3,
   │                              or a USB stick / Raspberry Pi
@@ -44,7 +44,7 @@ CEditor  ──(HoSTage Creator licence)──►  HoSTage installer
 | Tier | What it is | Who uses it | Licence |
 |---|---|---|---|
 | **A. CEditor's Hostage tab** | The development instance and the **creator**: everything HoSTage has, plus building the HoSTage installer. | Whoever develops HoSTage further; buyers of the creator licence. | A **HoSTage Creator** licence on top of CEditor. The mechanism exists (step 5); its price and scope are the owner's decision 2, and no build asks for it yet. |
-| **B. HoSTage, installed** | **Editor + player** in one program. Racks, sounds, songs, setlists, control pages and CTRL49 screens, Stage. Creates players. | A musician setting up and playing a rig. | The existing edition ladder: Free, Core, Founder, Pro (`docs/licence-and-sunset-policy.md`). |
+| **B. HoSTage, installed** | **Editor + player** in one program. Racks, sounds, songs, setlists, control pages and CTRL49 screens, Stage. Creates players. | A musician setting up and playing a rig. | The editions: Free and Pro (`docs/licence-and-sunset-policy.md`). |
 | **C. A created player** | The same program with screen creation and player creation taken out, carrying one show. Standalone + VST3; later a USB stick and a Raspberry Pi. | The same musician on stage, in a DAW, or on a machine with no laptop. | To be decided (see the end). |
 
 ## Where we are today

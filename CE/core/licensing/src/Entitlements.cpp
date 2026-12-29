@@ -35,7 +35,7 @@ Entitlements entitlementsFor (Edition edition)
 {
     Entitlements out;
     out.edition = edition;
-    out.maxLoadedParts = editionRank (edition) >= 1 ? 1024 : 1;
+    out.maxLoadedParts = hasPro (edition) ? 1024 : 1;
     return out;
 }
 
@@ -47,7 +47,7 @@ bool Entitlements::allows (Feature feature) const
         case Feature::scenesAndSetlists:
         case Feature::advancedRouting:
         case Feature::advancedScripting:
-            return editionRank (edition) >= editionRank (Edition::pro);
+            return hasPro (edition);
     }
     return true;
 }
@@ -56,8 +56,6 @@ std::string Entitlements::label() const
 {
     switch (edition)
     {
-        case Edition::founder: return "Founder";
-        case Edition::core:    return "Core";
         case Edition::pro:     return "Pro";
         case Edition::free:    break;
     }
