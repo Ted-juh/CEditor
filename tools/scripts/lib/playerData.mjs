@@ -1,3 +1,4 @@
+import { validateExportControlNames } from './exportControlNames.mjs';
 import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -5,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 // Distinct keys sharing a host id need a rename before export.
 export function playerDocument(panel) {
   if (!Array.isArray(panel.exportParameters)) return panel;
+  validateExportControlNames(panel);
   const ids = new Map();
   const exportParameters = panel.exportParameters.filter(({ id }) => {
     if (typeof id !== 'string' || !id) throw new Error('Missing parameter id');
