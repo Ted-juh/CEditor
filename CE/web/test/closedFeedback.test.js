@@ -11,6 +11,8 @@ test('closed GAIA follows CC and DT1 using the exported cutoff index', () => {
     'Roland GAIA SH-01': read('../../profiles/test/roland-gaia-sh01.mo-device.json'),
   });
   assert.deepEqual(receive('90 30 7F'), {});
+  // OSC wave is the profile choice 'tri', exported as index 3.
+  assert.deepEqual(receive('F0 41 10 00 00 41 12 10 00 01 00 03 6C F7'), { 13: 3 });
   for (const value of [100, 20, 0]) {
     assert.deepEqual(receive('B0 66 ' + value.toString(16).padStart(2, '0')), { 28: value });
   }

@@ -74,6 +74,8 @@ struct Player final : Engines
     std::unique_ptr<ClosedFeedback> feedback;
     std::string inputRole = "mainSynth";
     std::map<size_t, double> touchUntil;
+    // Dumps carry profile choice ids. Exported labels are display text and can be translated.
+    std::map<const Parameter*, std::map<std::string, double>> dumpChoices;
     // Native device state is per instance and role, independent of control
     // defaults and DAW recall. Reads never send a query to the instrument.
     std::map<std::string, cv::Object> deviceState;
@@ -126,6 +128,18 @@ struct Player final : Engines
             for (const auto& def : defs->asArray())
                 if (field (def, "id") == p.deviceKey)
                 {
+                    if (auto* choices = def.find ("choices"); choices && choices->isArray())
+                    {
+                        double index = 0;
+                        for (const auto& choice : choices->asArray())
+                        {
+                            const auto id = field (choice, "id");
+                            if (!id.empty())
+                                dumpChoices[&p][id] = p.labels.empty() ? number (choice, "value", index)
+                                                                      : p.info.min_value + index;
+                            ++index;
+                        }
+                    }
                     if (field (def, "type") == "integer" && std::round (p.info.min_value) == p.info.min_value
                         && std::round (p.info.max_value) == p.info.max_value)
                     {
@@ -500,7 +514,12 @@ struct Player final : Engines
             if (p.role != role || p.deviceKey.empty()) continue;
             auto* value = values.find (p.deviceKey);
             if (!value || !(value->isNumber() || value->isBool() || value->isString())) continue;
-            auto next = controlValue (p, *value, {});
+            std::optional<double> next;
+            if (value->isString())
+                if (auto choices = dumpChoices.find (&p); choices != dumpChoices.end())
+                    if (auto match = choices->second.find (value->asString()); match != choices->second.end())
+                        next = p.constrain (match->second);
+            if (!next) next = controlValue (p, *value, {});
             if (!next) continue;
             auto previous = p.value.load();
             // A pending or concurrent automation change takes precedence.
@@ -509,7 +528,7 @@ struct Player final : Engines
         }
     }
 
-    bool receiveDump (const Bytes& packet, const std::string& role = "mainSynth")
+    bool receiveDump (const Bytes& packet, const std::string& role = "mainSynth", bool fromHost = false)
     {
         if (packet.size() < 2 || packet.front() != 0xf0 || packet.back() != 0xf7) return false;
         auto* profile = devices.find (role);
@@ -527,7 +546,13 @@ struct Player final : Engines
         }
         auto& state = deviceState[role];
         for (auto& [key, value] : values) state.set (key, value);
-        fillControls (values, role);
+        // A partial DT1 can be a single knob turn. Use the exact-length edit
+        // decoder before changing the control so followDevice sees the change.
+        // Named dumps and multi-parameter reads must never start a gesture.
+        if (fromHost && kind.empty() && values.size() == 1)
+            followDevice (packet);
+        else
+            fillControls (values, role);
         InboundScope inbound (runtime);
         cv::Object info;
         info.set ("role", role);
@@ -819,9 +844,8 @@ struct Player final : Engines
         if (raw.front() == 0xf0)
         {
             runtime.dispatchEvent ("onSysexIn", "", bytes);
-            // An identified dump fills controls without recording automation.
             const Bytes packet (raw.begin(), raw.end());
-            if (!receiveDump (packet, fromHost ? inputRole : "mainSynth") && fromHost) followDevice (packet);
+            if (!receiveDump (packet, fromHost ? inputRole : "mainSynth", fromHost) && fromHost) followDevice (packet);
         }
     }
 
