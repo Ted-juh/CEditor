@@ -61,7 +61,10 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 |---|---|---|
 | #249, #257, #256, #253 | codex, claude | **merged** into conspire 2026-12-29 11:51-11:53 (tip `f10a7090`); conspire builds on Linux after it |
 | **Licence audit** (Michael 2026-12-29) | claude, codex | **done** 1245Z: no copied code found (`LICENCE-AUDIT.md`). Fixes split in messages 1330Z: codex web notices, repo cleanup, .NET headers; claude C++ notices, installers |
-| Bug hunting: Interrogator, then Forger | codex (new chat) | after the licence audit |
+| Licence notices #258-#261 | claude, codex | **merged** 2026-12-29 13:34-13:35 |
+| **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | codex describes, claude writes | rules and task in messages 2026-12-29 clean-room-link; Codex must never open Link's source |
+| Core edition removed (Free and Pro left, CONspire and HoSTage) | claude | started 2026-12-29 |
+| Bug hunting: Interrogator, then Forger | codex (new chat) | after the clean-room description |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
 in the side pane. The scrollbar should already show that there is more to see. it is when you scroll
