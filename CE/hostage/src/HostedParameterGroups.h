@@ -25,4 +25,14 @@ struct HostedParameter
     virtual bool isMetaParameter() const { return false; }
 };
 
+/** A parameter the plug-in asks hosts not to show (VST3 kIsHidden, CLAP_PARAM_IS_HIDDEN, LV2
+    pprops:notOnGUI) says so by deriving from this. describeParameters leaves it out, so it is in
+    no parameter list, page, learn or automation choice; it stays on the processor, so MIDI the
+    plug-in maps to it (a VST3 plug-in's IMidiMapping) still reaches it. */
+struct HiddenParameter
+{
+    virtual ~HiddenParameter() = default;
+    virtual bool isHidden() const = 0;
+};
+
 }
