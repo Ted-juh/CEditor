@@ -511,8 +511,9 @@ public:
     /** `keepLive`: a loaded instrument or effect that the new document keeps in the same part or
         slot, as the same class, stays loaded and takes the document's state in place (no
         relaunch, and onInstrumentWillBeRemoved is not called for it); its id goes into
-        `keepLive` and it is not returned as unresolved. One whose state it refuses is reloaded
-        as usual. Null replaces every processor. */
+        `keepLive` and it is not returned as unresolved. One with no state in the document (an
+        empty blob), or that refuses its state, is reloaded as usual. Null replaces every
+        processor. */
     std::vector<UnresolvedPart> loadModel (Performance performance, bool keepSongTail = false,
                                            std::vector<std::string>* keepLive = nullptr);
     void collectSongTail() {}

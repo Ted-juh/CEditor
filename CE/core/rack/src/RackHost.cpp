@@ -51,13 +51,15 @@ namespace
         blob = cb::toBase64 (std::string_view (reinterpret_cast<const char*> (state.data()), state.size()));
     }
 
-    /** Hands a saved state to a processor; false when it cannot be decoded or the processor threw. */
+    /** Hands a saved state to a processor; false when it cannot be decoded, the processor refused
+        it, or the processor threw. */
     bool restoreBlob (ProcessorUnit& unit, const std::string& base64)
     {
         const auto decoded = cb::fromBase64 (base64);
         if (! decoded) return false;
-        unit.guarded ([&] { unit.processor->setState (reinterpret_cast<const std::uint8_t*> (decoded->data()), decoded->size()); });
-        return ! unit.isDisabled();
+        bool taken = false;
+        unit.guarded ([&] { taken = unit.processor->trySetState (reinterpret_cast<const std::uint8_t*> (decoded->data()), decoded->size()); });
+        return taken && ! unit.isDisabled();
     }
 }
 
@@ -1809,8 +1811,10 @@ std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performan
     listenIds.clear();
     talkReturn.clear();
 
-    // The processors that stay: same place, same class, still running, and willing to take the
-    // new document's state. The state goes in now, while the old routing still plays them.
+    // The processors that stay: same place, same class, still running, and taking the new
+    // document's state. The state goes in now, while the old routing still plays them. One with
+    // no state to take (an empty blob) is reloaded, so it starts from its defaults as a load
+    // does, rather than keeping the sound it has now.
     std::map<std::string, Runtime::LiveEffect> keptEffects;
     if (keepLive != nullptr)
     {
@@ -1820,9 +1824,8 @@ std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performan
             const auto* next = performance.findPart (partId);
             if (lp.instrument == nullptr || lp.instrument->available() == nullptr || now == nullptr
                 || next == nullptr || next->hardware || next->liveInput || next->pluginCeId.empty()
-                || next->pluginCeId != now->pluginCeId)
-                continue;
-            if (! next->stateBlobBase64.empty() && ! restoreBlob (*lp.instrument, next->stateBlobBase64))
+                || next->pluginCeId != now->pluginCeId || next->stateBlobBase64.empty()
+                || ! restoreBlob (*lp.instrument, next->stateBlobBase64))
                 continue;
             runtime->carried[partId] = { lp.instrument, lp.loadGeneration };
             keepLive->push_back (partId);
@@ -1834,7 +1837,7 @@ std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performan
             auto& node = it->second.node;
             if (node == nullptr || node->available() == nullptr || now == nullptr || next == nullptr
                 || next->pluginCeId.empty() || next->pluginCeId != now->pluginCeId
-                || (! next->stateBlobBase64.empty() && ! restoreBlob (*node, next->stateBlobBase64)))
+                || next->stateBlobBase64.empty() || ! restoreBlob (*node, next->stateBlobBase64))
             {
                 ++it;
                 continue;

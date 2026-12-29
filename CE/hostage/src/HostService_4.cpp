@@ -2318,7 +2318,7 @@ bool InstrumentHostService::restoreLastKnownGood()
     return true;
 }
 
-void InstrumentHostService::applyPerformance (Performance&& performance, bool keepLivePlugins)
+void InstrumentHostService::applyPerformance (Performance&& performance, std::vector<std::string>* keptPlugins)
 {
     if (macroLearning) finishMacroLearn(false, {});
     rangeCapture = {};
@@ -2403,9 +2403,9 @@ void InstrumentHostService::applyPerformance (Performance&& performance, bool ke
     if (! restoringEditHistory)
         for (auto& part : performance.parts)
             if (part.liveInput) part.mute = true;
-    std::vector<std::string> keptPlugins;
+    std::vector<std::string> kept;
     for (const auto& unresolved : rack->loadModel (std::move (performance), ! consumingSetlistPreloadRecordId.empty(),
-                                                   keepLivePlugins ? &keptPlugins : nullptr))
+                                                   keptPlugins != nullptr ? &kept : nullptr))
         if (! restoringEditHistory || ! txt::contains (historyUnloadedParts, unresolved.partId))
             requestInstrument (unresolved.partId, unresolved.ceId);
 
@@ -2435,12 +2435,12 @@ void InstrumentHostService::applyPerformance (Performance&& performance, bool ke
                 effectLoads.push_back ({ slot.effectId, slot.pluginCeId });
 
     for (const auto& [effectId, ceId] : effectLoads)
-        if (! txt::contains (keptPlugins, effectId))
+        if (! txt::contains (kept, effectId))
             requestEffect (effectId, ceId);
 
     // A kept plug-in took its new state in place: read its parameters afresh, as a load does,
     // silence what it was playing (its part's note tracking started over), and send its tuning.
-    for (const auto& targetId : keptPlugins)
+    for (const auto& targetId : kept)
     {
         attachParameters (targetId);
         if (const auto* part = model.findPart (targetId); part != nullptr)
@@ -2451,6 +2451,8 @@ void InstrumentHostService::applyPerformance (Performance&& performance, bool ke
                 sendMicrotuningToPart (targetId, false);
         }
     }
+    if (keptPlugins != nullptr)
+        *keptPlugins = std::move (kept);
 
     // The Stage 6 half: transport defaults become live, and the patterns compile so the
     // engine has something to play the moment a clip is launched.
