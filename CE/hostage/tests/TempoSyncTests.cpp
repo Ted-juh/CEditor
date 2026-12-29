@@ -76,8 +76,12 @@ int main()
            "a slow re-measure finishes and goes quiet (" + std::to_string (started) + " started, " + std::to_string (finished)
                + " finished, " + std::to_string (sent) + " requests in 3 s)");
 
-    b->read (4, -1, 135, 0); // b changes the tempo
-    check (waitFor ([&] { return std::abs (a->read (4, -1, 0, 0).tempo - 135) < 0.01; }, 2000),
+    // b changes the tempo. A change reaches the network thread on an audio block that finds it
+    // free (read() never waits for it), so b goes on reading as an audio thread would: on Windows,
+    // where that thread is busy more often, a test that read b once and then only a waited the
+    // full two seconds (Michael's PC, 2026-12-29).
+    b->read (4, -1, 135, 0);
+    check (waitFor ([&] { b->read (4, -1, 0, 0); return std::abs (a->read (4, -1, 0, 0).tempo - 135) < 0.01; }, 2000),
            "a tempo change on one reaches the other");
     const auto pa = a->read (4, -1, 0, 0), pb = b->read (4, -1, 0, 0);
     check (std::abs (phase (pa.beat, 4) - phase (pb.beat, 4)) < 0.01, "and both keep the same phase after it");
