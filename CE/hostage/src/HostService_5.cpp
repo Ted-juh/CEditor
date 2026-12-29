@@ -2034,6 +2034,20 @@ void InstrumentHostService::attachParameters (const std::string& partId)
             parameterIds.push_back (route.parameterId);
     for (const auto& parameterId : parameterIds)
         applyModulationTarget (partId, parameterId);
+
+    // The page asked for this target's list while the plug-in was still loading and was told
+    // only its mixer rows; nothing else asks again. Answer once more, a turn later, so a
+    // failover's restored values (written after this returns) are in the list too.
+    if (partId == parametersShownFor)
+        post ([this, aliveToken = alive, partId]
+        {
+            if (! aliveToken->load() || partId != parametersShownFor || ! partParameters.contains (partId))
+                return;
+            cv::Object again;
+            again.set ("cmd", "getParameters");
+            again.set ("partId", partId);
+            handleCommand (cv::Value (again));
+        });
 }
 
 cr::Parameter* InstrumentHostService::resolveParameter (const std::string& partId,

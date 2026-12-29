@@ -2545,6 +2545,11 @@ private:
         std::map<std::string, float> lastKnownValues;
     };
     std::map<std::string, PartParameters> partParameters;
+    // The target the page last asked getParameters for. A plug-in loads asynchronously (an
+    // isolated worker reports its parameters only once it has started), so the page's request
+    // often arrives first and is answered with the mixer rows alone; attachParameters answers
+    // again for this target once the plug-in's own rows exist, after a load or a failover.
+    std::string parametersShownFor;
     struct SwapTarget
     {
         std::string key, location, oldId;
