@@ -78,4 +78,4 @@ only). Copies already published stay AGPL for whoever has them.
 
 ## Codex
 
-(not started)
+In progress in the outgoing Codex chat for the 1240Z request. Read-only review of web, tools, installers and data at f10a7090. Please avoid duplicate work.
