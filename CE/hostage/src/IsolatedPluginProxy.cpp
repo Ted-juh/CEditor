@@ -1,5 +1,6 @@
 #include "IsolatedPluginProxy.h"
 #include "ChildProcess.h"
+#include "AutomationTouch.h"
 #include "LiveWorkerDiagnostics.h"
 #include "MiniXml.h"
 #include "PluginWorkerJob.h"
@@ -127,16 +128,18 @@ public:
     // Published with the dirty bit. The last writer determines whether this
     // tick should refresh just the display or also report an edit.
     std::atomic<bool> playback { false };
+    AutomationTouch touch;
 
     /** The page, a hardware control, a macro: a write the listeners hear of, as the old
         parameter's did. Plain setValue updates the mirror without notifying listeners. */
     void setValueNotifyingHost (float newValue) override
     {
+        touch.hostEdit (cb::counterMs());
         setValue (newValue);
         owner.markParameterChanged (index);
     }
-    void beginChangeGesture() override { owner.queueGesture (index, true); }
-    void endChangeGesture() override   { owner.queueGesture (index, false); }
+    void beginChangeGesture() override { touch.hostGesture (true, cb::counterMs()); owner.queueGesture (index, true); }
+    void endChangeGesture() override   { touch.hostGesture (false, cb::counterMs()); owner.queueGesture (index, false); }
     float getDefaultValue() const override { return metadata.defaultValue; }
     std::string getName (int maximumLength) const override
     {
@@ -147,7 +150,7 @@ public:
     std::string groupPath() const { return metadata.group; }
     std::string getText (float normalisedValue, int maximumLength) const override
     {
-        return owner.parameterText (metadata.index, normalisedValue, maximumLength);
+        return owner.parameterText (index, normalisedValue, maximumLength);
     }
     int getNumSteps() const override { return metadata.steps; }
     bool isDiscrete() const override { return metadata.discrete; }
@@ -302,6 +305,7 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
 
 IsolatedPluginProxy::~IsolatedPluginProxy()
 {
+    labels.stop();
     alive->store (false);
     if (connection == nullptr)
         return;
@@ -869,16 +873,20 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         const auto command = remoteParameters[index]->hostCommand();
         if (command.revision == sentParameterRevisions[index])
             continue;
-        pendingParameterEvents[count++] = command;
+        auto outgoing = command;
+        if (remoteParameters[index]->playback.load()) outgoing.flags |= parameterAutomation;
+        pendingParameterEvents[count++] = outgoing;
         // Mark only events that fit this block as sent. The round-robin cursor resumes after
         // the last emitted parameter, so an inventory larger than the shared-memory capacity
         // is delivered over later blocks without losing or starving its high indexes.
         sentParameterRevisions[index] = command.revision;
         sentParameterBlocks[index] = blocksSent;
     }
+    const auto now = cb::counterMs();
     for (const auto& point : timedParameters->finish())
     {
         auto& parameter = *remoteParameters[static_cast<size_t> (point.parameter)];
+        if (parameter.touch.suspended (now)) continue;
         const auto before = parameter.getValue();
         parameter.setValue (point.value);
         if (before != parameter.getValue())
@@ -888,6 +896,7 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         if (count == pendingParameterEvents.size())
             continue;
         auto event = parameter.hostCommand();
+        event.flags |= parameterAutomation;
         event.sampleOffset = static_cast<std::uint32_t> (point.offset);
         pendingParameterEvents[count++] = event;
         sentParameterRevisions[static_cast<size_t> (point.parameter)] = event.revision;
@@ -938,6 +947,13 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
             workerGesturesPending.store (true, std::memory_order_release);
         }
         auto& parameter = *remoteParameters[event.parameterIndex];
+        const auto now = cb::counterMs();
+        if (event.flags & parameterGestureBegin) parameter.touch.editorGesture (true, now);
+        if (event.flags & parameterGestureEnd) parameter.touch.editorGesture (false, now);
+        const bool overrideLane = (event.flags & parameterEditorOverride) && parameter.playback.load();
+        if (overrideLane || (result.outputParameterEvents == 1 && parameter.getValue() != event.normalizedValue
+                             && sentParameterBlocks[event.parameterIndex] != blocksSent))
+            parameter.touch.editorEdit (now);
         // The worker reports every value that moved, ours included, as it was at the end of
         // the block sent the call before this one. Unless our newest write went out in that
         // block or earlier, the reading is from before it (the page's slider or a modulation
@@ -946,7 +962,7 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
         // plug-in's window moved it. Measured on Dragonfly Hall with a write every 2 ms: 375
         // of 960 writes were put back, and 24 of 60 drains reported such a value.
         parameter.fromWorkerBlock (event.normalizedValue, sentParameterRevisions[event.parameterIndex],
-                                   sentParameterBlocks[event.parameterIndex] == blocksSent);
+                                   ! overrideLane && sentParameterBlocks[event.parameterIndex] == blocksSent);
     }
 }
 
@@ -998,7 +1014,8 @@ void IsolatedPluginProxy::deliverPendingChanges()
                 workerGesturesPending.store (true, std::memory_order_release);
             }
     const auto changed = parametersChanged.exchange (false, std::memory_order_acq_rel);
-    if (! changed && gestures.empty())
+    const auto refreshed = labels.takeReady();
+    if (! changed && gestures.empty() && refreshed.empty())
         return;
 
     const std::scoped_lock lock (listenerLock);
@@ -1008,6 +1025,10 @@ void IsolatedPluginProxy::deliverPendingChanges()
             if (begin) listener->processorParameterChangeGestureBegin (this, index);
             else       listener->processorParameterChangeGestureEnd (this, index);
         }
+    for (const auto index : refreshed)
+        if (remoteParameters[static_cast<size_t> (index)]->playback.load())
+            for (auto* listener : listeners)
+                listener->processorParameterPlayback (this, index);
     if (! changed)
         return;
     // A bit set after its word is taken here stays for the next call, and so does the flag
@@ -1120,6 +1141,15 @@ void IsolatedPluginProxy::changeProgramName (int index, const std::string& name)
 
 std::string IsolatedPluginProxy::parameterText (int index, float value, int maximumLength)
 {
+    const auto& parameter = *remoteParameters[static_cast<size_t> (index)];
+    const auto text = parameter.playback.load()
+        ? labels.request (index, value, maximumLength)
+        : labels.remember (index, fetchParameterText (index, value, maximumLength));
+    return text.empty() ? compactNumber (value) : firstCharacters (text, maximumLength);
+}
+
+std::string IsolatedPluginProxy::fetchParameterText (int index, float value, int maximumLength)
+{
     cv::Object object;
     object.set ("index", index);
     object.set ("value", static_cast<double> (std::clamp (value, 0.0f, 1.0f)));
@@ -1133,7 +1163,8 @@ std::string IsolatedPluginProxy::parameterText (int index, float value, int maxi
     std::string error;
     // One label is short, but a rack asks for hundreds in a row: with Surge XT's window busy,
     // 250 ms of retries for each froze the host for over a minute. So a busy plug-in is not
-    // asked again at once, and after one refusal its labels are plain numbers for a second.
+    // asked again at once.
+
     const auto now = cb::counterMs();
     const bool asking = now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
     const bool answered = asking
@@ -1151,7 +1182,7 @@ std::string IsolatedPluginProxy::parameterText (int index, float value, int maxi
         if (jsonError.empty())
             return firstCharacters (textOf (prop (json, "text")), std::clamp (maximumLength, 1, 4096));
     }
-    return compactNumber (value);
+    return {};
 }
 
 float IsolatedPluginProxy::parameterValueFromText (int index, const std::string& text)

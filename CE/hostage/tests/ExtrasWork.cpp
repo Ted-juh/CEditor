@@ -2,6 +2,9 @@
 // declarations they define), and each group does its one main thing.
 #include "HostService.h"
 #include "ParameterModel.h"
+#include "AutomationTouch.h"
+#include "PlaybackLabels.h"
+#include <future>
 #include "HostedParameterGroups.h"
 #include "SetlistSoundcheck.h"
 #include "StandaloneAudioContinuity.h"
@@ -75,6 +78,43 @@ int main()
 
     // -- the parameter model -------------------------------------------------------------------
     {
+        AutomationTouch touch, other;
+        touch.editorGesture (true, 0);
+        touch.hostGesture (true, 10);
+        touch.hostGesture (false, 12);
+        check (touch.suspended (500) && ! other.suspended (500), "independent editor hold survives host release");
+        touch.editorGesture (false, 500);
+        check (touch.suspended (749) && ! touch.suspended (750), "release resumes at 250 ms");
+        touch.editorEdit (800);
+        touch.editorEdit (1000);
+        check (touch.suspended (1200) && ! touch.suspended (1250), "each unbracketed edit renews the pause");
+        std::promise<void> started, release;
+        auto gate = release.get_future();
+        PlaybackLabels labels ([&] (int, float v, int)
+        {
+            if (v == 0.25f)
+            {
+                started.set_value();
+                gate.wait();
+                return std::string();
+            }
+            return std::to_string (v);
+        });
+        labels.remember (0, "1.5 s");
+        check (labels.request (0, 0.25f, 32) == "1.5 s", "playback immediately returns the last good label");
+        started.get_future().wait();
+        check (labels.request (0, 0.5f, 32) == "1.5 s", "a blocked lookup leaves the UI cache readable");
+        labels.request (0, 0.75f, 32);
+        release.set_value();
+        bool refreshed = false;
+        for (int i = 0; i < 500 && ! refreshed; ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            refreshed = labels.takeReady().contains (0);
+        }
+        check (refreshed && labels.request (0, 0.75f, 32) == std::to_string (0.75f),
+               "a missed reply cannot displace the latest queued label");
+        labels.stop();
         FakeSynth synth;
         const auto inventory = describeParameters (synth);
         check (inventory.descriptors.size() == 3 && inventory.descriptors[0].definitionId == "cutoff"

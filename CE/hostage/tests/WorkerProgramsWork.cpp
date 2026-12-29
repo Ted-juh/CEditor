@@ -186,10 +186,17 @@ int main (int argc, char* argv[])
             // Two points in one block should refresh the page once, without
             // sending either point back into recording or parameter learn.
             const auto index = first->getParameterIndex();
+            first->beginChangeGesture();
+            proxy->automationBlock()->append (index, 0, target);
+            midi.clear();
+            cr::AudioBlock block (pointers.data(), channels, 256);
+            processor->process (block, midi);
+            check (first->getValue() == before, "host touch holds its own parameter against playback");
+            first->endChangeGesture();
+            std::this_thread::sleep_for (std::chrono::milliseconds (300));
             proxy->automationBlock()->append (index, 0, before);
             proxy->automationBlock()->append (index, 128, target);
             midi.clear();
-            cr::AudioBlock block (pointers.data(), channels, 256);
             processor->process (block, midi);
             changed.clear();
             gestures.clear();

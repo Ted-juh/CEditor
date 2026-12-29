@@ -27,6 +27,15 @@ public:
             count.store (before + 1, std::memory_order_release);
     }
 
+    // The worker sees a grab before the proxy can hear about it. Protect the
+    // first movement and a release that has not yet made it into an output slot.
+    bool heldOrPending (std::size_t index) const noexcept
+    {
+        if (index >= edges.size()) return false;
+        const auto count = edges[index].load (std::memory_order_acquire);
+        return (count & 1u) != 0 || read[index] != count;
+    }
+
     enum Edge { none, began, ended };
 
     // Single consumer. A full output block leaves unread edges for the next scan.

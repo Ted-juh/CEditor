@@ -56,7 +56,9 @@ enum ParameterEventFlags : std::uint32_t
 {
     parameterValue = 0,
     parameterGestureBegin = 1u << 0,
-    parameterGestureEnd = 1u << 1
+    parameterGestureEnd = 1u << 1,
+    parameterAutomation = 1u << 2,
+    parameterEditorOverride = 1u << 3
 };
 
 struct ParameterEvent

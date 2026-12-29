@@ -1,5 +1,6 @@
 #pragma once
 #include "ParameterGestures.h"
+#include "PlaybackLabels.h"
 #include "TimedParameterBlock.h"
 
 #include "PluginWorkerBlockBridge.h"
@@ -215,6 +216,11 @@ private:
     std::span<const plugin_worker::ParameterEvent> collectParameterEvents() noexcept;
     void applyWorkerParameterEvents (const plugin_worker::PluginWorkerBlockBridge::Result&) noexcept;
     std::string parameterText (int index, float value, int maximumLength);
+    std::string fetchParameterText (int index, float value, int maximumLength);
+    PlaybackLabels labels { [this] (int index, float value, int length)
+    {
+        return fetchParameterText (index, value, length);
+    } };
     float parameterValueFromText (int index, const std::string& text);
     plugin_worker::DecodeResult
         receiveWhileAnsweringWindowMessages (int timeoutMs);

@@ -309,6 +309,7 @@ public:
         midiOut.reserve (4096, static_cast<int> (config.maxMidiBytes + 512));
         changes.reserve (config.maxParameterEvents);
         const auto& parameters = processor.parameters();
+        editorOverrides.resize (parameters.size());
         lastParameterValues.reserve (parameters.size());
         midiControllerParameters.reserve (parameters.size());
         for (size_t index = 0; index < parameters.size(); ++index)
@@ -420,6 +421,15 @@ private:
                 || event.sampleOffset >= header.numFrames)
                 continue;
             if (! hostRevisions.accept (event.parameterIndex, event.revision)) continue;
+            // A lane point can already be in flight when the user grabs a knob.
+            // Do not overwrite the editor before the proxy sees its first edit.
+            const auto param = event.parameterIndex;
+            if ((event.flags & parameterAutomation) && (processor.editorTouch (param)
+                || processor.getValue (param) != lastParameterValues[param]))
+            {
+                editorOverrides[param] = true;
+                continue;
+            }
             const auto value = std::clamp (event.normalizedValue, 0.0f, 1.0f);
             // A MIDI-controller parameter written with the value it has is a controller sent for
             // nothing: a morph blends every parameter, these too.
@@ -515,11 +525,13 @@ private:
             ++inspected;
             const auto gesture = processor.takeGesture (index);
             const auto value = processor.getValue (index);
-            if (gesture != ParameterGestures::none || index >= lastParameterValues.size() || value != lastParameterValues[index])
+            if (editorOverrides[index] || gesture != ParameterGestures::none || value != lastParameterValues[index])
             {
                 const auto flags = gesture == ParameterGestures::began ? parameterGestureBegin
                                  : gesture == ParameterGestures::ended ? parameterGestureEnd : parameterValue;
-                output[written++] = { static_cast<std::uint32_t> (index), 0, value, flags };
+                output[written++] = { static_cast<std::uint32_t> (index), 0, value,
+                                      flags | (editorOverrides[index] ? parameterEditorOverride : parameterValue) };
+                editorOverrides[index] = false;
                 if (index < lastParameterValues.size())
                     lastParameterValues[index] = value;
             }
@@ -585,6 +597,7 @@ private:
     cr::MidiEvents midi, midiOut, releases, resumed;
     std::vector<worker::ParameterChange> changes;
     std::vector<float> lastParameterValues;
+    std::vector<bool> editorOverrides;
     std::vector<bool> midiControllerParameters;
     size_t parameterScanCursor = 0;
     std::uint64_t lastProcessedSequence = 0;
