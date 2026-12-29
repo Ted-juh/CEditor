@@ -22,6 +22,8 @@ set (HOSTAGE_LICENCE_PUBLIC_KEY "" CACHE STRING "The public key HoSTage's licenc
 if (HOSTAGE_LICENCE_PUBLIC_KEY)
     string (REPLACE "\n" "\\n" _hostage_key "${HOSTAGE_LICENCE_PUBLIC_KEY}")
     string (REPLACE "\"" "\\\"" _hostage_key "${_hostage_key}")
+    # A key of both kinds has a ';' in it, which CMake would split into two definitions.
+    string (REPLACE ";" "\\;" _hostage_key "${_hostage_key}")
     target_compile_definitions (hostage_shell PRIVATE "HOSTAGE_LICENCE_PUBLIC_KEY=\"${_hostage_key}\"")
 endif()
 if (MSVC)
