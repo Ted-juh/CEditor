@@ -79,8 +79,8 @@ working, ready for review, merged.
 | - | Interrogator and Forger walkthroughs | codex | Both walks complete. Interrogator offline fix #264 merged, Forger passed | codex/interrogator-offline | Done |
 | - | CONspire editor walkthrough | codex | #267 and #268 merged | codex/editor-export-temp, codex/editor-offline | Done |
 | - | No MIDI driver | codex | Linux sweep complete. INFOrmant, Forger, standalone scripts and HoSTage scan, load, audio and sync passed | conspire 5e8bdc64 | Virtual ALSA, no peers, cached standalone template. |
-| - | Player first frame and HoSTage walkthrough | codex | #270, #272 and #273 merged. #274 approved and ready | codex/choice-startup | Michael merges |
-| - | Forger and INFOrmant by clicks | codex | Forger running in a fresh profile. INFOrmant next | Linux Xvfb | Offline |
+| - | Player first frame and HoSTage walkthrough | codex | #270, #272, #273 and #274 merged | codex/choice-startup | Michael merges |
+| - | Forger and INFOrmant by clicks | codex | Done. Library placement, offline settings restart and both notices passed | Linux Xvfb | Offline |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Taken for next walkthrough | conspire | 1904Z, without hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
