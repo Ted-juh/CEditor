@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { queueIncomingFeedback, incomingFeedbackEntries } from '../src/CE_Application/utils/incomingFeedback.js';
+import { queueIncomingFeedback, incomingFeedbackEntries, incomingFeedbackPatch } from '../src/CE_Application/utils/incomingFeedback.js';
 
 test('one MIDI frame retains distinct ports on the same control', () => {
   let pending = null;
@@ -27,4 +27,13 @@ test('a later repeat is forwarded so it can restore a locally changed control', 
     { controlId: 'display', port: 'backlight', value: 64 },
     { controlId: 'other', port: 'brightness', value: 64 },
   ]);
+});
+
+test('MIDI feedback updates the value channel shown by a custom knob', () => {
+  const control = { _children: { ValueChannels: { _children: { value: { name: 'value' } } } } };
+  const session = { customValues: { value: 127, other: 9 } };
+  assert.deepEqual(incomingFeedbackPatch('value', 20, { control, session }), { customValues: { value: 20 } });
+  assert.deepEqual(incomingFeedbackPatch('value', 0, { control, session }), { customValues: { value: 0 } });
+  assert.deepEqual(incomingFeedbackPatch('value', 20, { control: {} }), { valueOverrideEnabled: true, valueOverride: 20 });
+  assert.deepEqual(incomingFeedbackPatch('text', 'A', { control }), { textOverride: 'A' });
 });
