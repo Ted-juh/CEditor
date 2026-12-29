@@ -6,10 +6,9 @@ Allow about 45 minutes at the PC, plus build time. Use a spare rack and low volu
 
 Only you merge. If you choose to take the ready PRs, use GitHub’s **Create a merge commit** into **conspire**, one at a time, in this order. Keep the shared commits of the stacked branches.
 
-- [#218](https://github.com/Ted-juh/CEditor/pull/218) → [#219](https://github.com/Ted-juh/CEditor/pull/219) → [#225](https://github.com/Ted-juh/CEditor/pull/225) → [#226](https://github.com/Ted-juh/CEditor/pull/226) → [#227](https://github.com/Ted-juh/CEditor/pull/227) → [#228](https://github.com/Ted-juh/CEditor/pull/228) → [#229](https://github.com/Ted-juh/CEditor/pull/229) → [#230](https://github.com/Ted-juh/CEditor/pull/230)
-- [#231](https://github.com/Ted-juh/CEditor/pull/231) → [#232](https://github.com/Ted-juh/CEditor/pull/232) → [#233](https://github.com/Ted-juh/CEditor/pull/233) → [#234](https://github.com/Ted-juh/CEditor/pull/234) → [#236](https://github.com/Ted-juh/CEditor/pull/236) → [#237](https://github.com/Ted-juh/CEditor/pull/237) → [#238](https://github.com/Ted-juh/CEditor/pull/238) → [#239](https://github.com/Ted-juh/CEditor/pull/239) → [#235](https://github.com/Ted-juh/CEditor/pull/235) → [#240](https://github.com/Ted-juh/CEditor/pull/240) → [#241](https://github.com/Ted-juh/CEditor/pull/241) → [#242](https://github.com/Ted-juh/CEditor/pull/242) → [#244](https://github.com/Ted-juh/CEditor/pull/244) → [#246](https://github.com/Ted-juh/CEditor/pull/246) → [#247](https://github.com/Ted-juh/CEditor/pull/247) → [#245](https://github.com/Ted-juh/CEditor/pull/245)
+- [#249](https://github.com/Ted-juh/CEditor/pull/249) → [#257](https://github.com/Ted-juh/CEditor/pull/257) → [#256](https://github.com/Ted-juh/CEditor/pull/256) → [#253](https://github.com/Ted-juh/CEditor/pull/253)
 
-All pull requests up to #255 are merged into `conspire` (2026-12-29). Start from the newest `conspire`.
+Everything up to #255 is already merged into `conspire` (2026-12-29). Merge the four above, then start from the newest `conspire`.
 
 Close the old apps. Open PowerShell at the CEditor checkout. Run each box separately. Stop if a command fails.
 
@@ -54,6 +53,13 @@ Start-Process -FilePath $exe.Path
 3. Drag the bottom scroll bar right, then left. The editor should slide over the page and back. The pane keeps its width. A strip of the page stays visible on the left.
 4. Turn **Fly out on hover** on. Move onto the editor, then away. It should slide out and return about 0.3 seconds after you leave. Turn the option off for the next checks.
 5. **#235 · Free or Pro.** Open **Params** for the same part. Drag a knob in the plug-in window, then stop. The matching value and label on the page should follow the drag and settle on the final setting.
+
+## 2b. Several editors stacked in the pane · #253 · 5 min
+
+1. Same HoSTage. Load a wide instrument, and two wide effects on its inserts (for example two reverbs). Open all three in the pane.
+2. Expect three cards, one under the other, each with a header: name, **>>**, **-**, **×**. One scroll bar at the right scrolls the stack. The newest card is scrolled into view.
+3. Drag one card's bottom bar right and back. Only that editor slides out over the page; the other cards stay. **>>** slides it back. Watch for a white bar beside it while it moves.
+4. **-** collapses a card to its header (**+** opens it). **×** closes one card; the others stay. Open it again: it comes back where you left it.
 
 ## 3. Check the GAIA panel at two sizes · #230, #232 · 10 min
 

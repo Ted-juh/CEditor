@@ -59,10 +59,11 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 
 | What | Who | State |
 |---|---|---|
-| **#249** exported panels follow the synth while the editor is closed | codex | **ready**, Claude approved at `ce434780` after a full retest (VST3/CLAP/LV2). Waiting for Michael to merge. |
-| **#253** each docked editor keeps its own scroll position; no white flash while it flies | claude | draft at `a1a5a910`. **Waiting on Michael's answer** (below). Michael reported on Windows: the scroll bar should be per editor, and a white bar flickers left of the fly-out. |
-| Surge XT VST3 fails the worker's "refused state" assertion | codex | task given 2026-12-29 08:36 |
-| Exported LV2: whole-step parameters lack `lv2:integer` (host shows 63.5 for 64) | codex | task given 2026-12-29 08:36 |
+| **#249** exported panels follow the synth while the editor is closed | codex | **ready**, approved at `ce434780`. Merge first. |
+| **#257** LV2 whole-step controls (integer and bipolar), on top of #249 | codex | **ready**, approved at `ae6d09a6`. Merge after #249. |
+| **#256** worker state probe: a plug-in may accept it (Surge XT) | codex | **ready**, approved at `44e018f3`. |
+| **#253** HoSTage dock: every docked editor a card in a stack (the old pane), each card its own fly-out bar | claude | **ready** at `82662d3c`. Live-checked under Xvfb; Windows code compiled only. Windows step 2b in WINDOWS-CHECKS. |
+| Bug hunting: Interrogator, then Forger | codex (new chat) | assigned 2026-12-29 0915Z, not started |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
 in the side pane. The scrollbar should already show that there is more to see. it is when you scroll
@@ -73,7 +74,7 @@ The pane keeps its own width; only the editor slides out over the page.
 
 1. Report the Windows build after #255 (`WINDOWS-CHECKS.md`, first boxes).
 2. Merge #249 into `conspire`.
-3. **Pane question for #253:** with several plug-in editors open, (A) stack them in the pane, each
+3. ~~Pane question for #253~~ answered (stack, as the old pane; and Michael's rule: the old code is the spec, don't ask). Was: with several plug-in editors open, (A) stack them in the pane, each
    with its own horizontal scroll bar and one vertical bar for the stack, as the old program did
    (`PluginEditorHost.cpp` at `3b65295`, lines 65-69, 178-185, 207-218), or (B) one at a time, each
    remembering its own scroll position (what #253 does now). If A, build it on top of #253.
