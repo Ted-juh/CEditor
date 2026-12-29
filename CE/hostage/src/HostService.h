@@ -481,6 +481,11 @@ public:
         // mutation; the outer VST3 sets this false because the DAW owns the session through
         // get/setStateInformation — a host file would fight the project file over the truth.
         bool persistSession = true;
+        // The licence of the HoSTage that is sold (docs/selling.md): its fixed product id and the
+        // public key built into it. Empty (a test, a build nobody set up to sell, or a product
+        // made from a Host Project): the Host Project's own appId and licencePublicKey are used.
+        std::string licenceProductId;
+        std::string licencePublicKey;
         std::function<std::unique_ptr<perf::LinkSession> (double)> joinLink;
         std::function<void (std::function<void (bool)>)> askLinkNetwork;
         std::function<void (const std::string&, std::function<void (bool)>)> askCueNetwork;

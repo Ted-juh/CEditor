@@ -3069,6 +3069,15 @@ void InstrumentHostService::ensureLicence()
     if (licence != nullptr)
         return;
 
+    if (! options.licencePublicKey.empty())
+    {
+        // The HoSTage that is sold: the same product id on every install, so a key bought for
+        // HoSTage unlocks it (a Host Project makes a new random appId per install).
+        licence = std::make_unique<cl::LicenceStore> (options.dataDirectory, options.licencePublicKey,
+                                                      options.licenceProductId);
+        return;
+    }
+
     ensureHostProject();
 
     // The vendor's public key travels in the Host Project manifest, so a generated instrument
