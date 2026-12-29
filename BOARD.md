@@ -75,6 +75,7 @@ working, ready for review, merged.
 | - | Web bundle notices | codex | Seven Vite pages, 48 packages, 19 focused tests passed | `codex/web-notices`, merged #261 at d54db92c | Claude approved |
 | - | Clean-room tempo sync description | codex | used in #263, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Local interoperability passed. Windows and Live after merge |
 | - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | PR #263 | Michael merges. Windows and Live untested here |
+| - | #262 Free and Pro review | codex | reviewed 96ffd381, native and web tests pass, stale badge follow-up sent | PR #262 | Claude to confirm label fix |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
