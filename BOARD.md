@@ -81,7 +81,7 @@ working, ready for review, merged.
 | - | No MIDI driver | codex | Linux sweep complete. INFOrmant, Forger, standalone scripts and HoSTage scan, load, audio and sync passed | conspire 5e8bdc64 | Virtual ALSA, no peers, cached standalone template. |
 | - | Player first frame and HoSTage walkthrough | codex | #270, #272, #273 and #274 merged | codex/choice-startup | Michael merges |
 | - | Forger and INFOrmant by clicks | codex | Done. Library placement, offline settings restart and both notices passed | Linux Xvfb | Offline |
-| - | GAIA export validation | codex | Building VST3, CLAP, LV2 and checking Free splash | conspire 20d52e4 | Linux Xvfb |
+| - | GAIA export validation | codex | VST3 and LV2 passed. Investigating CLAP timeouts and missing Free splash | conspire 20d52e4 | Linux Xvfb |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Taken for next walkthrough | conspire | 1904Z, without hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
