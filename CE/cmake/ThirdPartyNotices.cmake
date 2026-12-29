@@ -159,8 +159,9 @@ function (_conspire_write_notices name)
                             "Source:  ${CONSPIRE_NOTICE_${component}_SOURCE}\n"
                             "==============================================================================\n\n")
         if (NOT files AND component STREQUAL "python")
-            string (APPEND body "The Python Software Foundation License Version 2 and the licences of the code "
-                                "Python bundles: https://docs.python.org/3/license.html\n")
+            # The full text must ship with an embedded CPython; a link to it is not enough.
+            message (FATAL_ERROR "${name} embeds CPython, but its LICENSE.txt was not found beside "
+                                 "Python (Python3_STDLIB: ${Python3_STDLIB}). Install a Python that has it.")
         endif()
         foreach (file IN LISTS files)
             if (NOT EXISTS "${file}")
@@ -171,10 +172,14 @@ function (_conspire_write_notices name)
         endforeach()
     endforeach()
 
-    set (text "THIRD-PARTY NOTICES\n\n${title} contains the following third-party software. Each is\n"
-              "used under its own licence, given in full below.\n\n${index}${body}")
-    if (NOT index)
-        set (text "THIRD-PARTY NOTICES\n\n${title} contains no third-party software.\n")
+    # This file covers the native code: what is compiled and linked into the program. The web page a
+    # program shows carries its own notices.
+    set (scope "This file covers the code compiled into the program. The web page it shows has notices of its own.\n")
+    if (index)
+        string (CONCAT text "THIRD-PARTY NOTICES\n\nThird-party code compiled into ${title}, each used under its "
+                            "own licence, given in full below:\n\n${index}\n${scope}${body}")
+    else()
+        set (text "THIRD-PARTY NOTICES\n\nNo third-party code is compiled into ${title}.\n${scope}")
     endif()
     set (path "${CMAKE_BINARY_DIR}/notices/${name}.txt")
     file (WRITE "${path}.new" "${text}")
