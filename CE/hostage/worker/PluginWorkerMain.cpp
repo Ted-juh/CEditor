@@ -14,6 +14,7 @@
 //   - The editor's input and picture (editorInput, editorSnapshot) were macOS only; they are
 //     answered on Linux (X11) and Windows now, and macOS has no editor yet.
 
+#include "WorkerArguments.h"
 #include "EditorFrame.h"
 #include "HostedPlugin.h"
 #include "MessageLoop.h"
@@ -1628,8 +1629,14 @@ std::optional<Bytes> readBytes (const fs::path& file)
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain (int argc, wchar_t** wide)
+{
+    const auto argv = conspire::host::workerArguments (argc, wide);
+#else
 int main (int argc, char* argv[])
 {
+#endif
     if (argc != 15 || std::string (argv[1]) != "--run")
         return 64;
 
@@ -1644,7 +1651,7 @@ int main (int argc, char* argv[])
    #endif
     worker::keepWindowSystemErrorsQuiet();
 
-    const auto parseInt = [] (const char* text) -> long long
+    const auto parseInt = [] (const std::string& text) -> long long
     {
         try { return std::stoll (text); } catch (...) { return 0; }
     };
