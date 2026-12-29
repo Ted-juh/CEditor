@@ -62,7 +62,7 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 | #249, #257, #256, #253 | codex, claude | **merged** into conspire 2026-12-29 11:51-11:53 (tip `f10a7090`); conspire builds on Linux after it |
 | **Licence audit** (Michael 2026-12-29) | claude, codex | **done** 1245Z: no copied code found (`LICENCE-AUDIT.md`). Fixes split in messages 1330Z: codex web notices, repo cleanup, .NET headers; claude C++ notices, installers |
 | Licence notices #258-#261 | claude, codex | **merged** 2026-12-29 13:34-13:35 |
-| **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote #263; codex black-box check | description done (CLEAN-ROOM/); #263 ready, waits for Codex's check and Michael's merge; Codex must never open Link's source |
+| **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote #263; codex approved at c0909d2b | #263 ready for Michael's merge; then Windows test against Ableton Live; Codex must never open Link's source |
 | Core edition removed: Free, Founder (= Pro at an early price), Pro | claude | **#262 ready** 2026-12-29 |
 | Bug hunting: Interrogator, then Forger | codex (new chat) | after the clean-room description |
 
