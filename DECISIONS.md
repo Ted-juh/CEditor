@@ -105,3 +105,9 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
   - Ableton Link in HoSTage is GPL. Michael asked whether we can write our own instead.
   - What panel makers may do with their exports, tied to the licence key that made them.
 - No licence wording changes until both are answered.
+
+## 2026-12-29 — Michael: what exports may do
+
+- **Pro and Founder exports:** licensed, with no splash or badge. They may be sold freely. An invisible order number of the key that made them goes inside, never checked at runtime.
+- **Free exports:** a "Made with CONspire" splash each time the plug-in opens, for non-commercial use only. Michael: "If it annoys the people using the panel, it is also a deal to buy the software to get rid of the splash for the maker. But it does show around there is software used creating the panel."
+- This needs a licence check in CONspire's exporter, which CONspire doesn't have yet (only HoSTage checks a licence). To be built after #262.
