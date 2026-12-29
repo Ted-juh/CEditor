@@ -46,7 +46,7 @@ struct Window final : Editor
     const clap_host_t* host;
 #ifdef BAKED_PANEL
     baked::Instance& player;
-    bool sendDocument = false;
+    bool sendDocument = false, syncPending = false;
     std::map<clap_id, double> displayed, own;
     void clearDisplay()
     {
@@ -215,7 +215,7 @@ struct Window final : Editor
             if (a.size() != 2 || !a[0].isString() || !a[1].isString()) return {};
             const auto event = a[0].asString();
             if (event == "playerReady") { sendDocument = true; return {}; }
-            if (event == "requestParamSync") { ready = true; clearDisplay(); return {}; }
+            if (event == "requestParamSync") { ready = true; syncPending = true; clearDisplay(); return {}; }
             try
             {
                 const auto data = cv::parse (a[1].asString());
@@ -314,7 +314,7 @@ struct Window final : Editor
             cv::Object info;
             if (auto* params = player.panel.find ("exportParameters")) info.set ("parameters", *params);
             view->evaluate (init + "window.panelReceive('dawInfo'," + cv::write (info)
-                                      + ");window.panelReceive('loadPanel'," + cv::write (baked::document()) + ")");
+                                      + ");window.panelReceive('loadPanel',{waitForParamSync:true,json:" + cv::write (baked::document()) + "})");
         }
         if (!ready) return;
         std::string script;
@@ -348,9 +348,12 @@ struct Window final : Editor
         if (player.engines->notifyPage)
             script += "window.panelReceive('scriptDawRestore'," + cv::write (player.engines->session()) + ");";
        #endif
-        if (!script.empty() && !view->evaluate (script)) clearDisplay();
+        // Finish the initial batch in the same evaluation as its values, even for an empty panel.
+        if (syncPending) script += "window.panelReceive('paramSync',{complete:true});";
+        if (!script.empty() && !view->evaluate (script)) { clearDisplay(); return; }
+        syncPending = false;
        #ifdef PANEL_ENGINES
-        else player.engines->notifyPage = false;
+        player.engines->notifyPage = false;
        #endif
     }
 #else

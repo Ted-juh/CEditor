@@ -24,7 +24,7 @@
   import { paramEvents, endOpenGestures } from './CE_Application/utils/playerParamEvents.js';
   import { DEFAULT_PANIC_SHORTCUT, isPanicShortcut } from './CE_Application/utils/panicLayout.js';
   import { initPanelRuntime, setRuntimeHost, setDawStateSink, setDawRestoreForNextStart, raiseDawRestoreState,
-    setDawInfo, setDawCommandSink, setDawParamSink, noteHostValue, raiseAutomationIn, raiseDawProgramIn, dawSpareMoved } from './CE_Application/scripting/panelRuntime.js';
+    previewStartup, setDawInfo, setDawCommandSink, setDawParamSink, noteHostValue, raiseAutomationIn, raiseDawProgramIn, dawSpareMoved } from './CE_Application/scripting/panelRuntime.js';
   import { createInstanceStorage, createPlayerHost } from './CE_Application/scripting/playerScriptHost.js';
   import { buildSolidStyle, buildGradientStyle, buildLayerStyle } from './CE_Application/utils/backgroundCSS.js';
   import { choiceValueAt } from './CE_Application/utils/exportParameters.js';
@@ -56,6 +56,8 @@
   // script-driven visual writes replace its shallow shell after mutating the addressed field.
   let panel = $state.raw(null);
   let panelLoadGeneration = $state(0);
+  let waitingForParams = $state(false);
+  let waitingForScripts = $state(false);
   // A panel exported from CONspire's Free edition says so each time it opens: "Made with CONspire"
   // over the panel for a few seconds (Michael, 2026-12-29). A Pro export shows nothing. The stamp
   // is CONspire's (exportEdition, src/Licence.h); a panel without one is not an export of a licensed
@@ -634,7 +636,7 @@
   }
 
   // Accepts a panel object, a JSON string, or a saved .conspire document.
-  function loadPanelDocument(input, filePath = null) {
+  function loadPanelDocument(input, filePath = null, waitForParamSync = false) {
     if (input == null) return null;
     // The rendered looks the export baked (utils/renderedLook.js): drawn from these, no WebGL needed.
     try {
@@ -679,7 +681,9 @@
     // subscriber runs synchronously, so publishing sooner would send through stale host maps.
     setPreviewModeEnabled(false);
     panel = next;
-    panelLoadGeneration += 1;
+    const generation = ++panelLoadGeneration;
+    waitingForParams = waitForParamSync;
+    waitingForScripts = true;
     // ce.storage: the plug-in instance's own stores, when there is an instance (the CONspire Player
     // app has none, and the page then keeps its own). Each write goes back to it as it happens. Made
     // once per session the processor hands over: the copy it sent is stale after the first write,
@@ -710,9 +714,20 @@
     rebuildParamControlMap(panel.controls ?? []);
     rebuildHostParamMaps(panel);
     // The off→on edge seeds sessions and then fires onPanelLoad/onPanelBuild/onPanelReady.
-    setPreviewModeEnabled(true);
-    // Ask the host to push current parameter values now that our maps exist (restored automation).
-    if (hasBridge && hostBackend()) hostBackend().emitEvent('requestParamSync', {});
+    const restarting = setPreviewModeEnabled(true);
+    // Startup scripts and the host snapshot can finish in either order. Keep the surface
+    // mounted for layout, and ignore a previous document finishing after a reload.
+    const started = () => {
+      if (generation === panelLoadGeneration) waitingForScripts = false;
+    };
+    const requestValues = () => {
+      if (generation !== panelLoadGeneration) return;
+      Promise.resolve(previewStartup()).then(started, started);
+      if (hasBridge && hostBackend()) hostBackend().emitEvent('requestParamSync', {});
+    };
+    // A reload may defer both seeding and startup until the previous panel closes.
+    if (restarting) restarting.then(requestValues, requestValues);
+    else requestValues();
     if (panel?.bgImageEnabled && panel?.bgImage) loadFile(panel.bgImage);
     if (panel?.bgTextureEnabled && panel?.bgTexture) loadFile(panel.bgTexture);
     // Do NOT map to the default (previewOnly) on load — that would overwrite a port restored from
@@ -824,14 +839,17 @@
       // Host parameter <-> control (M2 two-way): user moves a control -> emitChangedParams records
       // automation; DAW automation -> applyParamSync moves the control.
       sessionsUnsub = panelPreviewSessions.subscribe((sessions) => emitChangedParams(sessions, backend));
-      paramSyncToken = backend.addEventListener('paramSync', (p) => applyParamSync(p?.id, p?.value, p?.host !== false));
+      paramSyncToken = backend.addEventListener('paramSync', (p) => {
+        if (p?.complete) waitingForParams = false;
+        else applyParamSync(p?.id, p?.value, p?.host !== false);
+      });
       // ce.daw, window open: the processor's picture of the DAW, and the scripts' changes back to it.
       dawInfoToken = backend.addEventListener('dawInfo', (info) => setDawInfo(info));
       dawProgramToken = backend.addEventListener('dawProgram', (program) => raiseDawProgramIn(program));
       setDawCommandSink((command) => backend.emitEvent('dawCommand', command));
       setDawParamSink((id, value) => backend.emitEvent('paramChanged', { id, value }));
       loadToken = backend.addEventListener('loadPanel', (payload) => {
-        loadPanelDocument(payload?.panel ?? payload?.json ?? payload);
+        loadPanelDocument(payload?.panel ?? payload?.json ?? payload, null, payload?.waitForParamSync === true);
       });
       // Total Recall S2. The processor decides whether and when to ask; this is only where the
       // question goes. It arrives at most once per project load, and only with a device ready.
@@ -955,7 +973,8 @@
   {/if}
   <div class="player-viewport">
     {#if panel}
-      <div class="player-stage" style="width: {panel.width * scale}px; height: {panel.height * scale}px;">
+      <div class="player-stage" style:visibility={waitingForParams || waitingForScripts ? 'hidden' : null}
+           style="width: {panel.width * scale}px; height: {panel.height * scale}px;">
         {#key panelLoadGeneration}
           <PanelPreviewSurface {panel} {scale} {bgLayers} testSignals={false} />
         {/key}

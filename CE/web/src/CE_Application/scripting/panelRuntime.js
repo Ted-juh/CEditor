@@ -12667,6 +12667,9 @@ function onPreviewSessionsChanged(sessions) {
 let previewStopWork = null;
 let previewStartWork = null;
 
+// The player needs the writes made by onPanelReady before it shows the controls.
+export function previewStartup() { return previewStartWork; }
+
 /* --- the DAW-state hooks, in the panel view (exported plug-in, window open) ---
  *
  * onDawSaveState and onDawRestoreState were raised only by the window-shut engines. With the
