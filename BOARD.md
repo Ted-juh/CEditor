@@ -71,8 +71,8 @@ working, ready for review, merged.
 | - | MSVC warnings from Michael’s build | codex | Linux 19/19 and MinGW syntax passed | `codex/msvc-warnings`, merged #255 at 6ec0bef5 | Claude approved, native MSVC /W4 pending |
 | - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, merged #250 at 1bc0e342 | merged after #243, forget unnamed handles on refresh |
 | - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, ready #249 at ce434780 | Claude approved after VST3, CLAP and LV2 retest. Michael to merge |
-| - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, draft #256 at 44e018f3 | Claude review. GAIA headless, known blank Xvfb picture unchanged |
-| - | LV2 whole-step ports | codex | GAIA cutoff integer, continuous mix preserved. 8 export tests passed, Windows test skipped | `codex/lv2-steps`, draft #257 at 26be8bb7 | Claude review, merge after #249. DAW check pending |
+| - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, ready #256 at 44e018f3 | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
+| - | LV2 whole-step ports | codex | GAIA cutoff and bipolar ports stepped. Two LV2 tests and Linux HoSTage worker passed | `codex/lv2-steps`, draft #257 at ae6d09a6 | Rebased on #249. Claude re-review, merge after #249. DAW display pending |
 | - | LV2 release ordering | codex | Linux Turtle tests passed | `codex/lv2-prerelease`, merged #251 at b5e31ed9 | Claude approved |
 | - | One command for Mac checks | codex | POSIX shell and simulated AU checks passed | `codex/mac-checks`, merged #252 at 3e9f176a | Claude approved, Mac VM pending |
 | - | Exported GAIA panel | codex | Claude approved after combined retest, no edits on reopen across all three formats | `codex/exported-panel`, #242 at d590a7cc | after #241 |
