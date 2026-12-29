@@ -344,16 +344,27 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
 {
     std::vector<fs::path> roots;
 
-    const auto addIfPresent = [&roots] (const fs::path& f)
+    // Keep the first spelling for the catalogue, even if lib64 links to lib.
+    std::set<fs::path> seen;
+    const auto addIfPresent = [&] (const fs::path& f)
     {
         std::error_code error;
-        if (fs::is_directory (f, error))
+        if (! fs::is_directory (f, error))
+            return;
+        const auto resolved = fs::canonical (f, error);
+        if (seen.insert (error ? f : resolved).second)
             roots.push_back (f);
     };
 
    #if defined (_WIN32)
-    addIfPresent (fs::path (L"C:\\Program Files\\Common Files\\VST3"));
-    addIfPresent (fs::path (L"C:\\Program Files (x86)\\Common Files\\VST3"));
+    auto commonFiles = cb::pathFromEnvironment ("COMMONPROGRAMFILES");
+    if (commonFiles.empty())
+        commonFiles = L"C:\\Program Files\\Common Files";
+    addIfPresent (commonFiles / "VST3");
+    auto commonFilesX86 = cb::pathFromEnvironment ("COMMONPROGRAMFILES(x86)");
+    if (commonFilesX86.empty())
+        commonFilesX86 = L"C:\\Program Files (x86)\\Common Files";
+    addIfPresent (commonFilesX86 / "VST3");
 
     const auto localAppData = cb::pathFromEnvironment ("LOCALAPPDATA");
     if (! localAppData.empty())
@@ -361,7 +372,7 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
 
     // CLAP's folders on Windows (the CLAP spec's list): everyone's under Common Files, the
     // user's under %LOCALAPPDATA%, and CLAP_PATH, split on ';'.
-    addIfPresent (fs::path (L"C:\\Program Files\\Common Files\\CLAP"));
+    addIfPresent (commonFiles / "CLAP");
     if (! localAppData.empty())
         addIfPresent (localAppData / "Programs" / "Common" / "CLAP");
     const std::wstring clapPath = cb::pathFromEnvironment ("CLAP_PATH").native();
@@ -376,9 +387,7 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     // LV2's own folders on Windows: the user's under %APPDATA%, everyone's under Common Files.
     const auto appData = cb::pathFromEnvironment ("APPDATA");
     if (! appData.empty()) addIfPresent (appData / "LV2");
-    const auto commonFiles = cb::pathFromEnvironment ("COMMONPROGRAMFILES");
-    if (! commonFiles.empty()) addIfPresent (commonFiles / "LV2");
-    else addIfPresent (fs::path (L"C:\\Program Files\\Common Files\\LV2"));
+    addIfPresent (commonFiles / "LV2");
     // LV2_PATH as wide text, split on ';' (a drive letter's colon is not a separator here).
     const std::wstring lv2Path = cb::pathFromEnvironment ("LV2_PATH").native();
     for (std::size_t at = 0; at < lv2Path.size();)
@@ -393,12 +402,28 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     if (! home.empty()) addIfPresent (home / ".vst3");
     addIfPresent (fs::path ("/usr/local/lib/vst3"));
     addIfPresent (fs::path ("/usr/lib/vst3"));
+    addIfPresent (fs::path ("/usr/local/lib64/vst3"));
+    addIfPresent (fs::path ("/usr/lib64/vst3"));
     if (! home.empty()) addIfPresent (home / ".lv2");
     addIfPresent (fs::path ("/usr/lib/lv2"));
     addIfPresent (fs::path ("/usr/local/lib/lv2"));
     if (! home.empty()) addIfPresent (home / ".clap");
     addIfPresent (fs::path ("/usr/lib/clap"));
     addIfPresent (fs::path ("/usr/local/lib/clap"));
+   #elif defined (__APPLE__)
+    const auto home = cb::pathFromEnvironment ("HOME");
+    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/VST3");
+    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/VST3"));
+    addIfPresent (fs::path ("/Network/Library/Audio/Plug-ins/VST3"));
+    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/LV2");
+    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/LV2"));
+    addIfPresent (fs::path ("/usr/local/lib/lv2"));
+    addIfPresent (fs::path ("/usr/lib/lv2"));
+    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/CLAP");
+    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/CLAP"));
+   #endif
+
+   #if defined (__linux__) || defined (__APPLE__)
     for (const auto* variable : { "LV2_PATH", "CLAP_PATH" })
     {
         const auto* value = std::getenv (variable);
@@ -406,18 +431,6 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
             if (txt::startsWith (path, '/'))
                 addIfPresent (fs::path (path));
     }
-   #elif defined (__APPLE__)
-    const auto home = cb::pathFromEnvironment ("HOME");
-    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/VST3");
-    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/VST3"));
-    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/LV2");
-    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/LV2"));
-    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/CLAP");
-    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/CLAP"));
-    if (const auto* value = std::getenv ("LV2_PATH"))
-        for (const auto& path : txt::tokens (value, ":"))
-            if (txt::startsWith (path, '/'))
-                addIfPresent (fs::path (path));
    #endif
     return roots;
 }
