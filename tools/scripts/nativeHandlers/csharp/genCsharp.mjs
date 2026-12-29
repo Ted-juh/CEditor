@@ -75,7 +75,7 @@ export function generateCsharpModule({ scripts, outDir, abiInfo }) {
   copyFileSync(path.join(__dirname, 'CeHost.c'), path.join(outDir, 'CeHost.c'));
   const hostingOut = path.join(outDir, 'hosting');
   mkdirSync(hostingOut, { recursive: true });
-  for (const h of ['hostfxr.h', 'coreclr_delegates.h'])
+  for (const h of ['hostfxr.h', 'coreclr_delegates.h', 'LICENSE.txt', 'VENDORED.md'])
     copyFileSync(path.join(__dirname, 'hosting', h), path.join(hostingOut, h));
 
   // 2) Per-script wrapper: the user writes `void onValueChanged(CeContext ctx, CeEvent e) {...}` (an
