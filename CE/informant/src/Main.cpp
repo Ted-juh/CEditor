@@ -25,6 +25,7 @@
 #include "cw/AppWindow.h"
 
 #include "Json.h"
+#include <cb/Files.h>
 
 #include <algorithm>
 #include <atomic>
@@ -76,8 +77,7 @@ public:
         dataFolder = defaultDataFolder();
         settings = loadSettings (dataFolder, settingsProblem);
 
-        if (const char* root = std::getenv ("INFORMANT_WEB_ROOT"); root != nullptr && *root != 0)
-            webRootOnDisk = fs::path (root);   // while working on the page: serve it from disk
+        webRootOnDisk = cb::pathFromEnvironment ("INFORMANT_WEB_ROOT");   // while working on the page: serve it from disk
 
         queue.setShowClock (settings.showClock);
         queue.setShowActiveSensing (settings.showActiveSensing);
