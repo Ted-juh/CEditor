@@ -9,6 +9,17 @@ namespace cw
 struct EmbeddedView::Holder
 {
     HWND parent = nullptr;
+
+    void returnFocus (HWND child) const
+    {
+        // Only transfer keyboard focus we still own. A foreign UI thread
+        // manages its own focus and must never be joined to our input queue.
+        const auto focus = GetFocus();
+        if (child && parent && focus && (focus == child || IsChild (child, focus))
+            && GetParent (child) == parent && GetWindowThreadProcessId (parent, nullptr) == GetCurrentThreadId()
+            && IsWindowVisible (parent) && IsWindowEnabled (parent))
+            SetFocus (parent);
+    }
 };
 
 void EmbeddedView::preferX11() {}
@@ -20,6 +31,7 @@ EmbeddedView::EmbeddedView (WebView::Options options) : holder (std::make_unique
 
 EmbeddedView::~EmbeddedView()
 {
+    holder->returnFocus (static_cast<HWND> (nativeHandle()));
     webView.reset();   // destroys its window, wherever it is
 }
 
@@ -43,6 +55,7 @@ void EmbeddedView::detach()
     auto* child = static_cast<HWND> (webView ? webView->nativeHandle() : nullptr);
     if (child == nullptr || holder->parent == nullptr)
         return;
+    holder->returnFocus (child);
     ShowWindow (child, SW_HIDE);
     SetParent (child, nullptr);
     const auto style = GetWindowLongPtrW (child, GWL_STYLE);
@@ -57,6 +70,7 @@ bool EmbeddedView::setVisible (bool visible)
     auto* child = static_cast<HWND> (webView ? webView->nativeHandle() : nullptr);
     if (child == nullptr || holder->parent == nullptr)
         return false;
+    if (! visible) holder->returnFocus (child);
     ShowWindow (child, visible ? SW_SHOWNA : SW_HIDE);
     return true;
 }
