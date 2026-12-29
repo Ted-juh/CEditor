@@ -1100,7 +1100,7 @@ private:
 
     static std::string lowerExtensionOf (const fs::path& file)
     {
-        auto text = file.extension().string();
+        auto text = utf8OfPath (file.extension());
         if (! text.empty() && text[0] == '.') text.erase (0, 1);
         for (auto& c : text) c = (char) std::tolower ((unsigned char) c);
         return text;
@@ -1355,15 +1355,15 @@ private:
             // Paths are kept absolute (a preset's are made so when it is read); a relative one is
             // taken to be under this instance's scratch folder, where makePath puts files.
             const fs::path path (abstract ? abstract : "");
-            if (path.is_absolute()) return copyText (path.string());
-            return copyText ((static_cast<Lv2Plugin*> (h)->scratchFolder() / path).string());
+            if (path.is_absolute()) return copyText (utf8OfPath (path));
+            return copyText (utf8OfPath (static_cast<Lv2Plugin*> (h)->scratchFolder() / path));
         } };
     LV2_State_Make_Path makePathFeature { this, [] (LV2_State_Make_Path_Handle h, const char* path) -> char*
     {
         const auto full = static_cast<Lv2Plugin*> (h)->scratchFolder() / fs::path (path ? path : "").relative_path();
         std::error_code error;
         fs::create_directories (full.parent_path(), error);
-        return copyText (full.string());
+        return copyText (utf8OfPath (full));
     } };
     LV2_State_Free_Path freePathFeature { this, [] (LV2_State_Free_Path_Handle, char* path) { std::free (path); } };
     LV2_Worker_Schedule scheduleFeature { this, [] (LV2_Worker_Schedule_Handle h, std::uint32_t size, const void* data)

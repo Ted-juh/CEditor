@@ -648,7 +648,7 @@ bool Graph::parseFile (const std::filesystem::path& file, std::string& error)
     std::ifstream input (file, std::ios::binary);
     if (! input)
     {
-        error = "cannot read " + file.string();
+        error = "cannot read " + pathText (file);
         return false;
     }
     std::ostringstream content;

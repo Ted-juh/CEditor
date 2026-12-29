@@ -13,6 +13,14 @@
 
 namespace fs = std::filesystem;
 
+// A path as UTF-8. path.string() converts through the Windows code page, and throws for a
+// character it has no byte for ("♯" in a folder name, say); u8string() never does.
+static std::string utf8Path (const fs::path& p)
+{
+    const auto u = p.u8string();
+    return std::string (u.begin(), u.end());
+}
+
 std::string hex (const auto& bytes)
 {
     constexpr char digits[] = "0123456789ABCDEF";
@@ -105,7 +113,7 @@ try
         if (!id || !id->isString()) throw std::runtime_error ("missing profile id");
         const auto* tests = profile.asObject().find ("tests");
         if (!tests || !tests->isArray() || tests->asArray().empty())
-            throw std::runtime_error ("missing tests in " + entry.path().string());
+            throw std::runtime_error ("missing tests in " + utf8Path (entry.path()));
         ++files;
         for (const auto& test : tests->asArray())
         {
@@ -158,7 +166,7 @@ try
                 {
                     const auto* received = values.find (key);
                     if (!received || *received != expected)
-                        throw std::runtime_error (entry.path().string() + ": wrong decoded field " + key);
+                        throw std::runtime_error (utf8Path (entry.path()) + ": wrong decoded field " + key);
                 }
                 std::cout << cv::write (cv::Array { *id, values }) << '\n';
                 if (reply) ++replies; else ++dumps;
@@ -167,7 +175,7 @@ try
             else throw std::runtime_error ("Unhandled test kind " + kind->asString());
             const auto* expected = test.asObject().find ("expectedHex");
             if (!expected || actual != expected->asString())
-                throw std::runtime_error (entry.path().string() + ": message mismatch " + actual);
+                throw std::runtime_error (utf8Path (entry.path()) + ": message mismatch " + actual);
             std::cout << cv::write (cv::Array { *id, actual }) << '\n';
         }
     }

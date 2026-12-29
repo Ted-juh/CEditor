@@ -218,7 +218,7 @@ void bundle()
     const auto& p = plugins[0];
     check (p.uri == "urn:test:synth" && p.name == "Test Synth" && p.vendor == "Someone" && p.version == "2.4",
            "its URI, name, maintainer and version: " + p.name + ", " + p.vendor + ", " + p.version);
-    check (p.binary == fs::weakly_canonical (dir) / "synth.so", "its binary is in the bundle: " + p.binary.string());
+    check (p.binary == fs::weakly_canonical (dir) / "synth.so", "its binary is in the bundle: " + ttl::pathText (p.binary));
     check (p.instrument && p.requiredFeatures.size() == 1 && p.requiredFeatures[0] == "http://lv2plug.in/ns/ext/urid#map",
            "it is an instrument and needs urid:map");
     check (p.ports.size() == 6 && p.ports[1].symbol == "out_l" && p.ports[2].symbol == "out_r", "six ports, in index order");
@@ -246,7 +246,7 @@ void bundle()
             {
                 if (property.key == "urn:test:name") name = std::string ((const char*) property.value.data()) == "warm pad";
                 if (property.key == "urn:test:sample") path = property.type == "http://lv2plug.in/ns/ext/atom#Path"
-                    && std::string ((const char*) property.value.data()) == (preset.bundle / "samples/pad.wav").string();
+                    && std::string ((const char*) property.value.data()) == ttl::pathText (preset.bundle / "samples/pad.wav");
                 if (property.key == "urn:test:voices") voices = property.type == "http://lv2plug.in/ns/ext/atom#Int" && property.value.size() == 4;
             }
             check (name && path && voices, "its state: a string, a path made absolute, an int");
