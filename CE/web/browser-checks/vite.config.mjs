@@ -28,7 +28,7 @@ export default defineConfig({
       treeshake: false,
       // As in the main config: the OCR worker fetches its language by a name of its own making.
       output: { assetFileNames: keepOcrLanguageName },
-      input: ['sceneryGround', 'textPlacement', 'midi', 'monitor', 'monitorNames', 'strip', 'playerInbound', 'learnChips', 'panelShot', 'effectsTab', 'assetsTab', 'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'fromSelectionQa', 'animationTab', 'animationDesigner', 'scenePlayback', 'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'releaseWorkflow', 'controlSetShot', 'previewPreparation', 'gaiaPages', 'numberCellSelection', 'panelMotion', 'googleIcons', 'playerIcons', 'setSwatches', 'pictureExport', 'accessCheck', 'panelMaterial', 'partBake'].map(page),
+      input: ['sceneryGround', 'textPlacement', 'midi', 'monitor', 'monitorNames', 'strip', 'playerInbound', 'learnChips', 'panelShot', 'effectsTab', 'assetsTab', 'screenTab', 'apiTab', 'libraryTab', 'sourceLink', 'fromSelection', 'fromSelectionQa', 'animationTab', 'animationDesigner', 'scenePlayback', 'designerTab', 'profileDesigner', 'dockOpeners', 'propertyFilter', 'panelStrip', 'insertFlyout', 'releaseWorkflow', 'controlSetShot', 'previewPreparation', 'gaiaPages', 'numberCellSelection', 'panelMotion', 'googleIcons', 'playerIcons', 'playerMadeWith', 'setSwatches', 'pictureExport', 'accessCheck', 'panelMaterial', 'partBake'].map(page),
     },
   },
 });

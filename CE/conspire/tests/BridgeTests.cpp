@@ -2,7 +2,9 @@
 // read back as events, and file events go to a folder of the test's own.
 
 #include "Bridge.h"
+#include "Licence.h"
 #include "Session.h"
+#include "cl/Rsa.h"
 #include "cm/TestMidiSystem.h"
 
 #include "cb/Files.h"
@@ -429,6 +431,49 @@ int run()
         g.take();
         g.send ("quitAnswer", cv::Value (cv::Object { { "answer", "quit" } }));
         check (g.quits == 1, "quit quits");
+    }
+
+    // The licence: a build with no key is Pro and stamps exports so; with a key it is Free until a
+    // Pro code is installed, and then stamps the code's order number.
+    {
+        std::vector<Sent> out;
+        conspire::Bridge b { [&] (const std::string& text) { out.push_back (decode (text)); } };
+        b.pageReady();
+        conspire::Licence open (b, root / "licence-none", {});
+        check (! open.required() && open.pro() && open.exportStamp().find ("edition")->asString() == "pro"
+                   && open.exportStamp().find ("order") == nullptr,
+               "licence: a build with no key is Pro, and stamps no order");
+
+        const auto keys = cl::generateKeyPair (1024);
+        conspire::Bridge b2 { [&] (const std::string& text) { out.push_back (decode (text)); } };
+        b2.pageReady();
+        conspire::Licence keyed (b2, root / "licence", keys.publicKey);
+        check (keyed.required() && ! keyed.pro() && keyed.exportStamp().find ("edition")->asString() == "free",
+               "licence: with a key and no code, Free");
+
+        cl::LicenceDocument d;
+        d.productId = conspire::conspireProductId;
+        d.licensee = "A Customer";
+        d.orderId = "ORD-7";
+        d.edition = cl::Edition::pro;
+        d.issuedAt = "2026-12-29T00:00:00.000Z";
+        out.clear();
+        b2.receive ("installLicence", cv::write (cv::Value (cv::Object { { "code", cl::issueCode (d, keys.privateKey) } })));
+        check (! out.empty() && out.back().name == "licenceStatus" && out.back().payload.find ("edition")->asString() == "pro"
+                   && out.back().payload.find ("error") == nullptr,
+               "licence: a Pro code installs");
+        check (keyed.pro() && keyed.exportStamp().find ("order")->asString() == "ORD-7", "licence: Pro exports carry the order number");
+
+        d.productId = "another-product";
+        out.clear();
+        b2.receive ("installLicence", cv::write (cv::Value (cv::Object { { "code", cl::issueCode (d, keys.privateKey) } })));
+        check (! out.empty() && out.back().payload.find ("error") != nullptr && keyed.pro(),
+               "licence: a code for another product is refused, and the good one stays");
+
+        out.clear();
+        b2.receive ("removeLicence", "{}");
+        check (! keyed.pro() && ! out.empty() && out.back().payload.find ("edition")->asString() == "free",
+               "licence: removed, Free again");
     }
 
     fs::remove_all (root);

@@ -10,6 +10,7 @@
 #include "FileAccess.h"
 #include "ScriptFiles.h"
 #include "Exports.h"
+#include "Licence.h"
 
 #include "DeviceService.h"
 #include "cm/MidiSystem.h"
@@ -49,6 +50,8 @@ public:
         // Where the person's own profiles are read and saved: the folder every program shares
         // (cb::profilesFolder()). Unset: "profiles" in the data folder (the tests).
         std::filesystem::path userProfiles;
+        // The public key licence codes are checked against (Licence.h). Empty: no check, Pro.
+        std::string licencePublicKey;
     };
 
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);
@@ -82,6 +85,7 @@ private:
     std::unique_ptr<device::DeviceService> devices;
     bool perfDebug = false;
     Exports exports { bridge };
+    std::unique_ptr<Licence> licence;
 
     int quitGeneration = 0;
     bool quitPending = false;

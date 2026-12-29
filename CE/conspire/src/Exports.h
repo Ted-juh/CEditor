@@ -12,6 +12,7 @@
 #include "cb/Process.h"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -32,6 +33,10 @@ public:
     /** An installed CONspire's ready-built player templates (templates/ beside the program, with
         tools/scripts/export-panel-template.mjs), or empty in a source tree. */
     static std::filesystem::path installedTemplates();
+
+    // What each export is stamped with, under "exportEdition" in its panel: { edition, order }
+    // (Licence::exportStamp). Unset: nothing is stamped (the tests).
+    std::function<cv::Value()> exportStamp;
 
 private:
     struct Job

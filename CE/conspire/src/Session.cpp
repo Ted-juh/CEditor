@@ -32,6 +32,10 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
 {
     loadSettings();
 
+    // Free or Pro, and what an export is stamped with (Licence.h).
+    licence = std::make_unique<Licence> (bridge, dataFolder / "licence", host.licencePublicKey);
+    exports.exportStamp = [this] { return licence->exportStamp(); };
+
     // ce.osc: one script command for the panel's OSC transport. The answer comes back under the
     // page's requestId; what arrives later comes as "oscMessage".
     bridge.on ("oscCommand", [this] (const cv::Value& payload) { oscCommand (payload); });

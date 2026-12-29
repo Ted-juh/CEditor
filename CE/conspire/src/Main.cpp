@@ -276,7 +276,13 @@ public:
             [] (std::function<void()> work) { cw::post (std::move (work)); },
             cm::MidiSystem::native(),
             findProfiles (webRoot),
-            cb::profilesFolder() });
+            cb::profilesFolder(),
+           #if defined (CONSPIRE_LICENCE_PUBLIC_KEY)
+            CONSPIRE_LICENCE_PUBLIC_KEY
+           #else
+            std::string() // a build that checks no licence: Pro (Licence.h)
+           #endif
+        });
         pollTimer = cw::Timer (10, [this] { session->poll(); return true; });
 
         window = std::make_unique<cw::AppWindow> (boundsFrom (session->programSetting ("window"), { 60, 60, 1440, 900 }));

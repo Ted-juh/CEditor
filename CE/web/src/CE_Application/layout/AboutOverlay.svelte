@@ -13,6 +13,7 @@
   import { LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY_NOTICE, webNoticeText } from '../utils/legalNotices.js';
   import { runUpdateCheck, updateStatus, updateStatusLine } from '../stores/updateChannel.js';
   import { PRODUCT_NAME } from '../product.js';
+  import LicenceSection from './LicenceSection.svelte';
 
   let { show = false, onclose = () => {} } = $props();
 
@@ -56,6 +57,8 @@
             </a>
           {/if}
         </div>
+
+        <LicenceSection />
 
         {#each NOTICES as notice}
           <div class="notice">
