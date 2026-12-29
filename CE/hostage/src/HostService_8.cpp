@@ -1229,7 +1229,10 @@ void InstrumentHostService::setOfflineRender (bool offline)
     for (const auto& part : rack->getPerformance().parts)
     {
         if (! part.hardware)
+        {
+            openPluginMidi (part.partId, true);   // closed while offline, open again after
             continue;
+        }
 
         if (offline)
             rack->setHardwareMidiSink (part.partId, {});
@@ -1742,20 +1745,20 @@ cv::Value InstrumentHostService::creatorPayload()
     root.set ("canPick", options.pickFolder != nullptr);
     root.set ("busy", productBusy);
 
-    cv::Object licence;
-    licence.set ("required", creatorLicenceRequired());
+    cv::Object licenceInfo;
+    licenceInfo.set ("required", creatorLicenceRequired());
     if (creatorLicenceRequired())
     {
         auto& store = ensureCreatorLicence();
         const auto status = store.status();
-        licence.set ("licensed", status.verified());
-        licence.set ("licensee", status.verified() ? status.document.licensee : std::string());
+        licenceInfo.set ("licensed", status.verified());
+        licenceInfo.set ("licensee", status.verified() ? status.document.licensee : std::string());
         // The store's own sentence for no licence is the product's ("one plug-in can be
         // loaded"), which says nothing about building.
-        licence.set ("detail", fs::is_regular_file (store.licenceFile()) ? status.detail
+        licenceInfo.set ("detail", fs::is_regular_file (store.licenceFile()) ? status.detail
                                                                            : std::string ("No Creator licence is installed."));
     }
-    root.set ("licence", cv::Value (std::move (licence)));
+    root.set ("licence", cv::Value (std::move (licenceInfo)));
 
     if (lastProduct.done)
     {
@@ -3808,11 +3811,11 @@ bool InstrumentHostService::writePerformanceDocument (const cv::Value& document)
             || (existsNow && textNow != performanceBaselineText))
         {
             const auto stamp = cb::formatted (cb::nowMs(), "%Y%m%d-%H%M%S");
-            const auto recovery = performanceFile().parent_path() / cb::pathFromUtf8 (
+            const auto recoveryPath = performanceFile().parent_path() / cb::pathFromUtf8 (
                 pathText (performanceFile().filename()) + ".conflict-" + stamp + "-"
                 + cb::uuid() + ".json");
-            if (writeTextAtomically (recovery, toJson (document)))
-                performanceConflictCopy = recovery;
+            if (writeTextAtomically (recoveryPath, toJson (document)))
+                performanceConflictCopy = recoveryPath;
 
             return reportFailure (
                 "The session changed in another CONspire instance. Its newer file was not "

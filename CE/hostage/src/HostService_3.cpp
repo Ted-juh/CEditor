@@ -4,6 +4,8 @@
 // the .cpp was cut and what each piece became.
 
 #include "HostServiceAll.h"
+#include <iterator>
+#include <limits>
 
 namespace conspire::host
 {
@@ -1170,16 +1172,23 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                         return true;
                     }
 
+            // Both the fill and erase operations pass an int index to the engine.
+            if (performance.clips.size() > static_cast<std::size_t> ((std::numeric_limits<int>::max)()))
+            {
+                emitError ("Too many clips to remove the pattern.");
+                return true;
+            }
+            const auto clipCount = static_cast<int> (performance.clips.size());
             // Clips that named it go with it: a clip pointing at nothing is a launch button
             // that does nothing, which is worse than an absent button.
-            for (int i = 0; i < performance.clips.size(); ++i)
+            for (int i = 0; i < clipCount; ++i)
                 if (performance.clips[i].fillPatternId == patternId)
                 {
                     rack->getEngine().setClipFill (i, -1, perf::Quantize::immediate);
                     performance.clips[i].fillPatternId.clear();
                     fillPedalStates[performance.clips[i].clipId] = false;
                 }
-            for (int i = performance.clips.size(); --i >= 0;)
+            for (int i = clipCount; --i >= 0;)
                 if (performance.clips[i].patternId == patternId)
                     erasePerformanceClip (performance, i);
             for (auto& remaining : performance.patterns)
@@ -1274,7 +1283,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             {
                 // Lock lanes have no independent meaning; removing their visible source
                 // removes them in the same document transaction.
-                for (int i = pattern->lanes.size(); --i >= 0;)
+                for (auto i = std::ssize (pattern->lanes); --i >= 0;)
                     if (pattern->lanes[i].laneId == laneId
                         || pattern->lanes[i].lockSourceLaneId == laneId)
                         pattern->lanes.erase (pattern->lanes.begin() + (i));
@@ -1284,7 +1293,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 for (auto& step : lane->steps)
                     step = perf::PatternStep();
                 lane->euclidPulses = 0;
-                for (int i = pattern->lanes.size(); --i >= 0;)
+                for (auto i = std::ssize (pattern->lanes); --i >= 0;)
                     if (pattern->lanes[i].lockSourceLaneId == laneId)
                         pattern->lanes.erase (pattern->lanes.begin() + (i));
             }
@@ -1403,7 +1412,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
                     // A shrink may have discarded the only locked step in a linked lane.
                     // Do not keep empty implementation lanes in the saved Performance.
-                    for (int laneIndex = pattern->lanes.size(); --laneIndex >= 0;)
+                    for (auto laneIndex = std::ssize (pattern->lanes); --laneIndex >= 0;)
                     {
                         const auto& lockLane = pattern->lanes[laneIndex];
                         if (lockLane.lockSourceLaneId != laneId)
@@ -1516,7 +1525,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         const auto sourceEvery = sourceStep != nullptr ? sourceStep->conditionEvery : 1;
         const auto sourceOffset = sourceStep != nullptr ? sourceStep->conditionOffset : 0;
 
-        const auto removeEmptyLockLane = [pattern] (int laneIndex)
+        const auto removeEmptyLockLane = [pattern] (std::ptrdiff_t laneIndex)
         {
             const auto& candidate = pattern->lanes[laneIndex];
             const auto hasLocks = std::any_of (candidate.steps.begin(), candidate.steps.end(),
@@ -1535,7 +1544,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 return true;
             }
 
-            for (int laneIndex = pattern->lanes.size(); --laneIndex >= 0;)
+            for (auto laneIndex = std::ssize (pattern->lanes); --laneIndex >= 0;)
             {
                 auto& lockLane = pattern->lanes[laneIndex];
                 if (lockLane.lockSourceLaneId != sourceLaneId)
@@ -1558,7 +1567,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             }
             const auto lockLaneId = textOf (prop (payload, "lockLaneId"));
             bool removed = false;
-            for (int laneIndex = pattern->lanes.size(); --laneIndex >= 0;)
+            for (auto laneIndex = std::ssize (pattern->lanes); --laneIndex >= 0;)
             {
                 auto& lockLane = pattern->lanes[laneIndex];
                 if (lockLane.laneId != lockLaneId
@@ -2095,13 +2104,13 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             if (sceneMorph.active && sceneMorph.sceneId == sceneId)
                 sceneMorph = {};
 
-            for (int i = performance.setlist.items.size(); --i >= 0;)
+            for (auto i = std::ssize (performance.setlist.items); --i >= 0;)
                 if (performance.setlist.items[i].sceneId == sceneId)
                     performance.setlist.items.erase (performance.setlist.items.begin() + (i));
 
             const auto dropScene = [&sceneId] (perf::Arrangement& arrangement)
             {
-                for (int i = arrangement.items.size(); --i >= 0;)
+                for (auto i = std::ssize (arrangement.items); --i >= 0;)
                     if (arrangement.items[i].sceneId == sceneId)
                         arrangement.items.erase (arrangement.items.begin() + (i));
             };

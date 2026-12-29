@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { convertCopies, receipt } from '../../../tools/scripts/mo-convert-copies.mjs';
-import { removeTraces, formatReport, inventory, options } from '../../../tools/scripts/mo-old-traces.mjs';
+import { confirmRemoval, removeTraces, formatReport, inventory, options } from '../../../tools/scripts/mo-old-traces.mjs';
 import { deriveIdentity } from '../src/CE_Application/utils/exportIdentity.js';
 
 const old = '65AA2836-54F6-4465-A9E1-C2DB912EED34';
@@ -313,4 +313,52 @@ test('MIDI scan failures warn in preview and cannot block or add removal actions
   assert.equal(calls, 1);
   assert.equal(scan({ platform: 'linux' }).items.length, 0);
   assert.equal(calls, 1);
+});
+
+test('one explicit confirmation covers only verified groups and journals every file', async t => {
+  const { context, path, put, copy } = fixture(t);
+  put('home/.config/CEditor/song');
+  put('home/.config/CEditorInstrumentHost/part');
+  const copies = [copy('home/.config/CEditor'), copy('home/.config/CEditorInstrumentHost', 'host-copy')];
+  const log = path('audit.jsonl');
+  await assert.rejects(confirmRemoval(context, copies, log, () => 'yes'), /Cancelled/);
+  assert.equal(existsSync(log), false);
+  let count = 0;
+  const result = await confirmRemoval(context, copies, log, message => {
+    count++;
+    assert.match(message, /CEditor[\\/]+song/);
+    assert.match(message, /CEditorInstrumentHost[\\/]+part/);
+    return 'REMOVE';
+  });
+  assert.equal(count, 1);
+  assert.equal(result.removed.length, 2);
+  const rows = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(rows[0].plan[0].destination, copies[0]);
+  assert.equal(rows.filter(row => row.event === 'file removed').length, 2);
+  assert.equal(rows.at(-1).event, 'complete');
+});
+
+test('do not remove a changed cache or overwrite a prior log', async t => {
+  const { context, path, put } = fixture(t, 'win32');
+  put('temp/CEditor_WebView2/cache');
+  const log = path('audit.jsonl');
+  await assert.rejects(confirmRemoval(context, [], log, () => {
+    put('temp/CEditor_WebView2/new');
+    return 'REMOVE';
+  }), /changed/);
+  assert.match(readFileSync(log, 'utf8'), /stopped/);
+  await assert.rejects(confirmRemoval(context, [], log, () => 'REMOVE'), /EEXIST/);
+  await assert.rejects(confirmRemoval(context, [], path('temp/CEditor_WebView2/log'), () => 'REMOVE'), /outside/);
+  assert.ok(existsSync(path('temp/CEditor_WebView2/cache')));
+});
+
+test('a custom replacement root protects both its ancestors and its children', async t => {
+  const { context, path, put, scan } = fixture(t, 'win32');
+  put('temp/CEditor_WebView2/custom/file');
+  for (const folder of ['temp', 'temp/CEditor_WebView2/custom']) {
+    context.registry = () => [{ id: current, location: path(folder) }];
+    assert.equal(scan().actions.length, 0);
+    await assert.rejects(confirmRemoval(context, [], path('log'), () => assert.fail()), /Protected/);
+  }
+  assert.ok(existsSync(path('temp/CEditor_WebView2/custom/file')));
 });

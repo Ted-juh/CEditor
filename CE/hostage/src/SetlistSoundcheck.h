@@ -12,15 +12,23 @@ namespace conspire::host
 {
 // Keep rehearsal checks and cue delivery on the same port-selection rules.
 inline std::string availableMidiPort (const std::map<std::string, std::string>& ports,
-                                      const std::string& id, const std::string& name)
+                                      const std::string& id, const std::string& name,
+                                      bool* ambiguous = nullptr)
 {
-    if (! id.empty() && ports.count (id) != 0) return id;
+    if (ambiguous) *ambiguous = false;
+    // A handle may have been reassigned since the performance was saved.
+    if (const auto found = ports.find (id); ! id.empty() && found != ports.end()
+        && (name.empty() || found->second == name)) return id;
     if (name.empty()) return {};
     std::string match;
     for (const auto& [key, portName] : ports)
         if (portName == name)
         {
-            if (! match.empty()) return {};
+            if (! match.empty())
+            {
+                if (ambiguous) *ambiguous = true;
+                return {};
+            }
             match = key;
         }
     return match;

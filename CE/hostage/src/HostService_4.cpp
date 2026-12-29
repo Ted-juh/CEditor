@@ -8,6 +8,7 @@
 #include "HostServiceAll.h"
 #include "Ctrl49MacEndpoints.h"   // isCtrl49MacControlInput, macOS only
 #include <array>
+#include <limits>
 #include <thread>
 
 #include <fstream>
@@ -1597,8 +1598,15 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             return true;
         }
         const auto delta = intOf (propOr (payload, "delta", 1)) < 0 ? -1 : 1;
-        const auto count = soundComparison.recordIds.size();
-        applySoundComparisonIndex ((soundComparison.index + delta + count) % count);
+        const auto comparisonSize = soundComparison.recordIds.size();
+        if (comparisonSize > static_cast<std::size_t> ((std::numeric_limits<int>::max)()))
+        {
+            emitError ("Too many sounds to compare.");
+            return true;
+        }
+        const auto count = static_cast<int> (comparisonSize);
+        const auto next = static_cast<std::int64_t> (soundComparison.index) + delta;
+        applySoundComparisonIndex (static_cast<int> ((next + count) % count));
         return true;
     }
 
@@ -2475,6 +2483,11 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
         openHardwareMidi (partId);
         if (! restoringEditHistory) rack->sendHardwareProgram (partId); // edit undo never transmits a hardware patch
     }
+    // Plug-in MIDI outputs open afresh: the loaded parts' senders hold no port yet.
+    pluginMidiErrors.clear();
+    resolvedPluginOutputs.clear();
+    for (const auto& part : model.parts)
+        if (! part.hardware && ! part.liveInput) openPluginMidi (part.partId, true);
 
     // Total recall: a captured patch goes home, but never silently and never by default.
     // "always" is a decision the owner of that synth already made for that part; "ask" puts
@@ -3547,28 +3560,29 @@ cm::MidiSystem* InstrumentHostService::midiDevices()
     if (midiSystem == nullptr)
     {
         cm::MidiSystem::Callbacks callbacks;
-       #if defined (_WIN32) || defined (__APPLE__)
-        // WinRT enumerates paired MIDI devices asynchronously. A pedal can also wake after startup,
-        // and on a Mac a keyboard plugged in later would otherwise stay switched off.
-        // ported: the old device-list connection; midiInputListener is its token now, and
-        // dropping it stops the answer (startAudio sets it).
+        // Notifications arrive off the message thread. Recheck the identity behind
+        // each live handle before reusing it, even when no clock output is selected.
         callbacks.inputsChanged = [this, aliveToken = alive]
         {
             post ([this, aliveToken]
             {
-                if (! aliveToken->load() || midiInputListener == nullptr || ! audioRunning) return;
-                enableAvailableMidiInputs();
+                if (! aliveToken->load()) return;
+                refreshHardwareInputs();
+               #if defined (_WIN32) || defined (__APPLE__)
+                if (! midiInputListener) return;
+               #endif
+                if (audioRunning) enableAvailableMidiInputs();
                 emitAudioDevices();
             });
         };
-       #endif
-        // A clock output that came back (or went) is reconnected while refreshClockOutput's
-        // token is held.
         callbacks.outputsChanged = [this, aliveToken = alive]
         {
             post ([this, aliveToken]
             {
-                if (aliveToken->load() && clockPortListener != nullptr) refreshClockOutput();
+                if (! aliveToken->load()) return;
+                refreshHardwarePorts (clockPortListener != nullptr);
+                emitAudioDevices();
+                emitState();
             });
         };
         std::string problem;
@@ -3595,6 +3609,7 @@ void InstrumentHostService::setMidiInputDeviceEnabled (const std::string& identi
 {
     if (! enabled)
     {
+        enabledInputNames.erase (identifier);
         enabledMidiInputs.erase (identifier);
         return;
     }
@@ -3615,7 +3630,11 @@ void InstrumentHostService::setMidiInputDeviceEnabled (const std::string& identi
                 playerGate.handleIncomingMidiMessage (&source, message);
                 midiObserver.handleIncomingMidiMessage (&source, message);
             }, detail);
-            if (input != nullptr) enabledMidiInputs[identifier] = std::move (input);
+            if (input != nullptr)
+            {
+                enabledInputNames[identifier] = source.name;
+                enabledMidiInputs[identifier] = std::move (input);
+            }
             return;
         }
 }
@@ -4680,14 +4699,16 @@ std::map<std::string, std::string> InstrumentHostService::listMidiOutputsNow() c
 // Clock and notes can address the same hardware, including exclusive-access Windows ports.
 std::shared_ptr<cm::MidiSystem::Output> InstrumentHostService::sharedMidiPort (const std::string& id)
 {
-    if (auto it = openMidiPorts.find (id); it != openMidiPorts.end())
-        if (auto existing = it->second.lock()) return existing;
     auto* system = midiDevices();
     if (system == nullptr) return {};
     for (const auto& port : system->outputs())
         if (port.handle == id)
         {
             std::string detail;
+            if (openMidiPortNames[id] == port.name.displayName)
+                if (auto existing = openMidiPorts[id].lock()) return existing;
+            openMidiPorts.erase (id);
+            openMidiPortNames[id] = port.name.displayName;
             std::shared_ptr<cm::MidiSystem::Output> output = system->openOutput (port, detail);
             if (output) openMidiPorts[id] = output;
             return output;
@@ -4750,7 +4771,8 @@ void InstrumentHostService::observeMidiEndpoint (const std::string& id,const std
     {
         std::scoped_lock lock (profileReadLock);
         const auto bytes = (size_t)message.getRawDataSize();
-        if (id == readEndpoint && readBytes + bytes <= 1024 * 1024 && readMessages.size() < 128)
+        if (id == readEndpoint && (readEndpointName.empty() || name == readEndpointName)
+            && readBytes + bytes <= 1024 * 1024 && readMessages.size() < 128)
         {
             readMessages.push_back (message);
             readBytes += bytes;
@@ -4759,7 +4781,7 @@ void InstrumentHostService::observeMidiEndpoint (const std::string& id,const std
     if (panelListening.load() && message.getRawDataSize() <= 1024 * 1024)
     {
         std::scoped_lock lock (panelMidiLock);
-        if (id == panelInput && panelMidi.size() < 128) panelMidi.push_back (message);
+        if (id == panelInput && name == panelInputName && panelMidi.size() < 128) panelMidi.push_back (message);
     }
     if (!message.isNoteOn() && !message.isController()) return;
     if (watchLineMidi.load())

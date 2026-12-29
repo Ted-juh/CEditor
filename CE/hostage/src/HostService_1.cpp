@@ -1284,6 +1284,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         "applyVersion", "morphVersions", "setMorph", "clearMorph", "setMacroValue", "setMasterLevel", "setMasterEq",
         "setControlSlotValue", "importScalaTuning", "resetMicrotuning", "setMicrotuning", "setPartMicrotuning",
         "setHardwareConfig", "clearHardware", "clearHardwarePatch", "setHardwareRestorePolicy", "setHardwareHandshake",
+        "setPluginMidiOutput",
         "learnControlSlotMidi", "learnControlSlotParameter", "learnSurfaceControl", "quickLearnParameter",
         "captureRecentMidi", "freezeMidiClip", "finishMidiLoop", "finishGestureRecording", "finishPerformanceRecording"
     };
@@ -2191,6 +2192,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         }
         resolvedHardwareOutputs.erase (partId);
         hardwareMidiErrors.erase (partId);
+        forgetPluginMidi (partId);
         microtuningErrors.erase (partId);
         savePerformance();
         emitState();
@@ -2746,6 +2748,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
                 if (rack->partHasInstrument (id))
                     requestInstrument (copiedId, copy.pluginCeId, {}, {}, false, copy.stateBlobBase64);
                 if (copy.hardware) openHardwareMidi (copiedId);
+                else openPluginMidi (copiedId);
                 for (const auto& slot : copy.effects)
                     if (! slot.pluginCeId.empty()) requestEffect (slot.effectId, slot.pluginCeId);
             }
@@ -2763,6 +2766,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
                 rack->removePart (id);
                 resolvedHardwareOutputs.erase (id);
                 hardwareMidiErrors.erase (id);
+                forgetPluginMidi (id);
                 microtuningErrors.erase (id);
             }
             else if (field == "output") rack->setPartOutputPair (id, value);
@@ -2783,6 +2787,23 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
 
 bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, const cv::Value& payload)
 {
+    if (cmd == "setPluginMidiOutput")
+    {
+        const auto partId = textOf (prop (payload, "partId"));
+        const auto portId = textOf (prop (payload, "midiOutputId"));
+        auto portName = textOf (prop (payload, "midiOutputName"));
+        if (portId.empty()) portName.clear();
+        else if (const auto listed = listMidiOutputsNow(); listed.contains (portId)) portName = listed.at (portId);
+        if (! rack->setPluginMidiOutput (partId, portId, portName))
+        {
+            emitError ("Choose a plug-in part for its MIDI output.");
+            return true;
+        }
+        openPluginMidi (partId, true);
+        savePerformance();
+        emitState();
+        return true;
+    }
 
     if (cmd == "setPartMidiRules")
     {

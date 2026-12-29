@@ -353,7 +353,18 @@ public:
     void refreshLayerRouting();
     LayerRouter::PlayedNote lastLayerNote() const { return layerRouter.lastPlayed(); }
     void setLayerMacroValue (const std::string& macroId, float value);
-    bool setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink);
+    bool setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink,
+                              MidiSend::Handover handover = MidiSend::Handover::release);
+
+    // -- a software part's plug-in MIDI output ---------------------------------------------------
+    /** The port the part's plug-in MIDI output goes to ("" and "" = off); saved with the rack. */
+    bool setPluginMidiOutput (const std::string& partId, const std::string& portId, const std::string& portName);
+    /** Where it goes now (the opened port, or a capture in a test); none = nowhere. The notes the
+        plug-in left on the sink it replaces are released there first. */
+    bool setPluginMidiSink (const std::string& partId, MidiSend::Sink sink,
+                            MidiSend::Handover handover = MidiSend::Handover::release);
+    /** True when the part's loaded plug-in says it sends MIDI. */
+    bool instrumentProducesMidi (const std::string& partId) const;
     bool sendHardwareProgram (const std::string& partId);
     bool setHardwarePatch (const std::string& partId, const std::string& patchBase64, const std::string& patchName);
     bool setHardwareRestorePolicy (const std::string& partId, const std::string& policy);

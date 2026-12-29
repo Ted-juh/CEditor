@@ -6,6 +6,7 @@
 // send, preset pages, practice, parameter events, the editor pane, snapshots and artwork, plug-in
 // folders and scans, emitState, emitStateSoon, emitError and buildStatePayload.
 
+#include <cb/Environment.h>
 #include "HostServiceAll.h"
 
 #include <cstring>
@@ -3906,6 +3907,17 @@ cv::Value InstrumentHostService::buildStatePayload()
             obj.set ("channelStrip", part.channelStrip.toVar());
         }
         obj.set ("hardware", part.hardware);
+        if (! part.hardware && ! part.liveInput)
+        {
+            // The plug-in's own MIDI output: the port named, the port open, and why not.
+            obj.set ("producesMidi", rack->instrumentProducesMidi (part.partId));
+            obj.set ("pluginMidiOutputId", part.pluginMidiOutputId);
+            obj.set ("pluginMidiOutputName", part.pluginMidiOutputName);
+            const auto open = resolvedPluginOutputs.find (part.partId);
+            obj.set ("activePluginMidiOutputId", open == resolvedPluginOutputs.end() ? std::string{} : open->second);
+            const auto error = pluginMidiErrors.find (part.partId);
+            obj.set ("pluginMidiOutError", error == pluginMidiErrors.end() ? std::string{} : error->second);
+        }
         if (part.hardware)
         {
             const auto mapped = resolvedHardwareOutputs.find (part.partId);
@@ -4538,7 +4550,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("responseProfileForPorts",
               textOf (prop (responseProfileForPorts(), "name")));
     root.set ("audio", cv::Value (std::move (audio)));
-    if (const char* ready = std::getenv ("HOSTAGE_PACKAGE_READY_FILE"); ready != nullptr && *ready != 0)
+    if (const auto ready = cb::environment ("HOSTAGE_PACKAGE_READY_FILE"); ready && ! ready->empty())
         root.set ("confirmRackReady", true);
     root.set ("rack", cv::Value (std::move (rackObj)));
     return cv::Value (std::move (root));

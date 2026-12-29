@@ -5,6 +5,7 @@
 //
 //     HoSTageTurtleTests
 
+#include <cb/Environment.h>
 #include "Lv2World.h"
 #include "Turtle.h"
 
@@ -159,8 +160,7 @@ void bundle()
     // A plug-in folder outside the ANSI code page must survive the semicolon-separated list.
     const auto unicode = root / L"Music \u266F \u65E5";
     fs::create_directories (unicode);
-    const auto* previous = _wgetenv (L"LV2_PATH");
-    const std::wstring saved = previous ? previous : L"";
+    const auto saved = cb::environment (L"LV2_PATH").value_or (L"");
     const auto list = root.native() + L";" + unicode.native();
     if (check (_wputenv_s (L"LV2_PATH", list.c_str()) == 0, "set the LV2 search path"))
     {
@@ -196,7 +196,8 @@ void bundle()
 <urn:test:synth> a lv2:Plugin , lv2:InstrumentPlugin ;
     doap:name "Test Synth" ; doap:maintainer [ foaf:name "Someone" ] ;
     lv2:minorVersion 2 ; lv2:microVersion 4 ;
-    doap:release [ doap:revision "1.9.2" ] , [ doap:revision "1.10.0" ] , [ doap:revision "1.2" ] ;
+    doap:release [ doap:revision "1.9.2" ] , [ doap:revision "1.10.0-rc1" ] ,
+                 [ doap:revision "1.10.0" ] , [ doap:revision "1.10.0-beta12" ] , [ doap:revision "1.2" ] ;
     lv2:requiredFeature urid:map ; lv2:optionalFeature lv2:hardRTCapable ;
     ui:ui <urn:test:synth#ui> ;
     lv2:port [ a lv2:InputPort , atom:AtomPort ; lv2:index 0 ; lv2:symbol "midi_in" ; lv2:name "MIDI" ;

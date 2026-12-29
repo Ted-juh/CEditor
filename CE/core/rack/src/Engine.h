@@ -189,17 +189,43 @@ struct ProcessorUnit : Unit
 
 struct InstrumentUnit final : ProcessorUnit
 {
-    using ProcessorUnit::ProcessorUnit;
-    void prepare (double rate, int maxFrames) override { prepareProcessor (rate, maxFrames); }
+    explicit InstrumentUnit (std::unique_ptr<Processor> p) : ProcessorUnit (std::move (p))
+    {
+        guarded ([&] { emitsMidi = processor->producesMidi(); });
+        produced.reserve (2048, 2048 * 3);
+    }
+    void prepare (double rate, int maxFrames) override
+    {
+        prepareProcessor (rate, maxFrames);
+        const int events = std::max (2048, maxFrames * 8);
+        produced.reserve (events, events * 3);
+    }
     void run (const AudioBlock& audio, const MidiEvents* midiIn) noexcept override
     {
-        if (isDisabled()) { audio.clear(); return; }
+        produced.clear();
+        // A processor that is out of the sound sends no releases of its own: say so, and the
+        // part's plug-in MIDI output lets go of what it was left holding.
+        if (isDisabled()) { audio.clear(); if (emitsMidi) produced.markLost(); return; }
         midi.clear();
         if (midiIn != nullptr) midi.addAll (*midiIn);
         try { auto block = audio; processor->process (block, midi); }
-        catch (...) { trip(); audio.clear(); return; }
-        if (processor->processFailed()) { trip(); audio.clear(); }
+        catch (...) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
+        if (processor->processFailed()) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
+        if (emitsMidi)
+        {
+            const auto* own = processor->producedMidi();
+            produced.addAll (own != nullptr ? *own : midi);
+            if (processor->producedMidiLost()) produced.markLost();
+        }
     }
+    /** Only what the plug-in itself sent: never the MIDI it was fed (the part's plug-in MIDI
+        output reads this). */
+    const MidiEvents* midiOut() const override { return &produced; }
+
+    bool emitsMidi = false;
+
+private:
+    MidiEvents produced;
 };
 
 /** An insert: bypass with a 5 ms crossfade, a wet/dry mix, the dry path delayed by the
@@ -328,6 +354,7 @@ private:
 
 struct MidiSendUnit final : Unit
 {
+    explicit MidiSendUnit (MidiSend::Mode mode = MidiSend::Mode::rechannel) : send (mode) {}
     int ins() const override  { return 0; }
     int outs() const override { return 0; }
     void prepare (double, int maxFrames) override { send.prepare (maxFrames); }

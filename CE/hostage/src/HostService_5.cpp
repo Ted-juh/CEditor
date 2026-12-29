@@ -6,6 +6,7 @@
 // ensureLibrary, state folders, substitutions, analysis, audition, morph, recording selection,
 // surface browse.
 
+#include "HostCount.h"
 #include "HostServiceAll.h"
 
 #include <cassert>
@@ -512,11 +513,12 @@ void InstrumentHostService::refreshClockOutput()
     midiDevices();
 }
 
-void InstrumentHostService::refreshHardwarePorts()
+void InstrumentHostService::refreshHardwarePorts (bool refreshClock)
 {
-    refreshClockOutput();
+    if (refreshClock) refreshClockOutput();
     for (const auto& part : rack->getPerformance().parts)
-        if (part.hardware) openHardwareMidi(part.partId);
+        if (part.hardware) openHardwareMidi (part.partId, true);
+        else openPluginMidi (part.partId);
 }
 
 HardwarePageProfile* InstrumentHostService::pageProfile (const std::string& partId) const
@@ -716,15 +718,15 @@ void InstrumentHostService::pollHardwareDiscovery()
     const auto programFolder = cb::programFolder();
    #if defined (__APPLE__)
     // Contents/Resources: only code may lie beside the program in a signed Mac app.
-    const auto catalog = programFolder.parent_path() / "Resources" / "Hardware instruments";
+    const auto hardwareCatalog = programFolder.parent_path() / "Resources" / "Hardware instruments";
    #else
-    const auto catalog = programFolder / ("Hardware instruments");
+    const auto hardwareCatalog = programFolder / ("Hardware instruments");
    #endif
-    if (!fs::is_directory (catalog)) return;
+    if (!fs::is_directory (hardwareCatalog)) return;
     const auto outputs = listMidiOutputsNow();
     // An input that is not enabled is opened to hear the identity reply, kept in discoveryInputs.
     const auto inputs = availableMidiInputs();
-    const bool changed = discovery->poll(outputs,inputs,catalog,[&](const auto& output,const auto& input)
+    const bool changed = discovery->poll(outputs,inputs,hardwareCatalog,[&](const auto& output,const auto& input)
     {
         const std::string inputId = input;
         if (! isMidiInputDeviceEnabled (inputId) && ! discoveryInputs.contains (inputId))
@@ -799,6 +801,7 @@ void InstrumentHostService::clearHardwareRead()
     readingProfile.store (false);
     std::scoped_lock lock (profileReadLock);
     readEndpoint.clear();
+    readEndpointName.clear();
     readMessages.clear();
     readBytes = 0;
     profileRead = {};
@@ -843,6 +846,8 @@ void InstrumentHostService::beginHardwareRead (const cv::Value& payload)
     {
         std::scoped_lock lock (profileReadLock);
         readEndpoint = input;
+        if (const auto it = enabledInputNames.find (input); it != enabledInputNames.end())
+            readEndpointName = it->second;
         readingProfile.store (true);
     }
     if (!rack->sendHardwareMidi (id, messages))
@@ -998,7 +1003,36 @@ void InstrumentHostService::closeHardwarePanel()
     openedPanelOutput.clear();
     std::scoped_lock lock (panelMidiLock);
     panelInput.clear();
+    panelInputName.clear();
     panelMidi.clear();
+}
+
+void InstrumentHostService::refreshHardwareInputs()
+{
+    std::map<std::string, std::string> inputs;
+    for (const auto& port : availableMidiInputs()) inputs[port.identifier] = port.name;
+    // A dump is one transaction. Never join fragments from different devices.
+    if (readingProfile.load() && ! readEndpointName.empty()
+        && (! inputs.contains (readEndpoint) || inputs.at (readEndpoint) != readEndpointName))
+    {
+        clearHardwareRead();
+        emitError ("Read cancelled because the MIDI input changed.");
+    }
+    std::erase_if (enabledInputNames, [&] (const auto& entry)
+    {
+        if (inputs.contains (entry.first) && inputs.at (entry.first) == entry.second) return false;
+        enabledMidiInputs.erase (entry.first);
+        return true;
+    });
+    if (openedPanelOutput.empty()) return;
+    std::scoped_lock lock (panelMidiLock);
+    const auto next = availableMidiPort (inputs, openedPanelOutput, panelInputName);
+    if (next != panelInput)
+    {
+        panelMidi.clear();
+        panelInput = next;
+        panelListening.store (! next.empty());
+    }
 }
 
 void InstrumentHostService::openHardwarePanel (const std::string& partId)
@@ -1008,6 +1042,7 @@ void InstrumentHostService::openHardwarePanel (const std::string& partId)
     { emitError ("Import a panel in the hardware part first."); return; }
     if (!options.panelWindow.open) { emitError ("This host has no hardware panel window."); return; }
     closeHardwarePanel();
+    openHardwareMidi (partId, true);
     const auto resolved = resolvedHardwareOutputs.find (partId);
     cm::LivePort output, input;
     if (resolved != resolvedHardwareOutputs.end())
@@ -1017,13 +1052,11 @@ void InstrumentHostService::openHardwarePanel (const std::string& partId)
         output.name.displayName = listMidiOutputsNow()[output.handle];
         std::vector<cm::LivePort> inputs;
         if (auto* system = midiDevices()) inputs = system->inputs();
-        int matches = 0;
+        std::map<std::string, std::string> names;
+        for (const auto& port : inputs) names[port.handle] = port.name.displayName;
+        const auto match = availableMidiPort (names, output.handle, output.name.displayName);
         for (const auto& port : inputs)
-        {
-            if (port.handle == output.handle) { input = port; matches = 1; break; }
-            if (port.name.displayName == output.name.displayName && ! output.name.displayName.empty()) { input = port; ++matches; }
-        }
-        if (matches != 1) input = {};
+            if (port.handle == match) { input = port; break; }
     }
     const auto id = output.handle;
     const auto generation = ++panelWindowGeneration;
@@ -1046,6 +1079,7 @@ void InstrumentHostService::openHardwarePanel (const std::string& partId)
     openedPanelOutput = id;
     std::scoped_lock lock (panelMidiLock);
     panelInput = input.handle;
+    panelInputName = output.name.displayName;
     panelListening.store (! panelInput.empty());
 }
 
@@ -1066,14 +1100,27 @@ void InstrumentHostService::pollHardwarePanel()
     for (const auto& message : messages) options.panelWindow.receive (message);
 }
 
-void InstrumentHostService::openHardwareMidi (const std::string& partId)
+namespace
+{
+std::string resolveOutput (const std::map<std::string, std::string>& outputs, const std::string& id,
+                           const std::string& name, std::string& error)
+{
+    bool ambiguous = false;
+    const auto port = availableMidiPort (outputs, id, name, &ambiguous);
+    if (port.empty())
+        error = ambiguous ? "Several MIDI outputs have this name. Choose the port again." : "MIDI output not found.";
+    return port;
+}
+}
+
+void InstrumentHostService::openHardwareMidi (const std::string& partId, bool refresh)
 {
     const auto* part = rack->getPerformance().findPart (partId);
-    if (part == nullptr || ! part->hardware)
+    if (part == nullptr || ! part->hardware || offlineRender)
         return;
 
-    resolvedHardwareOutputs.erase (partId);
     hardwareMidiErrors.erase (partId);
+    const auto previousName = part->midiOutputName;
     auto name=part->midiConnection;
     const auto key=midiInterfaceKey();
     if (name.empty() && key!="MIDI only" && ! part->midiOutputId.empty())
@@ -1098,36 +1145,25 @@ void InstrumentHostService::openHardwareMidi (const std::string& partId)
         if (entry && entry->id.empty() && entry->name.empty())
             hardwareMidiErrors[partId]="Not mapped: "+name;
     }
+    const auto open = resolvedHardwareOutputs.find (partId);
+    const bool refreshing = refresh && open != resolvedHardwareOutputs.end();
+    const auto disconnect = refreshing ? cr::MidiSend::Handover::forget : cr::MidiSend::Handover::release;
     if (part->midiOutputId.empty() && part->midiOutputName.empty())
     {
-        rack->setHardwareMidiSink (partId, {});
-        return;   // not configured yet — nothing to fail
+        resolvedHardwareOutputs.erase (partId);
+        rack->setHardwareMidiSink (partId, {}, disconnect);
+        return;
     }
 
     std::string error;
-    auto resolved = part->midiOutputId;
+    const auto resolved = resolveOutput (listMidiOutputsNow(), part->midiOutputId, part->midiOutputName, error);
+    const bool sameDevice = refreshing && ! previousName.empty() && previousName == part->midiOutputName;
+    if (sameDevice && open->second == resolved) return;
+    resolvedHardwareOutputs.erase (partId);
     auto sink = resolved.empty() ? MidiSink{} : openMidiOutputNow (resolved, error);
-    if (sink == nullptr && ! part->midiOutputName.empty())
-    {
-        const auto available = listMidiOutputsNow();
-        if (!available.contains (resolved))
-        {
-            std::vector<std::string> matches;
-            for (const auto& [id, portName] : available)
-                if (portName == part->midiOutputName) matches.push_back (id);
-            if (matches.size() == 1)
-            {
-                resolved = matches[0];
-                error.clear();
-                sink = openMidiOutputNow (resolved, error);
-            }
-            else if (matches.size() > 1)
-                error = "Not mapped: several MIDI outputs have this name. Choose a port in the hardware part.";
-        }
-    }
     if (sink == nullptr)
     {
-        rack->setHardwareMidiSink (partId, {});
+        rack->setHardwareMidiSink (partId, {}, disconnect);
         hardwareMidiErrors[partId] = (! error.empty() ? error : std::string ("Cannot open MIDI output."))
                                        + (! part->midiOutputName.empty()
                                             ? " (" + part->midiOutputName + ")" : std::string());
@@ -1145,9 +1181,53 @@ void InstrumentHostService::openHardwareMidi (const std::string& partId)
         }
     }
     resolvedHardwareOutputs[partId] = resolved;
-    rack->setHardwareMidiSink (partId, toRackSink (std::move (sink)));
+    rack->setHardwareMidiSink (partId, toRackSink (std::move (sink)),
+                               sameDevice ? cr::MidiSend::Handover::carry : disconnect);
     if (part->microtuningEnabled && rack->getPerformance().microtuning.enabled)
         sendMicrotuningToPart (partId, false);
+}
+
+void InstrumentHostService::openPluginMidi (const std::string& partId, bool reopen)
+{
+    const auto* part = rack->getPerformance().findPart (partId);
+    if (part == nullptr) { forgetPluginMidi (partId); return; }
+    if (part->hardware || part->liveInput || offlineRender
+        || (part->pluginMidiOutputId.empty() && part->pluginMidiOutputName.empty()))
+    {
+        rack->setPluginMidiSink (partId, {});
+        forgetPluginMidi (partId);
+        return;
+    }
+
+    // The port the part means. An id alone is not enough: a system can hand a port's id to
+    // another device once the first is gone, and this port carries a synth's SysEx. So the saved
+    // id counts only while it still has the saved name; otherwise the one port with that name
+    // does, and with none or several the part stays disconnected and says why.
+    const auto& savedName = part->pluginMidiOutputName;
+    std::string error;
+    const auto wanted = resolveOutput (listMidiOutputsNow(), part->pluginMidiOutputId, savedName, error);
+
+    // The same port stays open: reopening it would release the notes the plug-in holds. A
+    // refresh that finds the port under another id carries them over to it; one that finds the
+    // old id gone or someone else's forgets them, so nothing reaches another device.
+    auto handover = cr::MidiSend::Handover::release;
+    if (const auto open = resolvedPluginOutputs.find (partId); ! reopen && open != resolvedPluginOutputs.end())
+    {
+        if (open->second == wanted) return;
+        handover = wanted.empty() ? cr::MidiSend::Handover::forget : cr::MidiSend::Handover::carry;
+    }
+
+    forgetPluginMidi (partId);
+    auto sink = wanted.empty() ? MidiSink{} : openMidiOutputNow (wanted, error);
+    if (sink == nullptr)
+    {
+        rack->setPluginMidiSink (partId, {}, handover == cr::MidiSend::Handover::carry ? cr::MidiSend::Handover::forget : handover);
+        pluginMidiErrors[partId] = (! error.empty() ? error : std::string ("Cannot open MIDI output."))
+                                     + (! savedName.empty() ? " (" + savedName + ")" : std::string());
+        return;
+    }
+    resolvedPluginOutputs[partId] = wanted;
+    rack->setPluginMidiSink (partId, toRackSink (std::move (sink)), handover);
 }
 
 bool InstrumentHostService::sendMicrotuningToPart (const std::string& partId, bool reportError, const perf::Microtuning* reset)
@@ -1929,10 +2009,10 @@ InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters
         }
         if (!matches.empty())
         {
-            const auto* page = matches[(size_t) clampTo(0,(int) matches.size()-1,group)];
+            const auto* page = matches[(size_t) clampTo(0,hostCount (matches.size())-1,group)];
             result.authoredPage = page->pageId;
             result.name = page->name;
-            result.count = matches.size();
+            result.count = hostCount (matches.size());
             const auto views = surfaceSlots(page->pageId);
             for (int i=0; i<(int) views.size(); ++i)
             {
@@ -3942,7 +4022,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
     // holds and renders each one. Without a worker this measures in process exactly as before,
     // which is what a test does and what a build shipping no helper falls back to.
     int done = 0;
-    const auto total = (int) tasks.size();
+    const auto total = hostCount (tasks.size());
 
     std::unique_ptr<SonicAnalysisWorker> worker;
     std::error_code workerError;
@@ -4020,7 +4100,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
             // a job it gave up on — is counted as gone through so the bar reaches its end. The
             // records themselves are untouched, which is what lets a later run try them again.
             if (keepGoing())
-                done = (int) moduleEnd;
+                done = hostCount (moduleEnd);
             continue;
         }
 
@@ -4075,7 +4155,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
             // A plug-in that will not load is not a reason to stop, and it is not a reason to
             // mark its presets unmeasurable either: every other plug-in's presets are still
             // measurable, and these can be tried again the day it loads.
-            done = moduleEnd;
+            done = hostCount (moduleEnd);
             emitAnalysisProgress (done, total,
                                   "Skipped " + ceId + (instantiationError.empty()
                                                          ? std::string() : " — " + instantiationError),

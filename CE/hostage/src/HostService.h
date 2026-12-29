@@ -203,6 +203,9 @@
 //   setHardwareConfig {partId, midiOutputId?,midiOutputName?,midiOutChannel?,
 //     audioReturnChannel?,audioReturnStereo?,programBank?,programNumber?,deviceProfileId?}
 //   clearHardware {partId} | sendHardwareProgram {partId}
+//   setPluginMidiOutput {partId, midiOutputId, midiOutputName}
+//     (a software part's plug-in MIDI output, off until a port is named: what the plug-in
+//      itself sends goes there as it sent it; the notes it fed the plug-in never echo back.)
 //     (hardware-instrument parts, §18.7.6: the part reaches an external synth over the named
 //      MIDI output — opened through Options::openMidiOutput, port failures reported per part
 //      in state — and can return audio through the interface's inputs, where it runs the
@@ -1633,7 +1636,7 @@ private:
     void pollInputLearn();
     std::string midiInterfaceKey() const;
     bool saveMidiConnections (const InterfaceMidiMap&);
-    void refreshHardwarePorts();
+    void refreshHardwarePorts (bool refreshClock = true);
     void pollMidiPortLearn();
     void stopMidiPortLearn (const std::string& result = {});
     std::atomic<bool> midiPortLearnArmed {false};
@@ -1650,6 +1653,7 @@ private:
     // -- hardware-part MIDI (Stage 5) ---------------------------------------------------
     std::map<std::string, std::string> listMidiOutputsNow() const;
     std::map<std::string, std::weak_ptr<cm::MidiSystem::Output>> openMidiPorts;
+    std::map<std::string, std::string> openMidiPortNames, enabledInputNames;
     std::shared_ptr<cm::MidiSystem::Output> sharedMidiPort (const std::string& id);
     MidiSink openMidiOutputNow (const std::string& deviceId, std::string& errorOut);
     /** (Re)opens the part's configured MIDI output into its sender; failures land in
@@ -1673,13 +1677,14 @@ private:
     } profileRead;
     std::atomic<bool> readingProfile { false };
     std::mutex profileReadLock;
-    std::string readEndpoint;
+    std::string readEndpoint, readEndpointName;
     std::vector<cm::MidiMessage> readMessages;
     size_t readBytes = 0;
     void importPanelDocument (const std::string& partId, bool profile);
     void openHardwarePanel (const std::string& partId);
     void closeHardwarePanel();
     void pollHardwarePanel();
+    void refreshHardwareInputs();
     Box<TabletRemote> tablet;
     Box<BandFollower> bandFollower;
     std::string bandStatus;
@@ -1701,12 +1706,16 @@ private:
     void handleHardwareOffer (const cv::Value&);
     unsigned shownLayerNote = 0;
     void publishLayerNote();
-    std::string openedPanelPart, openedPanelOutput, panelInput;
+    std::string openedPanelPart, openedPanelOutput, panelInput, panelInputName;
     std::mutex panelMidiLock;
     std::vector<cm::MidiMessage> panelMidi;
     std::atomic<bool> panelListening { false };
     unsigned panelEpoch = 0, panelWindowGeneration = 0;
-    void openHardwareMidi (const std::string& partId);
+    void openHardwareMidi (const std::string& partId, bool refresh = false);
+    /** Opens the software part's plug-in MIDI output port into its sender (none = off); a port
+        already open stays as it is unless `reopen`. Failures land in `pluginMidiErrors`. */
+    void openPluginMidi (const std::string& partId, bool reopen = false);
+    void forgetPluginMidi (const std::string& partId) { pluginMidiErrors.erase (partId); resolvedPluginOutputs.erase (partId); }
     /** Builds and sends the Performance-global MIDI Tuning Standard table to one opted-in
         hardware device or software instrument. Compatibility is the destination's concern;
         delivery failures are exposed per part instead of silently pretending it was tuned. */
@@ -2183,6 +2192,7 @@ private:
     // Per-part MIDI-output failures ("port is gone"), reported in state until the next
     // successful open — the §18.7.7 missing-device diagnostic.
     std::map<std::string, std::string> hardwareMidiErrors, resolvedHardwareOutputs;
+    std::map<std::string, std::string> pluginMidiErrors, resolvedPluginOutputs;
     std::map<std::string, std::set<std::tuple<std::string,int,int>>> deliveredTunings;
     std::map<std::string, std::string> microtuningErrors;
 
