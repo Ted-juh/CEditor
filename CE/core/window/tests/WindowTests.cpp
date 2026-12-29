@@ -17,6 +17,14 @@
 
 #include <cv/Json.h>
 
+#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <commctrl.h>
+#endif
+
 #ifdef __linux__
  #include <gtk/gtkx.h>
  #include <X11/Xlib.h>
@@ -32,6 +40,52 @@
 namespace
 {
 int failures = 0;
+
+#ifdef _WIN32
+// Observe activation and the first focus handoff even before the page starts polling.
+struct FocusTrace
+{
+    HWND frame, host;
+    bool foregroundSeen = false, hostFocused = false;
+
+    FocusTrace (void* window, void* view) : frame (static_cast<HWND> (window)), host (static_cast<HWND> (view))
+    {
+        for (auto hwnd : { frame, host })
+            if (! SetWindowSubclass (hwnd, observe, 1, reinterpret_cast<DWORD_PTR> (this)))
+                std::printf ("ceWindow: focus observation unavailable for %p\n", static_cast<void*> (hwnd));
+    }
+
+    ~FocusTrace()
+    {
+        for (auto hwnd : { frame, host })
+            RemoveWindowSubclass (hwnd, observe, 1);
+    }
+
+    void sample() { foregroundSeen |= GetForegroundWindow() == frame; }
+
+    static LRESULT CALLBACK observe (HWND hwnd, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR data)
+    {
+        auto& trace = *reinterpret_cast<FocusTrace*> (data);
+        if (msg == WM_ACTIVATE || msg == WM_SETFOCUS)
+        {
+            trace.sample();
+            if (hwnd == trace.host && msg == WM_SETFOCUS)
+                trace.hostFocused = true;
+        }
+        return DefSubclassProc (hwnd, msg, w, l);
+    }
+
+    void report() const
+    {
+        const auto focus = GetFocus();
+        const char* owner = ! focus ? "none" : focus == frame ? "frame" : focus == host ? "host"
+                          : IsChild (host, focus) ? "browser child" : "other";
+        std::printf ("ceWindow: foreground seen=%s, foreground now=%s, GetFocus()=%p (%s), host WM_SETFOCUS=%s\n",
+                     foregroundSeen ? "yes" : "no", GetForegroundWindow() == frame ? "yes" : "no",
+                     static_cast<void*> (focus), owner, hostFocused ? "yes" : "no");
+    }
+};
+#endif
 
 void check (bool condition, const char* what)
 {
@@ -378,6 +432,9 @@ int main()
         return cv::Value();
     });
     // The keyboard goes to the page once its window is in front.
+   #ifdef _WIN32
+    FocusTrace trace (window.nativeHandle(), view.nativeHandle());
+   #endif
     int tries = 0;
     cw::Timer focusPoll;
     waitForFocus = [&]
@@ -389,9 +446,16 @@ int main()
             {
                 if (! focusPoll.isRunning())
                     return;
+               #ifdef _WIN32
+                trace.sample();
+               #endif
                 if ((result.isBool() && result.asBool()) || ++tries > 50)
                 {
                     focusPoll.clear();
+                   #ifdef _WIN32
+                    if (! result.isBool() || ! result.asBool())
+                        trace.report();
+                   #endif
                     check (result.isBool() && result.asBool(), "the page has the keyboard when its window is in front");
                     cw::stop();
                 }
