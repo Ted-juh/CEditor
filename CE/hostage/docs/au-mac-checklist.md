@@ -6,6 +6,24 @@ generic editor view). **None of it has been compiled on a Mac yet.** It was writ
 where there is no Apple SDK. This page is how to build it on the Mac VM, check each part, and send
 the errors back.
 
+## Run the checks together
+
+Quit audio hosts. With the tools from step 1 and a full checkout from step 2,
+run this from the repository root in a logged-in Mac desktop session.
+
+```sh
+sh tools/scripts/mac-checks.sh
+```
+
+The first run needs the network for npm and CMake dependencies. The script builds
+the pages, suite and template plug-ins, runs CTest, scans Apple units and exercises
+the worker. Expect editor windows. It also builds and verifies the signed GAIA AU,
+temporarily copies it into your user Components folder and runs auval. It removes
+its own copy on exit. If GAIA is already registered, use a clean VM account.
+
+Send the table and `build/mac-checks/checks.log`. If a worker crashes, include the
+report described in step 9. The steps below are for investigating individual failures.
+
 What was written, and where:
 
 | Part | File |
