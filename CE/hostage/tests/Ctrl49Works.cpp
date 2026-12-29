@@ -1,6 +1,6 @@
 // The CTRL49 port, once: the page and graphics our own embed wrote are whole, byte for byte the
 // files in tools/, and (once the whole service links) a broker whose discovery finds no keyboard
-// idles in `searching` without touching anything.
+// keeps drawing the on-screen controls while searching.
 #include "Ctrl49EmbeddedAssets.h"
 
 #if HOSTAGE_CTRL49_BROKER_TEST
@@ -75,6 +75,11 @@ int main()
         double clock = 0.0;
         ctrl49::Ctrl49SurfaceBroker::Options options;
         options.discover = [&] { ++looked; return std::unique_ptr<ctrl49::Ctrl49SurfaceEndpoints>(); };
+        bool painted = false;
+        options.emit = [&] (const std::string& event, const cv::Value&)
+        {
+            if (event == "instrumentHostSurfaceScreen") painted = true;
+        };
         options.now = [&] { return clock; };
         ctrl49::Ctrl49SurfaceBroker broker (service, options);
         for (int i = 0; i < 90; ++i)
@@ -84,6 +89,7 @@ int main()
             std::this_thread::sleep_for (std::chrono::milliseconds (2));
         }
         expect (broker.state() == ctrl49::Ctrl49SurfaceBroker::State::searching, "no keyboard: searching");
+        expect (painted, "no keyboard: the app still receives a screen");
         expect (looked >= 1, "no keyboard: it looked");
         std::filesystem::remove_all (data);
     }
