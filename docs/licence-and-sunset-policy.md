@@ -16,10 +16,12 @@ entitlement, and you keep them.
 | Edition | Price | What it is |
 |---|---:|---|
 | Free | — | The whole keyboard: hardware detection, control testing, the display, control pages, mappings, MIDI routing, preset browsing and diagnostics. One plug-in loaded at a time. |
-| Pro | €89 | Everything above with no limit on how many plug-ins you load, plus the pattern engine and clips, scenes and setlists, return buses and extra outputs, and script actions. |
+| HoSTage Pro | €29.99 | Everything above with no limit on how many plug-ins you load, plus the pattern engine and clips, scenes and setlists, return buses and extra outputs, and script actions. |
+| CONspire Pro | €39.99 | The editor with no splash on exports, and the right to sell them (the export terms). |
 
 There are two editions, in CONspire and in HoSTage alike: Core and Founder were dropped on
-2026-12-29. A Founder code reads as Pro.
+2026-12-29. A Founder code reads as Pro. The prices are Michael's (2026-12-29): €29.99 for
+HoSTage Pro and €39.99 for CONspire Pro, each bought once.
 
 **Basic hardware integration is never a paid feature.** The display, the control pages, the
 mappings, the splits and layers, VST3 hosting, preset browsing and saving and recalling your
@@ -144,8 +146,7 @@ See [the reliability record](design/instrument-host-reliability.md) for the whol
 
 ## One thing this policy cannot decide on its own
 
-The price table and edition ladder above are proposals. The owner decides
-whether to offer them. The programs are proprietary (2026-12-29): the terms are
+The prices above are the owner's (2026-12-29). The programs are proprietary (2026-12-29): the terms are
 [the EULA](legal/EULA.md) and, for plug-ins exported with CONspire,
 [the export terms](legal/EXPORT-TERMS.md): Pro exports may be sold and show no
 notice, Free exports say "Made with CONspire" and are non-commercial. Both are
