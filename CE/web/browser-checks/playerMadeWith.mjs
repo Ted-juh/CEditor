@@ -51,6 +51,25 @@ try {
 
   await open({ edition: 'pro', order: 'ORD-7' });
   assert.equal(await splash(), false, 'a Pro export shows nothing');
+  // Hold the first frame as a slow panel does. The splash must not spend its
+  // four seconds behind the loading screen.
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.__player);
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame;
+    const pending = [];
+    window.requestAnimationFrame = (fn) => pending.push(fn);
+    window.__releaseFrames = () => {
+      window.requestAnimationFrame = frame;
+      for (const fn of pending) frame.call(window, fn);
+    };
+    window.__player.load({ edition: 'free' });
+  });
+  await page.waitForTimeout(4200);
+  assert.equal(await splash(), false, 'the splash waits for the panel');
+  await page.evaluate(() => window.__releaseFrames());
+  await page.waitForSelector('[data-testid="made-with-conspire"]', { timeout: 6000 });
+
   await open(null);
   assert.equal(await splash(), false, 'nor does a panel with no stamp');
   assert.deepEqual(errors, [], `page errors: ${errors.join('; ')}`);
