@@ -201,6 +201,8 @@ CONspire/
 
 ## License
 
-CONspire is licensed under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)).
-AGPLv3 was chosen to match JUCE 8's free-tier license, when the app and exported panels still
-linked JUCE; they no longer do (background in [docs/license-decision.md](docs/license-decision.md)).
+CONspire and its programs are **proprietary** (see [LICENSE](LICENSE)): the terms for the programs
+are in [docs/legal/EULA.md](docs/legal/EULA.md), and for plug-ins exported with CONspire in
+[docs/legal/EXPORT-TERMS.md](docs/legal/EXPORT-TERMS.md). Both are drafts until a lawyer has read
+them. The repository was AGPLv3 while it linked JUCE ([docs/license-decision.md](docs/license-decision.md));
+it no longer does, and the owner chose a closed licence on 2026-12-29.

@@ -15,8 +15,8 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-label="About INFOrmant" tabindex="-1"
        onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && onclose?.()}>
     <h2>INFOrmant {version}</h2>
-    <p>A MIDI monitor, part of the Modus Operandi programs. Its own code is under the
-      GNU Affero General Public Licence, version 3, as the rest of the repository it is built from.</p>
+    <p>A MIDI monitor, part of the CONspire programs. It is proprietary software, free to use;
+      the terms are those of the other programs.</p>
     <p>It is built with these libraries, whose licences follow:</p>
     <div class="tabs">
       {#each licences as l (l.name)}

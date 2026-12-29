@@ -1,6 +1,10 @@
 # LICENSE decision (open item from the 2026-07-02 review)
 
-The repository remains under [AGPLv3](../LICENSE). The following is the
+> **Superseded on 2026-12-29.** With JUCE gone, the owner chose a closed licence for every program
+> and the exported player: [LICENSE](../LICENSE), [EULA](legal/EULA.md) and
+> [export terms](legal/EXPORT-TERMS.md) (drafts for a lawyer). What follows is the July 2026 record.
+
+The repository was then under AGPLv3. The following is the
 historical rationale for the July 2026 decision. The dependency and linking
 claims below describe that build. The current player lives in
 [CE/plugin-probe](../CE/plugin-probe/CMakeLists.txt). Review its actual
