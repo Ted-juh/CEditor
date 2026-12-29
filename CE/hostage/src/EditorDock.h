@@ -4,7 +4,8 @@
 // HoSTage" rather than in a window of its own. It is a native area of the main window, over the
 // web view at the bottom right: from where the page's rack body starts (the page says where, as a
 // fraction of the window's height) to the window's foot, as wide as the editor (at least 280, at
-// most half the window; a wider editor flies out of it to the left, the pane staying put). The page leaves room under the
+// most half the window; a wider editor sits in it scrolled, and flies out to the left over the page
+// while the pointer is on it). The page leaves room under the
 // dock by the width it is told, and the web view is clipped there so the two never draw over
 // each other.
 //
@@ -23,6 +24,7 @@
 // Message thread only.
 
 #include "cw/AppWindow.h"
+#include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cv/Value.h"
 
@@ -76,6 +78,9 @@ private:
     std::int64_t editor = 0;
     int editorWidth = 0, editorHeight = 0;
     bool showing = false, hiddenByPage = false;
+    bool flownOut = false;      // a wide editor is out over the page while the pointer is on it
+    int outsideTicks = 0;
+    cw::Timer hover;
     double topFraction = 0.0;
     double sentWidth = -1.0;
     int sentVisible = -1;
@@ -88,6 +93,7 @@ private:
         children in; tells the page when what it hears changes. */
     Placed place (int width, int height);
     void layout();
+    void watchPointer();
 };
 
 } // namespace conspire::host
