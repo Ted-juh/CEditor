@@ -61,6 +61,13 @@ Start-Process -FilePath $exe.Path
 3. Drag one card's bottom bar right and back. Only that editor slides out over the page; the other cards stay. **>>** slides it back. Watch for a white bar beside it while it moves.
 4. **-** collapses a card to its header (**+** opens it). **×** closes one card; the others stay. Open it again: it comes back where you left it.
 
+## 2c. An LV2 plug-in is found and plays · 5 min
+
+1. Download Dragonfly Reverb for Windows (its GitHub releases page) and copy its `.lv2` folders to `C:\Program Files\Common Files\LV2`.
+2. In HoSTage, scan.
+3. Expected: the Dragonfly reverbs are listed as LV2 effects. Add one as an insert on a part and play: you hear the reverb.
+4. Open its editor floating, then docked.
+
 ## 3. Check the GAIA panel at two sizes · #230, #232 · 10 min
 
 1. Use a **fresh GAIA VST3 export made with the updated player**. An old exported binary cannot prove this fix. Close HoSTage first. Open the export in a DAW. Without a DAW, load the VST3 in standalone HoSTage in a separate test rack. If you only have the GAIA standalone, check its display and mark VST3 untested. If neither is available, report the WindowsScale result and skip the visual check.
