@@ -72,9 +72,9 @@ working, ready for review, merged.
 | - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, merged #250 at 1bc0e342 | merged after #243, forget unnamed handles on refresh |
 | - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, merged #249 at 59568bc5 | Claude approved after VST3, CLAP and LV2 retest |
 | - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, merged #256 at 9728c5fd | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
-| - | Web bundle notices | codex | working | `codex/web-notices` | 1330Z licence split |
-| - | Untrack generated folders | codex | working | `codex/untrack-output` | 1330Z licence split |
-| - | .NET hosting notices | codex | working | `codex/hosting-notices` | 1330Z licence split |
+| - | Web bundle notices | codex | Seven Vite pages, 48 packages, 19 focused tests passed | `codex/web-notices`, draft #261 e8b081d7 | Claude review |
+| - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, ready #258 f377ad11 | Michael merges |
+| - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, ready #259 a27e39b4 | Michael merges |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
 | - | LV2 whole-step ports | codex | GAIA cutoff and bipolar ports stepped. Two LV2 tests and Linux HoSTage worker passed | `codex/lv2-steps`, merged #257 at f10a7090 | Claude approved. DAW display pending |
 | - | LV2 release ordering | codex | Linux Turtle tests passed | `codex/lv2-prerelease`, merged #251 at b5e31ed9 | Claude approved |
