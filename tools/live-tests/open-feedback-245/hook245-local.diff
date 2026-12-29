@@ -1,0 +1,185 @@
+diff --git a/CE/hostage/src/HostService_1.cpp b/CE/hostage/src/HostService_1.cpp
+index 93f46c05..30be4999 100644
+--- a/CE/hostage/src/HostService_1.cpp
++++ b/CE/hostage/src/HostService_1.cpp
+@@ -25,6 +25,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <chrono>
++#include <thread>   // hookMidi (local test hook)
+ #include <cmath>
+ #include <condition_variable>
+ #include <cstdint>
+@@ -1069,6 +1070,79 @@ void InstrumentHostService::tickCommandSequences()
+ void InstrumentHostService::handleCommand (const cv::Value& payload)
+ {
+     const auto cmd = textOf (prop (payload, "cmd"));
++    if (cmd == "hookWatch" || cmd == "hookWatchTick")   // LOCAL TEST HOOK, never commit
++    {
++        struct Watch { std::string partId; std::vector<std::string> names; std::map<std::string, float> last; };
++        static std::vector<Watch> watches;
++        const auto wall = [] { return (long long) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count(); };
++        if (cmd == "hookWatch")
++        {
++            Watch w;
++            w.partId = textOf (prop (payload, "partId"));
++            if (const auto* names = payload.find ("names"); names != nullptr && names->isArray())
++                for (const auto& n : names->asArray()) w.names.push_back (n.asString());
++            std::erase_if (watches, [&] (const Watch& x) { return x.partId == w.partId; });
++            if (! w.names.empty()) watches.push_back (std::move (w));
++            return;
++        }
++        for (auto& w : watches)
++        {
++            auto* owner = dynamic_cast<cr::ParameterOwner*> (rack->getInstrument (w.partId));
++            if (owner == nullptr) continue;
++            for (auto* p : owner->getParameters())
++            {
++                const auto name = p->getName (128);
++                if (std::find (w.names.begin(), w.names.end(), name) == w.names.end()) continue;
++                const auto v = p->getValue();
++                auto it = w.last.find (name);
++                if (it != w.last.end() && it->second == v) continue;
++                w.last[name] = v;
++                std::fprintf (stderr, "watch %lld %s = %.6f\n", wall(), name.c_str(), (double) v);
++            }
++        }
++        return;
++    }
++
++    if (cmd == "hookMidi")   // LOCAL TEST HOOK, never commit: raw bytes in as a hardware input would
++    {
++        // {"bytes":[..]} one message now; {"messages":[[..],..],"intervalMs":n} from a thread of
++        // its own, one message every n ms, as a MIDI input's thread would deliver them.
++        std::vector<std::vector<std::uint8_t>> list;
++        const auto toBytes = [] (const cv::Value& v)
++        {
++            std::vector<std::uint8_t> out;
++            if (v.isArray()) for (const auto& b : v.asArray()) out.push_back ((std::uint8_t) intOf (b));
++            return out;
++        };
++        if (const auto* one = payload.find ("bytes")) list.push_back (toBytes (*one));
++        if (const auto* many = payload.find ("messages"); many != nullptr && many->isArray())
++            for (const auto& m : many->asArray()) list.push_back (toBytes (m));
++        const auto intervalMs = intOf (propOr (payload, "intervalMs", 0));
++        auto inject = [this] (std::vector<std::uint8_t> bytes)
++        {
++            if (bytes.empty()) return;
++            static const MidiSource source { "Hook MIDI In", "hook-midi-in" };
++            const cm::MidiMessage message (std::move (bytes), cb::counterMs() / 1000.0);
++            playerGate.handleIncomingMidiMessage (&source, message);
++            midiObserver.handleIncomingMidiMessage (&source, message);
++        };
++        if (intervalMs <= 0) { for (auto& b : list) inject (std::move (b)); return; }
++        std::thread ([inject, list, intervalMs]
++        {
++            const auto wall = [] { return (long long) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count(); };
++            std::fprintf (stderr, "hookmidi %lld start %zu messages every %d ms\n", wall(), list.size(), intervalMs);
++            auto next = std::chrono::steady_clock::now();
++            for (const auto& b : list)
++            {
++                inject (b);
++                next += std::chrono::milliseconds (intervalMs);
++                std::this_thread::sleep_until (next);
++            }
++            std::fprintf (stderr, "hookmidi %lld end\n", wall());
++        }).detach();
++        return;
++    }
++
+     if (cmd == "confirmRackReady")
+     {
+         const auto marker = cb::pathFromEnvironment ("HOSTAGE_PACKAGE_READY_FILE");
+diff --git a/CE/hostage/src/Main.cpp b/CE/hostage/src/Main.cpp
+index 63fc2656..42c6ed37 100644
+--- a/CE/hostage/src/Main.cpp
++++ b/CE/hostage/src/Main.cpp
+@@ -35,6 +35,8 @@
+ #include <atomic>
+ #include <csignal>
+ #include <cstdio>
++#include <chrono>
++#include <map>
+ #include <cstdlib>
+ #include <fstream>
+ #include <memory>
+@@ -284,6 +286,8 @@ public:
+         options.emit = [this] (const std::string& eventName, const cv::Value& payload)
+         {
+             // May fire from the scan thread: the bridge sends from the main thread.
++            { std::scoped_lock l (hookLock); hookLast[eventName] = payload; }
++            hookLogEvent ("ev", eventName, payload);
+             bridge.emit (eventName, payload);
+         };
+         options.post = [] (std::function<void()> work) { cw::post (std::move (work)); };
+@@ -375,7 +379,7 @@ public:
+ 
+         service = std::make_unique<InstrumentHostService> (std::move (options));
+ 
+-        bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
++        bridge.on ("instrumentHost", [this] (const cv::Value& payload) { hookLogEvent ("page", "cmd", payload); if (service) service->handleCommand (payload); });
+         bridge.on ("hostDockMetrics", [this] (const cv::Value& metrics)
+         {
+             if (auto* top = metrics.find ("topFraction"); dock != nullptr && top != nullptr && top->isNumber())
+@@ -405,6 +409,7 @@ public:
+                 return false;
+             }
+             if (service) service->drainParameterEvents();
++            hookPoll();
+             return true;
+         });
+ 
+@@ -485,6 +490,53 @@ private:
+     EditorWindows dockedEditors { [this] (const std::string& id) { command ("closeEditor", id); }, log };
+     std::unique_ptr<InstrumentHostService> service;
+     cw::Timer tick;
++    std::mutex hookLock;
++    std::map<std::string, cv::Value> hookLast;
++    std::size_t hookOffset = 0;
++    static long long hookNow() { return std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::system_clock::now().time_since_epoch()).count(); }
++    void hookLogEvent (const char* kind, const std::string& name, const cv::Value& payload)
++    {
++        if (std::getenv ("HOSTAGE_CMD_FILE") == nullptr) return;
++        auto text = cv::write (payload);
++        if (text.size() > 400 && name != "instrumentHostParamValues") text = text.substr (0, 400) + "...";
++        std::fprintf (stderr, "%s %lld %s %s\n", kind, hookNow(), name.c_str(), text.c_str());
++    }
++    void hookPoll()
++    {
++        const char* file = std::getenv ("HOSTAGE_CMD_FILE");
++        if (file == nullptr || ! service) return;
++        { cv::Object tick; tick.set ("cmd", "hookWatchTick"); service->handleCommand (cv::Value (std::move (tick))); }
++        std::ifstream in (file, std::ios::binary);
++        if (! in) return;
++        in.seekg (0, std::ios::end);
++        const auto size = (std::size_t) in.tellg();
++        if (size <= hookOffset) return;
++        in.seekg ((std::streamoff) hookOffset);
++        std::string text (size - hookOffset, '\0');
++        in.read (text.data(), (std::streamsize) text.size());
++        const auto end = text.rfind ('\n');
++        if (end == std::string::npos) return;
++        hookOffset += end + 1;
++        std::size_t at = 0;
++        while (at <= end)
++        {
++            const auto nl = text.find ('\n', at);
++            const auto line = text.substr (at, nl - at);
++            at = nl + 1;
++            if (line.empty()) continue;
++            cv::Value v;
++            try { v = cv::parse (line); } catch (...) { std::fprintf (stderr, "hook: bad line %s\n", line.c_str()); continue; }
++            std::fprintf (stderr, "hook %lld: %s\n", hookNow(), line.c_str());
++            if (const auto* dump = v.find ("hookDump"); dump != nullptr && dump->isString())
++            {
++                std::ofstream out (dump->asString());
++                std::scoped_lock l (hookLock);
++                for (const auto& [name, payload] : hookLast) out << name << '\t' << cv::write (payload) << '\n';
++                continue;
++            }
++            service->handleCommand (v);
++        }
++    }
+     std::unique_ptr<cw::AppWindow> window;
+     std::unique_ptr<cw::WebView> webview;
+     std::unique_ptr<EditorDock> dock;
