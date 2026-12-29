@@ -13,8 +13,10 @@
 #include <clap/clap.h>
 
 #include <algorithm>
+#include <cctype>
 #include <climits>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -25,6 +27,27 @@ namespace conspire::host::worker
 {
 namespace
 {
+/** A parameter's clap_param_info.module ("Osc/Filter") as the group path every format gives the
+    host: its levels joined with " / ", as a VST3 plug-in's units are, each trimmed, empty ones
+    dropped. */
+std::string groupPathOf (const char* module, std::size_t size)
+{
+    const std::string text (module, strnlen (module, size));
+    std::string path;
+    std::size_t at = 0;
+    while (at <= text.size())
+    {
+        auto end = text.find ('/', at);
+        if (end == std::string::npos) end = text.size();
+        auto first = at, last = end;
+        while (first < last && std::isspace ((unsigned char) text[first])) ++first;
+        while (last > first && std::isspace ((unsigned char) text[last - 1])) --last;
+        if (last > first) path += (path.empty() ? "" : " / ") + text.substr (first, last - first);
+        at = end + 1;
+    }
+    return path;
+}
+
 struct Module
 {
     explicit Module (const fs::path& file)
@@ -314,11 +337,12 @@ public:
                 HostedParameterInfo item;
                 item.id = std::to_string ((long long) p.id);
                 item.name = std::string (p.name, strnlen (p.name, sizeof (p.name)));
-                item.group = std::string (p.module, strnlen (p.module, sizeof (p.module)));
+                item.group = groupPathOf (p.module, sizeof (p.module));
                 item.defaultValue = normalise (p, p.default_value);
                 item.discrete = (p.flags & CLAP_PARAM_IS_STEPPED) != 0;
                 item.steps = item.discrete ? (int) std::clamp (1.0 + p.max_value - p.min_value, 1.0, (double) INT_MAX) : 0x7fffffff;
-                item.automatable = (p.flags & CLAP_PARAM_IS_AUTOMATABLE) != 0;
+                item.automatable = (p.flags & CLAP_PARAM_IS_AUTOMATABLE) != 0
+                                && (p.flags & CLAP_PARAM_IS_READONLY) == 0;
                 item.hidden = (p.flags & CLAP_PARAM_IS_HIDDEN) != 0;
                 list.push_back (std::move (item));
             }

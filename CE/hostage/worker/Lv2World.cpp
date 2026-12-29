@@ -90,6 +90,13 @@ PortInfo readPort (const ttl::Graph& g, const Node& port)
         else if (property == core ("sampleRate")) p.sampleRateScaled = true;
         else if (property == std::string (uri::pprops) + "logarithmic") p.logarithmic = true;
         else if (property == std::string (uri::pprops) + "notOnGUI") p.notOnGui = true;
+        else if (property == std::string (uri::pprops) + "notAutomatic") p.notAutomatic = true;
+    }
+    if (const auto group = g.object (port, std::string (uri::pg) + "group"))
+    {
+        p.group = textOf (g, *group, core ("name"));
+        if (p.group.empty()) p.group = textOf (g, *group, label());
+        if (p.group.empty()) p.group = textOf (g, *group, core ("symbol"));
     }
     if (const auto d = g.object (port, core ("designation")); d && d->isIri())
     {

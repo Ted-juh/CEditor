@@ -191,6 +191,8 @@ void bundle()
 @prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
 @prefix pprops: <http://lv2plug.in/ns/ext/port-props#> .
 @prefix rsz: <http://lv2plug.in/ns/ext/resize-port#> .
+@prefix pg: <http://lv2plug.in/ns/ext/port-groups#> .
+<urn:test:synth#filter> a pg:Group ; lv2:symbol "filter" ; lv2:name "Filter" .
 <urn:test:synth> a lv2:Plugin , lv2:InstrumentPlugin ;
     doap:name "Test Synth" ; doap:maintainer [ foaf:name "Someone" ] ;
     lv2:minorVersion 2 ; lv2:microVersion 4 ;
@@ -201,9 +203,10 @@ void bundle()
              [ a lv2:OutputPort , lv2:AudioPort ; lv2:index 2 ; lv2:symbol "out_r" ; lv2:name "Right" ] ,
              [ a lv2:OutputPort , lv2:AudioPort ; lv2:index 1 ; lv2:symbol "out_l" ; lv2:name "Left" ] ,
              [ a lv2:InputPort , lv2:ControlPort ; lv2:index 3 ; lv2:symbol "cutoff" ; lv2:name "Cutoff" ;
-               lv2:default 1000 ; lv2:minimum 20 ; lv2:maximum 20000 ; lv2:portProperty pprops:logarithmic ] ,
+               lv2:default 1000 ; lv2:minimum 20 ; lv2:maximum 20000 ; lv2:portProperty pprops:logarithmic ;
+               pg:group <urn:test:synth#filter> ] ,
              [ a lv2:InputPort , lv2:ControlPort ; lv2:index 4 ; lv2:symbol "wave" ; lv2:name "Wave" ;
-               lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer , lv2:enumeration ;
+               lv2:default 1 ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:portProperty lv2:integer , lv2:enumeration , pprops:notAutomatic ;
                lv2:scalePoint [ rdfs:label "Saw" ; rdf:value 1 ] , [ rdfs:label "Sine" ; rdf:value 0 ] ] ,
              [ a lv2:OutputPort , lv2:ControlPort ; lv2:index 5 ; lv2:symbol "latency" ; lv2:portProperty lv2:reportsLatency ] .
 <urn:test:synth#ui> lv2:requiredFeature ui:idleInterface ; lv2:extensionData ui:idleInterface .
@@ -243,6 +246,8 @@ void bundle()
     const auto& cutoff = p.ports[3];
     check (cutoff.type == lv2::PortInfo::Type::control && cutoff.defaultValue == 1000.0f && cutoff.minimum == 20.0f
                && cutoff.maximum == 20000.0f && cutoff.logarithmic, "a control port's range and log scale");
+    check (cutoff.group == "Filter" && ! cutoff.notAutomatic && p.ports[4].group.empty() && p.ports[4].notAutomatic,
+           "a port's group by its name, and a port the plug-in asks hosts not to automate: " + cutoff.group);
     check (p.ports[4].enumeration && p.ports[4].scalePoints.size() == 2 && p.ports[4].scalePoints[0].label == "Sine",
            "scale points, in value order");
     check (p.ports[5].reportsLatency && ! p.ports[5].input, "the latency output");
