@@ -133,6 +133,22 @@ std::string vendorOf (const ttl::Graph& g, const Node& plugin)
     return {};
 }
 
+/** The product's version as its maker wrote it: a release's doap:revision (`doap:release [
+    doap:revision "1.0.0" ]`, what an exported panel carries), else a bare doap:revision on the
+    plug-in, else lv2:minorVersion.microVersion, which is the plug-in's interface version and has
+    no major part (an exported 1.0.0 read 0.0 by it alone). */
+std::string versionOf (const ttl::Graph& g, const Node& plugin)
+{
+    const auto revision = std::string (uri::doap) + "revision";
+    for (const auto& release : g.objects (plugin, std::string (uri::doap) + "release"))
+        if (auto text = textOf (g, release, revision); ! text.empty()) return text;
+    if (auto text = textOf (g, plugin, revision); ! text.empty()) return text;
+    const auto minor = g.object (plugin, core ("minorVersion"));
+    const auto micro = g.object (plugin, core ("microVersion"));
+    if (! minor && ! micro) return {};
+    return std::to_string ((long long) (minor ? minor->number() : 0)) + "." + std::to_string ((long long) (micro ? micro->number() : 0));
+}
+
 void addFile (ttl::Graph& g, std::set<fs::path>& loaded, const fs::path& file, std::string& error)
 {
     if (file.empty() || ! loaded.insert (file).second) return;
@@ -325,10 +341,7 @@ std::vector<PluginInfo> readBundle (const fs::path& bundleToRead, bool withPrese
         if (p.name.empty()) p.name = textOf (g, subject, label());
         if (p.name.empty()) p.name = p.uri;
         p.vendor = vendorOf (g, subject);
-        const auto minor = g.object (subject, core ("minorVersion"));
-        const auto micro = g.object (subject, core ("microVersion"));
-        if (minor || micro)
-            p.version = std::to_string ((long long) (minor ? minor->number() : 0)) + "." + std::to_string ((long long) (micro ? micro->number() : 0));
+        p.version = versionOf (g, subject);
         p.classes = iris (g, subject, rdfType());
         p.requiredFeatures = iris (g, subject, core ("requiredFeature"));
         p.optionalFeatures = iris (g, subject, core ("optionalFeature"));
