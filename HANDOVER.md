@@ -73,8 +73,8 @@ The pane keeps its own width; only the editor slides out over the page.
 
 ## Waiting on Michael
 
-0. Merge #267 (export keeps a same-named panel) once codex has refreshed it on top of #265. (#264, #265, #266, #268 merged 2026-12-29 18:28; conspire 4cf1e73f builds on Linux, 23/23 CONspire, Interrogator, licensing and HoSTage tests.)
-1. Build the newest `conspire` (`4cf1e73f`) on Windows and run `WINDOWS-CHECKS.md`: 2b (stacked editors, #253), 2c (LV2), 2d (tempo sync with Live, #263).
+0. (2026-12-29 evening) Windows build of conspire after #267, #269 (implib race) and #271 (tempo test) succeeded; the 31 HoSTage/CONspire/licensing/Interrogator/window/plugin tests pass on MSVC. HoSTage started. Next at the PC: WINDOWS-CHECKS 2b (stacked editors), 2c (LV2), 2d (tempo sync with Live). #270 (codex, player first frame) to review when ready.
+1. Run `WINDOWS-CHECKS.md` on the Windows build: 2b (stacked editors, #253), 2c (LV2), 2d (tempo sync with Live, #263).
 2. Real GAIA test through an exported panel (hardware MIDI in and out).
 3. `tools/scripts/mac-checks.sh` on the Mac VM (AU hosting and the AU export; `au-mac-checklist.md`).
 4. Decisions: AAX (sign up with Avid or not?); step 15 (when to make the new clean repository,
