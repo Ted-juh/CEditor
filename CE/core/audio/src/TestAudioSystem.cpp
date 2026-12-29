@@ -9,6 +9,13 @@
 #include <mutex>
 #include <thread>
 
+#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
+
 namespace ca
 {
 
@@ -114,14 +121,39 @@ private:
         detail::Block block;
         block.setSize ((int) stream.activeInputs.size(), (int) stream.activeOutputs.size(), stream.bufferSize);
         const auto period = std::chrono::duration<double> (stream.bufferSize / stream.sampleRate);
+       #ifdef _WIN32
+        // A normal Windows sleep can take 15.6 ms, longer than several audio blocks.
+        // Keep the finer timer local to this stream and fall back on older Windows.
+        std::unique_ptr<void, decltype (&CloseHandle)> timer (
+            CreateWaitableTimerExW (nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                    TIMER_MODIFY_STATE | SYNCHRONIZE), &CloseHandle);
+       #endif
         auto next = std::chrono::steady_clock::now();
+        const auto waitForBlock = [&]
+        {
+           #ifdef _WIN32
+            if (timer)
+            {
+                using Tick = std::chrono::duration<long long, std::ratio<1, 10000000>>;
+                const auto left = std::chrono::ceil<Tick> (next - std::chrono::steady_clock::now());
+                if (left.count() <= 0) return;
+                LARGE_INTEGER due {};
+                due.QuadPart = -left.count();   // relative time in 100 ns units
+                if (SetWaitableTimer (timer.get(), &due, 0, nullptr, nullptr, FALSE)
+                    && WaitForSingleObject (timer.get(), INFINITE) == WAIT_OBJECT_0)
+                    return;
+            }
+           #endif
+            std::this_thread::sleep_until (next);
+        };
+
         double phase = 0;
         const double step = 2.0 * 3.14159265358979323846 * 440.0 / stream.sampleRate;
 
         while (running && ! lost)
         {
             next += std::chrono::duration_cast<std::chrono::steady_clock::duration> (period);
-            std::this_thread::sleep_until (next);
+            waitForBlock();
             if (std::chrono::steady_clock::now() - next > period)
             {
                 ++xrunCount;   // woke a whole block late: the real thing would have glitched
