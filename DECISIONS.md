@@ -116,3 +116,12 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
 
 - "I thought there was no founder anymore.. founder should be pro for both hostage as conspire". So there are two editions, Free and Pro, in HoSTage and CONspire. A code that says "founder" reads as Pro. In #262 (96ffd381).
 - The export terms above: "Pro and Founder exports" now means Pro exports.
+
+## 2026-12-29 — Michael: selling through Payhip
+
+- **Payhip** sells HoSTage and CONspire, free plan, keys from a list made in advance (no server).
+- **One-time prices:** HoSTage Pro €29.99, CONspire Pro €39.99 (not the old €89 proposal).
+- Payhip keys are at most 100 characters, so short licence codes ("M2", Ed25519, 97 characters)
+  were added beside MO1; `LicenceTool batch` makes the list. docs/selling.md (#275) has the steps.
+- Open before HoSTage is sold: a fixed product id and the public key built in (today the Host
+  Project makes a random id per install).
