@@ -2934,6 +2934,7 @@ void InstrumentHostService::drainProcessorFailures()
             lastKnownValues = found->second.lastKnownValues;
         partParameters.erase (failure.targetId);
         touchedParametersByTarget.erase (failure.targetId);
+        const auto editorPlace = openEditorPlace (failure.targetId);
         if (txt::contains (editorTargetIds, failure.targetId))
             hideEditor (failure.targetId);
         if (txt::contains (floatingEditorIds, failure.targetId))
@@ -2963,6 +2964,7 @@ void InstrumentHostService::drainProcessorFailures()
                                                              : "waiting";
         retry.nextAttemptMs = retry.state == "waiting" ? now + settings.retryDelayMs : 0.0;
         retry.parameterValues = std::move (lastKnownValues);
+        retry.editor = editorPlace;
 
         cv::Object event;
         event.set ("targetId", retry.targetId);
@@ -3040,6 +3042,8 @@ void InstrumentHostService::beginFailoverAttempt (const std::string& targetId)
             state.state = "recovered";
             state.error.clear();
             state.recoveredAtMs = cb::counterMs();
+            // The editor that went with the failed worker comes back where it was.
+            reopenEditor (targetId, std::exchange (state.editor, EditorPlace::none));
         }
         else
         {
