@@ -284,7 +284,14 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
                 || (isDirectory && hasExtension (f, "clap"))
                #endif
                )
-                found.push_back (pathText (f));
+            {
+                // By its real path: one bundle reached through two folders (a scan folder holding
+                // a link to /usr/lib/lv2/calf.lv2 beside the default /usr/lib/lv2) is one module,
+                // not two records listing the same plug-ins twice.
+                std::error_code realError;
+                const auto real = fs::weakly_canonical (f, realError);
+                found.push_back (pathText (realError || real.empty() ? f : real));
+            }
             else if (isDirectory)
                 walk (f);
         }

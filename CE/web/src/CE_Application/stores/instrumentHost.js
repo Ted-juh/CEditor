@@ -4940,6 +4940,21 @@ function normalizePluginClass(i) {
   };
 }
 
+// One entry per ceId. The page keys its plug-in lists on the ceId, and Svelte stops updating
+// the whole page on a repeated key (each_key_duplicate), so a host that lists one plug-in twice
+// (the same bundle reached through two scan folders) must not reach the lists as it is.
+function pluginClassList(list) {
+  const seen = new Set();
+  const out = [];
+  for (const entry of Array.isArray(list) ? list : []) {
+    const record = normalizePluginClass(entry);
+    if (seen.has(record.ceId)) continue;
+    seen.add(record.ceId);
+    out.push(record);
+  }
+  return out;
+}
+
 /** A hardware part's handshake setting (SysexHandshake.h): 'auto', 'none', a preset id, or
  *  'custom' with its own patterns. */
 export function normalizeHandshakeSetting(value) {
@@ -5005,8 +5020,8 @@ export function normalizeHostState(payload) {
         || String(p.editorOpenPartId) === '' ? [] : [String(p.editorOpenPartId)]));
 
   return {
-    instruments: (Array.isArray(p.instruments) ? p.instruments : []).map(normalizePluginClass),
-    effectClasses: (Array.isArray(p.effectClasses) ? p.effectClasses : []).map(normalizePluginClass),
+    instruments: pluginClassList(p.instruments),
+    effectClasses: pluginClassList(p.effectClasses),
     modules: (Array.isArray(p.modules) ? p.modules : []).map((m) => ({
       path: String(m?.path ?? ''),
       quarantined: m?.quarantined === true,

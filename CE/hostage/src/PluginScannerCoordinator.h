@@ -101,7 +101,8 @@ public:
     static std::string pendingMarkerModule (const fs::path& markerDirectory);
 
     /** Every .vst3 entry (file or bundle directory) under the given roots, recursively —
-        without descending into a bundle. Sorted, deduplicated. */
+        without descending into a bundle. Each by its real path (links resolved), so the same
+        bundle reached through two folders is one candidate. Sorted, deduplicated. */
     static StringList enumerateVst3Candidates (const std::vector<fs::path>& roots);
 
     /** The standard platform VST3 locations that exist on this machine,
