@@ -1,3 +1,4 @@
+import { isValueChannel } from './playerParameterSession.js';
 import { pageIndexForValue } from './tabContainerLayout.js';
 
 /** Keep the latest message for each port of each control within one animation frame. */
@@ -37,5 +38,7 @@ export function incomingFeedbackPatch(port, value, { control = null, session = n
     const sections = session?.sectionValues ?? {};
     return { sectionValues: { ...sections, TabContainer: { ...(sections.TabContainer ?? {}), pageIndex: index } } };
   }
+  // The session store merges channel patches. A plain override never moves a custom knob.
+  if (port === 'value' && isValueChannel(control, port)) return { customValues: { value } };
   return { valueOverrideEnabled: true, valueOverride: value };
 }
