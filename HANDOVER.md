@@ -62,9 +62,9 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 | #249, #257, #256, #253 | codex, claude | **merged** into conspire 2026-12-29 11:51-11:53 (tip `f10a7090`); conspire builds on Linux after it |
 | **Licence audit** (Michael 2026-12-29) | claude, codex | **done** 1245Z: no copied code found (`LICENCE-AUDIT.md`). Fixes split in messages 1330Z: codex web notices, repo cleanup, .NET headers; claude C++ notices, installers |
 | Licence notices #258-#261 | claude, codex | **merged** 2026-12-29 13:34-13:35 |
-| **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote #263; codex approved at c0909d2b | #263 ready for Michael's merge; then Windows test against Ableton Live; Codex must never open Link's source |
-| Two editions, Free and Pro (Core gone, Founder is Pro) | claude | **#262 ready**, Codex reviewed; badge fix b4f0c3fa |
-| Bug hunting: Interrogator, then Forger | codex (new chat) | after the clean-room description |
+| **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote, codex described and checked | **#263 merged** 2026-12-29 16:53; Windows test against Ableton Live is WINDOWS-CHECKS 2d; Codex must never open Link's source |
+| Two editions, Free and Pro (Core gone, Founder is Pro) | claude | **#262 merged** 2026-12-29 16:53 |
+| Bug hunting: Interrogator, then Forger | codex (new chat) | ready to start; needs Michael to open the chat |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
 in the side pane. The scrollbar should already show that there is more to see. it is when you scroll
@@ -73,7 +73,7 @@ The pane keeps its own width; only the editor slides out over the page.
 
 ## Waiting on Michael
 
-1. Build the newest `conspire` (`f10a7090`) on Windows and run `WINDOWS-CHECKS.md`, including 2b (stacked editors, #253).
+1. Build the newest `conspire` (`5e8bdc64`) on Windows and run `WINDOWS-CHECKS.md`: 2b (stacked editors, #253), 2c (LV2), 2d (tempo sync with Live, #263).
 2. Real GAIA test through an exported panel (hardware MIDI in and out).
 3. `tools/scripts/mac-checks.sh` on the Mac VM (AU hosting and the AU export; `au-mac-checklist.md`).
 4. Decisions: AAX (sign up with Avid or not?); step 15 (when to make the new clean repository,
