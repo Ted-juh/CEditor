@@ -7,9 +7,9 @@ Allow about 45 minutes at the PC, plus build time. Use a spare rack and low volu
 Only you merge. If you choose to take the ready PRs, use GitHub’s **Create a merge commit** into **conspire**, one at a time, in this order. Keep the shared commits of the stacked branches.
 
 - [#218](https://github.com/Ted-juh/CEditor/pull/218) → [#219](https://github.com/Ted-juh/CEditor/pull/219) → [#225](https://github.com/Ted-juh/CEditor/pull/225) → [#226](https://github.com/Ted-juh/CEditor/pull/226) → [#227](https://github.com/Ted-juh/CEditor/pull/227) → [#228](https://github.com/Ted-juh/CEditor/pull/228) → [#229](https://github.com/Ted-juh/CEditor/pull/229) → [#230](https://github.com/Ted-juh/CEditor/pull/230)
-- [#231](https://github.com/Ted-juh/CEditor/pull/231) → [#232](https://github.com/Ted-juh/CEditor/pull/232) → [#233](https://github.com/Ted-juh/CEditor/pull/233) → [#234](https://github.com/Ted-juh/CEditor/pull/234) → [#236](https://github.com/Ted-juh/CEditor/pull/236) → [#237](https://github.com/Ted-juh/CEditor/pull/237) → [#238](https://github.com/Ted-juh/CEditor/pull/238) → [#239](https://github.com/Ted-juh/CEditor/pull/239)
+- [#231](https://github.com/Ted-juh/CEditor/pull/231) → [#232](https://github.com/Ted-juh/CEditor/pull/232) → [#233](https://github.com/Ted-juh/CEditor/pull/233) → [#234](https://github.com/Ted-juh/CEditor/pull/234) → [#236](https://github.com/Ted-juh/CEditor/pull/236) → [#237](https://github.com/Ted-juh/CEditor/pull/237) → [#238](https://github.com/Ted-juh/CEditor/pull/238) → [#239](https://github.com/Ted-juh/CEditor/pull/239) → [#235](https://github.com/Ted-juh/CEditor/pull/235)
 
-Leave draft #235 out. Leave `main` alone. If GitHub shows a conflict, stop and give us the PR number.
+Merge #235 last, after #239. Leave `main` alone. If GitHub shows a conflict, stop and give us the PR number.
 
 Close the old apps. Open PowerShell at the CEditor checkout. Run each box separately. Stop if a command fails.
 
@@ -53,6 +53,7 @@ Start-Process -FilePath $exe.Path
 2. Turn on **VST3 pane**. Open the plug-in in the pane. Turn **Fly out on hover** off. Narrow HoSTage until the editor is wider than the pane.
 3. Drag the bottom scroll bar right, then left. The editor should slide over the page and back. The pane keeps its width. A strip of the page stays visible on the left.
 4. Turn **Fly out on hover** on. Move onto the editor, then away. It should slide out and return about 0.3 seconds after you leave. Turn the option off for the next checks.
+5. **#235 · Free or Pro.** Open **Params** for the same part. Drag a knob in the plug-in window, then stop. The matching value and label on the page should follow the drag and settle on the final setting.
 
 ## 3. Check the GAIA panel at two sizes · #230, #232 · 10 min
 
