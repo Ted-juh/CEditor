@@ -46,8 +46,8 @@ were 107 bytes, with these fields in order.
 | `mep4` | 6 | Four IPv4 address bytes then two port bytes for clock measurements |
 | `mep6` | 18 | IPv6 variant in place of mep4, 16 address bytes then two port bytes, total 119 |
 
-Both times the newcomer retained its peer ID and adopted the older
-session ID and timeline. The older session had the higher ID once and
+In all three runs the newcomer retained its peer ID and adopted the older
+session ID and timeline. The older session had the higher ID twice and
 the lower ID once. Selection among sessions of equal age is unknown.
 After B's departure A announced a fresh peer and session ID within
 29 ms in join. After silent exit A reported zero peers about 6.006 s
@@ -67,7 +67,7 @@ using the same framing. Each value below is eight bytes.
   session, `__gt` gives its current session time in microseconds, then
   the requester’s `__ht` and, if present, `_pgt` are echoed.
 
-Each side sent 52 requests and answered 52 requests in each
+At join each side sent 52 requests and answered 52 requests in each
 run. All 51 previous times per direction matched. In join the median
 request spacing was about 4 ms per side. B advertised A's timeline
 241 ms after B's first announcement, versus 188 ms in race.
@@ -79,7 +79,7 @@ Using the next request as an approximate receipt time, the median of
 to the local clock to estimate A's session time. B's initial clock
 gave −149015764666 µs, consistent with starting about 1.406 s later.
 This checks units and direction. The actual filter, drift correction,
-retry rules, refresh interval and behavior under delay or loss remain open.
+retry rules and behavior under delay or loss remain open.
 
 ## Beat and transport
 
@@ -102,3 +102,30 @@ In race A chose 140 BPM at session time 2988592 and B chose 110 at
 A reported 110 about 40 ms after B's change and both advertised B's
 anchor. The later session time and higher anchor beat won together.
 This cannot distinguish the two ordering rules or resolve exact ties.
+
+## Longer run with transport sync initially off on B
+
+[transport.pcap](captures/transport.pcap) — 1,540 sends. A at 96 BPM,
+B joining at 150, four-beat quantum on both. A started, B enabled sync,
+A stopped and restarted, then left after 65 seconds of steady play.
+
+**Clock refresh.** A and B each initiated one burst at join. B then
+initiated two further bursts to A's measurement port 40303, starting
+30.248 and 60.249 seconds after B's first request. A initiated no
+further bursts to B's port 37559. Each burst began with a fresh 25-byte
+request and continued with 51 requests carrying the previous time.
+This supports a roughly 30-second refresh by the joining peer in this
+pair. Selection among several peers remains untested.
+
+**Shared play events and local playback can differ.** Record 234 is A's
+start. In record 236, 55 ms later, B advertised the same playing flag,
+beat and timestamp with transport sync disabled. B's public playing
+flag was still false a second after A started. Enabling sync then
+waiting another second left B stopped. Both played after A's next
+stop and start. Treating every repeated playing flag as a fresh start
+would fail this test.
+
+**Founder departure.** A left in record 1536. About 11 ms later B
+advertised a fresh session with all 17 transport bytes zero, retaining
+the 625000 µs period. B still reported playing locally 0.56 seconds
+later, with zero peers and 96 BPM.

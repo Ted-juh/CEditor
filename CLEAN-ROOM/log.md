@@ -17,3 +17,18 @@ UDP syscall tracing to record only test peer traffic.
   discovery sockets. Exported send payloads only. Checked all 632 records
   against selected trace bytes and timestamps, field boundaries and previous
   clock value echoes. No third-party implementation consulted.
+
+- 15:15 UTC. Extended the two-peer test to over a minute with a four-beat
+  quantum. B joined with transport sync disabled. Sampled public play state
+  before and after enabling it, then after a fresh stop and start. Traced
+  outgoing UDP calls from this run to compare advertised state and playback.
+- 15:16 UTC. Verified the 1,540 saved transport records against selected
+  send bytes and timestamps, checked field boundaries, matched all 208
+  request times to replies and verified all 204 previous-time echoes.
+  Observed two refresh bursts. No implementation source opened.
+- 15:18–15:20 UTC. Reviewed Claude's own implementation at 003dc4de.
+  Built its C++20 library and focused tests directly with GCC on Linux.
+  Replayed all three captures. Ran the library against the same binary
+  peer. Test-only wrappers counted outgoing transport state, discarded
+  every fourth successful receive in one run and delayed clock requests
+  in a separate run. No changes to the binary reference peer.
