@@ -111,15 +111,18 @@ public:
     void setValue (float newValue) override
     {
         const auto normal = std::clamp (newValue, 0.0f, 1.0f);
-        value->store (normal, std::memory_order_release);
         // Keep the host command separate from the display mirror, which worker feedback
         // updates too. Both delivery paths must see the same value for a given revision.
+        // The command is published before the mirror: a worker reading that took its snapshot
+        // of the mirror before this store then fails its exchange (fromWorkerBlock), and one
+        // that checks the revision after the publish skips the reading.
         auto previous = hostEdit.load();
         std::uint64_t next;
         do {
             next = ((previous + (std::uint64_t { 1 } << 32)) & 0xffffffff00000000ULL)
                  | std::bit_cast<std::uint32_t> (normal);
         } while (! hostEdit.compare_exchange_weak (previous, next));
+        value->store (normal, std::memory_order_release);
     }
     /** The page, a hardware control, a macro: a write the listeners hear of, as the old
         parameter's did. setValue alone (automation as it plays) tells nobody. */
@@ -160,6 +163,21 @@ public:
                  static_cast<std::uint32_t> (edit >> 32) };
     }
     std::uint32_t flushedRevision = 0; // serialized by requestLock
+
+    /** A value the worker returned with a block (audio thread). Taken only if no write of ours
+        is newer than what the worker had seen (`sentRevision`, and not sent in this very block),
+        and only if the mirror has not been written since the reading began. */
+    void fromWorkerBlock (float newValue, std::uint32_t sentRevision, bool sentThisBlock) noexcept
+    {
+        const auto normal = std::clamp (newValue, 0.0f, 1.0f);
+        auto snapshot = value->load (std::memory_order_acquire);
+        if (sentThisBlock || static_cast<std::uint32_t> (hostEdit.load() >> 32) != sentRevision || snapshot == normal)
+            return;
+        if (value->compare_exchange_strong (snapshot, normal, std::memory_order_acq_rel))
+            owner.markParameterChanged (index);
+    }
+
+    /** A value read back from the worker outside the audio path (a state or program load). */
     void setFromWorker (float newValue) noexcept
     {
         // As the old parameter did, tell the listeners when this changed the value; on the
@@ -912,10 +930,8 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
         // taking it would put the parameter back for a block, and tell the listeners the
         // plug-in's window moved it. Measured on Dragonfly Hall with a write every 2 ms: 375
         // of 960 writes were put back, and 24 of 60 drains reported such a value.
-        if (parameter.hostCommand().revision != sentParameterRevisions[event.parameterIndex]
-            || sentParameterBlocks[event.parameterIndex] == blocksSent)
-            continue;
-        parameter.setFromWorker (event.normalizedValue);
+        parameter.fromWorkerBlock (event.normalizedValue, sentParameterRevisions[event.parameterIndex],
+                                   sentParameterBlocks[event.parameterIndex] == blocksSent);
     }
 }
 
@@ -924,7 +940,7 @@ void IsolatedPluginProxy::markParameterChanged (int index) noexcept
     if (index < 0 || static_cast<size_t> (index) >= remoteParameters.size())
         return;
     changedParameterWords[static_cast<size_t> (index) / 64].fetch_or (
-        std::uint64_t { 1 } << (index % 64), std::memory_order_relaxed);
+        std::uint64_t { 1 } << (index % 64), std::memory_order_release);   // the value stored before it travels with the bit
     parametersChanged.store (true, std::memory_order_release);
 }
 
