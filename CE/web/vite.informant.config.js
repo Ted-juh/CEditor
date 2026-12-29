@@ -5,6 +5,7 @@
 // and none of the editor's pages, plugins or embedded bundles come with it. It is not in
 // scripts/embed-web.mjs's EMBEDDED_PAGES either: that list is CONspire's player and host.
 
+import { webNotices } from './scripts/web-notices.mjs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { readFileSync } from 'node:fs';
@@ -40,10 +41,11 @@ function informantLicences() {
   };
 }
 
+const notices = webNotices();
 export default defineConfig({
   root: here,
   base: './',
-  plugins: [svelte(), informantLicences()],
+  plugins: [notices.plugin, svelte(), informantLicences()],
   // The page is served from inside the program; plain ASCII in the bundle sidesteps any question
   // of how a web view guesses the encoding of a script handed to it without a charset.
   esbuild: { charset: 'ascii' },

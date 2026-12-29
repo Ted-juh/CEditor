@@ -10,7 +10,7 @@
   // Export tab it is about, and it cannot be copied out of on Windows.
 
   import { buildInfo } from '../buildInfo.js';
-  import { LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY_NOTICE } from '../utils/legalNotices.js';
+  import { LICENCE_NOTICE, SIGNING_NOTICE, THIRD_PARTY_NOTICE, webNoticeText } from '../utils/legalNotices.js';
   import { runUpdateCheck, updateStatus, updateStatusLine } from '../stores/updateChannel.js';
   import { PRODUCT_NAME } from '../product.js';
 
@@ -63,6 +63,11 @@
             <p class="notice-body">{notice.detail}</p>
           </div>
         {/each}
+        {#if webNoticeText()}
+          <details><summary>Web software licences</summary>
+            <pre style="white-space: pre-wrap; overflow-wrap: anywhere">{webNoticeText()}</pre>
+          </details>
+        {/if}
       </div>
     </div>
   </div>

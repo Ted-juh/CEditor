@@ -1,3 +1,4 @@
+import { webNotices } from './scripts/web-notices.mjs';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { helpBundle } from './scripts/generate-help-bundle.mjs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -184,8 +185,9 @@ export function productTitles() {
   };
 }
 
+const notices = webNotices();
 export default defineConfig(({ command }) => ({
-  plugins: [helpBundle, productTitles(), workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
+  plugins: [notices.plugin, helpBundle, productTitles(), workerPort(), stubNodeModuleBuiltin(), dracoDefaultsLeftOut(), svelte(), oneByteChunks(), embedPlayerBundle()],
   define: {
     __APP_BUILD__: JSON.stringify(buildStamp()),
   },
@@ -202,7 +204,7 @@ export default defineConfig(({ command }) => ({
   // The font worker (workers/fontWorker.js) loads fontkit, HarfBuzz and the WOFF2 codec on demand, and
   // a worker bundle can only be split like that as an ES module. The client falls back to the page
   // wherever a module worker cannot start (utils/fontWorkerClient.js).
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: notices.worker },
   // A worker of the browser tests run side by side gets a dependency cache and a port of its own
   // (browser-checks/parallelSlots.mjs says why). Unset, they are Vite's cache and 5173.
   ...(process.env.CONSPIRE_VITE_CACHE_DIR ? { cacheDir: process.env.CONSPIRE_VITE_CACHE_DIR } : {}),
