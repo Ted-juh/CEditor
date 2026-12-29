@@ -63,7 +63,7 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 | **Licence audit** (Michael 2026-12-29) | claude, codex | **done** 1245Z: no copied code found (`LICENCE-AUDIT.md`). Fixes split in messages 1330Z: codex web notices, repo cleanup, .NET headers; claude C++ notices, installers |
 | Licence notices #258-#261 | claude, codex | **merged** 2026-12-29 13:34-13:35 |
 | **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote #263; codex approved at c0909d2b | #263 ready for Michael's merge; then Windows test against Ableton Live; Codex must never open Link's source |
-| Core edition removed: Free, Founder (= Pro at an early price), Pro | claude | **#262 ready** 2026-12-29 |
+| Two editions, Free and Pro (Core gone, Founder is Pro) | claude | **#262 ready**, Codex reviewed; badge fix b4f0c3fa |
 | Bug hunting: Interrogator, then Forger | codex (new chat) | after the clean-room description |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
