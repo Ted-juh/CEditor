@@ -1,5 +1,5 @@
 <script>
-  import { untrack } from 'svelte';
+  import { getContext, untrack } from 'svelte';
   import { resolveInteractionContext } from '../utils/interactionRuntime.js';
   import SliderShapeFill from './SliderShapeFill.svelte';
   import { knobOutlinePath } from '../utils/knobOutlines.js';
@@ -288,6 +288,7 @@
     return null;
   }
 
+  const playerSettling = getContext('playerSettling');
   let glideTiming = $derived(glideTimingFrom(partTransitions));
   let glide = $state(null);
   let glideFrame = 0;
@@ -314,7 +315,7 @@
       glideFrom = next;
       glideTarget = next;
       if (glideFrame) { cancelAnimationFrame(glideFrame); glideFrame = 0; }
-      if (!timing || timing.duration + timing.delay <= 0 || !from || sameValues(from, next)
+      if (playerSettling?.() || !timing || timing.duration + timing.delay <= 0 || !from || sameValues(from, next)
           || typeof requestAnimationFrame !== 'function') {
         glide = null;
         return;

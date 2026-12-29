@@ -142,7 +142,7 @@ struct Player
             load = false;
             ready = true;
             page->evaluateJavascript ("window.__CE_PLAYER_SESSION__=" + cv::write (state.session())
-                                      + ";window.panelReceive('loadPanel'," + cv::write (json) + ")");
+                                      + ";window.panelReceive('loadPanel',{waitForParamSync:true,json:" + cv::write (json) + "})");
         }
         if (!ready) return;
         state.flush();
@@ -154,6 +154,8 @@ struct Player
                     if (auto* id = param.find ("id"); id && id->isString())
                         if (auto* v = state.parameters.find (id->asString()); v && v->isNumber())
                             emit ("paramSync", cv::Object {{"id", *id}, {"value", *v}, {"host", false}});
+            // A new installation may have no saved parameters at all.
+            emit ("paramSync", cv::Object {{"complete", true}});
         }
         if (portsChanged)
         {
