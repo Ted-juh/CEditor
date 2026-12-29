@@ -82,6 +82,7 @@ working, ready for review, merged.
 | - | Player first frame and HoSTage walkthrough | codex | #270, #272, #273 and #274 merged | codex/choice-startup | Michael merges |
 | - | Forger and INFOrmant by clicks | codex | Done. Library placement, offline settings restart and both notices passed | Linux Xvfb | Offline |
 | - | GAIA export validation | codex | Claude approved. #277 and #278 ready after Linux reruns | codex/gaia-validation, codex/gaia-splash | Michael merges |
+| - | CONspire and Interrogator by clicks | codex | Building editor and checking GAIA edits, licence, exports and profile list | conspire 20d52e4 | Isolated fixtures for #275 and #276 |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Linux walkthrough complete. MIDI module edits checked visually | conspire, #273 merged | 1915Z and 1937Z reports, no hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
