@@ -480,11 +480,11 @@ struct Player final : Engines
         }
     }
 
-    void receiveDump (const Bytes& packet)
+    bool receiveDump (const Bytes& packet)
     {
-        if (packet.size() < 2 || packet.front() != 0xf0 || packet.back() != 0xf7) return;
+        if (packet.size() < 2 || packet.front() != 0xf0 || packet.back() != 0xf7) return false;
         auto* profile = devices.find ("mainSynth");
-        if (!profile || !profile->find ("dumpDefinitions")) return;
+        if (!profile || !profile->find ("dumpDefinitions")) return false;
         std::string kind;
         cv::Object values;
         try
@@ -494,7 +494,7 @@ struct Player final : Engines
         catch (const std::exception&)
         {
             // Unrelated SysEx and failed checksums still reach onSysexIn.
-            return;
+            return false;
         }
         auto& state = deviceState["mainSynth"];
         for (auto& [key, value] : values) state.set (key, value);
@@ -512,6 +512,7 @@ struct Player final : Engines
             parameter.set ("value", value);
             runtime.dispatchEvent ("onParameterReceived", "", parameter);
         }
+        return true;
     }
 
     // Script writes can address a profile parameter without a corresponding
@@ -749,7 +750,7 @@ struct Player final : Engines
         cv::Object event;
         // Only physical input reaches the host as an edit. A script feeding
         // itself MIDI should not start an automation gesture.
-        if (fromHost) followDevice (Bytes (raw.begin(), raw.end()));
+        if (fromHost && raw.front() != 0xf0) followDevice (Bytes (raw.begin(), raw.end()));
         event.set ("bytes", bytes);
         event.set ("status", raw.front());
         event.set ("channel", raw.front() & 15);
@@ -775,7 +776,9 @@ struct Player final : Engines
         if (raw.front() == 0xf0)
         {
             runtime.dispatchEvent ("onSysexIn", "", bytes);
-            receiveDump (Bytes (raw.begin(), raw.end()));
+            // An identified dump fills controls without recording automation.
+            const Bytes packet (raw.begin(), raw.end());
+            if (!receiveDump (packet) && fromHost) followDevice (packet);
         }
     }
 
