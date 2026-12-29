@@ -278,8 +278,10 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
 
             if (hasExtension (f, "vst3")
                 || (isDirectory && hasExtension (f, "lv2"))
-               #if defined (__linux__)
-                || (fs::is_regular_file (f, entryError) && hasExtension (f, "clap"))
+                // A .clap is one file on Linux and Windows, a bundle folder on macOS.
+                || (! isDirectory && hasExtension (f, "clap"))
+               #if defined (__APPLE__)
+                || (isDirectory && hasExtension (f, "clap"))
                #endif
                )
                 found.push_back (pathText (f));
