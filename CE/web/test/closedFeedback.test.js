@@ -15,6 +15,12 @@ test('closed GAIA follows CC and DT1 using the exported cutoff index', () => {
     assert.deepEqual(receive('B0 66 ' + value.toString(16).padStart(2, '0')), { 28: value });
   }
   assert.deepEqual(receive('F0 41 10 00 00 41 12 10 00 01 0C 7F 64 F7'), { 28: 127 });
+  assert.deepEqual(receive('F0 41 10 00 00 41 12 10 00 01 0C 34 3B F7'), {}); // stale checksum
+  assert.deepEqual(receive('F0 41 10 00 00 41 12 10 00 01 0C 28 3B'), {}); // no end
+  // Native dump handling declined the packet. A longer payload must never
+  // turn into a single edit at its first address, even with a valid checksum.
+  assert.deepEqual(receive('F0 41 10 00 00 41 12 10 00 01 0C 28 01 3A F7'), {});
+  assert.deepEqual(receive('F0 41 11 00 00 41 12 10 00 01 0C 28 3B F7'), { 28: 40 });
 });
 
 test('raw feedback respects channel, controller and receive switches without a profile', () => {

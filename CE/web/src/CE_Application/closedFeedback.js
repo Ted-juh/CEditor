@@ -1,3 +1,5 @@
+import { checksumBytes } from './utils/checksums.js';
+import { bytesFromHex } from './utils/inboundParameterIndex.js';
 import { inboundIndexFor } from './stores/inboundIndexCache.js';
 import { createNrpnReader, decodeInboundWithNrpn } from './utils/inboundNrpn.js';
 import { activeMidiControlBindings, matchesMidiControl, midiControlValue } from './utils/midiControlBindings.js';
@@ -6,10 +8,44 @@ import { expressionEventsFromHex } from './utils/midiNoteInput.js';
 import { playerDeviceTarget } from './utils/playerStartup.js';
 import { flatControls } from './utils/containment.js';
 
+// The shared index matches prefixes for MIDI learn. Before recording a
+// Roland edit, also check its complete wire length and address/data checksum.
+// Otherwise a rejected bulk dump could edit the first parameter in the dump.
+function rolandEdits(entry) {
+  const edits = new Map();
+  if (!entry) return edits;
+  const recipes = new Map();
+  for (const recipe of entry.profile.messageRecipes ?? []) {
+    const check = recipe.checksum;
+    if (check?.type !== 'roland-7bit' || check.from !== '$address' || check.to !== '$encodedValue') continue;
+    const template = recipe.template;
+    if (Array.isArray(template) && template.slice(-4).join() === '$address,$encodedValue,$checksum,F7')
+      recipes.set(recipe.id, template.length - 4);
+  }
+  if (!recipes.size) return edits;
+  for (const { members } of entry.index.entries) {
+    for (const member of members) {
+      if (member.prefix[0] !== 0xf0) continue;
+      const start = recipes.get(entry.parameterById[member.parameterId]?.messageRecipe);
+      if (start !== undefined) edits.set(member.parameterId, { start, length: member.messageLength });
+    }
+  }
+  return edits;
+}
+
+function validEdit(rule, hex) {
+  if (!rule || !/^f0/i.test(hex)) return true;
+  const bytes = bytesFromHex(hex);
+  if (bytes.length !== rule.length || bytes.at(-1) !== 0xf7) return false;
+  const data = bytes.slice(rule.start, -2);
+  return data.every(byte => byte < 128) && checksumBytes('roland-7bit', data)[0] === bytes.at(-2);
+}
+
 export function createFeedback(panel, profiles) {
   const { deviceRole } = playerDeviceTarget(panel);
   const profile = profiles[deviceRole];
   const entry = profile && inboundIndexFor(profile.id, JSON.stringify(profile));
+  const checks = rolandEdits(entry);
   let reader = entry && createNrpnReader(entry.nrpn);
   let values = Object.create(null);
   const exported = panel.exportParameters ?? [];
@@ -52,7 +88,7 @@ export function createFeedback(panel, profiles) {
     }
     if (reader) {
       const hit = decodeInboundWithNrpn(entry, reader, hex, values, profile.variables ?? {});
-      if (hit) {
+      if (hit && validEdit(checks.get(hit.parameterId), hex)) {
         values[hit.parameterId] = hit.value;
         const target = targets.get(hit.parameterId) ?? targets.get(hit.parameterId.replace(/^tone1\./, ''));
         if (target) {
