@@ -329,7 +329,10 @@ int run()
         check (opened.name == "scriptFileResult" && opened.payload.find ("requestId")->asString() == "r1", "ce.file answers under its requestId");
         check (files != nullptr && files->asArray().size() == 1 && files->asArray()[0].find ("data")->asString() == "8EH3",
                "  the file chosen in the dialog, its bytes as base64");
-        check (files != nullptr && cv::write (opened.payload).find (root.string()) == std::string::npos, "  and never its path");
+        // The path as it would appear inside the JSON the page gets: Windows' backslashes escaped.
+        const auto rootInJson = cv::write (cv::Value (cb::utf8FromPath (root)));
+        check (files != nullptr && cv::write (opened.payload).find (rootInJson.substr (1, rootInJson.size() - 2)) == std::string::npos,
+               "  and never its path");
         const auto id = files != nullptr ? files->asArray()[0].find ("id")->asString() : std::string();
         f.send ("scriptFile", cv::Value (cv::Object { { "requestId", "r2" }, { "op", "write" }, { "id", id }, { "data", "AA==" } }));
         check (! f.take().payload.find ("ok")->asBool(), "  a file opened without writable is not written");

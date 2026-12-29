@@ -391,7 +391,10 @@ std::filesystem::path privateModuleCopy (const std::filesystem::path& shared)
         if (stale.is_regular_file (each) && stale.last_write_time (each) < old) fs::remove (stale.path(), each);
     }
    #endif
-    auto copy = dir / (shared.stem().string() + "_" + uniqueName() + shared.extension().string());
+    auto name = shared.stem();
+    name += "_" + uniqueName();
+    name += shared.extension();
+    auto copy = dir / name;
     if (! fs::copy_file (shared, copy, fs::copy_options::overwrite_existing, ec)) return {};
     fs::last_write_time (copy, fs::file_time_type::clock::now(), ec);
     return copy;

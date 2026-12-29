@@ -19,6 +19,13 @@
 namespace conspire::host::worker::ttl
 {
 
+/** A path as UTF-8, which path.string() is not on Windows (it can throw there). */
+inline std::string pathText (const std::filesystem::path& p)
+{
+    const auto u = p.u8string();
+    return std::string (u.begin(), u.end());
+}
+
 namespace ns
 {
     inline constexpr const char* rdf  = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";

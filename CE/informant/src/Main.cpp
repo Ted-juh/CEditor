@@ -47,9 +47,17 @@ namespace informant
 {
 namespace fs = std::filesystem;
 
+// A path as UTF-8. path.string() converts through the Windows code page, and throws for a
+// character it has no byte for ("♯" in a folder name, say); u8string() never does.
+static std::string utf8Path (const fs::path& p)
+{
+    const auto u = p.u8string();
+    return std::string (u.begin(), u.end());
+}
+
 static std::string mimeTypeFor (const fs::path& file)
 {
-    auto ext = file.extension().string();
+    auto ext = utf8Path (file.extension());
     if (ext == ".html") return "text/html";
     if (ext == ".js" || ext == ".mjs") return "text/javascript";
     if (ext == ".css") return "text/css";

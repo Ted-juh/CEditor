@@ -27,6 +27,14 @@ using Packets = std::vector<Bytes>;
 using Clock = std::chrono::steady_clock;
 namespace fs = std::filesystem;
 
+// A path as UTF-8. path.string() converts through the Windows code page, and throws for a
+// character it has no byte for ("♯" in a folder name, say); u8string() never does.
+static std::string utf8Path (const fs::path& p)
+{
+    const auto u = p.u8string();
+    return std::string (u.begin(), u.end());
+}
+
 const std::map<std::string, std::string, std::less<>> replies {
     {"listMidiInputs","midiInputsListed"}, {"listMidiDestinations","midiDestinationsListed"},
     {"setDeviceRoleMapping","deviceRoleMappingSet"}, {"getDeviceSessionState","deviceSessionState"},
@@ -408,7 +416,7 @@ struct DeviceService::Impl
                 auto id = validate (value.asObject());
                 profiles[id] = std::move (value);
             }
-            catch (const std::exception& e) { issues.emplace_back (entry.path().string() + ": " + e.what()); }
+            catch (const std::exception& e) { issues.emplace_back (utf8Path (entry.path()) + ": " + e.what()); }
         }
     }
 
@@ -1324,7 +1332,7 @@ void DeviceService::loadProfiles (const fs::path& directory)
                 std::ifstream in (entry.path(), std::ios::binary);
                 addProfile (cv::parse (std::string {std::istreambuf_iterator<char> (in), {}}));
             }
-            catch (const std::exception& error) { impl->issues.emplace_back (entry.path().string() + ": " + error.what()); }
+            catch (const std::exception& error) { impl->issues.emplace_back (utf8Path (entry.path()) + ": " + error.what()); }
         }
 }
 

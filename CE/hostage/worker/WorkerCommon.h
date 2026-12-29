@@ -135,7 +135,7 @@ public:
         if (handle == nullptr)
         {
             const char* reason = dlerror();
-            error = "could not load " + file.string() + (reason != nullptr ? std::string (": ") + reason : std::string());
+            error = "could not load " + utf8OfPath (file) + (reason != nullptr ? std::string (": ") + reason : std::string());
         }
        #endif
         return handle != nullptr;

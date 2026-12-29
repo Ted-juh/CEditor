@@ -288,7 +288,7 @@ std::vector<PluginInfo> readBundle (const fs::path& bundleToRead, bool withPrese
     const auto manifest = bundle / "manifest.ttl";
     if (! fs::is_regular_file (manifest, fileError))
     {
-        error = "the bundle has no manifest.ttl: " + bundle.string();
+        error = "the bundle has no manifest.ttl: " + ttl::pathText (bundle);
         return {};
     }
 
@@ -456,7 +456,7 @@ PresetData presetDataOf (const ttl::Graph& g, const Node& subject, const fs::pat
                 property.type = atom + "Path";
                 auto path = fs::path (o.value);
                 if (path.is_relative()) path = bundle / path;
-                property.value = bytesOf (path.string(), true);
+                property.value = bytesOf (ttl::pathText (path), true);
             }
             else if (o.datatype == xsd + "base64Binary")
             {

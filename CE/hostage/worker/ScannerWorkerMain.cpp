@@ -56,7 +56,7 @@ void print (const xml::Element& element) { std::cout << xml::toString (element) 
 /** The largest-scale PNG of a bundle's Snapshots folder, the old "_2.0x" naming. */
 float scaleOf (const fs::path& png)
 {
-    const auto name = png.stem().string();
+    const auto name = conspire::host::worker::utf8OfPath (png.stem());
     const auto underscore = name.rfind ('_');
     if (underscore == std::string::npos) return 1.0f;
     auto tail = name.substr (underscore + 1);

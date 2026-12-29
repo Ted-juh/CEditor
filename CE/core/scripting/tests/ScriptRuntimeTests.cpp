@@ -11,6 +11,7 @@
 // Prints PASS/FAIL per check and returns non-zero on any failure.
 
 #include "ScriptRuntime.h"
+#include "cb/Files.h"
 #if defined(CONSPIRE_NATIVE_HANDLERS) && defined(_WIN32)
  #include "NativeHandlerCrashGuard.h"
 #endif
@@ -1112,7 +1113,7 @@ int main()
         if (! std::filesystem::is_regular_file (moduleFile))
         {
             check (false, "the reference module is where the docs say it is ("
-                          + moduleFile.string() + ")");
+                          + cb::utf8FromPath (moduleFile) + ")");
         }
         else
         {
@@ -2573,7 +2574,7 @@ int main()
             const auto fixture = ceFolder() / "web" / "test" / "fixtures" / "deviceCodecCases.json";
             const auto cases = fromJson (fileText (fixture));
             check (cases.isObject(), "the shared device codec cases are where deviceDefinitions.test.js reads them ("
-                                         + fixture.string() + ")");
+                                         + cb::utf8FromPath (fixture) + ")");
 
             auto hexOf = [] (const cv::Value& bytes)
             {
