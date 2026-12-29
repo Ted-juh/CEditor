@@ -399,7 +399,7 @@ inline const clap_plugin_params_t params {
         auto i = param->constrain (v) - param->info.min_value;
         if (i >= 0 && i < param->labels.size())
             return std::snprintf (text, size, "%s", param->labels[size_t (i)].c_str()) < int (size);
-        auto result = std::to_chars (text, text + size - 1, v);
+        auto result = std::to_chars (text, text + size - 1, param->constrain (v), std::chars_format::general, 7);
         if (result.ec != std::errc{}) return false;
         *result.ptr = 0;
         return true;

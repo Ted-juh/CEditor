@@ -266,7 +266,7 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
       if (format.id === 'lv2') {
         const binary = readdirSync(dest).find(f => /^player\.(so|dll)$/.test(f));
         if (!binary) throw new Error('Missing LV2 player module. Reinstall the player template.');
-        writeLv2(dest, binary, identity.clapId, identity.productName, panelDoc);
+        writeLv2(dest, binary, identity.clapId, identity.productName, panelDoc, identity.vendor, identity.version);
       }
 
       const size = format.bundle || format.folder ? dirSize(root) : statSync(root).size;

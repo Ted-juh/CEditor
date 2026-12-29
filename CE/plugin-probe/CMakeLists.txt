@@ -185,7 +185,7 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
             set_property(TARGET PanelLV2 APPEND PROPERTY LINK_DEPENDS "${lv2_writer}")
             add_custom_command(TARGET PanelLV2 POST_BUILD
                 COMMAND "${NODE}" "${lv2_writer}" "$<TARGET_FILE_DIR:PanelLV2>" "$<TARGET_FILE_NAME:PanelLV2>"
-                        "${PANEL_ID}" "${PANEL_NAME}" "${CE_VST_PANEL_PATH}" VERBATIM)
+                        "${PANEL_ID}" "${PANEL_NAME}" "${CE_VST_PANEL_PATH}" "${PANEL_VENDOR}" "${PANEL_VERSION}" VERBATIM)
         endif()
         if(NOT WIN32)
             target_link_libraries(PanelLV2 PRIVATE PkgConfig::GLib)
