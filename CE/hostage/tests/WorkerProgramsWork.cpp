@@ -3,9 +3,11 @@
 // IsolatedPluginProxy, plays a note through the shared mapping (an effect is fed a tone instead)
 // and hands back its state.
 //
-//     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap | bundle.lv2> [class name or id]
+//     HoSTageWorkerProgramsTests <scanner> <worker> <module.vst3 | module.clap | bundle.lv2> [class name or id] [--expect-refusal]
 //     HoSTageWorkerProgramsTests <scanner> <worker> AudioUnit:system "AU-aumu-dls -appl"     (macOS)
 //
+// For a fixture known to reject the 64-byte probe, pass "" for the first class and
+// --expect-refusal to check that a refusal reaches the proxy.
 // With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
 // plug-in in the repository to run.
 #include "WorkerArguments.h"
@@ -159,15 +161,24 @@ int main (int argc, char* argv[])
     check (! again.empty(), "and takes it back (" + std::to_string (again.size()) + " bytes after)");
     check (processor->trySetState (state.data(), state.size()), "a state the plug-in takes is reported taken");
     {
-        // Bytes no plug-in reads as its state: the worker passes the refusal back, nothing fails,
-        // and the plug-in keeps the state it had.
-        std::vector<std::uint8_t> junk (64, 0xEE);
-        bool taken = true;
-        try { taken = processor->trySetState (junk.data(), junk.size()); }
-        catch (const std::exception& e) { check (false, std::string ("a refused state throws: ") + e.what()); }
-        check (! taken, "a state the plug-in refuses is reported refused, not taken");
-        const auto kept = processor->getState();
-        check (kept == again, "and the worker answers with the state it had (" + std::to_string (kept.size()) + " bytes)");
+        // A VST3 may take bare component bytes. Surge XT returns success for this
+        // probe while GAIA refuses it. Acceptance need not change the state.
+        const bool expectRefusal = argc > 5 && std::string (argv[5]) == "--expect-refusal";
+        const std::vector<std::uint8_t> probe (64, 0xEE);
+        try
+        {
+            if (processor->trySetState (probe.data(), probe.size()))
+            {
+                check (! expectRefusal, expectRefusal ? "expected refusal but the worker reported acceptance"
+                                                        : "the plug-in reported accepting the probe state");
+                check (processor->trySetState (state.data(), state.size()), "the saved state restores after acceptance");
+            }
+            else
+            {
+                check (processor->getState() == again, "the worker reports refusal and retains the previous state");
+            }
+        }
+        catch (const std::exception& e) { check (false, std::string ("state probe threw: ") + e.what()); }
     }
     if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
     {
