@@ -73,6 +73,44 @@ int main()
     int failures = 0;
     const auto check = [&] (bool ok, const char* what) { if (! ok) { std::printf ("FAILED: %s\n", what); ++failures; } };
 
+    // A reused MIDI handle can belong to an entirely different synth.
+    {
+        std::map<std::string, std::string> ports { { "1", "B" }, { "2", "A" } };
+        bool ambiguous = false;
+        check (availableMidiPort (ports, "1", "A") == "2", "follow the named device when its handle changes");
+        check (availableMidiPort (ports, "1", "C", &ambiguous).empty() && ! ambiguous, "do not use a reassigned handle");
+        ports["3"] = "A";
+        check (availableMidiPort (ports, "1", "A", &ambiguous).empty() && ambiguous, "refuse two matching names");
+        check (availableMidiPort (ports, "2", "A") == "2", "an exact match wins among duplicate names");
+        check (availableMidiPort (ports, "1", "") == "1", "an unnamed route still uses its handle");
+
+        cr::MidiSend send;
+        send.setOutChannel (9);
+        cr::MidiEvents oldPort (32, 96), moved (32, 96), notes (2, 6);
+        notes.noteOn (0, 1, 60, 100);
+        notes.controller (0, 1, 64, 127);
+        send.setSink ([&] (const auto& events) { oldPort.addAll (events); });
+        send.process (notes);
+        oldPort.clear();
+        send.setSink ([&] (const auto& events) { moved.addAll (events); }, cr::MidiSend::Handover::carry);
+        check (oldPort.empty() && moved.empty(), "renumbering sends nothing to either handle");
+        send.setSink ({});
+        bool off = false, up = false;
+        for (const auto e : moved)
+        {
+            off |= e.channel() == 9 && e.isNoteOff() && e.note() == 60;
+            up |= e.channel() == 9 && e.isController (64) && e.controllerValue() == 0;
+        }
+        check (off && up && oldPort.empty(), "release held notes and pedals on the moved device's output channel");
+        send.setSink ([&] (const auto& events) { oldPort.addAll (events); });
+        send.process (notes);
+        oldPort.clear();
+        send.setSink ({}, cr::MidiSend::Handover::forget);
+        send.setSink ([&] (const auto& events) { oldPort.addAll (events); });
+        send.setSink ({});
+        check (oldPort.empty(), "forget held events when the device is gone");
+    }
+
     // -- the parameter model -------------------------------------------------------------------
     {
         FakeSynth synth;

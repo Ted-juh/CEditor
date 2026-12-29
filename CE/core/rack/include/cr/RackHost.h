@@ -353,7 +353,8 @@ public:
     void refreshLayerRouting();
     LayerRouter::PlayedNote lastLayerNote() const { return layerRouter.lastPlayed(); }
     void setLayerMacroValue (const std::string& macroId, float value);
-    bool setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink);
+    bool setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink,
+                              MidiSend::Handover handover = MidiSend::Handover::release);
 
     // -- a software part's plug-in MIDI output ---------------------------------------------------
     /** The port the part's plug-in MIDI output goes to ("" and "" = off); saved with the rack. */

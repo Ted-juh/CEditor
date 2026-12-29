@@ -240,7 +240,7 @@ class MidiSend
 public:
     using Sink = std::function<void (const MidiEvents&)>;
     enum class Mode { rechannel, asSent };
-    /** What a new sink does with what the old one holds (asSent): the old one is sent its
+    /** What a new sink does with what the old one holds: the old one is sent its
         releases; or the same device under a new handle carries on holding them; or the old
         handle names nothing that held them any more, and they are forgotten. */
     enum class Handover { release, carry, forget };
@@ -254,14 +254,20 @@ public:
     void setSink (Sink newSink, Handover handover = Handover::release)
     {
         lock();
-        flushReleases (missedReleases.exchange (0));
-        if (handover == Handover::release) releaseHeldLocked();
+        const auto missed = missedReleases.exchange (0);
+        if (handover == Handover::release)
+        {
+            flushReleases (missed);
+            releaseHeldLocked();
+        }
         else if (handover == Handover::forget) forgetHeldLocked();
         sink = std::move (newSink);
+        // During renumbering even a pending panic must not go to a reused handle.
+        if (handover == Handover::carry) flushReleases (missed);
         unlock();
     }
 
-    /** Main thread: releases what the sink was left holding (asSent only), as when the part's
+    /** Main thread: releases what the sink was left holding, as when the part's
         instrument goes or changes under held notes. */
     void releaseHeld()
     {
@@ -276,7 +282,7 @@ public:
     void sendNow (const MidiEvents& messages)
     {
         lock();
-        if (sink) sink (messages);
+        if (sink) { sink (messages); remember (messages); }
         unlock();
     }
 
@@ -322,7 +328,7 @@ public:
             if (! rechannelled.empty())
             {
                 sink (rechannelled);
-                if (keep) remember (rechannelled);
+                remember (rechannelled);
             }
         }
         busy.clear (std::memory_order_release);
@@ -369,7 +375,6 @@ private:
         for them), and it allocates nothing. */
     void releaseHeldLocked()
     {
-        if (mode != Mode::asSent) return;
         releases.clear();
         for (int c = 0; c < 16; ++c)
         {
