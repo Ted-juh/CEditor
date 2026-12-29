@@ -12,6 +12,7 @@
 // getValue() may be read from any thread.
 
 #include "AudioUnitModule.h"
+#include "ParameterGestures.h"
 
 #include <cr/Midi.h>
 
@@ -146,6 +147,7 @@ public:
     virtual std::optional<std::string> noteName (int pitch, int channel) { (void) pitch; (void) channel; return std::nullopt; }
 
     const std::vector<HostedParameterInfo>& parameters() const noexcept { return parameterInfo; }
+    ParameterGestures::Edge takeGesture (std::size_t index) noexcept { return gestures.take (index); }
     /** Any thread: the parameter's normalised value as the worker last knew it. */
     float getValue (std::size_t index) const noexcept
     {
@@ -184,15 +186,18 @@ protected:
     void setParameterInfo (std::vector<HostedParameterInfo> info)
     {
         parameterInfo = std::move (info);
+        gestures.prepare (parameterInfo.size());
         values = std::vector<std::atomic<float>> (parameterInfo.size());
         for (std::size_t i = 0; i < parameterInfo.size(); ++i)
             values[i].store (parameterInfo[i].defaultValue, std::memory_order_relaxed);
     }
+    void storeGesture (std::size_t index, bool begin) noexcept { gestures.mark (index, begin); }
     void storeValue (std::size_t index, float value) noexcept
     {
         if (index < values.size()) values[index].store (value, std::memory_order_relaxed);
     }
 
+    ParameterGestures gestures;
     std::vector<HostedParameterInfo> parameterInfo;
     std::vector<std::atomic<float>> values;
     double currentRate = 0.0;

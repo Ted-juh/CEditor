@@ -548,7 +548,8 @@ private:
         { return subscribe (h, port, protocol, true); },
         [] (LV2UI_Feature_Handle h, std::uint32_t port, std::uint32_t protocol, const LV2_Feature* const*) -> std::uint32_t
         { return subscribe (h, port, protocol, false); } };
-    LV2UI_Touch touchFeature { this, [] (LV2UI_Feature_Handle, std::uint32_t, bool) {} };
+    static void touch (LV2UI_Feature_Handle, std::uint32_t port, bool grabbed);
+    LV2UI_Touch touchFeature { this, touch };
     LV2_Extension_Data_Feature dataAccess {};
     std::vector<LV2_Options_Option> options;
     float scaleFactor = 1.0f;
@@ -1036,6 +1037,12 @@ public:
         if (port < sentToUi.size()) sentToUi[port] = std::numeric_limits<float>::quiet_NaN();
     }
 
+    void touchFromUi (std::uint32_t port, bool grabbed)
+    {
+        if (port < portParameter.size() && portParameter[port] >= 0)
+            storeGesture (static_cast<std::size_t> (portParameter[port]), grabbed);
+    }
+
     /** From the UI: a control value, or an atom for an input port. */
     void writeFromUi (std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
     {
@@ -1460,6 +1467,11 @@ std::uint32_t Lv2Editor::subscribe (LV2UI_Feature_Handle h, std::uint32_t port, 
     e.muted[port] = ! on;
     if (on) e.owner.resendToUi (port);
     return 0;
+}
+
+void Lv2Editor::touch (LV2UI_Feature_Handle handle, std::uint32_t port, bool grabbed)
+{
+    static_cast<Lv2Editor*> (handle)->owner.touchFromUi (port, grabbed);
 }
 
 void Lv2Editor::write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)

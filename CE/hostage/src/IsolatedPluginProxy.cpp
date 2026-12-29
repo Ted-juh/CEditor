@@ -283,6 +283,7 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
     sentParameterBlocks.resize (metadata.parameters.size());
     pendingParameterEvents.resize (maxParameterEventsPerBlock);
     timedParameters->prepare (metadata.parameters.size());
+    workerGestures.prepare (metadata.parameters.size());
     changedParameterWordCount = (metadata.parameters.size() + 63) / 64;
     changedParameterWords = std::make_unique<std::atomic<std::uint64_t>[]> (changedParameterWordCount);
     for (const auto& parameter : metadata.parameters)
@@ -923,6 +924,13 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
         const auto& event = events[index];
         if (event.parameterIndex >= remoteParameters.size())
             continue;
+        // A host write can supersede the value without cancelling the editor's touch.
+        if (event.flags & (parameterGestureBegin | parameterGestureEnd))
+        {
+            if (event.flags & parameterGestureBegin) workerGestures.mark (event.parameterIndex, true);
+            if (event.flags & parameterGestureEnd)   workerGestures.mark (event.parameterIndex, false);
+            workerGesturesPending.store (true, std::memory_order_release);
+        }
         auto& parameter = *remoteParameters[event.parameterIndex];
         // The worker reports every value that moved, ours included, as it was at the end of
         // the block sent the call before this one. Unless our newest write went out in that
@@ -973,6 +981,15 @@ void IsolatedPluginProxy::deliverPendingChanges()
         const std::scoped_lock lock (gestureLock);
         gestures.swap (pendingGestures);
     }
+    // Take one edge per parameter per tick so a short drag brackets the coalesced
+    // value even when both edges arrived before this tick. Only the UI allocates.
+    if (workerGesturesPending.exchange (false, std::memory_order_acq_rel))
+        for (size_t i = 0; i < remoteParameters.size(); ++i)
+            if (const auto edge = workerGestures.take (i); edge != ParameterGestures::none)
+            {
+                gestures.emplace_back (static_cast<int> (i), edge == ParameterGestures::began);
+                workerGesturesPending.store (true, std::memory_order_release);
+            }
     const auto changed = parametersChanged.exchange (false, std::memory_order_acq_rel);
     if (! changed && gestures.empty())
         return;

@@ -717,6 +717,18 @@ private:
     bool outputEvent (const clap_event_header_t& h)
     {
         if (h.space_id != CLAP_CORE_EVENT_SPACE_ID) return false;
+        if ((h.type == CLAP_EVENT_PARAM_GESTURE_BEGIN || h.type == CLAP_EVENT_PARAM_GESTURE_END)
+            && h.size >= sizeof (clap_event_param_gesture_t))
+        {
+            const auto id = reinterpret_cast<const clap_event_param_gesture_t&> (h).param_id;
+            for (size_t i = 0; i < infos.size(); ++i)
+                if (infos[i].id == id)
+                {
+                    storeGesture (i, h.type == CLAP_EVENT_PARAM_GESTURE_BEGIN);
+                    return true;
+                }
+            return false;
+        }
         if (h.type == CLAP_EVENT_PARAM_VALUE && h.size >= sizeof (clap_event_param_value_t))
         {
             const auto& e = reinterpret_cast<const clap_event_param_value_t&> (h);

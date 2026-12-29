@@ -1,4 +1,5 @@
 #pragma once
+#include "ParameterGestures.h"
 #include "TimedParameterBlock.h"
 
 #include "PluginWorkerBlockBridge.h"
@@ -244,6 +245,8 @@ private:
     std::mutex listenerLock;   // never taken on the audio thread
     std::vector<ProcessorListener*> listeners;
     std::mutex gestureLock;    // nor this
+    ParameterGestures workerGestures;
+    std::atomic<bool> workerGesturesPending { false };
     std::vector<std::pair<int, bool>> pendingGestures;
     std::vector<plugin_worker::ParameterEvent> pendingParameterEvents;
     size_t parameterScanCursor = 0;

@@ -1,6 +1,7 @@
 // The catalogue and the worker channel work: a catalogue of plug-ins is saved and read back, and
 // one message crosses the control pipe and one block's signal the shared mapping, each way, with a
 // thread playing the worker.
+#include "ParameterGestures.h"
 #include "PluginCatalog.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerSharedMemory.h"
@@ -24,6 +25,22 @@ void check (bool condition, const char* what)
 
 int main()
 {
+    {
+        ParameterGestures editor, proxy;
+        editor.prepare (2);
+        proxy.prepare (2);
+        editor.mark (0, false);
+        editor.mark (2, true);
+        editor.mark (1, true);
+        editor.mark (1, true);
+        editor.mark (1, false);
+        for (auto edge = editor.take (1); edge != ParameterGestures::none; edge = editor.take (1))
+            proxy.mark (1, edge == ParameterGestures::began);
+        check (proxy.take (1) == ParameterGestures::began && proxy.take (1) == ParameterGestures::ended
+               && proxy.take (1) == ParameterGestures::none, "quick gesture survives both scans exactly once");
+        check (editor.take (0) == ParameterGestures::none && editor.take (2) == ParameterGestures::none,
+               "ignore unmatched ends and unknown parameters");
+    }
     // -- the catalogue --------------------------------------------------------------------------
     {
         const auto folder = fs::temp_directory_path() / ("hostage-worker-test-" + cb::uuidHex());
