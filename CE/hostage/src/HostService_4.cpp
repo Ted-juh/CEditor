@@ -8,6 +8,7 @@
 #include "HostServiceAll.h"
 #include "Ctrl49MacEndpoints.h"   // isCtrl49MacControlInput, macOS only
 #include <array>
+#include <limits>
 #include <thread>
 
 #include <fstream>
@@ -1597,8 +1598,15 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             return true;
         }
         const auto delta = intOf (propOr (payload, "delta", 1)) < 0 ? -1 : 1;
-        const auto count = soundComparison.recordIds.size();
-        applySoundComparisonIndex ((soundComparison.index + delta + count) % count);
+        const auto comparisonSize = soundComparison.recordIds.size();
+        if (comparisonSize > static_cast<std::size_t> ((std::numeric_limits<int>::max)()))
+        {
+            emitError ("Too many sounds to compare.");
+            return true;
+        }
+        const auto count = static_cast<int> (comparisonSize);
+        const auto next = static_cast<std::int64_t> (soundComparison.index) + delta;
+        applySoundComparisonIndex (static_cast<int> ((next + count) % count));
         return true;
     }
 

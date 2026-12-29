@@ -6,6 +6,7 @@
 // helpers, retrospective clips, freeze, MIDI loops, range capture, macro learn and gesture
 // recording, through cancelGestureRecording.
 
+#include "HostCount.h"
 #include "HostServiceAll.h"
 #include "HeldGesture.h"
 
@@ -105,7 +106,7 @@ std::vector<ctrl49::LayoutWidget> screenLayoutWidgets (const cv::Value& layout)
     const auto isWhole = [] (const cv::Value& v) { return v.isInt(); };
     for (const auto& w : *widgets)
     {
-        ctrl49::WidgetKind kind;
+        ctrl49::WidgetKind kind = ctrl49::WidgetKind::dial;
         if (out.size() == ctrl49::kMaxLayoutWidgets
             || ! w.isObject() || ! ctrl49::widgetKindFromName (textOf (prop (w, "kind")), kind))
             continue;
@@ -1190,7 +1191,7 @@ void InstrumentHostService::tickBeatbox()
         const double beat=transport.getPositionPpq()-(now-hit.atMs+latencyMs)*transport.getTempo()/60000.0;
         if(beat<beatbox.start){beatbox.leak=std::max(beatbox.leak,(double)hit.peak);continue;}
         if(beat>=beatbox.end || hit.peak<beatbox.leak*1.15 || beatbox.hits.size()>=512)continue;
-        double best=1e9,second=1e9;std::string lane;
+        double best=1e9,second=1e9;std::string bestLane;
         for(const auto& cls:beatbox.classes) if(cls.second.size()==4)
         {
             double distance=0;
@@ -1199,11 +1200,11 @@ void InstrumentHostService::tickBeatbox()
                 double mean=0;for(auto& example:cls.second)mean+=example[j]*.25;
                 const auto delta=mean-hit.shape[j];distance+=delta*delta;
             }
-            if(distance<best){second=best;best=distance;lane=cls.first;}
+            if(distance<best){second=best;best=distance;bestLane=cls.first;}
             else second=std::min(second,distance);
         }
         cv::Value row{cv::Object()};auto& fields=*objectOf (row);
-        fields.set ("laneId",lane);fields.set ("beat",beat-beatbox.start);
+        fields.set ("laneId",bestLane);fields.set ("beat",beat-beatbox.start);
         fields.set ("unsure",best>.5 || best>=.8*second);
         fields.set ("velocity",clampTo(1,127,roundToInt(127*std::sqrt(hit.peak))));
         beatbox.hits.push_back (row);changed=true;
@@ -2170,7 +2171,7 @@ InstrumentHostService::SurfaceChanges InstrumentHostService::surfaceChanges (int
         out.problem = "This sound has nothing saved to compare against yet.";
         return out;
     }
-    out.saves = targets.size();
+    out.saves = hostCount (targets.size());
     out.back = clampTo (0, out.saves - 1, back);
     const auto& target = targets[out.back];
     out.against = target.name;
@@ -2259,7 +2260,7 @@ InstrumentHostService::SurfaceCue InstrumentHostService::surfaceCue()
         const auto& item = setlist.items[i];
         return ! item.name.empty() ? item.name : "Song " + std::to_string (i + 1);
     };
-    out.songs = setlist.items.size();
+    out.songs = hostCount (setlist.items.size());
     for (int i = 0; i < out.songs; ++i)
         out.names.push_back (nameOf (i));
     out.current = isPositiveAndBelow (setlist.currentIndex, out.songs) ? setlist.currentIndex : -1;
@@ -2630,7 +2631,7 @@ void InstrumentHostService::refreshSetlistPreloads()
             if (! slot.pluginCeId.empty())
                 specs.push_back ({ slot.effectId, slot.pluginCeId, slot.stateBlobBase64, true });
 
-        warm.total = specs.size();
+        warm.total = hostCount (specs.size());
         setlistPreloads.emplace (recordId, std::move (warm));
         auto& inserted = setlistPreloads.at (recordId);
         for (const auto& spec : specs)
@@ -4652,7 +4653,12 @@ void InstrumentHostService::finishMidiLoop()
     clip.loop = true;
     clip.looperLayer = true;
 
-    const auto newClipIndex = performance.clips.size();
+    if (performance.clips.size() >= static_cast<std::size_t> ((std::numeric_limits<int>::max)()))
+    {
+        emitError ("Too many clips to launch another clip.");
+        return;
+    }
+    const auto newClipIndex = static_cast<int> (performance.clips.size());
     performance.patterns.push_back (std::move (pattern));
     performance.clips.push_back (std::move (clip));
     recompilePerformance();
@@ -4773,25 +4779,25 @@ void InstrumentHostService::handleRangeCapture(const std::string& cmd, const cv:
         : resolveParameter(binding->partId,binding->parameterId)->getValue();
     if (cmd == "nextRangeCapture") { rangeCapture.bottom = value; return; }
     if (!rangeCapture.bottom.has_value()) { emitError("Show the bottom of the range first."); return; }
-    cv::Object options;
-    options.set ("rangeMin",std::min(*rangeCapture.bottom,value));
-    options.set ("rangeMax",std::max(*rangeCapture.bottom,value));
-    options.set ("inverted",value < *rangeCapture.bottom);
+    cv::Object targetOptions;
+    targetOptions.set ("rangeMin",std::min(*rangeCapture.bottom,value));
+    targetOptions.set ("rangeMax",std::max(*rangeCapture.bottom,value));
+    targetOptions.set ("inverted",value < *rangeCapture.bottom);
     if (! rangeCapture.macroId.empty())
     {
-        options.set ("cmd","setMacroTargetOptions");
-        options.set ("macroId",rangeCapture.macroId);
-        options.set ("targetId",binding->partId);
-        options.set ("parameterId",binding->parameterId);
+        targetOptions.set ("cmd","setMacroTargetOptions");
+        targetOptions.set ("macroId",rangeCapture.macroId);
+        targetOptions.set ("targetId",binding->partId);
+        targetOptions.set ("parameterId",binding->parameterId);
     }
     else
     {
-        options.set ("cmd","setControlSlotOptions");
-        options.set ("pageId",rangeCapture.pageId);
-        options.set ("slotId",rangeCapture.slotId);
+        targetOptions.set ("cmd","setControlSlotOptions");
+        targetOptions.set ("pageId",rangeCapture.pageId);
+        targetOptions.set ("slotId",rangeCapture.slotId);
     }
     rangeCapture = {};
-    handleCommand(cv::Value(options));
+    handleCommand(cv::Value(targetOptions));
 }
 
 void InstrumentHostService::rememberMacroStart(const std::string& targetId)
@@ -5246,7 +5252,12 @@ void InstrumentHostService::finishGestureRecording()
     clip.gestureClip = true;
     clip.gesturePasses = 1;
 
-    const auto newClipIndex = performance.clips.size();
+    if (performance.clips.size() >= static_cast<std::size_t> ((std::numeric_limits<int>::max)()))
+    {
+        emitError ("Too many clips to launch another clip.");
+        return;
+    }
+    const auto newClipIndex = static_cast<int> (performance.clips.size());
     lastGestureClipId = clip.clipId;
     performance.patterns.push_back (std::move (pattern));
     performance.clips.push_back (std::move (clip));

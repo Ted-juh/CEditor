@@ -36,8 +36,10 @@ public:
 
     void setSettings (const MidiFxSettings& settings) noexcept
     {
-        for(int i=0;i<settings.drumNotes.size() && i<128;++i) drumNotes[i].store(settings.drumNotes[i]);
-        drumNoteCount.store(std::min (128, (int) settings.drumNotes.size()));
+        const auto drumCount = std::min (settings.drumNotes.size(), drumNotes.size());
+        for (std::size_t i = 0; i < drumCount; ++i)
+            drumNotes[i].store (static_cast<std::uint8_t> (settings.drumNotes[i]));
+        drumNoteCount.store (static_cast<int> (drumCount));
         transpose.store (clampTo (-48, 48, settings.transpose));
         transposeDiatonic.store (settings.transposeMode == "diatonic");
         chordType.store (settings.chordFollow && settings.chord != MidiFxSettings::ChordType::keyChords

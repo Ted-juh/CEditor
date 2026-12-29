@@ -6,6 +6,7 @@
 // ensureLibrary, state folders, substitutions, analysis, audition, morph, recording selection,
 // surface browse.
 
+#include "HostCount.h"
 #include "HostServiceAll.h"
 
 #include <cassert>
@@ -717,15 +718,15 @@ void InstrumentHostService::pollHardwareDiscovery()
     const auto programFolder = cb::programFolder();
    #if defined (__APPLE__)
     // Contents/Resources: only code may lie beside the program in a signed Mac app.
-    const auto catalog = programFolder.parent_path() / "Resources" / "Hardware instruments";
+    const auto hardwareCatalog = programFolder.parent_path() / "Resources" / "Hardware instruments";
    #else
-    const auto catalog = programFolder / ("Hardware instruments");
+    const auto hardwareCatalog = programFolder / ("Hardware instruments");
    #endif
-    if (!fs::is_directory (catalog)) return;
+    if (!fs::is_directory (hardwareCatalog)) return;
     const auto outputs = listMidiOutputsNow();
     // An input that is not enabled is opened to hear the identity reply, kept in discoveryInputs.
     const auto inputs = availableMidiInputs();
-    const bool changed = discovery->poll(outputs,inputs,catalog,[&](const auto& output,const auto& input)
+    const bool changed = discovery->poll(outputs,inputs,hardwareCatalog,[&](const auto& output,const auto& input)
     {
         const std::string inputId = input;
         if (! isMidiInputDeviceEnabled (inputId) && ! discoveryInputs.contains (inputId))
@@ -2008,10 +2009,10 @@ InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters
         }
         if (!matches.empty())
         {
-            const auto* page = matches[(size_t) clampTo(0,(int) matches.size()-1,group)];
+            const auto* page = matches[(size_t) clampTo(0,hostCount (matches.size())-1,group)];
             result.authoredPage = page->pageId;
             result.name = page->name;
-            result.count = matches.size();
+            result.count = hostCount (matches.size());
             const auto views = surfaceSlots(page->pageId);
             for (int i=0; i<(int) views.size(); ++i)
             {
@@ -4021,7 +4022,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
     // holds and renders each one. Without a worker this measures in process exactly as before,
     // which is what a test does and what a build shipping no helper falls back to.
     int done = 0;
-    const auto total = (int) tasks.size();
+    const auto total = hostCount (tasks.size());
 
     std::unique_ptr<SonicAnalysisWorker> worker;
     std::error_code workerError;
@@ -4099,7 +4100,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
             // a job it gave up on — is counted as gone through so the bar reaches its end. The
             // records themselves are untouched, which is what lets a later run try them again.
             if (keepGoing())
-                done = (int) moduleEnd;
+                done = hostCount (moduleEnd);
             continue;
         }
 
@@ -4154,7 +4155,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
             // A plug-in that will not load is not a reason to stop, and it is not a reason to
             // mark its presets unmeasurable either: every other plug-in's presets are still
             // measurable, and these can be tried again the day it loads.
-            done = moduleEnd;
+            done = hostCount (moduleEnd);
             emitAnalysisProgress (done, total,
                                   "Skipped " + ceId + (instantiationError.empty()
                                                          ? std::string() : " — " + instantiationError),

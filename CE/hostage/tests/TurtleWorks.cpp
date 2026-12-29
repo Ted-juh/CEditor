@@ -5,6 +5,7 @@
 //
 //     HoSTageTurtleTests
 
+#include <cb/Environment.h>
 #include "Lv2World.h"
 #include "Turtle.h"
 
@@ -159,8 +160,7 @@ void bundle()
     // A plug-in folder outside the ANSI code page must survive the semicolon-separated list.
     const auto unicode = root / L"Music \u266F \u65E5";
     fs::create_directories (unicode);
-    const auto* previous = _wgetenv (L"LV2_PATH");
-    const std::wstring saved = previous ? previous : L"";
+    const auto saved = cb::environment (L"LV2_PATH").value_or (L"");
     const auto list = root.native() + L";" + unicode.native();
     if (check (_wputenv_s (L"LV2_PATH", list.c_str()) == 0, "set the LV2 search path"))
     {

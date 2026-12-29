@@ -90,7 +90,7 @@ std::string lowered (std::string text)
 // those a plug-in asks the host to make (a message, an attribute list) count them.
 
 #define HOSTAGE_QUERY(Interface) \
-    if (sameIid (iid, Interface##_iid)) { *obj = static_cast<Interface*> (this); addRef(); return kResultOk; }
+    if (sameIid (requestedId, Interface##_iid)) { *obj = static_cast<Interface*> (this); addRef(); return kResultOk; }
 
 class MemoryStream final : public IBStream
 {
@@ -98,7 +98,7 @@ public:
     MemoryStream() = default;
     MemoryStream (const std::uint8_t* data, std::size_t size) : bytes (data, data + size) {}
 
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (IBStream)
         HOSTAGE_QUERY (FUnknown)
@@ -151,7 +151,7 @@ public:
 class AttributeList final : public Vst::IAttributeList
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IAttributeList)
         HOSTAGE_QUERY (FUnknown)
@@ -221,7 +221,7 @@ private:
 class HostMessage final : public Vst::IMessage
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IMessage)
         HOSTAGE_QUERY (FUnknown)
@@ -328,13 +328,13 @@ class HostApplication final : public Vst::IHostApplication
                            #endif
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IHostApplication)
        #if defined (__linux__)
         HOSTAGE_QUERY (Linux::IRunLoop)
        #endif
-        if (sameIid (iid, FUnknown_iid)) { *obj = static_cast<Vst::IHostApplication*> (this); return kResultOk; }
+        if (sameIid (requestedId, FUnknown_iid)) { *obj = static_cast<Vst::IHostApplication*> (this); return kResultOk; }
         *obj = nullptr;
         return kNoInterface;
     }
@@ -346,14 +346,14 @@ public:
         utf16FromUtf8 ("HoSTage", reinterpret_cast<char16_t*> (name), 128);
         return kResultOk;
     }
-    tresult PLUGIN_API createInstance (TUID cid, TUID iid, void** obj) override
+    tresult PLUGIN_API createInstance (TUID cid, TUID requestedId, void** obj) override
     {
-        if (sameIid (cid, Vst::IMessage_iid) && sameIid (iid, Vst::IMessage_iid))
+        if (sameIid (cid, Vst::IMessage_iid) && sameIid (requestedId, Vst::IMessage_iid))
         {
             *obj = static_cast<Vst::IMessage*> (new HostMessage());
             return kResultOk;
         }
-        if (sameIid (cid, Vst::IAttributeList_iid) && sameIid (iid, Vst::IAttributeList_iid))
+        if (sameIid (cid, Vst::IAttributeList_iid) && sameIid (requestedId, Vst::IAttributeList_iid))
         {
             *obj = static_cast<Vst::IAttributeList*> (new AttributeList());
             return kResultOk;
@@ -512,7 +512,7 @@ private:
 class ParamQueue final : public Vst::IParamValueQueue
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IParamValueQueue)
         HOSTAGE_QUERY (FUnknown)
@@ -562,7 +562,7 @@ public:
 class ParamChanges final : public Vst::IParameterChanges
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IParameterChanges)
         HOSTAGE_QUERY (FUnknown)
@@ -606,7 +606,7 @@ public:
 class EventList final : public Vst::IEventList
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IEventList)
         HOSTAGE_QUERY (FUnknown)
@@ -713,7 +713,7 @@ class ComponentHandler final : public Vst::IComponentHandler
 {
 public:
     explicit ComponentHandler (Vst3Plugin& ownerToUse) : owner (ownerToUse) {}
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (Vst::IComponentHandler)
         HOSTAGE_QUERY (FUnknown)
@@ -740,13 +740,13 @@ class PlugFrame final : public IPlugFrame
 public:
     explicit PlugFrame (std::function<void (int, int)> resizedToUse) : resized (std::move (resizedToUse)) {}
 
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID requestedId, void** obj) override
     {
         HOSTAGE_QUERY (IPlugFrame)
        #if defined (__linux__)
         HOSTAGE_QUERY (Linux::IRunLoop)
        #endif
-        if (sameIid (iid, FUnknown_iid)) { *obj = static_cast<IPlugFrame*> (this); return kResultOk; }
+        if (sameIid (requestedId, FUnknown_iid)) { *obj = static_cast<IPlugFrame*> (this); return kResultOk; }
         *obj = nullptr;
         return kNoInterface;
     }

@@ -6,6 +6,7 @@
 // host.html) found beside the program or above it. HOSTAGE_DEV_URL shows the Vite dev server instead.
 // HOSTAGE_LOG=1 writes what happens to stderr and to hostage.log in HoSTage's data folder.
 
+#include <cb/Environment.h>
 #include "HostRuntime.h"
 #include "EditorWindows.h"
 #include "EditorDock.h"
@@ -96,7 +97,7 @@ LogFile& logFile()
 
 bool loggingEnabled()
 {
-    static const bool enabled = std::getenv ("HOSTAGE_LOG") != nullptr;
+    static const bool enabled = cb::environment ("HOSTAGE_LOG").has_value();
     return enabled;
 }
 
@@ -251,7 +252,7 @@ public:
                   [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
-        bridge.traceEvents = std::getenv ("HOSTAGE_TRACE_EVENTS") != nullptr;
+        bridge.traceEvents = cb::environment ("HOSTAGE_TRACE_EVENTS").has_value();
         webRoot = findWebRoot();
         log ("page from " + (webRoot.empty() ? std::string ("nowhere: no web/dist with host.html found") : cb::utf8FromPath (webRoot)));
 
@@ -418,9 +419,9 @@ public:
         darkTitleBar (window->nativeHandle());
 
         cw::WebView::Options webOptions;
-        webOptions.developerTools = std::getenv ("HOSTAGE_DEBUG") != nullptr;
-        const auto devUrl = std::getenv ("HOSTAGE_DEV_URL");
-        if (devUrl == nullptr || *devUrl == 0)
+        webOptions.developerTools = cb::environment ("HOSTAGE_DEBUG").has_value();
+        const auto devUrl = cb::environment ("HOSTAGE_DEV_URL");
+        if (! devUrl || devUrl->empty())
             webOptions.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
 
         webview = std::make_unique<cw::WebView> (webOptions);
@@ -456,7 +457,7 @@ public:
             }
             return {};
         });
-        webview->navigate (devUrl != nullptr && *devUrl != 0 ? std::string (devUrl) + "/host.html" : std::string());
+        webview->navigate (devUrl && ! devUrl->empty() ? *devUrl + "/host.html" : std::string());
         window->setVisible (true);
     }
 
