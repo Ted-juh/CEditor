@@ -1,19 +1,26 @@
 #pragma once
 
-// EditorDock — the place in HoSTage's main window where a plug-in's own editor is shown "in
-// HoSTage" rather than in a window of its own. It is a native area of the main window, over the
-// web view at the bottom right: from where the page's rack body starts (the page says where, as a
-// fraction of the window's height) to the window's foot, as wide as the editor (at least 280, at
-// most half the window). The page leaves room under the dock by the width it is told, and the web
-// view is clipped there so the two never draw over each other.
+// EditorDock — the place in HoSTage's main window where plug-ins' own editors are shown "in
+// HoSTage" rather than in windows of their own. Ported in behaviour from the old program's docked
+// pane (PluginEditorHost): every docked editor gets a card in a vertical stack, one under the
+// other. A card has a header (the plug-in's name, ">>" to slide its editor back in, "-" or "+" to
+// collapse or expand it, and "x" to close it) and below it the editor at its own size. The stack
+// has one vertical bar for all of it; a card whose editor is wider than the pane has a horizontal
+// bar of its own at its foot. A header stays at the top of the pane while the rest of its card is
+// scrolled up under it. A new editor's card goes at the foot of the stack, scrolled into view; an
+// editor asked for again is scrolled to.
 //
-// An editor wider than the pane shows its left part in it, and a scroll bar at the pane's foot
-// says there is more. Scrolling that bar slides the editor out to the left over the page (always
-// leaving a strip of the page), the pane staying where it is; only the editor flies, so the page
-// shows below a short one. Scrolling back slides it in. An
-// editor taller than the space scrolls up and down inside its own area, by a bar at its right.
-// "Fly out on hover" (the page's toggle, off unless asked for) slides it all the way out while the
-// pointer is on it, and back once the pointer has left.
+// The pane is as wide as the widest editor and the stack's bar (at least 320), but never narrower
+// than 280 or wider than half the window. It runs from where the page's rack body starts (the page
+// says where, as a fraction of the window's height) to the window's foot. The page leaves room
+// under it by the width it is told, and the web view is clipped there so the two never draw over
+// each other.
+//
+// A card's horizontal bar does not scroll the editor inside the pane: scrolling it slides that
+// editor out to the left over the page (always leaving a strip of the page), the pane and its
+// other cards staying where they are; scrolling back, or ">>", slides it in. "Fly out on hover"
+// (the page's toggle, off unless asked for) slides an editor all the way out while the pointer is
+// on its card, and back once the pointer has left.
 //
 // The page's side is CE/web/src/CE_Application/sections/hostNativeDock.js: it sees that a dock
 // exists from the initialisation data ("hostDockLayout": [true], initialisationEntry()), sends
@@ -21,13 +28,17 @@
 // "hostDockHoverFlyOut" <bool> (its "Fly out on hover" button), and hears "hostDockLayout"
 // { widthFraction, visible } after each change.
 //
-// The worker makes its editor a child of embeddingHandle(), as it does for a floating window
-// (EditorWindows); EditorWindows drives one docked editor at a time through showEditor and clear.
+// The worker makes each editor a child of its card's holder (embeddingHandle), as it does for a
+// floating window (EditorWindows), which drives the cards through embeddingHandle, showEditor and
+// close. Where a card's editor was slid to, and whether it was collapsed, is kept per part: a card
+// made again for the same part starts as it was left, until the part's plug-in goes (forget).
 //
-// Windows: child HWNDs of the main window, above the web view's. Linux: a GtkOverlay holds the web
-// view, and the pane's dark ground, the holder (an area with an X11 window of its own) and two
-// GtkScrollbars lie over it; the editor, another process's X11 window, is moved inside the holder
-// by its id. macOS: not done (available() is false), and docked editors there stay in windows of
+// Windows: child HWNDs of the main window, above the web view's: the pane (the cards' headers and
+// bars, and the stack's bar, are its children) and one holder per card, beside the pane so it can
+// slide out over the page. Linux: a GtkOverlay holds the web view, and the pane's dark ground, the
+// stack's GtkScrollbar and each card's header, holder (an area with an X11 window of its own) and
+// GtkScrollbar lie over it; an editor, another process's X11 window, is moved inside its holder by
+// its id. macOS: not done (available() is false), and docked editors there stay in windows of
 // their own.
 //
 // Message thread only.
@@ -39,7 +50,10 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace conspire::host
 {
@@ -60,18 +74,28 @@ public:
     /** The initialisation data that tells the page there is a dock. */
     static cv::Value initialisationEntry() { return cv::Value (cv::Array { cv::Value (true) }); }
 
-    /** What the worker makes its editor a child of: an HWND, or an X11 window id. 0 when none. */
-    std::int64_t embeddingHandle();
+    /** A card for `partId`'s editor at the foot of the stack, headed `title` (the one there
+        already, if there is one): what the worker makes the editor a child of, an HWND or an X11
+        window id; 0 when none. The card shows once showEditor says its editor is ready. */
+    std::int64_t embeddingHandle (const std::string& partId, const std::string& title);
 
-    /** The worker's editor is ready, `width` by `height` in its pixels: the dock is fitted to it
-        and shown (unless the page has hidden it). */
-    void showEditor (std::int64_t editor, int width, int height);
+    /** `partId`'s editor is ready, `width` by `height` in its pixels (again whenever its size
+        changes): its card is shown, and the pane fitted to the widest. */
+    void showEditor (const std::string& partId, std::int64_t editor, int width, int height);
 
-    /** No editor is docked any more: the dock goes. */
-    void clear();
+    /** `partId`'s editor has been taken out of its card: the card goes, remembering where its
+        editor was slid to. The worker must have taken its editor out first. */
+    void close (const std::string& partId);
 
-    /** An editor was asked for again: the page's hiding is undone. */
-    void reveal();
+    /** `partId`'s plug-in has gone (the part removed, or another plug-in loaded in it): a card
+        made for it later starts at the beginning. */
+    void forget (const std::string& partId);
+
+    /** An editor was asked for again: the page's hiding is undone, and its card scrolled to. */
+    void reveal (const std::string& partId);
+
+    /** A card's "x": the service is asked to close that editor (it closes it through close). */
+    std::function<void (const std::string& partId)> onCloseRequested;
 
     // From the page.
     void setTopFraction (double top);
@@ -79,43 +103,40 @@ public:
     void setHoverFlyOut (bool on);
 
     struct Native;
+    struct Card;
+    struct Placed;
     struct Rect { int x = 0, y = 0, width = 0, height = 0; };
-
-    /** Where everything goes, in the units the platform places children in. */
-    struct Placed
-    {
-        Rect pane;                  // stays put: the dark area, with its scroll bar at the foot
-        bool visible = false;
-        Rect holder;                // the editor's parent: as tall as the editor (at most the pane less its bar), out to the left by the fly
-        int childX = 0;             // where the editor sits across in the holder (0, or less once flown as far as it goes)
-        bool across = false;        // the pane's horizontal bar
-        bool down = false;          // the holder's vertical bar
-        int content = 0, page = 0, position = 0, range = 0;   // the pane's bar
-    };
+    enum class Button { none, retract, collapse, close };
 
 private:
     cw::AppWindow& window;
     std::function<void (const char*, const cv::Value&)> emit;
     std::unique_ptr<Native> native;
 
-    std::int64_t editor = 0;
-    int editorWidth = 0, editorHeight = 0;
-    bool showing = false, hiddenByPage = false;
-    int scrollPosition = 0;         // the pane's bar, as the user left it
-    int shownPosition = 0;          // where it is now (all the way out while flown out on hover)
+    std::vector<std::unique_ptr<Card>> cards;   // top to bottom
+    bool hiddenByPage = false;
+    int stackPosition = 0;          // the stack's bar
+    std::string scrollTarget;       // a card to scroll to once it is laid out
+    bool scrollToFoot = false;      // ... so that the stack's foot shows (a new card) rather than its top
     bool hoverFlyOut = false;       // the page's option
-    bool hoverOut = false;          // flown all the way out because the pointer is on it
-    bool hoverSuppressed = false;   // the bar was used while out: no flying out until the pointer leaves
-    int outsideTicks = 0;
     cw::Timer hover;
     double topFraction = 0.0;
     double sentWidth = -1.0;
     int sentVisible = -1;
 
-    /** Where the dock goes in a window `width` by `height`; tells the page when what it hears changes. */
+    // What a part's card was left as: its editor slid this far across, collapsed or not.
+    struct Kept { int across = 0; bool collapsed = false; };
+    std::map<std::string, Kept> kept;
+
+    Card* find (const std::string& partId) const;
+    bool anyShown() const;
+
+    /** Where everything goes in a window `width` by `height`; tells the page when what it hears changes. */
     Placed place (int width, int height);
     void layout();
-    void scrollTo (int position);
+    void scrollStack (int position);
+    void scrollAcross (Card& card, int position);
+    void clicked (Card& card, Button button);
     void watchHover();
     void watchPointer();
 };

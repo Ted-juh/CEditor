@@ -67,6 +67,14 @@ struct GtkView final : WebView::Impl
         webkit_settings_set_enable_developer_extras (settings, options.developerTools ? TRUE : FALSE);
         webkit_settings_set_javascript_can_access_clipboard (settings, TRUE);
 
+        // Options::defaultBackground: what WebKit shows before the page has drawn (white, its own).
+        if (options.defaultBackground)
+        {
+            const auto rgb = *options.defaultBackground;
+            const GdkRGBA colour { ((rgb >> 16) & 0xff) / 255.0, ((rgb >> 8) & 0xff) / 255.0, (rgb & 0xff) / 255.0, 1.0 };
+            webkit_web_view_set_background_color (WEBKIT_WEB_VIEW (view), &colour);
+        }
+
         g_signal_connect (view, "context-menu", G_CALLBACK (contextMenu), this);
         g_signal_connect (view, "decide-policy", G_CALLBACK (decidePolicy), this);
 

@@ -420,6 +420,10 @@ public:
 
         cw::WebView::Options webOptions;
         webOptions.developerTools = cb::environment ("HOSTAGE_DEBUG").has_value();
+        // The dock's own dark (EditorDock), not the browser's white, wherever the page has not
+        // drawn yet: a strip of the page that a docked editor flying back in has just uncovered
+        // flashed white on Windows.
+        webOptions.defaultBackground = 0x18181bu;
         const auto devUrl = cb::environment ("HOSTAGE_DEV_URL");
         if (! devUrl || devUrl->empty())
             webOptions.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
