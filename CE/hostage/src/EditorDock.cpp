@@ -180,8 +180,8 @@ struct EditorDock::Native
 
     void moveEditor()
     {
-        if (auto editor = editorIn(); editor != nullptr)
-            SetWindowPos (editor, nullptr, childX, -down, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (auto child = editorIn(); child != nullptr)
+            SetWindowPos (child, nullptr, childX, -down, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     // The web view's cut-out as last set: the two holes, in a window of this size.
@@ -310,10 +310,10 @@ struct EditorDock::Native
     std::int64_t handle() const { return static_cast<std::int64_t> (reinterpret_cast<std::intptr_t> (holder)); }
 
     /** `another`: a new editor, scrolled down by `startDown` (where its part's was left). */
-    void fitEditor (std::int64_t editor, int width, int height, bool another, int startDown)
+    void fitEditor (std::int64_t handle, int width, int height, bool another, int startDown)
     {
         // The worker leaves its window off screen until we place it.
-        if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
+        if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (handle)); IsWindow (child))
             SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         editorHeight = height;
         if (another)
