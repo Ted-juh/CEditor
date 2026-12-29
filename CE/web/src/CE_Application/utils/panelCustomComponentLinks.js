@@ -443,8 +443,8 @@ function targetInputChannel(control, port) {
 
 export function applyPanelCustomLinkRoutes(controls = [], sessions = {}) {
   const controlList = flatControls(Array.isArray(controls) ? controls : []);
-  const controlMap = new Map(controlList.map((control) => [controlId(control), control]));
-  const endpoints = listPanelCustomApiEndpoints(controls);
+  // Most preview updates have no routes. Build each lookup only when a link needs it.
+  let controlMap, endpoints;
   let nextSessions = sessions ?? {};
   let changed = false;
 
@@ -462,6 +462,7 @@ export function applyPanelCustomLinkRoutes(controls = [], sessions = {}) {
 
       const target = parsePanelCustomRouteTarget(link);
       if (!target || target.controlId === sourceId) continue;
+      controlMap ??= new Map(controlList.map((control) => [controlId(control), control]));
       const targetControl = controlMap.get(target.controlId);
       if (!isCustomComponent(targetControl)) continue;
 
@@ -477,6 +478,7 @@ export function applyPanelCustomLinkRoutes(controls = [], sessions = {}) {
       // convert through and wrong as a gate — it is why these settings used to be picker-only.
       if (!panelCustomLinkPermitted(sourceControl, source, 'output')) continue;
       if (!panelCustomLinkPermitted(targetControl, channelName, 'input')) continue;
+      endpoints ??= listPanelCustomApiEndpoints(controls);
       const sourceEndpoint = endpointFor(endpoints, sourceId, source, 'output') ?? {
         type: sourceControl?._children?.ValueChannels?._children?.[source]?.type ?? 'float',
         ...(sourceControl?._children?.ValueChannels?._children?.[source] ?? {}),
