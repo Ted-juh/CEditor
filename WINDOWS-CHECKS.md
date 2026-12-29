@@ -102,3 +102,12 @@ Only if your CTRL49 is plugged in. On Linux HoSTage reopens the keyboard's playi
 1. Start HoSTage, play a few keys on the CTRL49 and hear the part.
 2. Unplug the CTRL49's USB cable, wait 5 seconds, plug it back in.
 3. Play again. Expect sound within a few seconds without restarting HoSTage. Report if it stays silent.
+
+## 9. Optional, with the GAIA connected · exported standalone · 5 min
+
+Only when the GAIA is plugged in. This checks that an exported panel really talks to the synth.
+
+1. In CONspire, open the GAIA panel and export it (File → Export). Tick Standalone.
+2. Start the exported **Roland GAIA SH-01 Standalone**. Pick the GAIA as MIDI output and input.
+3. Turn CUTOFF on screen. Expect the GAIA's filter to move.
+4. Turn the GAIA's CUTOFF knob. Expect the knob on screen to follow.
