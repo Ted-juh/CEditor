@@ -3720,7 +3720,12 @@ cb::Result InstrumentHostService::finishRackClose (bool keepChanges)
 
 void InstrumentHostService::savePerformance()
 {
-    noteShowChanged();
+    savePerformance (true);
+}
+
+void InstrumentHostService::savePerformance (bool markShowChanged)
+{
+    if (markShowChanged) noteShowChanged();
     ++performanceSaveGeneration;
     if (! options.persistSession)
     {

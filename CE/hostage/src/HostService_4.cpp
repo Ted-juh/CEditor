@@ -2638,8 +2638,10 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadInstrument", info.name) : 0;
+    // Restored plug-ins can finish loading after the show starts tracking edits.
+    const bool markShowChanged = showTracking && ! openingShow;
     auto finishLoad =
-        [this, operation, activeLoad, aliveToken = alive, partId, generation, info, statePrepared, primedState = std::move (primedState),
+        [this, operation, activeLoad, markShowChanged, aliveToken = alive, partId, generation, info, statePrepared, primedState = std::move (primedState),
          afterCommit = std::move (afterCommit), completion = std::move (completion), edit=std::move(edit)]
         (std::unique_ptr<cr::Processor> instrument, const std::string& error,
          bool completedInstantiation)
@@ -2741,7 +2743,7 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
                           ! before.empty() && !editHistory.undo.empty() ? editHistory.undo.back().time : -1);
             if (completion != nullptr)
                 completion (true, {});
-            savePerformance();
+            savePerformance (markShowChanged);
             emitState();
             scheduleEditorPrewarm (partId);
         };
@@ -2834,7 +2836,9 @@ void InstrumentHostService::requestEffect (
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadEffect", info.name) : 0;
-    auto finishLoad = [this, operation, activeLoad, aliveToken = alive, effectId, generation, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
+    // Restored plug-ins can finish loading after the show starts tracking edits.
+    const bool markShowChanged = showTracking && ! openingShow;
+    auto finishLoad = [this, operation, activeLoad, markShowChanged, aliveToken = alive, effectId, generation, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
                        completion = std::move (completion)]
         (std::unique_ptr<cr::Processor> effect, const std::string& error,
          bool completedInstantiation)
@@ -2890,7 +2894,7 @@ void InstrumentHostService::requestEffect (
             if (completion != nullptr)
                 completion (true, {});
             recordPartHistory (before, historyLabel + " · " + info.name);
-            savePerformance();
+            savePerformance (markShowChanged);
             emitState();
             scheduleEditorPrewarm (effectId);
         };
