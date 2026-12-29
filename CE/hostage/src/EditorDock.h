@@ -3,8 +3,8 @@
 // EditorDock — the place in HoSTage's main window where a plug-in's own editor is shown "in
 // HoSTage" rather than in a window of its own. It is a native area of the main window, over the
 // web view at the bottom right: from where the page's rack body starts (the page says where, as a
-// fraction of the window's height) to the window's foot, as wide as the editor (at least 280;
-// wider than half the window it flies out over the page, which keeps half). The page leaves room under the
+// fraction of the window's height) to the window's foot, as wide as the editor (at least 280, at
+// most half the window; a wider editor flies out of it to the left, the pane staying put). The page leaves room under the
 // dock by the width it is told, and the web view is clipped there so the two never draw over
 // each other.
 //
@@ -80,7 +80,9 @@ private:
     double sentWidth = -1.0;
     int sentVisible = -1;
 
-    struct Placed { int x = 0, y = 0, width = 0, height = 0; bool visible = false; };
+    /** The pane, and the editor's own area: the pane itself, or wider and out of it to the left. */
+    struct Placed { int x = 0, y = 0, width = 0, height = 0; bool visible = false;
+                    int editorX = 0, editorY = 0, editorWidth = 0, editorHeight = 0; };
 
     /** Where the dock goes in a window `width` by `height`, in the units the platform places
         children in; tells the page when what it hears changes. */
