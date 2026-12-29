@@ -1,9 +1,10 @@
 // EditorDock — see EditorDock.h. Ported in behaviour from the old program's docked editor pane:
 // the dock is as wide as the editor, never narrower than 280 or wider than half the window, starts
 // where the page's rack body starts, and the page is told its width as a fraction of the window's
-// so the rack leaves room for it. An editor wider than half the window flies out over the page, up
-// to the window's width less a strip of the page; the page keeps the room it had (at most half).
-// What is still bigger than the dock scrolls (Windows; Linux cuts it off for now).
+// so the rack leaves room for it. The pane keeps that width (at most half the window); an editor
+// wider than the pane flies out of it alone, to the left over the page, at its own size, up to the
+// window's width less a strip of the page. What is still bigger than that scrolls. (Windows; on
+// Linux the editor stays in the pane and what does not fit is cut off for now.)
 
 #include "EditorDock.h"
 
@@ -27,7 +28,7 @@ namespace conspire::host
 namespace
 {
 constexpr int minimumWidth = 280;   // in the desktop's logical units
-constexpr int pageStrip = 64;       // how much of the page a flown-out dock leaves at the left
+constexpr int pageStrip = 64;       // how much of the page a flown-out editor leaves at the left
 
 struct Area { int x = 0, y = 0, width = 0, height = 0; };
 
@@ -36,11 +37,26 @@ struct Area { int x = 0, y = 0, width = 0, height = 0; };
 Area dockArea (int width, int height, int editorWidth, int minimum, double topFraction)
 {
     Area a;
-    a.width = std::clamp (editorWidth, minimum, std::max (minimum, width - pageStrip));
+    a.width = std::clamp (editorWidth, minimum, std::max (minimum, width / 2));
     a.width = std::min (a.width, width);
     a.x = width - a.width;
     a.y = (int) std::lround (height * std::clamp (topFraction, 0.0, 1.0));
     a.height = std::max (0, height - a.y);
+    return a;
+}
+
+/** Where the editor goes: in the pane when it fits its width; otherwise out of it to the left, at
+    the pane's top and right edge, as wide as the editor (up to the window less a strip of the
+    page) and as tall as the editor (up to the pane's height). */
+Area editorArea (const Area& pane, int width, int editorWidth, int editorHeight)
+{
+    if (editorWidth <= pane.width)
+        return pane;
+    Area a;
+    a.width = std::min (editorWidth, std::max (pane.width, width - pageStrip));
+    a.x = pane.x + pane.width - a.width;
+    a.y = pane.y;
+    a.height = std::min (std::max (editorHeight, 1), pane.height);
     return a;
 }
 } // namespace
@@ -139,7 +155,7 @@ LRESULT CALLBACK dockProc (HWND dock, UINT message, WPARAM w, LPARAM l)
 
 struct EditorDock::Native
 {
-    HWND main = nullptr, web = nullptr, dock = nullptr;
+    HWND main = nullptr, web = nullptr, dock = nullptr, pane = nullptr;   // dock: the editor's parent
     DockScroll scroll;
 
     Native (cw::AppWindow& window, cw::WebView& view)
@@ -168,6 +184,22 @@ struct EditorDock::Native
                                 main, nullptr, GetModuleHandleW (nullptr), nullptr);
         if (dock != nullptr)
             SetWindowLongPtrW (dock, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (&scroll));
+        // The pane behind it, at the page's width for it; the editor may stick out of it.
+        static const wchar_t* const paneClass = L"hostage.dockpane";
+        static const bool paneRegistered = []
+        {
+            WNDCLASSEXW c {};
+            c.cbSize = sizeof (c);
+            c.lpfnWndProc = DefWindowProcW;
+            c.hInstance = GetModuleHandleW (nullptr);
+            c.hCursor = LoadCursorW (nullptr, reinterpret_cast<LPCWSTR> (IDC_ARROW));
+            c.hbrBackground = CreateSolidBrush (RGB (24, 24, 27));
+            c.lpszClassName = paneClass;
+            return RegisterClassExW (&c) != 0;
+        }();
+        (void) paneRegistered;
+        pane = CreateWindowExW (0, paneClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
+                                main, nullptr, GetModuleHandleW (nullptr), nullptr);
     }
 
     ~Native()
@@ -179,9 +211,11 @@ struct EditorDock::Native
             SetWindowLongPtrW (dock, GWLP_USERDATA, 0);
             DestroyWindow (dock);
         }
+        if (pane != nullptr)
+            DestroyWindow (pane);
     }
 
-    bool ok() const { return dock != nullptr; }
+    bool ok() const { return dock != nullptr && pane != nullptr; }
 
     void size (int& width, int& height) const
     {
@@ -195,17 +229,21 @@ struct EditorDock::Native
     double editorPixelsPerUnit() const { return 1.0; }
     int minimum() const { return MulDiv (minimumWidth, (int) GetDpiForWindow (main), 96); }
 
-    void place (const Area& a, bool visible)
+    void place (const Area& a, const Area& e, bool visible)
     {
         if (visible)
         {
-            SetWindowPos (dock, HWND_TOP, a.x, a.y, a.width, a.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos (pane, HWND_TOP, a.x, a.y, a.width, a.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos (dock, HWND_TOP, e.x, e.y, e.width, e.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             int width = 0, height = 0;
             size (width, height);
             HRGN rest = CreateRectRgn (0, 0, std::max (width, 1), std::max (height, 1));
-            HRGN hole = CreateRectRgn (a.x, a.y, a.x + a.width, a.y + a.height);
-            CombineRgn (rest, rest, hole, RGN_DIFF);
-            DeleteObject (hole);
+            for (const auto& hole : { a, e })
+            {
+                HRGN cut = CreateRectRgn (hole.x, hole.y, hole.x + hole.width, hole.y + hole.height);
+                CombineRgn (rest, rest, cut, RGN_DIFF);
+                DeleteObject (cut);
+            }
             SetWindowRgn (web, rest, TRUE);   // the window owns the region from here
         }
         else
@@ -215,6 +253,7 @@ struct EditorDock::Native
             if (const auto focused = GetFocus(); focused != nullptr && (focused == dock || IsChild (dock, focused)))
                 SetFocus (web);
             ShowWindow (dock, SW_HIDE);
+            ShowWindow (pane, SW_HIDE);
             SetWindowRgn (web, nullptr, TRUE);
         }
     }
@@ -308,7 +347,7 @@ struct EditorDock::Native
     double editorPixelsPerUnit() const { return std::max (1, gtk_widget_get_scale_factor (overlay)); }
     int minimum() const { return minimumWidth; }
 
-    void place (const Area&, bool visible)
+    void place (const Area&, const Area&, bool visible)
     {
         gtk_widget_set_visible (area, visible ? TRUE : FALSE);
         if (visible)
@@ -339,7 +378,7 @@ struct EditorDock::Native
     void size (int& width, int& height) const { width = height = 0; }
     double editorPixelsPerUnit() const { return 1.0; }
     int minimum() const { return minimumWidth; }
-    void place (const Area&, bool) {}
+    void place (const Area&, const Area&, bool) {}
     std::int64_t handle() const { return 0; }
     void fitEditor (std::int64_t, int, int) {}
 };
@@ -412,8 +451,7 @@ EditorDock::Placed EditorDock::place (int width, int height)
     const bool visible = showing && ! hiddenByPage && a.height > 0 && width > 0;
 
     // The page leaves room for the dock under its rack, and shows its "VST3 pane" button lit.
-    // A dock wider than half the window flies out over the page: the page keeps half.
-    const double fraction = visible ? std::min ((double) a.width, width / 2.0) / width : 0.0;
+    const double fraction = visible ? (double) a.width / width : 0.0;
     const int shown = hiddenByPage ? 0 : 1;
     if (std::abs (fraction - sentWidth) > 1.0e-4 || shown != sentVisible)
     {
@@ -422,7 +460,8 @@ EditorDock::Placed EditorDock::place (int width, int height)
         if (emit != nullptr)
             emit ("hostDockLayout", cv::Value (cv::Object { { "widthFraction", fraction }, { "visible", ! hiddenByPage } }));
     }
-    return { a.x, a.y, a.width, a.height, visible };
+    const auto e = editorArea (a, width, editorUnits, (int) std::ceil (editorHeight / native->editorPixelsPerUnit()));
+    return { a.x, a.y, a.width, a.height, visible, e.x, e.y, e.width, e.height };
 }
 
 void EditorDock::layout()
@@ -432,7 +471,7 @@ void EditorDock::layout()
     int width = 0, height = 0;
     native->size (width, height);
     const auto p = place (width, height);
-    native->place ({ p.x, p.y, p.width, p.height }, p.visible);
+    native->place ({ p.x, p.y, p.width, p.height }, { p.editorX, p.editorY, p.editorWidth, p.editorHeight }, p.visible);
 }
 
 } // namespace conspire::host
