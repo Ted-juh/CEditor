@@ -2952,6 +2952,10 @@ void InstrumentHostService::drainParameterEvents()
     tickPlayerCreation();
     tickProductBuild();
     followPresetPages();
+    // A plan the audio thread has handed back is freed here too, not only at the next edit:
+    // a removed part's plug-in (and its worker process) goes with the plan that last played it,
+    // and without this it lived on until something else in the rack changed.
+    rack->collectGarbage();
     drainProcessorFailures();
     tickAutomaticFailover();
     if (! drainPerformanceRecordingMidi()) finishPerformanceRecording();
