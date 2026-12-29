@@ -352,3 +352,12 @@ test('a refused link is still listed, marked blocked rather than hidden or missi
   assert.equal(allowed.blocked, false);
   assert.equal(allowed.compatibility.status, 'compatible');
 });
+
+test('unlinked preview updates skip endpoint discovery', () => {
+  const control = makeCustom('knob', 'Knob');
+  const sessions = { knob: { customValues: { mainValue: 0.5 } } };
+  Object.defineProperty(control._children, 'ValueChannels', {
+    get() { assert.fail('No link needs the channels'); },
+  });
+  assert.equal(applyPanelCustomLinkRoutes([control], sessions), sessions);
+});
