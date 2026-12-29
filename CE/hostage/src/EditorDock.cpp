@@ -112,6 +112,10 @@ struct EditorDock::Native
         }
         else
         {
+            // Focus in the dock (the editor, or the dock itself) would stay on a hidden window and
+            // swallow the keys: it goes to the page. Focus anywhere else is left alone.
+            if (const auto focused = GetFocus(); focused != nullptr && (focused == dock || IsChild (dock, focused)))
+                SetFocus (web);
             ShowWindow (dock, SW_HIDE);
             SetWindowRgn (web, nullptr, TRUE);
         }
