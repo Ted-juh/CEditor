@@ -89,6 +89,7 @@ public:
     bool supportsDoublePrecisionProcessing() const;
     double getTailLengthSeconds() const;
     bool hasEditor() const;
+    bool floatingEditorOnly() const noexcept { return metadata.floatingEditorOnly; }
     /** Why the plug-in's own window cannot be shown here, when it has one HoSTage cannot show
         ("This plug-in's window needs Gtk, which HoSTage does not load"); empty otherwise. */
     const std::string& editorNote() const noexcept { return metadata.editorNote; }
@@ -165,6 +166,7 @@ private:
         bool midiEffect = false;
         bool instrument = false;
         bool hasEditor = false;
+        bool floatingEditorOnly = false;
         std::string editorNote;
         bool supportsDouble = false;
         bool crashDumpsAvailable = false;
@@ -222,6 +224,7 @@ private:
     size_t parameterScanCursor = 0;
     std::atomic<std::int64_t> nextRequestId { 1 };
     std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
+    std::atomic<bool> editorOpening { false };
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
     std::atomic<bool> controlFailed { false };
     // Audio thread only until workerFailed publishes the first failure to shutdown.

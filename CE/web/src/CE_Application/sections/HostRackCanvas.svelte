@@ -57,7 +57,10 @@
   // leave to do anything. Before this, a part node could be focused and rewired and nothing
   // else: opening a plug-in's interface, floating it or removing the part all meant switching
   // back to List, which is a worse place to hide a control than any menu.
-  const toggleEditor = (partId) =>
+  const floatingOnly = (id) => $hostState.floatingOnlyEditorIds?.includes(id);
+  const editorIsOpen = (id) => (floatingOnly(id) ? $hostState.floatingEditorPartIds : $hostState.editorOpenPartIds).includes(id);
+  const floatingHint = 'This editor opens in its own window and cannot be docked.';
+  const toggleEditor = (partId) => floatingOnly(partId) ? toggleFloat(partId) :
     ($hostState.editorOpenPartIds.includes(partId) ? closeEditor(partId) : openEditor(partId));
   const toggleFloat = (partId) =>
     ($hostState.floatingEditorPartIds.includes(partId)
@@ -249,10 +252,10 @@
         {#if isPart}
           <span class="node-actions">
             <button type="button" class="node-action" disabled={!node.hasInstrument}
-                    class:on={$hostState.editorOpenPartIds.includes(node.id)}
+                    class:on={editorIsOpen(node.id)}
                     data-testid="canvas-open-editor"
-                    aria-label={`Show ${node.title}'s own interface in the host`}
-                    title="Show the plug-in's own interface in the native pane"
+                    aria-label={floatingOnly(node.id) ? floatingHint : `Show ${node.title}'s own interface in the host`}
+                    title={floatingOnly(node.id) ? floatingHint : "Show the plug-in's own interface in the native pane"}
                     onclick={(e) => actOn(e, () => toggleEditor(node.id))}>
               <AppWindow size={13} strokeWidth={1.9} />
             </button>
@@ -260,7 +263,7 @@
                     class:on={$hostState.floatingEditorPartIds.includes(node.id)}
                     data-testid="canvas-float-editor"
                     aria-label={`Pop ${node.title}'s interface out into its own window`}
-                    title="Pop the plug-in's interface out into its own window"
+                    title={floatingOnly(node.id) ? floatingHint : "Pop the plug-in's interface out into its own window"}
                     onclick={(e) => actOn(e, () => toggleFloat(node.id))}>
               <PictureInPicture2 size={13} strokeWidth={1.9} />
             </button>

@@ -103,6 +103,7 @@ public:
     virtual ~HostedEditor() = default;
     /** Puts the view inside `parent` (an X11 window id, an HWND) and shows it. */
     virtual bool attach (std::uintptr_t parent) = 0;
+    virtual bool closedByUser() const { return false; }
     /** The size the view wants, in pixels. */
     virtual void size (int& width, int& height) = 0;
     /** True when the user may give the view another size by sizing its frame (VST3's canResize,
@@ -130,6 +131,7 @@ public:
     virtual bool producesMidi() const = 0;
     virtual bool isMidiEffect() const { return false; }
     virtual bool hasEditor() const = 0;
+    virtual bool floatingEditorOnly() const { return false; }
     /** Why a plug-in that has a window of its own cannot show it here ("This plug-in's window
         needs Gtk, which HoSTage does not load"); empty when it can, or when it has none. */
     virtual std::string editorUnavailableReason() const { return {}; }

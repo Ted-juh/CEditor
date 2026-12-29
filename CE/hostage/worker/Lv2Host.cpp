@@ -365,21 +365,45 @@ bool opensItsOwnWindow (const lv2::UiInfo& u)
         && std::find (u.extensionData.begin(), u.extensionData.end(), ui + "showInterface") != u.extensionData.end();
 }
 
+constexpr auto externalHostUri = "http://kxstudio.sf.net/ns/lv2ext/external-ui#Host";
+constexpr auto legacyExternalUri = "http://lv2plug.in/ns/extensions/ui#external";
+
+bool supportsUiFeature (const lv2::UiInfo& ui, const std::string& feature)
+{
+    if (feature == LV2_UI__parent) return false;
+    if (feature == externalHostUri || feature == legacyExternalUri) return ! ui.type.empty();
+    return uiFeatures().count (feature) != 0;
+}
+
+const lv2::UiInfo* preferredUi (const lv2::PluginInfo& info)
+{
+    if (auto* native = embeddableUi (info)) return native;
+    for (const auto& ui : info.uis)
+    {
+        std::error_code error;
+        if (! opensItsOwnWindow (ui) || ! fs::is_regular_file (ui.binary, error)) continue;
+        if (std::all_of (ui.requiredFeatures.begin(), ui.requiredFeatures.end(),
+                         [&] (const auto& f) { return supportsUiFeature (ui, f); }))
+            return &ui;
+    }
+    return nullptr;
+}
+
 /** Why none of the plug-in's UIs can be shown here, when it has some: the first that comes
     closest says. Empty when one can be, or when it has none. */
 std::string refusalOf (const lv2::PluginInfo& info)
 {
-    if (info.uis.empty() || embeddableUi (info) != nullptr) return {};
+    if (info.uis.empty() || preferredUi (info) != nullptr) return {};
     const std::string ui = lv2::uri::ui;
-    bool gtk = false, qt = false, ownWindow = false;
+    bool gtk = false, qt = false;
     std::string missingFeature, otherSystem, missingBinary;
     for (const auto& u : info.uis)
     {
-        if (opensItsOwnWindow (u)) { ownWindow = true; continue; }
+        const bool ownWindow = opensItsOwnWindow (u);
         const auto kind = u.type.rfind (ui, 0) == 0 ? u.type.substr (ui.size()) : u.type;
         if (kind.rfind ("Gtk", 0) == 0) { gtk = true; continue; }
         if (kind.rfind ("Qt", 0) == 0) { qt = true; continue; }
-        if (u.type != nativeUiType())
+        if (! ownWindow && u.type != nativeUiType())
         {
             if (otherSystem.empty()) otherSystem = kind.empty() ? std::string ("an unknown kind") : kind;
             continue;
@@ -391,11 +415,10 @@ std::string refusalOf (const lv2::PluginInfo& info)
             continue;
         }
         for (const auto& f : u.requiredFeatures)
-            if (uiFeatures().count (f) == 0 && missingFeature.empty()) missingFeature = f;
+            if (missingFeature.empty() && ! (ownWindow ? supportsUiFeature (u, f) : uiFeatures().count (f) != 0)) missingFeature = f;
     }
     if (! missingFeature.empty()) return "This plug-in's window needs " + missingFeature + ", which HoSTage does not supply";
     if (! missingBinary.empty()) return "This plug-in's window is missing its library: " + missingBinary;
-    if (ownWindow) return "This plug-in's editor opens a window of its own, which HoSTage cannot show yet";
     if (gtk || qt)
         return std::string ("This plug-in's window needs ") + (gtk && qt ? "Gtk or Qt" : gtk ? "Gtk" : "Qt")
              + ", which HoSTage does not load";
@@ -501,6 +524,7 @@ public:
     ~Lv2Editor() override;
 
     bool attach (std::uintptr_t parent) override;
+    bool closedByUser() const override { return closed; }
     void size (int& width, int& height) override;
     bool resizable() override;
     bool followFrameSize (int& width, int& height) override;
@@ -530,6 +554,25 @@ private:
     const LV2UI_Idle_Interface* idleInterface = nullptr;
     const LV2UI_Resize* uiResize = nullptr;   // the UI's own: the host gives it a size
     int requestedWidth = 0, requestedHeight = 0;
+    // Both external UI extensions use this C ABI. The widget is not a native handle.
+    struct ExternalWidget
+    {
+        void (*run) (ExternalWidget*);
+        void (*show) (ExternalWidget*);
+        void (*hide) (ExternalWidget*);
+    };
+    struct ExternalHost
+    {
+        void (*closed) (LV2UI_Controller);
+        const char* title;
+    };
+    ExternalHost externalHost { [] (LV2UI_Controller c)
+    {
+        static_cast<Lv2Editor*> (const_cast<void*> (c))->closed = true;
+    }, nullptr };
+    ExternalWidget* external = nullptr;
+    const LV2UI_Show_Interface* showInterface = nullptr;
+    bool shown = false;
     bool closed = false;
 
     LV2UI_Resize resizeFeature { this, [] (LV2UI_Feature_Handle h, int w, int height)
@@ -666,7 +709,8 @@ public:
     }
     double tailSeconds() const override { return 0.0; }
     bool supportsDouble() const override { return false; }
-    bool hasEditor() const override { return embeddableUi (info) != nullptr; }
+    bool hasEditor() const override { return selectedUi != nullptr; }
+    bool floatingEditorOnly() const override { return selectedUi && opensItsOwnWindow (*selectedUi); }
     std::string editorUnavailableReason() const override { return refusalOf (info); }
 
     int numPrograms() override { return std::max (1, (int) info.presets.size()); }
@@ -992,7 +1036,7 @@ public:
 
     std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
     {
-        const auto* ui = embeddableUi (info);
+        const auto* ui = selectedUi;
         if (ui == nullptr) return {};
         return std::make_unique<Lv2Editor> (*this, *ui, std::move (resized));
     }
@@ -1044,7 +1088,7 @@ public:
         {
             float value;
             std::memcpy (&value, buffer, sizeof (float));
-            sentToUi[port] = value;   // the UI knows it already
+            if (port < sentToUi.size()) sentToUi[port] = value;  // instantiate may write before editorOpened
             if (portParameter[port] >= 0)
                 setValueFromHost ((std::size_t) portParameter[port], normalise (info.ports[port], value));
         }
@@ -1389,6 +1433,7 @@ private:
     } };
 
     lv2::PluginInfo info;
+    const lv2::UiInfo* const selectedUi = preferredUi (info);
     SharedLibrary library;
     const LV2_Descriptor* descriptor = nullptr;
     LV2_Handle instance = nullptr;
@@ -1443,6 +1488,8 @@ private:
 
 Lv2Editor::~Lv2Editor()
 {
+    if (shown && showInterface) showInterface->hide (handle);
+    if (shown && external && ! closed) external->hide (external);
     if (handle != nullptr) owner.editorOpened (nullptr);
     if (descriptor != nullptr && handle != nullptr && descriptor->cleanup) descriptor->cleanup (handle);
 }
@@ -1523,17 +1570,45 @@ bool Lv2Editor::attach (std::uintptr_t parent)
         { LV2_LOG__log, &logFeature },
     };
     std::vector<const LV2_Feature*> pointers;
-    for (const auto& f : features) pointers.push_back (&f);
+    const auto floating = opensItsOwnWindow (ui);
+    externalHost.title = owner.pluginInfo().name.c_str();
+    const LV2_Feature host { externalHostUri, &externalHost };
+    const LV2_Feature legacy { legacyExternalUri, &externalHost };
+    for (const auto& f : features)
+        if (! floating || std::string_view (f.URI) != LV2_UI__parent) pointers.push_back (&f);
+    if (floating && ! ui.type.empty())
+    {
+        pointers.push_back (&host);
+        pointers.push_back (&legacy);
+    }
     pointers.push_back (nullptr);
 
     handle = descriptor->instantiate (descriptor, owner.pluginInfo().uri.c_str(), bundlePathText (ui.bundle).c_str(),
                                       &Lv2Editor::write, this, &widget, pointers.data());
     if (handle == nullptr) return false;
-    if (widget != nullptr) nativeView::embed (reinterpret_cast<std::uintptr_t> (widget), parent);
+    if (! floating && widget != nullptr) nativeView::embed (reinterpret_cast<std::uintptr_t> (widget), parent);
     if (descriptor->extension_data)
     {
         idleInterface = static_cast<const LV2UI_Idle_Interface*> (descriptor->extension_data (LV2_UI__idleInterface));
         uiResize = static_cast<const LV2UI_Resize*> (descriptor->extension_data (LV2_UI__resize));
+    }
+    if (floating)
+    {
+        if (ui.type.empty())
+        {
+            if (! descriptor->extension_data || ! idleInterface || ! idleInterface->idle) return false;
+            showInterface = static_cast<const LV2UI_Show_Interface*> (descriptor->extension_data (LV2_UI__showInterface));
+            if (! showInterface || ! showInterface->show || ! showInterface->hide || showInterface->show (handle) != 0)
+                return false;
+        }
+        else
+        {
+            external = static_cast<ExternalWidget*> (widget);
+            if (! external || ! external->run || ! external->show || ! external->hide) return false;
+            external->show (external);
+        }
+        shown = true;
+        if (closed) return false;
     }
     owner.editorOpened (this);
     owner.feedEditor (*this);
@@ -1583,8 +1658,9 @@ void Lv2Editor::idle()
 {
     if (handle == nullptr || closed) return;
     owner.feedEditor (*this);
-    if (idleInterface != nullptr && idleInterface->idle (handle) != 0)
-        closed = true;   // the UI closed itself; the worker's window stays until HoSTage closes it
+    if (external) external->run (external);
+    else if (idleInterface && idleInterface->idle && idleInterface->idle (handle) != 0)
+        closed = true;
 }
 
 lv2::PluginInfo findPlugin (const fs::path& bundle, const std::string& pluginUri, bool withPresets)

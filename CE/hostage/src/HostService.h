@@ -1545,6 +1545,7 @@ private:
     void hideEditor (const std::string& targetId = {});
     /** True, and the reason said (emitError), when `processor` has a window of its own that
         HoSTage cannot show: an LV2 plug-in whose UI needs Gtk or Qt, say. */
+    bool showFloatingOnly (const std::string&, cr::Processor&);
     bool editorCannotBeShown (cr::Processor& processor);
     void startAudio();
     void saveAudioPreferences();

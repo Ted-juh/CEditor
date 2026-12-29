@@ -5051,6 +5051,7 @@ export function normalizeHostState(payload) {
     // Singular is retained for compatibility with an older native host. New UI uses the set.
     editorOpenPartId: editorOpenPartIds.at(-1) ?? '',
     editorOpenPartIds,
+    floatingOnlyEditorIds: (Array.isArray(p.floatingOnlyEditorIds) ? p.floatingOnlyEditorIds : []).map(String),
     floatingEditorPartIds: (Array.isArray(p.floatingEditorPartIds) ? p.floatingEditorPartIds : []).map(String),
     responseProfiles: (Array.isArray(p.responseProfiles) ? p.responseProfiles : []).map(normalizeResponseProfile)
       .filter((profile) => profile.name),

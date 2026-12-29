@@ -194,6 +194,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
     result.producesMidi = boolOf (propOr (value, "producesMidi", false));
     result.midiEffect = boolOf (propOr (value, "midiEffect", false));
     result.hasEditor = boolOf (propOr (value, "hasEditor", false));
+    result.floatingEditorOnly = boolOf (propOr (value, "floatingEditorOnly", false));
     result.editorNote = firstCharacters (textOf (prop (value, "editorNote")), 512);
     result.supportsDouble = boolOf (propOr (value, "doublePrecision", false));
     result.crashDumpsAvailable = boolOf (propOr (value, "crashDumpsAvailable", false));
@@ -996,7 +997,9 @@ std::string IsolatedPluginProxy::parameterText (int index, float value, int maxi
     // 250 ms of retries for each froze the host for over a minute. So a busy plug-in is not
     // asked again at once, and after one refusal its labels are plain numbers for a second.
     const auto now = cb::counterMs();
-    const bool asking = now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
+    // Open is acknowledged before the GUI thread starts building. Do not
+    // queue label lookups behind that build during the subsequent page refresh.
+    const bool asking = ! editorOpening.load() && now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
     const bool answered = asking
         && request (MessageType::parameterText, jsonPayload (cv::Value (std::move (object))),
                     MessageType::parameterText, reply, 250, error, false);
@@ -1038,7 +1041,7 @@ float IsolatedPluginProxy::parameterValueFromText (int index, const std::string&
 
 bool IsolatedPluginProxy::prewarmEditorIfIdle (int quietMs) noexcept
 {
-    if (! metadata.hasEditor)
+    if (! metadata.hasEditor || metadata.floatingEditorOnly)
         return true;
     try
     {
@@ -1065,10 +1068,13 @@ bool IsolatedPluginProxy::sendEditorOpen (std::int64_t hostWindow)
     Bytes reply;
     std::string error;
     // Acknowledged the moment the worker has STARTED; the build itself is not waited for.
+    editorOpening.store (true);
     const auto accepted = request (MessageType::editorOpen, jsonPayload (cv::Value (std::move (object))),
                                    MessageType::editorOpen, reply, 3000, error);
     if (accepted)
-        logDiagnostic ("editor_open_requested", "worker accepted the new parent");
+        logDiagnostic ("editor_open_requested", "worker accepted the editor request");
+    else
+        editorOpening.store (false);
     return accepted;
 }
 
@@ -1094,6 +1100,7 @@ bool IsolatedPluginProxy::sendEditorStatus (std::string& stateOut, std::int64_t&
     if (! jsonError.empty() || ! json.isObject())
         return false;
     stateOut = textOf (propOr (json, "state", "idle"));
+    if (stateOut != "opening") editorOpening.store (false);
     nativeHandleOut = int64Of (propOr (json, "hwnd", 0));
     widthOut = intOf (propOr (json, "width", 0));
     heightOut = intOf (propOr (json, "height", 0));
@@ -1195,6 +1202,7 @@ IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
 
 void IsolatedPluginProxy::sendEditorClose() noexcept
 {
+    editorOpening.store (false);
     try
     {
         Bytes reply;
