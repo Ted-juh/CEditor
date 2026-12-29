@@ -8,9 +8,11 @@
 // over the page by as much, up to the window less a strip of the page; past that, the editor slides
 // inside the holder. So at the start the pane shows the editor's left part, and at the end the
 // editor's right edge is at the window's right edge, its left part out over the page. An editor
-// taller than the holder gets a vertical bar on the holder. Which bars show is worked out from the
-// sizes, never from a client area (a bar shrinks it, and deciding from that kept bars once shown),
-// and the holder leaves room for the pane's bar only while that bar shows.
+// taller than the room above the pane's bar gets a vertical bar on the holder; a shorter one gets a
+// holder as tall as itself, so only the editor flies out, the pane keeping its dark ground below it
+// and its bar at its foot. Which bars show is worked out from the sizes, never from a client area
+// (a bar shrinks it, and deciding from that kept bars once shown), and the holder leaves room for
+// the pane's bar only while that bar shows.
 
 #include "EditorDock.h"
 
@@ -316,6 +318,7 @@ struct EditorDock::Native
 {
     EditorDock& owner;
     GtkWidget* overlay = nullptr;
+    GtkWidget* pane = nullptr;      // the pane's dark ground below a short editor
     GtkWidget* across = nullptr;    // the pane's bar, at its foot
     GtkWidget* holder = nullptr;    // the editor's parent: an X11 window of its own, out to the left by the fly
     GtkWidget* downBar = nullptr;   // the holder's bar, at its right
@@ -346,18 +349,19 @@ struct EditorDock::Native
         }
         acrossAdjustment = gtk_adjustment_new (0, 0, 1, 40, 1, 1);
         downAdjustment = gtk_adjustment_new (0, 0, 1, 40, 1, 1);
+        pane = gtk_drawing_area_new();
         across = gtk_scrollbar_new (GTK_ORIENTATION_HORIZONTAL, acrossAdjustment);
         holder = gtk_drawing_area_new();
         downBar = gtk_scrollbar_new (GTK_ORIENTATION_VERTICAL, downAdjustment);
-        // The pane is what the holder and the bars cover between them: the holder all of it but
-        // the bars, the pane's bar its foot, the holder's bar the holder's right. (A widget of its
-        // own under them drew over the pane's bar.)
-        for (auto* made : { across, holder, downBar })
+        // The holder is only as tall as the editor: the pane's ground fills what it leaves above the
+        // pane's bar, so a short editor flown out leaves the page showing below it.
+        for (auto* made : { pane, across, holder, downBar })
         {
             gtk_widget_set_no_show_all (made, TRUE);   // shown only while an editor is docked
             gtk_overlay_add_overlay (GTK_OVERLAY (overlay), made);
         }
         gtk_widget_add_events (holder, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
+        g_signal_connect (pane, "draw", G_CALLBACK (draw), nullptr);
         g_signal_connect (holder, "draw", G_CALLBACK (draw), nullptr);
         g_signal_connect (holder, "scroll-event", G_CALLBACK (wheel), this);
         gtk_widget_show (across);
@@ -382,7 +386,7 @@ struct EditorDock::Native
         // The web view stays its maker's: it leaves the overlay, and the dock goes with the overlay.
         if (auto* web = gtk_bin_get_child (GTK_BIN (overlay)))
             gtk_container_remove (GTK_CONTAINER (overlay), web);
-        for (auto* gone : { downBar, holder, across })
+        for (auto* gone : { downBar, holder, across, pane })
             gtk_widget_destroy (gone);
         g_object_unref (overlay);
     }
@@ -395,14 +399,22 @@ struct EditorDock::Native
         return FALSE;
     }
 
+    /** The pane's ground: what the holder leaves of the pane above its bar. It never lies under
+        another of the dock's widgets, since the overlay drew it over the bar it lay under. */
+    int groundHeight (const Placed& p) const
+    {
+        const int room = p.pane.height - (p.across ? horizontalBar() : 0);
+        return std::max (0, room - p.holder.height);
+    }
+
     /** Where `child` goes in `p`, in the overlay's units. */
     Rect area (GtkWidget* child, const Placed& p) const
     {
+        const int barAcross = p.across ? horizontalBar() : 0;
+        if (child == pane)
+            return { p.pane.x, p.holder.y + p.holder.height, p.pane.width, groundHeight (p) };
         if (child == across)
-        {
-            const int bar = horizontalBar();
-            return { p.pane.x, p.pane.y + p.pane.height - bar, p.pane.width, bar };
-        }
+            return { p.pane.x, p.pane.y + p.pane.height - barAcross, p.pane.width, barAcross };
         const int bar = p.down ? verticalBar() : 0;
         if (child == holder)
             return { p.holder.x, p.holder.y, p.holder.width - bar, p.holder.height };
@@ -415,7 +427,7 @@ struct EditorDock::Native
     static gboolean childPosition (GtkOverlay*, GtkWidget* child, GdkRectangle* allocation, gpointer data)
     {
         auto& self = *static_cast<Native*> (data);
-        if (child != self.across && child != self.holder && child != self.downBar)
+        if (child != self.pane && child != self.across && child != self.holder && child != self.downBar)
             return FALSE;
         int width = 0, height = 0;
         self.size (width, height);
@@ -547,11 +559,12 @@ struct EditorDock::Native
         size (laidWidth, laidHeight);
         if (! p.visible)
         {
-            for (auto* hidden : { downBar, holder, across })
+            for (auto* hidden : { downBar, holder, across, pane })
                 gtk_widget_set_visible (hidden, FALSE);
             return;
         }
         updating = true;
+        gtk_widget_set_visible (pane, groundHeight (p) > 0 ? TRUE : FALSE);
         gtk_widget_set_visible (holder, TRUE);
         gtk_widget_set_visible (across, p.across ? TRUE : FALSE);
         gtk_widget_set_visible (downBar, p.down ? TRUE : FALSE);
@@ -844,7 +857,10 @@ EditorDock::Placed EditorDock::place (int width, int height)
     p.range = p.across ? p.content - p.pane.width : 0;
     p.position = hoverOut ? p.range : std::clamp (scrollPosition, 0, p.range);
     const int fly = std::min (p.position, std::max (0, p.pane.x - native->strip()));
-    p.holder = { p.pane.x - fly, p.pane.y, p.pane.width + fly, std::max (0, p.pane.height - (p.across ? barHeight : 0)) };
+    // The holder is only as tall as the editor, so a short editor flown out covers no more of the
+    // page than itself; an editor taller than the room has all of it and its bar down.
+    const int room = std::max (0, p.pane.height - (p.across ? barHeight : 0));
+    p.holder = { p.pane.x - fly, p.pane.y, p.pane.width + fly, p.down ? room : std::min (tall, room) };
     p.childX = -(p.position - fly);
     return p;
 }
