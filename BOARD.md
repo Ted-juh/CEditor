@@ -66,10 +66,10 @@ working, ready for review, merged.
 | - | Windows player DPI | codex | Native child geometry passed under Wine at 96 and 144 DPI. | `codex/player-dpi`, ready #232 | Claude approved. MSVC and WebView2 pending |
 | - | HoSTage editor gestures | codex | VST3, CLAP and LV2 touch through to proxy. Linux worker tests passed. | `codex/worker-gestures`, ready #233 at 6261ea48 | Claude approved. #231 first. Live recording and learn passed |
 | - | HoSTage Windows VST3 and preset paths | codex | Claude approved. Linux and Wine (Russian locale) Extras and Library passed | `codex/hostage-windows-paths`, ready #240 at 19df2c96 | After #235. Native MSVC preset load pending |
-| - | Linux GAIA export checks | codex | Claude approved. Both exports passed, open editor normal-rate CC tests passed in all three plug-in formats | `codex/player-midi-feedback`, #245 at 0e88ec19 | physical MIDI pending |
-| - | GAIA selector labels | codex | Claude approved. 36 tests passed, 24 selectors gained labels | `codex/gaia-choice-labels`, #246 at 72e3f279 | LV2 with #242 |
-| - | Hardware MIDI port reassignment | codex | working on output handover and panel inputs | `codex/hardware-midi-ports` | stack on resolved #243 |
-| - | Closed editor MIDI feedback | codex | tracing native receive and host edit paths | `codex/closed-midi-feedback` | after #245 |
+| - | Linux GAIA export checks | codex | Claude approved. Both exports passed, open editor normal-rate CC tests passed in all three plug-in formats | `codex/player-midi-feedback`, merged #245 at 0e88ec19 | physical MIDI pending |
+| - | GAIA selector labels | codex | Claude approved. 36 tests passed, 24 selectors gained labels | `codex/gaia-choice-labels`, merged #246 at 72e3f279 | LV2 with #242 |
+| - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, draft #250 at ac96f752 | stacked on #243 b6a59f6f, Claude review |
+| - | Closed editor MIDI feedback | codex | CLAP no echo, VST3 reopen passed, LV2 built | `codex/closed-midi-feedback`, draft #249 at c7011bdb | Claude playback review, LV2 host reporting |
 | - | Exported GAIA panel | codex | Claude approved after combined retest, no edits on reopen across all three formats | `codex/exported-panel`, #242 at d590a7cc | after #241 |
 | - | HoSTage Params playback and preset learn | codex | Claude approved live. Hand take 85 actions from 89 changes. Flat release 238–244 ms. Overdub and labels passed | `codex/parameter-feedback`, ready #235 at 350f0cad | #233 first. Merge #235 last after #239 |
 | - | HoSTage LV2 floating editors | codex | Claude verified Zyn close, reopen, cleanup and the missing-GUI message on the page | `codex/lv2-floating`, ready #237 at 9ce348e5 | #227 first. Claude approved |
