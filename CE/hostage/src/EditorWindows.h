@@ -40,6 +40,8 @@ public:
                    std::function<void (const std::string&)> log);
     ~EditorWindows();
 
+    std::function<void (const std::string&)> onOpenError;
+
     void show (const std::string& partId, cr::Processor& processor, const std::string& title);
     void close (const std::string& partId);
     void closeAll();
