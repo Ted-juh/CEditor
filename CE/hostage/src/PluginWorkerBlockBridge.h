@@ -118,13 +118,17 @@ public:
         stopped, immediately after the worker accepts prepareToPlay. */
     void setFailSilent (bool silent) noexcept { failSilent.store (silent); }
 
-    void setPipelineLatency (std::uint32_t frames) noexcept
+    void setPipelineLatency (std::uint32_t frames, double sampleRate = 48000.0) noexcept
     {
         if (fifoCapacity == 0)
             return;
 
         frames = std::clamp<std::uint32_t> (frames, 1, fifoCapacity);
         std::fill (audioFifo.begin(), audioFifo.end(), 0.0);
+        stallLimit = sampleRate > 0.0 && sampleRate <= 1.0e9
+                   ? static_cast<std::uint64_t> (2.0 * sampleRate) : 96000;
+        stalledFrames = 0;
+        lastCompletion = plane.getHeader()->latestOutputSequence.load (std::memory_order_acquire);
         skipped = false;
         deferredReleases.clear();
         deferredParameters.clear();
@@ -189,6 +193,24 @@ public:
         if (outputSignal)
             std::atomic_thread_fence (std::memory_order_acquire);
 
+        // Count only audio callbacks with outstanding work. Once both slots
+        // fill, publication stops, but the device keeps asking for frames.
+        // A stopped device spends no budget. Any completion starts a new one.
+        const auto completed = plane.getHeader()->latestOutputSequence.load (std::memory_order_acquire);
+        if (completed != lastCompletion || completed == nextSequence)
+        {
+            lastCompletion = completed;
+            stalledFrames = 0;
+        }
+        else if ((stalledFrames += static_cast<std::uint32_t> (audio.frames())) >= stallLimit)
+        {
+            trip (FailureReason::missedDeadline);
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
         const auto sequence = nextSequence + 1;
         const auto current = plane.slotForSequence (sequence);
         const auto& config = plane.getHeader()->config;
@@ -200,8 +222,7 @@ public:
         {
             const auto oldInput = reused->inputSequence.load (std::memory_order_acquire);
             const auto oldOutput = reused->outputSequence.load (std::memory_order_acquire);
-            if (oldInput != oldOutput
-                && plane.getHeader()->latestOutputSequence.load (std::memory_order_acquire) <= oldInput)
+            if (oldInput != oldOutput && completed <= oldInput)
             {
                 // Leave both slots intact. Advance the audio timeline, but retry
                 // this publication sequence once the worker has made progress.
@@ -555,6 +576,7 @@ private:
     std::int64_t fifoReadPosition = 0;
     std::int64_t fifoWritePosition = 0;
     std::uint64_t nextSequence = 0;
+    std::uint64_t lastCompletion = 0, stalledFrames = 0, stallLimit = 0;
     cr::MidiEvents deferredReleases;
     std::vector<ParameterEvent> deferredParameters;
     bool skipped = false;

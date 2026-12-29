@@ -77,4 +77,25 @@ int main()
     }
     complete (12, BlockStatus::processorException);
     check (process (true).workerFailed, "processor exceptions still fail");
+
+    // A stopped device makes no calls. With continuous audio, a stalled
+    // worker gets two seconds at the current stream rate, even with full slots.
+    alignas (DataPlaneHeader) std::byte stalledMemory[4096];
+    auto stalledPlane = DataPlaneView::initialise (stalledMemory, sizeof stalledMemory, { 4, 1, 1, 4, 64 }, 1);
+    PluginWorkerBlockBridge stalled (stalledPlane, false);
+    stalled.setPipelineLatency (4, 8000.0);
+    auto tick = [&] {
+        return stalled.process ({ &channel, 1, 4 }, midi, [] { return false; }, [] { return true; });
+    };
+    check (tick().publishedSequence == 1, "prime stalled worker");
+    for (int i = 0; i < 3999; ++i)
+        check (! tick().workerFailed, "no early timeout");
+    check (stalledPlane.slotForSequence (2).finishOutput (2, 0), "worker catches up");
+    stalledPlane.getHeader()->latestOutputSequence.store (2);
+    check (tick().publishedSequence == 3, "progress resets timeout");
+    for (int i = 0; i < 3999; ++i)
+        check (! tick().workerFailed, "fresh two-second budget after progress");
+    const auto hung = tick();
+    check (hung.workerFailed && hung.failureReason == PluginWorkerBlockBridge::FailureReason::missedDeadline,
+           "two seconds of audio without a completion trips the worker");
 }
