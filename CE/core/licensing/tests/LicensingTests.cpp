@@ -4,6 +4,8 @@
 #include "cl/LicenceStore.h"
 #include "cl/Rsa.h"
 #include "cl/Sha256.h"
+#include "cl/Sha512.h"
+#include "cl/Ed25519.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -13,6 +15,23 @@
 namespace
 {
 int failures = 0;
+
+std::string unhex (std::string_view hex)
+{
+    std::string bytes;
+    for (std::size_t i = 0; i + 1 < hex.size(); i += 2)
+        bytes += static_cast<char> (std::stoi (std::string (hex.substr (i, 2)), nullptr, 16));
+    return bytes;
+}
+
+std::string toHex (std::string_view bytes)
+{
+    static const char* digits = "0123456789abcdef";
+    std::string text;
+    for (unsigned char c : bytes)
+        text += { digits[c >> 4], digits[c & 15] };
+    return text;
+}
 
 void check (bool condition, const std::string& label)
 {
@@ -119,6 +138,63 @@ int main()
         check (s.state == State::updatesExpired && s.edition() == Edition::pro && ! s.updatesIncluded()
                    && cl::LicenceStatus::runnable(),
                "updates lapsed: still pro, still runs");
+    }
+
+    // The short codes a shop's key list holds (Payhip, 2026-12-29): SHA-512 and Ed25519 against
+    // FIPS 180-4's and RFC 8032's own examples, then the code itself.
+    {
+        const auto d = cl::sha512 ("abc");
+        check (toHex (std::string (d.begin(), d.end()))
+                   == "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                      "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f", "SHA-512 of \"abc\"");
+
+        struct Vector { const char* seed; const char* publicKey; const char* message; const char* signature; };
+        const Vector vectors[] = {
+            { "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+              "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+              "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b" },
+            { "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+              "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+              "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00" },
+        };
+        int n = 0;
+        for (const auto& v : vectors)
+        {
+            ++n;
+            const auto seed = unhex (v.seed), message = unhex (v.message);
+            const auto signature = cl::ed25519::sign (message, seed);
+            check (toHex (cl::ed25519::publicKeyFor (seed)) == v.publicKey, "Ed25519 RFC 8032 test " + std::to_string (n) + ": public key");
+            check (signature && toHex (*signature) == v.signature, "Ed25519 RFC 8032 test " + std::to_string (n) + ": signature");
+            check (signature && cl::ed25519::verify (message, *signature, unhex (v.publicKey))
+                       && ! cl::ed25519::verify (message + "x", *signature, unhex (v.publicKey)),
+                   "Ed25519 RFC 8032 test " + std::to_string (n) + ": checks, and refuses another message");
+        }
+
+        const auto pair = cl::generateShortKeyPair();
+        cl::ShortLicence licence;
+        licence.serial = 123;
+        licence.updatesUntil = "2027-12-31";
+        const auto code = cl::issueShortCode (licence, "com.example.hostage", pair.privateKey);
+        check (! code.empty() && code.size() <= 100, "short code: " + std::to_string (code.size()) + " characters, at most 100");
+        const auto now = cl::nowMillis();
+        const auto status = cl::verifyCode (code, pair.publicKey, "com.example.hostage", now);
+        check (status.verified() && status.edition() == Edition::pro && status.document.orderId == "#000123",
+               "short code: verifies as Pro, numbered #000123");
+        check (! cl::verifyCode (code, pair.publicKey, "com.example.conspire", now).verified(),
+               "short code: does not verify for another product");
+        auto changed = code;
+        changed[5] = changed[5] == 'A' ? 'B' : 'A';
+        check (cl::verifyCode (changed, pair.publicKey, "com.example.hostage", now).state == State::tampered,
+               "short code: a changed code is refused");
+        check (cl::verifyCode (code, keys.publicKey + ";" + pair.publicKey, "com.example.hostage", now).verified()
+                   && cl::verifyCode (cl::issueCode (sample (Edition::pro), keys.privateKey), keys.publicKey + ";" + pair.publicKey,
+                                      "com.example.hostage", now).verified(),
+               "a key of both kinds checks both kinds of code");
+        check (! cl::verifyCode (code, keys.publicKey, "com.example.hostage", now).verified(),
+               "short code: refused by a build with only the RSA key");
+        check (cl::verifyCode (code, pair.publicKey, "com.example.hostage", *cl::parseIsoTime ("2028-06-01")).state
+                   == State::updatesExpired,
+               "short code: after its last update day it still runs, without later updates");
     }
 
     // The store: a good code is installed and activated here, a forged one does not replace it.

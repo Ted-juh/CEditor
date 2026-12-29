@@ -21,7 +21,8 @@ entitlement, and you keep them.
 
 There are two editions, in CONspire and in HoSTage alike: Core and Founder were dropped on
 2026-12-29. A Founder code reads as Pro. The prices are Michael's (2026-12-29): €29.99 for
-HoSTage Pro and €39.99 for CONspire Pro, each bought once.
+HoSTage Pro and €39.99 for CONspire Pro, each bought once, sold through Payhip
+([selling.md](selling.md)).
 
 **Basic hardware integration is never a paid feature.** The display, the control pages, the
 mappings, the splits and layers, VST3 hosting, preset browsing and saving and recalling your
