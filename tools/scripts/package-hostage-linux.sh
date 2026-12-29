@@ -16,7 +16,6 @@ mkdir -p "$app/web-libs" "$root/usr/bin" "$root/usr/share/applications" "$root/D
 programs="$build/CE/hostage"
 install -m755 "$programs/HoSTage" "$programs/HoSTagePluginScanner" "$programs/HoSTagePluginWorker" "$app/"
 if [ -d "$programs/Hardware instruments" ]; then cp -R "$programs/Hardware instruments" "$app/"; fi
-if [ -f "$programs/Link-Licenses.txt" ]; then install -m644 "$programs/Link-Licenses.txt" "$app/"; fi
 install -m644 "$programs/THIRD-PARTY-NOTICES.txt" "$app/"
 # The page: HoSTage shows host.html from a web/dist beside it (CE/hostage/src/Main.cpp).
 web="$repo/CE/web/dist"

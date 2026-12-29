@@ -1,24 +1,13 @@
-# Ableton Link (tempo shared over the network) and, on Linux, the PipeWire listen device: both
-# brought across from the old program unchanged. The Link SDK is the vendored
-# header archive in CE/thirdparty/ableton-link, checked against its known hash.
-set (HOSTAGE_LINK_ARCHIVE "${CMAKE_CURRENT_LIST_DIR}/../../thirdparty/ableton-link/link-3.1.3-headers.tar.xz")
-set (HOSTAGE_LINK_SDK "${CMAKE_BINARY_DIR}/host-link-sdk")
-file (SHA256 "${HOSTAGE_LINK_ARCHIVE}" HOSTAGE_LINK_HASH)
-if (NOT HOSTAGE_LINK_HASH STREQUAL "b11c7d356c3d0608f8731272719ff3218cb53572cb3950ac81870bc1d5f4c8c1")
-    message (FATAL_ERROR "Unexpected Ableton Link SDK archive")
-endif()
-if (NOT EXISTS "${HOSTAGE_LINK_SDK}/${HOSTAGE_LINK_HASH}")
-    file (ARCHIVE_EXTRACT INPUT "${HOSTAGE_LINK_ARCHIVE}" DESTINATION "${HOSTAGE_LINK_SDK}")
-    file (TOUCH "${HOSTAGE_LINK_SDK}/${HOSTAGE_LINK_HASH}")
-endif()
-if (NOT TARGET Ableton::Link)
-    include ("${HOSTAGE_LINK_SDK}/AbletonLinkConfig.cmake")
-endif()
-if (NOT TARGET hostage_link)
-    add_library (hostage_link STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/LinkSession.cpp")
-    target_link_libraries (hostage_link PRIVATE Ableton::Link cp_perf)
+# Tempo sync on the local network, compatible with Link apps: our own code (src/sync), written in a
+# clean room from a description of the protocol worked out from captured packets
+# (CLEAN-ROOM/link-protocol.md on the hub). On Linux, the PipeWire listen device.
+if (NOT TARGET hostage_tempo_sync)
+    add_library (hostage_tempo_sync STATIC "${CMAKE_CURRENT_LIST_DIR}/../src/sync/TempoWire.cpp"
+                                     "${CMAKE_CURRENT_LIST_DIR}/../src/sync/TempoSync.cpp")
+    target_include_directories (hostage_tempo_sync PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../src")
+    target_link_libraries (hostage_tempo_sync PRIVATE cp_perf Threads::Threads)
     if (WIN32)
-        target_link_libraries (hostage_link PRIVATE ws2_32 iphlpapi)
+        target_link_libraries (hostage_tempo_sync PRIVATE ws2_32 iphlpapi)
     endif()
 endif()
 

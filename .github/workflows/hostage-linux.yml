@@ -53,7 +53,7 @@ jobs:
           stage="$RUNNER_TEMP/hostage"
           programs=build/linux/CE/hostage
           mkdir -p "$stage/web"
-          cp "$programs/HoSTage" "$programs/HoSTagePluginScanner" "$programs/HoSTagePluginWorker" "$programs/Link-Licenses.txt" "$stage/"
+          cp "$programs/HoSTage" "$programs/HoSTagePluginScanner" "$programs/HoSTagePluginWorker" "$stage/"
           cp -R "$programs/Hardware instruments" "$stage/"
           cp -R CE/web/dist "$stage/web/dist"
           tar -C "$stage" -czf "$GITHUB_WORKSPACE/hostage-linux-x64.tar.gz" .

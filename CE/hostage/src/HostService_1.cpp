@@ -2416,7 +2416,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         emitState();
         return true;
     }
-    if (cmd == "setAbletonLink") { setLinkEnabled (boolOf (prop (payload, "enabled"))); return true; }
+    if (cmd == "setTempoSync") { setLinkEnabled (boolOf (prop (payload, "enabled"))); return true; }
 
     if (cmd == "setMidiClockOutput")
     {

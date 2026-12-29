@@ -1,6 +1,6 @@
 # THIRD-PARTY-NOTICES.txt for every program and plug-in we ship.
 #
-# Most third-party licences we use (MIT, ISC, BSD, Boost, the GPL of Ableton Link) ask that their
+# Most third-party licences we use (MIT, ISC, BSD, the PSF licence) ask that their
 # notice travels with every copy, a built program included. So each shipped program gets one text
 # file with the notice of every component built into it, beside the binary or inside its bundle.
 #

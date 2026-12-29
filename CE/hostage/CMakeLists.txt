@@ -114,6 +114,16 @@ if (HOSTAGE_TESTS)
     endif()
     add_test (NAME HoSTageHeader COMMAND HoSTageHeaderTests)
 
+    # Tempo sync, our own (src/sync): its messages against the captures the clean-room description
+    # was written from, and two peers in one process keeping time together.
+    add_executable (HoSTageTempoWireTests tests/TempoWireTests.cpp src/sync/TempoWire.cpp)
+    target_include_directories (HoSTageTempoWireTests PRIVATE src)
+    add_test (NAME HoSTageTempoWire COMMAND HoSTageTempoWireTests "${CMAKE_CURRENT_SOURCE_DIR}/tests/tempo")
+    add_executable (HoSTageTempoSyncTests tests/TempoSyncTests.cpp)
+    target_link_libraries (HoSTageTempoSyncTests PRIVATE hostage_tempo_sync cp_perf)
+    add_test (NAME HoSTageTempoSync COMMAND HoSTageTempoSyncTests)
+    set_tests_properties (HoSTageTempoSync PROPERTIES SKIP_RETURN_CODE 77)
+
     # The network and support pieces: tablet remote and band follower over loopback, the support
     # bundle's zip, the CTRL49 profile's conformance, the platform matrix.
     add_executable (HoSTageNetAndSupportTests tests/NetAndSupportTests.cpp)

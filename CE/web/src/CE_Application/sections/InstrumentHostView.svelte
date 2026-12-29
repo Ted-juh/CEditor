@@ -40,7 +40,7 @@
     filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, setKnobsFollow, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
-    requestAudioDevices, setAbletonLink, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
+    requestAudioDevices, setTempoSync, setMidiClockOutput, setAudioDevice, measureRoundTrip, cancelRoundTrip, setOutputLevel, setOutputPairs, setMidiInputEnabled, setMackieSection,
     hostProject, hostBuild, requestHostProject, setHostProject, buildHostProduct, setTryAsPlayer,
     creatorCanBuild, installCreatorLicence, removeCreatorLicence,
     adoptLegacyData, declineLegacyData,
@@ -1142,9 +1142,9 @@
         </fieldset>
       {/if}
       {#if transport.linkAvailable}
-        <label>Ableton Link
+        <label>Tempo sync
           <button type="button" disabled={transport.externalClock}
-            aria-pressed={transport.linkPeers >= 0} onclick={() => setAbletonLink(transport.linkPeers < 0)}>
+            aria-pressed={transport.linkPeers >= 0} onclick={() => setTempoSync(transport.linkPeers < 0)}>
             {transport.linkPeers < 0 ? 'Join local network' : 'Leave session'}
           </button>
           {#if transport.linkPeers >= 0}<span>{transport.linkPeers} {transport.linkPeers === 1 ? 'peer' : 'peers'}</span>{/if}

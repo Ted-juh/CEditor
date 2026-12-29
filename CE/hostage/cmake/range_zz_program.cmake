@@ -14,7 +14,7 @@ if (WIN32)
 endif()
 
 add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
-target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_link)
+target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_tempo_sync)
 if (MSVC)
     # main(), not WinMain(), in a program without a console window: MinGW accepts that, MSVC's
     # linker needs to be told where to start (as CONspire, INFOrmant and the rest do).
@@ -30,9 +30,8 @@ if (TARGET HoSTageCtrl49Tests)
     target_link_libraries (HoSTageCtrl49Tests PRIVATE hostage_service)
 endif()
 
-# What the program reads from beside itself, copied there after each build: the Link licence text
-# (PlayerCreator.h ships it with a built product) and the hardware catalogue the synth discovery
-# reads (HostService_5.cpp, "Hardware instruments"): a profile and its panel for each synth.
+# What the program reads from beside itself, copied there after each build: the hardware catalogue
+# the synth discovery reads (HostService_5.cpp, "Hardware instruments"): a profile and its panel for each synth.
 set (HOSTAGE_CE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 set (hostage_resources "$<TARGET_FILE_DIR:HoSTage>")
 if (APPLE)
@@ -47,8 +46,6 @@ if (APPLE)
 endif()
 set (HOSTAGE_CATALOG "${hostage_resources}/Hardware instruments")
 add_custom_command (TARGET HoSTage POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            "${HOSTAGE_CE_ROOT}/thirdparty/ableton-link/Link-Licenses.txt" "${hostage_resources}/Link-Licenses.txt"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${HOSTAGE_CATALOG}"
     VERBATIM)
 foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Roland GAIA SH-01" "yamaha-an1x-dpd|Yamaha AN1x")
@@ -64,7 +61,7 @@ foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Rol
 endforeach()
 
 # Every third-party component in HoSTage and the worker and scanner beside it, in one notices
-# file beside Link-Licenses.txt (CE/cmake/ThirdPartyNotices.cmake).
+# file beside the program (CE/cmake/ThirdPartyNotices.cmake).
 include ("${HOSTAGE_CE_ROOT}/cmake/ThirdPartyNotices.cmake")
 conspire_third_party_notices (NAME HoSTage TARGETS HoSTage ALSO HoSTagePluginWorker HoSTagePluginScanner
                               DESTINATIONS "${hostage_resources}")
