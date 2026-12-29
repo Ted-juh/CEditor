@@ -8,6 +8,8 @@
 
 #include <cb/Environment.h>
 #include "HostRuntime.h"
+#include "Ctrl49EmbeddedAssets.h"
+#include "Ctrl49Endpoints.h"
 #include "EditorWindows.h"
 #include "EditorDock.h"
 #include "IsolatedPluginProxy.h"
@@ -50,6 +52,7 @@
 namespace
 {
 namespace fs = std::filesystem;
+namespace surface = conspire::ctrl49;
 using namespace conspire::host;
 
 const char* const nativeFunctionName = "conspire_native";
@@ -374,7 +377,23 @@ public:
         options.editorWindows = floatingEditors.windowHooks();
         options.editorPane = dockedEditors.paneHooks();
 
+        surface::Ctrl49SurfaceBroker::Options frontPanel;
+        frontPanel.emit = options.emit;
+        frontPanel.discover = [trace = options.dataDirectory / "ctrl49-trace.log"]
+        {
+            return surface::discoverCtrl49Endpoints (trace);
+        };
+        using namespace surface::assets;
+        frontPanel.pageLua.assign (kHostagePageLua, kHostagePageLua + kHostagePageLuaSize);
+        frontPanel.playIntro = true;
+        frontPanel.pngAssets = {
+            { 0x0200, surface::Bytes (kKnobStripPng, kKnobStripPng + kKnobStripPngSize) },
+            { 0x0220, surface::Bytes (kLiveKnobsPng, kLiveKnobsPng + kLiveKnobsPngSize) },
+            { 0x0240, surface::Bytes (kLiveNeonPng, kLiveNeonPng + kLiveNeonPngSize) },
+            { 0x0210, surface::Bytes (kHostageLogoPng, kHostageLogoPng + kHostageLogoPngSize) }
+        };
         service = std::make_unique<InstrumentHostService> (std::move (options));
+        surfaceBroker = std::make_unique<surface::Ctrl49SurfaceBroker> (*service, std::move (frontPanel));
 
         bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
         bridge.on ("hostDockMetrics", [this] (const cv::Value& metrics)
@@ -406,6 +425,9 @@ public:
                 return false;
             }
             if (service) service->drainParameterEvents();
+            // The broker also draws the on-screen controls without a keyboard.
+            // Wait for the page to listen before sending the first unchanged screen.
+            if (pageSpoke && surfaceBroker) surfaceBroker->tick();
             return true;
         });
 
@@ -478,6 +500,7 @@ public:
         dock.reset();
         webview.reset();
         window.reset();
+        surfaceBroker.reset();
         service.reset();
     }
 
@@ -489,6 +512,7 @@ private:
     EditorWindows floatingEditors { [this] (const std::string& id) { command ("closeEditorWindow", id); }, log };
     EditorWindows dockedEditors { [this] (const std::string& id) { command ("closeEditor", id); }, log };
     std::unique_ptr<InstrumentHostService> service;
+    std::unique_ptr<surface::Ctrl49SurfaceBroker> surfaceBroker;
     cw::Timer tick;
     std::unique_ptr<cw::AppWindow> window;
     std::unique_ptr<cw::WebView> webview;
