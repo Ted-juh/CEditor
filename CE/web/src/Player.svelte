@@ -3,7 +3,7 @@
   // Player mode (Phase B2): renders ONE panel read-only/interactive with no editor chrome.
   // Reuses the editor's PanelPreviewSurface so interaction -> device-binding MIDI works
   // identically. Boots from a panel document injected by the host (C++) or a test caller.
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { get } from 'svelte/store';
   import PanelPreviewSurface from './CE_Application/editor/PanelPreviewSurface.svelte';
   // What a script says to and asks of the person at the panel. In the editor these belong to the
@@ -59,6 +59,15 @@
   let waitingForParams = $state(false);
   let waitingForScripts = $state(false);
   let startupTimer;
+  // A hidden knob still animates. Seed its pointer from the restored value
+  // before allowing later automation to glide as the panel specifies.
+  let settling = $state(false);
+  setContext('playerSettling', () => settling);
+  $effect(() => {
+    if (!settling || waitingForParams || waitingForScripts) return;
+    const frame = requestAnimationFrame(() => { settling = false; });
+    return () => cancelAnimationFrame(frame);
+  });
   // A panel exported from CONspire's Free edition says so each time it opens: "Made with CONspire"
   // over the panel for a few seconds (Michael, 2026-12-29). A Pro export shows nothing. The stamp
   // is CONspire's (exportEdition, src/Licence.h); a panel without one is not an export of a licensed
@@ -683,6 +692,7 @@
     setPreviewModeEnabled(false);
     panel = next;
     const generation = ++panelLoadGeneration;
+    settling = true;
     waitingForParams = waitForParamSync;
     waitingForScripts = true;
     // A stuck handler or missing host reply must not hide the controls indefinitely.
