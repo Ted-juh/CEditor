@@ -153,3 +153,23 @@ test('the DAW choosing a program raises dawProgramIn, and program() follows', as
     assert.equal(api.ce.daw.program().name, 'Bass');
   });
 });
+
+test('a replacement controls list updates event names for the same session id', async () => {
+  await withPanel(async ({ api, panel, cutoff }) => {
+    const seen = [];
+    api.on('Renamed', 'onValueChange', value => seen.push(value));
+    const id = String(cutoff._children.Core.id);
+    await runPreviewSessionsForTesting();
+    const renamed = {
+      ...cutoff,
+      _children: { ...cutoff._children, Core: { ...cutoff._children.Core, name: 'Renamed' } },
+    };
+    panel.controls = [renamed, panel.controls[1]];
+    panelPreviewSessions.update(s => ({
+      ...s,
+      [id]: { ...s[id], valueOverrideEnabled: true, valueOverride: 440 },
+    }));
+    await runPreviewSessionsForTesting();
+    assert.deepEqual(seen, [440]);
+  });
+});

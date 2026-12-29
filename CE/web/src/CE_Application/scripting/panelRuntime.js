@@ -12501,12 +12501,26 @@ function channelHoldings(control, id, names, customValues) {
   return Object.fromEntries(names.map((name) => [name, readLiveValue(sessions, control, `ValueChannels.${name}.currentValue`)]));
 }
 
+// Like the preview store's controlIndex, a structural edit replaces the root list.
+// Keep the runtime's raw IDs here (the store coerces its keys to strings).
+const sessionControlIndexes = new WeakMap();
+function sessionControlsById() {
+  const controls = livePanel()?.controls;
+  if (!Array.isArray(controls)) return new Map();
+  let index = sessionControlIndexes.get(controls);
+  if (!index) {
+    index = new Map(flatControls(controls).map(c => [c?._children?.Core?.id, c]));
+    sessionControlIndexes.set(controls, index);
+  }
+  return index;
+}
+
 function seedSessionSnapshot() {
   const sessions = get(panelPreviewSessions) ?? {};
   const next = new Map();
   // Against the entry being replaced: this runs after every dispatch, in the middle of a drag as
   // often as not, and a re-seed that forgot where the drag began would commit every channel.
-  const controlsById = new Map(flatControls(livePanel()?.controls ?? []).map((c) => [c?._children?.Core?.id, c]));
+  const controlsById = sessionControlsById();
   for (const [id, s] of Object.entries(sessions)) next.set(id, sessionEntry(s, live.sessionLast.get(id), controlsById.get(id)));
   live.sessionLast = next;
 }
@@ -12531,15 +12545,13 @@ function onPreviewSessionsChanged(sessions) {
     spans.push({ from: events.length, origin: controlOrigins.get(id) ?? byDefault });
     controlOrigins.delete(id);
     const prev = live.sessionLast.get(id);
-    controlsById ??= new Map(flatControls(livePanel()?.controls ?? []).map((c) => [c?._children?.Core?.id, c]));
+    controlsById ??= sessionControlsById();
     const cur = sessionEntry(s, prev, controlsById.get(id));
     next.set(id, cur);
     if (!prev) continue;
     // Most entries are unchanged. Previously each entry walked the entire tree
     // twice, even on a single hover/value update (quadratic in panel size).
     if (Object.keys(cur).every((key) => Object.is(prev[key], cur[key]))) continue;
-    controlsById ??= new Map(flatControls(livePanel()?.controls ?? [])
-      .map((control) => [control?._children?.Core?.id, control]));
     const control = controlsById.get(id) ?? null;
     const name = control?._children?.Core?.name ?? id;
     const behavior = control?._children?.Behavior ?? {};
