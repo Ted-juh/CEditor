@@ -355,16 +355,27 @@ const lv2::UiInfo* embeddableUi (const lv2::PluginInfo& info)
     return nullptr;
 }
 
+/** A UI that opens a window of its own rather than going into one it is given: the external UI
+    of either kind, or a plain ui:UI with the show interface (ZynAddSubFX's). */
+bool opensItsOwnWindow (const lv2::UiInfo& u)
+{
+    const std::string ui = lv2::uri::ui;
+    if (u.type == lv2::uri::externalUi || u.type == ui + "external") return true;
+    return u.type.empty()
+        && std::find (u.extensionData.begin(), u.extensionData.end(), ui + "showInterface") != u.extensionData.end();
+}
+
 /** Why none of the plug-in's UIs can be shown here, when it has some: the first that comes
     closest says. Empty when one can be, or when it has none. */
 std::string refusalOf (const lv2::PluginInfo& info)
 {
     if (info.uis.empty() || embeddableUi (info) != nullptr) return {};
     const std::string ui = lv2::uri::ui;
-    bool gtk = false, qt = false;
+    bool gtk = false, qt = false, ownWindow = false;
     std::string missingFeature, otherSystem, missingBinary;
     for (const auto& u : info.uis)
     {
+        if (opensItsOwnWindow (u)) { ownWindow = true; continue; }
         const auto kind = u.type.rfind (ui, 0) == 0 ? u.type.substr (ui.size()) : u.type;
         if (kind.rfind ("Gtk", 0) == 0) { gtk = true; continue; }
         if (kind.rfind ("Qt", 0) == 0) { qt = true; continue; }
@@ -384,6 +395,7 @@ std::string refusalOf (const lv2::PluginInfo& info)
     }
     if (! missingFeature.empty()) return "This plug-in's window needs " + missingFeature + ", which HoSTage does not supply";
     if (! missingBinary.empty()) return "This plug-in's window is missing its library: " + missingBinary;
+    if (ownWindow) return "This plug-in's editor opens a window of its own, which HoSTage cannot show yet";
     if (gtk || qt)
         return std::string ("This plug-in's window needs ") + (gtk && qt ? "Gtk or Qt" : gtk ? "Gtk" : "Qt")
              + ", which HoSTage does not load";
