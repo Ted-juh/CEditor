@@ -43,10 +43,16 @@ if(APPLE)
             COMMAND codesign --force --sign - "${panel_plugins}/${PANEL_NAME}.${format}" VERBATIM)
     endforeach()
 elseif(WIN32)
+    # MSVC's linker also writes an import library (<name>.lib and .exp) for each module, into the
+    # target's ARCHIVE folder. Both formats have the same OUTPUT_NAME, so without a folder each,
+    # the two links write the same two files, and when Ninja runs them side by side one fails with
+    # LNK1104 "cannot open file 'Panel Probe.exp'" (Michael's build, 2026-12-29).
     set_target_properties(PanelProbe_clap PROPERTIES SUFFIX ".clap"
-        LIBRARY_OUTPUT_DIRECTORY "${panel_plugins}/CLAP/$<0:>")
+        LIBRARY_OUTPUT_DIRECTORY "${panel_plugins}/CLAP/$<0:>"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/implib/clap/$<0:>")
     set_target_properties(PanelProbe_vst3 PROPERTIES SUFFIX ".vst3"
-        LIBRARY_OUTPUT_DIRECTORY "${panel_plugins}/VST3/${PANEL_NAME}.vst3/Contents/${panel_arch}-win/$<0:>")
+        LIBRARY_OUTPUT_DIRECTORY "${panel_plugins}/VST3/${PANEL_NAME}.vst3/Contents/${panel_arch}-win/$<0:>"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/implib/vst3/$<0:>")
 else()
     set_target_properties(PanelProbe_clap PROPERTIES SUFFIX ".clap"
         LIBRARY_OUTPUT_DIRECTORY "${panel_plugins}/$<0:>")
