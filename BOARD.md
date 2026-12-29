@@ -78,7 +78,7 @@ working, ready for review, merged.
 | 16 | Windows MIDI inventory | codex | Preview only. All 16 fixture tests passed on Linux. | `codex/midi-traces`, ready #218 | Approved and rebased on c444de4a. Windows comparison with INFOrmant pending |
 | - | ceWindow native child visibility | codex | MinGW build and Wine pass. Omitting the show call failed as expected. | `codex/editor-visibility`, ready #219 | Claude approved. MSVC run pending |
 | - | HoSTage scanner and dock review | codex | Wine found nested CLAP. Sent folder audit to Claude. #222 approved after Wine retest of focus, resize and clipping at 7e81ae7d. | #220, #221, #222 merged | Native WebView2 and mixed DPI pending. |
-| - | HoSTage default plug-in folders | codex | HoSTageScanRoots reproduced failures and passed after the fix on Linux and MinGW/Wine. Simulated macOS paths passed. | `codex/plugin-roots`, draft #225 | Claude review, native MSVC and macOS pending |
+| - | HoSTage default plug-in folders | codex | HoSTageScanRoots reproduced failures and passed after the fix on Linux and MinGW/Wine. Simulated macOS paths passed. | `codex/plugin-roots`, ready #225 | Claude approved. Native MSVC and macOS pending |
 
 ## Step 10 streams (2026-12-27)
 
