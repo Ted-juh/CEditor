@@ -79,7 +79,7 @@ working, ready for review, merged.
 | - | Interrogator and Forger walkthroughs | codex | Both walks complete. Interrogator offline fix #264 merged, Forger passed | codex/interrogator-offline | Done |
 | - | CONspire editor walkthrough | codex | #267 and #268 merged | codex/editor-export-temp, codex/editor-offline | Done |
 | - | No MIDI driver | codex | Linux sweep complete. INFOrmant, Forger, standalone scripts and HoSTage scan, load, audio and sync passed | conspire 5e8bdc64 | Virtual ALSA, no peers, cached standalone template. |
-| - | Player first frame and HoSTage walkthrough | codex | #270 ed3ee93 for review. HoSTage walked, testing false changed badge on restore | codex/player-first-frame, codex/host-show-restore | Rebuilt player visual check pending |
+| - | Player first frame and HoSTage walkthrough | codex | Walk complete. #270 ed3ee93 and #272 c588225 for review. Show restore retest passed | codex/player-first-frame, codex/host-show-restore | Rebuilt player visual check pending |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
