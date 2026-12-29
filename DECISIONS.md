@@ -111,3 +111,8 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
 - **Pro and Founder exports:** licensed, with no splash or badge. They may be sold freely. An invisible order number of the key that made them goes inside, never checked at runtime.
 - **Free exports:** a "Made with CONspire" splash each time the plug-in opens, for non-commercial use only. Michael: "If it annoys the people using the panel, it is also a deal to buy the software to get rid of the splash for the maker. But it does show around there is software used creating the panel."
 - This needs a licence check in CONspire's exporter, which CONspire doesn't have yet (only HoSTage checks a licence). To be built after #262.
+
+## 2026-12-29 — Michael: no Founder edition
+
+- "I thought there was no founder anymore.. founder should be pro for both hostage as conspire". So there are two editions, Free and Pro, in HoSTage and CONspire. A code that says "founder" reads as Pro. In #262 (96ffd381).
+- The export terms above: "Pro and Founder exports" now means Pro exports.
