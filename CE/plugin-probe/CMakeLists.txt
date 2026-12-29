@@ -215,6 +215,13 @@ if(WIN32)
     add_dependencies(plugin-test PanelProbe_clap)
     add_test(NAME Plugin COMMAND plugin-test WORKING_DIRECTORY "$<TARGET_FILE_DIR:PanelProbe_clap>")
 
+    add_executable(windows-scale-test tests/WindowsScale.cpp)
+    target_include_directories(windows-scale-test PRIVATE "${VST3_SDK_ROOT}")
+    target_link_libraries(windows-scale-test PRIVATE clap ce_window)
+    add_dependencies(windows-scale-test PanelProbe_clap PanelProbe_vst3)
+    add_test(NAME WindowsScale COMMAND windows-scale-test "$<TARGET_FILE:PanelProbe_clap>" "$<TARGET_FILE:PanelProbe_vst3>")
+    set_tests_properties(WindowsScale PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
+
     add_executable(vst3-test tests/Vst3Test.cpp)
     target_include_directories(vst3-test PRIVATE "${VST3_SDK_ROOT}")
     add_dependencies(vst3-test PanelProbe_vst3)

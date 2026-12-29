@@ -322,6 +322,8 @@ private:
     const char* api;
     IPlugFrame* frame = nullptr;
     bool ready = false, shown = false;
+#ifndef _WIN32
     double scale = 0;
+#endif
 };
 }
