@@ -56,10 +56,7 @@ build-informant.log
 __pycache__/
 *.pyc
 
-# What each run of the component behaviour harness writes (browser-checks/componentBehavior.mjs): the panels
-# its cases save and reopen, its workers' folders, and a failed case's screenshot. results.json is tracked
-# and rewritten by every run; the few files of these kinds committed before stay tracked.
-/work/component-behavior/worker-*/
-/work/component-behavior/ctrl_*.conspire
-/work/component-behavior/*.png
+# Local Vite cache and browser harness output
+/.vite/
+/work/
 /CE/web/browser-checks/.state/
