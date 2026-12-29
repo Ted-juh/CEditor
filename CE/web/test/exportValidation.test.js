@@ -191,6 +191,7 @@ test('a CLAP is exported into a folder of its own, with its panel and device pro
     mkdirSync(path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'Resources'), { recursive: true });
     writeFileSync(path.join(templatesDir, 'ConspireTemplate.vst3', 'Contents', 'Resources', 'moduleinfo.json'), '{}');
     writeFileSync(path.join(templatesDir, 'ConspireTemplate.clap'), 'CLAP placeholder');
+    writeFileSync(path.join(templatesDir, 'THIRD-PARTY-NOTICES.txt'), 'notices placeholder');
     const outDir = path.join(root, 'output');
     const panelFile = path.join(root, 'panel.conspire');
     writeFileSync(panelFile, JSON.stringify(scripted('lua', {
@@ -206,6 +207,8 @@ test('a CLAP is exported into a folder of its own, with its panel and device pro
     assert.equal(JSON.parse(readFileSync(path.join(folder, 'panel.conspire'), 'utf8')).panelGuid, 'validation-guid',
       'the one panel the plug-in reads its identity from, beside it');
     checkPlayerFiles(folder, 'test-cc-synth');
+    assert.equal(readFileSync(path.join(folder, 'THIRD-PARTY-NOTICES.txt'), 'utf8'), 'notices placeholder',
+      'the licences of what is built in go with the one-file plug-in');
     assert.ok(result.written.some((p) => p.endsWith('Validation.vst3')), 'and the VST3 as before');
     assert.ok(lines.some((line) => /install the whole "Validation" folder/.test(line)), 'the log says to keep the folder together');
 

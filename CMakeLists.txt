@@ -96,6 +96,10 @@ set (CE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/CE")
 install (TARGETS CONspire
          BUNDLE DESTINATION "." COMPONENT CONspire
          RUNTIME DESTINATION "." COMPONENT CONspire)
+if (NOT APPLE)   # the macOS bundle carries its own, in Resources
+    install (FILES "${CMAKE_BINARY_DIR}/notices/CONspire.txt" DESTINATION "." RENAME "THIRD-PARTY-NOTICES.txt"
+             COMPONENT CONspire)
+endif()
 install (DIRECTORY "${CE_ROOT}/profiles/" DESTINATION "CE/profiles" COMPONENT CONspire
          FILES_MATCHING PATTERN "*.json")
 install (DIRECTORY "${CE_ROOT}/sets/" DESTINATION "CE/sets" COMPONENT CONspire

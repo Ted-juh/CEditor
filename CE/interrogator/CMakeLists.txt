@@ -83,3 +83,7 @@ if (APPLE)
     include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
     ce_mac_bundle (Interrogator org.conspire.interrogator web/dist-interrogator profiles)
 endif ()
+
+# The third-party notices that go with the program (CE/cmake/ThirdPartyNotices.cmake).
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ThirdPartyNotices.cmake")
+conspire_third_party_notices (NAME Interrogator TARGETS Interrogator)

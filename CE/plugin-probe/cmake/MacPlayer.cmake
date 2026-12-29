@@ -29,5 +29,9 @@ function(ce_suite_player)
     endif()
     target_link_libraries(PanelPlayer PRIVATE ce_window conspire_device_profile cm_midi)
     ce_mac_bundle(PanelPlayer org.conspire.panel.71613038.player)
+    include("${ce}/cmake/ThirdPartyNotices.cmake")
+    conspire_third_party_notices(NAME PanelPlayer
+        TITLE "The CONspire panel player (VST3, CLAP, LV2, Audio Unit and standalone)"
+        TARGETS PanelPlayer COMPONENTS vst3sdk clap lv2)
 endfunction()
 ce_suite_player()

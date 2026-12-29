@@ -70,6 +70,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#MySourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+; The licences of the third-party code built into INFOrmant (CE/cmake/ThirdPartyNotices.cmake).
+Source: "{#MySourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; The About button shows the WebView2Loader licence; the file goes beside the program too.
 Source: "..\..\CE\thirdparty\webview2\LICENSE.txt"; DestDir: "{app}\licences"; DestName: "WebView2Loader.txt"; Flags: ignoreversion
 Source: "{#MyWebView2Installer}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Flags: deleteafterinstall ignoreversion skipifsourcedoesntexist

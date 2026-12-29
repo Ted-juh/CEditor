@@ -85,6 +85,30 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
 endif()
 include(cmake/PanelPlugins.cmake)
 
+# Every player this project builds carries the same third-party notices, inside each bundle and
+# beside each single-file plug-in (CE/cmake/ThirdPartyNotices.cmake). Run when the folder is done,
+# so the players added further down (and the AU) are there.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ThirdPartyNotices.cmake")
+function(panel_player_notices)
+    foreach(target IN ITEMS PanelProbe_vst3 PanelProbe_clap PanelLV2 PanelPlayer PanelAU)
+        if(NOT TARGET ${target})
+            continue()
+        endif()
+        get_target_property(home ${target} SOURCE_DIR)
+        if(NOT home STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+            continue()   # the macOS suite's player, made by cmake/MacPlayer.cmake, does its own
+        endif()
+        set(dir "$<TARGET_FILE_DIR:${target}>")
+        if(target MATCHES "vst3|AU" OR (APPLE AND target STREQUAL "PanelProbe_clap"))
+            set(dir "${dir}/../Resources")   # Contents/<arch or MacOS>/.. inside the bundle
+        endif()
+        conspire_third_party_notices(NAME PanelPlayer
+            TITLE "The CONspire panel player (VST3, CLAP, LV2, Audio Unit and standalone)"
+            TARGETS ${target} COMPONENTS vst3sdk clap lv2 DESTINATIONS "${dir}")
+    endforeach()
+endfunction()
+cmake_language(DEFER CALL panel_player_notices)
+
 # Keep bundled runtimes private even when the host exports the same symbols.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     function(panel_exports target symbols)

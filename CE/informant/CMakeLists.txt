@@ -146,3 +146,7 @@ if (APPLE)
     include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
     ce_mac_bundle (INFOrmant org.conspire.informant)
 endif ()
+
+# The third-party notices that go with the program (CE/cmake/ThirdPartyNotices.cmake).
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ThirdPartyNotices.cmake")
+conspire_third_party_notices (NAME INFOrmant TARGETS INFOrmant)

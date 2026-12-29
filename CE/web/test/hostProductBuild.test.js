@@ -105,6 +105,7 @@ const foundArtifacts = {
   liveWorkerExe: path.join('/b', 'scan', 'HoSTagePluginWorker.exe'),
   liveWorkerPdb: path.join('/b', 'symbols', 'HoSTagePluginWorker.pdb'),
   webDist: path.join('/repo', 'CE', 'web', 'dist'),
+  notices: path.join('/b', 'exe', 'THIRD-PARTY-NOTICES.txt'),
 };
 
 test('the plan stages both targets with both workers beside each binary', () => {
@@ -119,6 +120,8 @@ test('the plan stages both targets with both workers beside each binary', () => 
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3')));
   // The page the program shows, beside it.
   assert.ok(targets.includes(path.join('/s', 'Standalone', 'web', 'dist')));
+  // The licences of the third-party code built in, beside the program.
+  assert.ok(targets.includes(path.join('/s', 'Standalone', 'THIRD-PARTY-NOTICES.txt')));
   // Inside the bundle, beside the module — where the plug-in's worker search starts.
   assert.ok(targets.includes(path.join('/s', 'VST3', 'Hostage.vst3',
     'Contents', 'x86_64-win', 'HoSTagePluginScanner.exe')));

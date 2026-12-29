@@ -185,6 +185,11 @@ export async function compilePanel({ panelFile: panel, guid, productName: produc
       ? path.join(vst3Dir, 'Contents', 'Resources', 'PythonRuntime')
       : path.join(binDir, 'PythonRuntime');
     mkdirSync(runtime, { recursive: true });
+    // CPython's licence (the PSF licence and those of the code Python bundles) goes with every copy.
+    const licence = [path.join(info.prefix, 'LICENSE.txt'), path.join(info.prefix, 'Lib', 'LICENSE.txt'),
+                     info.stdlib && path.join(info.stdlib, 'LICENSE.txt')].find((f) => f && existsSync(f));
+    if (!licence) throw new Error(`Python's LICENSE.txt was not found under ${info.prefix}; it must ship with the runtime.`);
+    cpSync(licence, path.join(runtime, 'LICENSE.txt'));
     // Exclude site-packages (third-party pip installs — NOT the stdlib, can be hundreds of MB) and
     // __pycache__ (compiled bytecode, regenerated on first import). Everything else is the full stdlib.
     const skip = (src) => {

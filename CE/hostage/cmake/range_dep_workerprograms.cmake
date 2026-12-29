@@ -27,6 +27,8 @@ target_include_directories (hostage_plugin_hosting PUBLIC
     "${HOSTAGE_THIRDPARTY}/vst3sdk"
     "${HOSTAGE_THIRDPARTY}/clap/include"
     "${HOSTAGE_THIRDPARTY}/lv2/include")
+# Their headers are built in, so their notices go with HoSTage (CE/cmake/ThirdPartyNotices.cmake).
+set_property (TARGET hostage_plugin_hosting APPEND PROPERTY CONSPIRE_NOTICES vst3sdk clap lv2)
 target_link_libraries (hostage_plugin_hosting PUBLIC hostage_core Threads::Threads ${CMAKE_DL_LIBS})
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     target_compile_definitions (hostage_plugin_hosting PUBLIC DEVELOPMENT=1)
