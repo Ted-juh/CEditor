@@ -4,6 +4,7 @@
 #include <cb/Files.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -90,6 +91,13 @@ PortInfo readPort (const ttl::Graph& g, const Node& port)
         else if (property == core ("sampleRate")) p.sampleRateScaled = true;
         else if (property == std::string (uri::pprops) + "logarithmic") p.logarithmic = true;
         else if (property == std::string (uri::pprops) + "notOnGUI") p.notOnGui = true;
+        else if (property == std::string (uri::pprops) + "notAutomatic") p.notAutomatic = true;
+    }
+    if (const auto group = g.object (port, std::string (uri::pg) + "group"))
+    {
+        p.group = textOf (g, *group, core ("name"));
+        if (p.group.empty()) p.group = textOf (g, *group, label());
+        if (p.group.empty()) p.group = textOf (g, *group, core ("symbol"));
     }
     if (const auto d = g.object (port, core ("designation")); d && d->isIri())
     {
@@ -133,15 +141,36 @@ std::string vendorOf (const ttl::Graph& g, const Node& plugin)
     return {};
 }
 
-/** The product's version as its maker wrote it: a release's doap:revision (`doap:release [
-    doap:revision "1.0.0" ]`, what an exported panel carries), else a bare doap:revision on the
-    plug-in, else lv2:minorVersion.microVersion, which is the plug-in's interface version and has
-    no major part (an exported 1.0.0 read 0.0 by it alone). */
+/** A version's numbers, in order ("1.10.2" is 1, 10, 2), to compare two by. */
+std::vector<long long> versionNumbers (const std::string& text)
+{
+    std::vector<long long> numbers;
+    for (std::size_t at = 0; at < text.size();)
+    {
+        if (! std::isdigit ((unsigned char) text[at])) { ++at; continue; }
+        long long n = 0;
+        for (; at < text.size() && std::isdigit ((unsigned char) text[at]); ++at)
+            n = std::min (n * 10 + (text[at] - '0'), 1000000000000LL);
+        numbers.push_back (n);
+    }
+    while (! numbers.empty() && numbers.back() == 0) numbers.pop_back();   // 1.0 is 1
+    return numbers;
+}
+
+/** The product's version as its maker wrote it: the newest release's doap:revision (`doap:release
+    [ doap:revision "1.0.0" ]`, what an exported panel carries; a plug-in that lists its history has
+    several, in no order Turtle promises), else a bare doap:revision on the plug-in, else
+    lv2:minorVersion.microVersion, which is the plug-in's interface version and has no major part
+    (an exported 1.0.0 read 0.0 by it alone). */
 std::string versionOf (const ttl::Graph& g, const Node& plugin)
 {
     const auto revision = std::string (uri::doap) + "revision";
+    std::string newest;
     for (const auto& release : g.objects (plugin, std::string (uri::doap) + "release"))
-        if (auto text = textOf (g, release, revision); ! text.empty()) return text;
+        if (auto text = textOf (g, release, revision);
+            ! text.empty() && (newest.empty() || versionNumbers (newest) < versionNumbers (text)))
+            newest = std::move (text);
+    if (! newest.empty()) return newest;
     if (auto text = textOf (g, plugin, revision); ! text.empty()) return text;
     const auto minor = g.object (plugin, core ("minorVersion"));
     const auto micro = g.object (plugin, core ("microVersion"));

@@ -36,7 +36,7 @@ namespace txt = conspire::txt;
 
 namespace
 {
-struct FakeParameter : cr::Parameter, HostedParameter, HostedParameterGroup
+struct FakeParameter : cr::Parameter, HostedParameter, HostedParameterGroup, HiddenParameter
 {
     FakeParameter (std::string idToUse, std::string nameToUse, std::string groupToUse)
         : id (std::move (idToUse)), shownName (std::move (nameToUse)), group (std::move (groupToUse)) {}
@@ -45,8 +45,24 @@ struct FakeParameter : cr::Parameter, HostedParameter, HostedParameterGroup
     std::string getName (int) const override { return shownName; }
     std::string getParameterID() const override { return id; }
     std::string groupPath() const override { return group; }
+    bool isHidden() const override { return hidden; }
     std::string id, shownName, group;
     float value = 0;
+    bool hidden = false;
+};
+
+/** A worker plug-in as its proxy presents it: parameters in the order this build lists them. */
+struct OrderedSynth : cr::Processor, cr::ParameterOwner
+{
+    void prepare (double, int) override {}
+    void process (cr::AudioBlock&, cr::MidiEvents&) override {}
+    std::vector<cr::Parameter*> getParameters() override
+    {
+        std::vector<cr::Parameter*> list;
+        for (auto& p : parameters) list.push_back (&p);
+        return list;
+    }
+    std::vector<FakeParameter> parameters;
 };
 
 struct FakeSynth : cr::Processor, cr::ParameterOwner, ListenableProcessor
@@ -161,6 +177,29 @@ int main()
                "a generated page holds the named parameters and leaves out the #index one");
         ParameterDescriptor freq; freq.name = "Freq";
         check (suggestSwapParameter (freq, inventory).kind == SwapMatchKind::alias, "Freq is offered Cutoff by alias");
+
+        // A hidden MIDI-mapping row before a visible parameter, then an update that lists them the
+        // other way round: the binding saved by ID still finds the visible one, at its new index,
+        // and an old "#<index>" address binds nothing.
+        OrderedSynth before;
+        before.parameters.emplace_back ("1000", "CC 1 channel 1", "");
+        before.parameters.back().hidden = true;
+        before.parameters.emplace_back ("0", "Cutoff", "Filter");
+        for (int i = 0; i < 2; ++i) before.parameters[(size_t) i].index = i;
+        const auto first = describeParameters (before);
+        const auto firstPages = generateControlPages ("part1", "ce.fake", "Fake", first);
+        check (first.descriptors.size() == 1 && first.descriptors[0].definitionId == "0" && first.descriptors[0].index == 1
+               && firstPages.size() == 1 && firstPages[0].slots[0].binding.parameterId == "0",
+               "a hidden row is left out, and ID 0 is a real ID a generated page binds");
+        OrderedSynth after;
+        after.parameters.emplace_back ("0", "Cutoff", "Filter");
+        after.parameters.emplace_back ("1000", "CC 1 channel 1", "");
+        after.parameters.back().hidden = true;
+        for (int i = 0; i < 2; ++i) after.parameters[(size_t) i].index = i;
+        const auto second = describeParameters (after);
+        const auto* found = second.find (firstPages[0].slots[0].binding.parameterId);
+        check (found != nullptr && found->index == 0 && second.find ("#1") == nullptr,
+               "a binding by ID survives a reorder, and an old #index binds nothing");
 
         PartParameterSync sync ("part1", synth);
         synth.listener->processorParameterChanged (&synth, 1, 0.5f);

@@ -1358,7 +1358,9 @@ private:
                 item.defaultValue = static_cast<float> (std::clamp (p.defaultNormalizedValue, 0.0, 1.0));
                 item.discrete = p.stepCount > 0;
                 item.steps = p.stepCount > 0 ? p.stepCount + 1 : 0x7fffffff;
-                item.automatable = (p.flags & Vst::ParameterInfo::kCanAutomate) != 0;
+                // A read-only one (a meter, a display) is the plug-in's to set, never the host's.
+                item.automatable = (p.flags & Vst::ParameterInfo::kCanAutomate) != 0
+                                && (p.flags & Vst::ParameterInfo::kIsReadOnly) == 0;
                 item.midiController = mapped.count (p.id) != 0;
                 item.hidden = (p.flags & Vst::ParameterInfo::kIsHidden) != 0;
                 if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0 && programParameter < 0)

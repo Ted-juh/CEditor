@@ -63,14 +63,8 @@ struct ParameterInventory
         for (const auto& d : descriptors)
             if (d.definitionId == definitionId)
                 return &d;
-        // Older isolated workers exposed their parameters to the rack only as #index.
-        if (txt::startsWith (definitionId, '#'))
-        {
-            const int index = txt::intValue (txt::substring (definitionId, 1));
-            if (index>=0 && definitionId=="#"+std::to_string(index))
-                for(const auto& descriptor:descriptors)
-                    if(descriptor.index==index) return &descriptor;
-        }
+        // A "#<index>" saved before worker plug-ins' parameters had their own IDs finds nothing,
+        // so what was bound to it is left unbound rather than bound to whatever sits there now.
         return nullptr;
     }
 };

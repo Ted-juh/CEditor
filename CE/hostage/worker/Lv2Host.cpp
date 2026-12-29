@@ -710,6 +710,8 @@ public:
             else if (port.enumeration && port.scalePoints.size() > 1) { item.discrete = true; item.steps = (int) port.scalePoints.size(); }
             else if (port.integer) { item.discrete = true; item.steps = (int) std::clamp (1.0 + range (port).second - range (port).first, 1.0, 1.0e9); }
             item.hidden = port.notOnGui;
+            item.group = port.group;
+            item.automatable = ! port.notAutomatic;
             portParameter[p] = (int) parameterPort.size();
             parameterPort.push_back (p);
             list.push_back (std::move (item));

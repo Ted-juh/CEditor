@@ -32,6 +32,7 @@ namespace uri
     inline constexpr const char* pset    = "http://lv2plug.in/ns/ext/presets#";
     inline constexpr const char* state   = "http://lv2plug.in/ns/ext/state#";
     inline constexpr const char* pprops  = "http://lv2plug.in/ns/ext/port-props#";
+    inline constexpr const char* pg      = "http://lv2plug.in/ns/ext/port-groups#";
     inline constexpr const char* rsz     = "http://lv2plug.in/ns/ext/resize-port#";
     inline constexpr const char* units   = "http://lv2plug.in/ns/extension/units#";
     inline constexpr const char* doap    = "http://usefulinc.com/ns/doap#";
@@ -54,6 +55,8 @@ struct PortInfo
     bool reportsLatency = false;  // lv2:reportsLatency, or designated lv2:latency
     bool sampleRateScaled = false;
     bool notOnGui = false;
+    bool notAutomatic = false;    // pprops:notAutomatic: the plug-in asks hosts not to automate it
+    std::string group;            // the name of its pg:group (lv2:name, else rdfs:label, else lv2:symbol)
     bool midi = false;            // an atom port that carries midi:MidiEvent
     bool timePosition = false;    // an atom port that takes time:Position
     std::string designation;      // lv2:designation, as an IRI

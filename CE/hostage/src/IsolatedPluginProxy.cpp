@@ -98,7 +98,12 @@ struct IsolatedPluginProxy::Connection
     PostAfter postAfter;
 };
 
-class IsolatedPluginProxy::RemoteParameter final : public cr::Parameter, public HiddenParameter
+/** One of the worker plug-in's parameters. It answers HostedParameter and HostedParameterGroup with
+    what the worker read from the plug-in (its own ID, automatable flag and group: a VST3 ParamID and
+    unit path, a CLAP id and module, an LV2 port symbol and port group, an Audio Unit parameter ID and
+    clump), so describeParameters keys it by that ID, not by where this build lists it. */
+class IsolatedPluginProxy::RemoteParameter final : public cr::Parameter, public HostedParameter,
+                                                   public HostedParameterGroup, public HiddenParameter
 {
 public:
     RemoteParameter (IsolatedPluginProxy& ownerToUse, ParameterMetadata metadataToUse)
@@ -150,8 +155,8 @@ public:
         return firstCharacters (metadata.name, maximumLength);
     }
     std::string getLabel() const override { return metadata.label; }
-    /** The parameter's group, "Outer|Inner" (ported: was the hosted-parameter-group interface). */
-    std::string groupPath() const { return metadata.group; }
+    /** The parameter's group, "Outer / Inner"; empty when the plug-in gives none. */
+    std::string groupPath() const override { return metadata.group; }
     std::string getText (float normalisedValue, int maximumLength) const override
     {
         return owner.parameterText (index, normalisedValue, maximumLength);
@@ -159,13 +164,13 @@ public:
     int getNumSteps() const override { return metadata.steps; }
     bool isDiscrete() const override { return metadata.discrete; }
     bool isBoolean() const override { return metadata.discrete && metadata.steps == 2; }
-    bool isAutomatable() const { return metadata.automatable; }
+    bool isAutomatable() const override { return metadata.automatable; }
     bool isHidden() const override { return metadata.hidden; }
     float getValueForText (const std::string& text) const override
     {
         return owner.parameterValueFromText (metadata.index, text);
     }
-    std::string getParameterID() const { return metadata.id; }
+    std::string getParameterID() const override { return metadata.id; }
 
     ParameterEvent hostCommand() const noexcept
     {
@@ -256,7 +261,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
         {
             ParameterMetadata parameter;
             parameter.index = intOf (propOr (item, "index", (int) result.parameters.size()));
-            parameter.id = textOf (propOr (item, "id", std::to_string (parameter.index)));
+            parameter.id = textOf (prop (item, "id"));   // empty: describeParameters makes it "#<index>"
             parameter.name = textOf (propOr (item, "name", parameter.id));
             parameter.group = textOf (prop (item, "group"));
             parameter.label = textOf (prop (item, "label"));
