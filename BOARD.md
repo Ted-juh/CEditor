@@ -76,7 +76,8 @@ working, ready for review, merged.
 | - | HoSTage Unicode inputs | codex | #214 preserves worker arguments. #215 preserves LV2 search and state paths. Both new regressions reproduced in Wine and passed with fixes. Turtle passed 49 Linux and 52 Wine checks. | `codex/hostage-wide-worker-paths`, `codex/lv2-utf8-input` | Merged. Michael reported 57/57 MSVC tests after #214–217 |
 | - | Unicode runtime overrides | codex | Python tests passed with default and Unicode homes. MinGW INFOrmant build and no-JUCE check passed. | `codex/runtime-unicode`, #216 | Merged. Michael reported 57/57 MSVC tests after #214–217 |
 | 16 | Windows MIDI inventory | codex | Preview only. All 16 fixture tests passed on Linux. | `codex/midi-traces`, ready #218 | Approved and rebased on c444de4a. Windows comparison with INFOrmant pending |
-| - | ceWindow native child visibility | codex | MinGW build and Wine pass. Omitting the show call failed as expected. | `codex/editor-visibility`, draft #219 | Claude review and MSVC run pending |
+| - | ceWindow native child visibility | codex | MinGW build and Wine pass. Omitting the show call failed as expected. | `codex/editor-visibility`, ready #219 | Claude approved. MSVC run pending |
+| - | HoSTage scanner and dock review | codex | Wine found nested CLAP. Sent folder audit to Claude. #222 approved after Wine retest of focus, resize and clipping at 7e81ae7d. | #220, #221, #222 | Native WebView2 and mixed DPI pending. |
 
 ## Step 10 streams (2026-12-27)
 
