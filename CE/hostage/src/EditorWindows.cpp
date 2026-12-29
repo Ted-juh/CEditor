@@ -252,6 +252,9 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
                 raw->height = status.height;
                 raw->resizable = status.resizable;
                 fitWindowToEditor (*raw->window, status.handle, status.width, status.height, status.resizable);
+                // A new window is made hidden (cw::AppWindow on Windows); it is shown once it holds
+                // the editor at the editor's size, so it never flashes up empty.
+                raw->window->setVisible (true);
             }
             raw->ask();
             return true;
