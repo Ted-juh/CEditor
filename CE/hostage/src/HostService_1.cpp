@@ -344,6 +344,10 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
             if (options.editorWindows.close != nullptr)
                 options.editorWindows.close (partId);
         }
+        // After the editor has closed (closing remembers where it was scrolled): the next
+        // plug-in here, or a new part with this id, starts at the beginning.
+        if (options.editorPane.forget != nullptr)
+            options.editorPane.forget (partId);
     };
 }
 

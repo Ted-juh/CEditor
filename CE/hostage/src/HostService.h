@@ -345,6 +345,9 @@ public:
                             const std::string& title)> show;
         std::function<void (const std::string& partId)> close;
         std::function<void()> closeAll;
+        /** The part's (or effect's) plug-in has gone: what the pane kept for its editor (where
+            it was scrolled) goes too. Optional. */
+        std::function<void (const std::string& partId)> forget;
     };
 
     /** Floating editor windows — any number at once, owned by the app like the pane is.

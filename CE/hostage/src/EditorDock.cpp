@@ -184,6 +184,25 @@ struct EditorDock::Native
             SetWindowPos (editor, nullptr, childX, -down, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    // The web view's cut-out as last set: the two holes, in a window of this size.
+    bool cut = false;
+    Rect cutPane, cutHolder;
+    int cutWidth = 0, cutHeight = 0;
+
+    static bool same (const Rect& a, const Rect& b)
+    {
+        return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+    }
+
+    static HRGN holes (const Rect& a, const Rect& b)
+    {
+        HRGN both = CreateRectRgn (a.x, a.y, a.x + a.width, a.y + a.height);
+        HRGN other = CreateRectRgn (b.x, b.y, b.x + b.width, b.y + b.height);
+        CombineRgn (both, both, other, RGN_OR);
+        DeleteObject (other);
+        return both;
+    }
+
     void place (const Placed& p)
     {
         if (! p.visible)
@@ -195,41 +214,107 @@ struct EditorDock::Native
                 SetFocus (web);
             ShowWindow (holder, SW_HIDE);
             ShowWindow (pane, SW_HIDE);
-            SetWindowRgn (web, nullptr, TRUE);
+            if (cut)
+                SetWindowRgn (web, nullptr, TRUE);
+            cut = false;
             return;
         }
         updating = true;
-        SetWindowPos (pane, HWND_TOP, p.pane.x, p.pane.y, p.pane.width, p.pane.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        SetWindowPos (holder, HWND_TOP, p.holder.x, p.holder.y, p.holder.width, p.holder.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+        // The web view is cut where the dock is. Setting the cut-out with a full redraw on every
+        // scroll step had WebView2, another process, repaint the whole page a little later, its
+        // default background (white, before HoSTage gave it the dock's colour) showing meanwhile:
+        // most likely the white bar seen beside a flying editor on Windows. So the cut-out is set
+        // only when it changes, without a redraw, and only the strip of the page the holder has
+        // just left is asked to paint. A new window size is the one time it is redrawn whole.
+        int width = 0, height = 0;
+        size (width, height);
+        const bool resized = ! cut || width != cutWidth || height != cutHeight;
+        const bool reshaped = resized || ! same (p.pane, cutPane) || ! same (p.holder, cutHolder);
+        HRGN rest = nullptr, uncovered = nullptr;
+        if (reshaped)
+        {
+            HRGN now = holes (p.pane, p.holder);
+            rest = CreateRectRgn (0, 0, std::max (width, 1), std::max (height, 1));
+            CombineRgn (rest, rest, now, RGN_DIFF);
+            if (! resized)
+            {
+                uncovered = holes (cutPane, cutHolder);
+                if (CombineRgn (uncovered, uncovered, now, RGN_DIFF) == NULLREGION)
+                {
+                    DeleteObject (uncovered);
+                    uncovered = nullptr;
+                }
+            }
+            DeleteObject (now);
+            cut = true;
+            cutPane = p.pane;
+            cutHolder = p.holder;
+            cutWidth = width;
+            cutHeight = height;
+        }
+        const auto setCut = [&]
+        {
+            if (rest != nullptr)
+                SetWindowRgn (web, rest, resized ? TRUE : FALSE);   // the window owns the region from here
+            rest = nullptr;
+        };
+
+        // A hole that only grows (flying out) is cut after the holder has moved over it, so the
+        // page never leaves a gap there; one that gives some back (flying in) is cut before, so the
+        // page has the strip by the time the holder leaves it.
+        if (uncovered != nullptr)
+            setCut();
+
+        // The pane and the holder move as one (the holder over the pane, both over the page). The
+        // holder's old pixels are not copied to its new place: what it holds is the editor, which
+        // another process draws (often straight to the screen, past the window's own pixels), so a
+        // copy can carry stale ones across; the editor paints the place itself.
+        bool moved = false;
+        if (HDWP moves = BeginDeferWindowPos (2); moves != nullptr)
+        {
+            moves = DeferWindowPos (moves, pane, HWND_TOP, p.pane.x, p.pane.y, p.pane.width, p.pane.height,
+                                    SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            if (moves != nullptr)
+                moves = DeferWindowPos (moves, holder, HWND_TOP, p.holder.x, p.holder.y, p.holder.width, p.holder.height,
+                                        SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS);
+            moved = moves != nullptr && EndDeferWindowPos (moves) != FALSE;
+        }
+        if (! moved)
+        {
+            SetWindowPos (pane, HWND_TOP, p.pane.x, p.pane.y, p.pane.width, p.pane.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos (holder, HWND_TOP, p.holder.x, p.holder.y, p.holder.width, p.holder.height,
+                          SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS);
+        }
         setBar (pane, SB_HORZ, paneBar, p.across, p.content, p.page, p.position);
         down = p.down ? std::clamp (down, 0, std::max (0, editorHeight - p.holder.height)) : 0;
         setBar (holder, SB_VERT, holderBar, p.down, editorHeight, p.holder.height, down);
         childX = p.childX;
         moveEditor();
-        int width = 0, height = 0;
-        size (width, height);
-        HRGN rest = CreateRectRgn (0, 0, std::max (width, 1), std::max (height, 1));
-        for (const auto& hole : { p.pane, p.holder })
+        setCut();
+        if (uncovered != nullptr)
         {
-            HRGN cut = CreateRectRgn (hole.x, hole.y, hole.x + hole.width, hole.y + hole.height);
-            CombineRgn (rest, rest, cut, RGN_DIFF);
-            DeleteObject (cut);
+            // The browser's window is the host's child, in another process: ALLCHILDREN reaches it.
+            RedrawWindow (web, nullptr, uncovered, RDW_INVALIDATE | RDW_ALLCHILDREN);
+            DeleteObject (uncovered);
         }
-        SetWindowRgn (web, rest, TRUE);   // the window owns the region from here
         updating = false;
     }
 
     std::int64_t handle() const { return static_cast<std::int64_t> (reinterpret_cast<std::intptr_t> (holder)); }
 
-    void fitEditor (std::int64_t editor, int width, int height, bool another)
+    /** `another`: a new editor, scrolled down by `startDown` (where its part's was left). */
+    void fitEditor (std::int64_t editor, int width, int height, bool another, int startDown)
     {
         // The worker leaves its window off screen until we place it.
         if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
             SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         editorHeight = height;
         if (another)
-            down = 0;
+            down = std::max (0, startDown);
     }
+
+    int downPosition() const { return down; }
 
     /** Where a scroll bar message asks the bar to go; nothing for the end of a drag. */
     static std::optional<int> requested (HWND window, int which, int code)
@@ -593,13 +678,15 @@ struct EditorDock::Native
     }
 
     // The worker made its window at the holder's top left, at the editor's size.
-    void fitEditor (std::int64_t editorHandle, int, int height, bool another)
+    void fitEditor (std::int64_t editorHandle, int, int height, bool another, int startDown)
     {
         editor = editorHandle;
         editorHeight = height;
         if (another)
-            down = 0;
+            down = std::max (0, startDown);
     }
+
+    int downPosition() const { return down; }
 
     void scrollDown (int position)
     {
@@ -669,7 +756,8 @@ struct EditorDock::Native
     bool buttonHeld() const { return false; }
     void place (const Placed&) {}
     std::int64_t handle() const { return 0; }
-    void fitEditor (std::int64_t, int, int, bool) {}
+    void fitEditor (std::int64_t, int, int, bool, int) {}
+    int downPosition() const { return 0; }
 };
 
 #endif
@@ -692,26 +780,37 @@ bool EditorDock::available() const { return native != nullptr && native->ok(); }
 
 std::int64_t EditorDock::embeddingHandle() { return available() ? native->handle() : 0; }
 
-void EditorDock::showEditor (std::int64_t editorHandle, int width, int height)
+void EditorDock::showEditor (const std::string& partId, std::int64_t editorHandle, int width, int height)
 {
-    const bool another = editorHandle != editor;
+    const bool another = editorHandle != editor || partId != part;
+    if (another && showing)
+        remember();     // replaced without clear(): the one before keeps where it was
     editor = editorHandle;
     editorWidth = width;
     editorHeight = height;
     showing = true;
+    Scrolled start;
     if (another)
     {
-        scrollPosition = 0;
+        // Each part's editor has its own bars: one docked again is where it was left, a new one
+        // at the start. (layout() keeps what comes back inside the editor's range as it is now.)
+        part = partId;
+        if (const auto found = scrolled.find (partId); found != scrolled.end())
+            start = found->second;
+        scrollPosition = start.across;
         hoverOut = hoverSuppressed = false;
     }
     if (available())
-        native->fitEditor (editor, width, height, another);
+        native->fitEditor (editor, width, height, another, start.down);
     watchHover();
     layout();
 }
 
 void EditorDock::clear()
 {
+    if (showing)
+        remember();
+    part.clear();
     editor = 0;
     editorWidth = editorHeight = 0;
     showing = false;
@@ -719,6 +818,18 @@ void EditorDock::clear()
     hoverOut = hoverSuppressed = false;
     watchHover();
     layout();
+}
+
+void EditorDock::forget (const std::string& partId)
+{
+    scrolled.erase (partId);
+}
+
+void EditorDock::remember()
+{
+    // scrollPosition is the user's, also while flown out on hover (shownPosition is not).
+    if (! part.empty())
+        scrolled[part] = { scrollPosition, available() ? native->downPosition() : 0 };
 }
 
 void EditorDock::reveal()

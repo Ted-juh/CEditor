@@ -357,6 +357,7 @@ struct Win32View final : WebView::Impl
                 controller.set (made);
                 if (FAILED (controller->get_CoreWebView2 (web.put())) || ! web)
                     return S_OK;
+                setDefaultBackground();
                 setUp();
                 becameReady();
                 return S_OK;
@@ -365,6 +366,27 @@ struct Win32View final : WebView::Impl
             {
                 return environment->CreateCoreWebView2Controller (host, handler);
             });
+    }
+
+    // Options::defaultBackground: what WebView2 shows where the page has not drawn. Its own is
+    // white, and it shows each time part of the view comes into sight and the browser (another
+    // process) has not painted it yet. ICoreWebView2Controller2 came with runtime 86; an older
+    // runtime keeps white.
+    void setDefaultBackground()
+    {
+        if (! options.defaultBackground)
+            return;
+        Com<ICoreWebView2Controller2> second;
+        if (FAILED (controller->QueryInterface (IID_ICoreWebView2Controller2, reinterpret_cast<void**> (second.put())))
+            || ! second)
+            return;
+        const auto rgb = *options.defaultBackground;
+        COREWEBVIEW2_COLOR colour {};
+        colour.A = 255;
+        colour.R = static_cast<BYTE> ((rgb >> 16) & 0xff);
+        colour.G = static_cast<BYTE> ((rgb >> 8) & 0xff);
+        colour.B = static_cast<BYTE> (rgb & 0xff);
+        second->put_DefaultBackgroundColor (colour);
     }
 
     void setUp()

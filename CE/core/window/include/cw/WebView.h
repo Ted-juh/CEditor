@@ -33,6 +33,7 @@
 
 #include <cv/Value.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -72,6 +73,11 @@ public:
 
         // Windows: where WebView2 keeps its profile. Empty: %LOCALAPPDATA%\CONspire\WebView2\<program>.
         std::string dataFolder;
+
+        // What the view shows where the page has not drawn (yet): while a page loads, and in a
+        // part of the view that has just come into sight, until the page paints there. 0xRRGGBB;
+        // not set, the browser's own (white). Windows and Linux; macOS does not use it yet.
+        std::optional<std::uint32_t> defaultBackground;
 
         // Called once the view can do things (see Readiness above).
         std::function<void (WebView&)> onReady;

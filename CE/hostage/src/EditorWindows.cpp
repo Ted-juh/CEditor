@@ -231,6 +231,7 @@ InstrumentHostService::EditorPaneHooks EditorWindows::paneHooks()
     hooks.show = [this] (const std::string& id, cr::Processor& p, const std::string& title) { show (id, p, title); };
     hooks.close = [this] (const std::string& id) { close (id); };
     hooks.closeAll = [this] { closeAll(); };
+    hooks.forget = [this] (const std::string& id) { if (dock != nullptr) dock->forget (id); };
     return hooks;
 }
 
@@ -340,7 +341,7 @@ bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
                 if (raw->window == nullptr)
                 {
                     if (dock != nullptr)
-                        dock->showEditor (status.handle, status.width, status.height);
+                        dock->showEditor (raw->partId, status.handle, status.width, status.height);
                 }
                 else
                 {

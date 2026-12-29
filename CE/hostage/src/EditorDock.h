@@ -23,6 +23,9 @@
 //
 // The worker makes its editor a child of embeddingHandle(), as it does for a floating window
 // (EditorWindows); EditorWindows drives one docked editor at a time through showEditor and clear.
+// The bars belong to each part's editor, not to the dock: an editor docked again comes back
+// scrolled where it was left, a new one at the start, and a part's place is forgotten when its
+// plug-in goes (forget).
 //
 // Windows: child HWNDs of the main window, above the web view's. Linux: a GtkOverlay holds the web
 // view, and the pane's dark ground, the holder (an area with an X11 window of its own) and two
@@ -39,7 +42,9 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <string>
 
 namespace conspire::host
 {
@@ -63,12 +68,17 @@ public:
     /** What the worker makes its editor a child of: an HWND, or an X11 window id. 0 when none. */
     std::int64_t embeddingHandle();
 
-    /** The worker's editor is ready, `width` by `height` in its pixels: the dock is fitted to it
-        and shown (unless the page has hidden it). */
-    void showEditor (std::int64_t editor, int width, int height);
+    /** The worker's editor for `partId` is ready, `width` by `height` in its pixels: the dock is
+        fitted to it and shown (unless the page has hidden it), scrolled where that part's editor
+        was left. */
+    void showEditor (const std::string& partId, std::int64_t editor, int width, int height);
 
-    /** No editor is docked any more: the dock goes. */
+    /** No editor is docked any more: the dock goes, remembering where its editor was scrolled. */
     void clear();
+
+    /** `partId`'s plug-in has gone (the part removed, or another plug-in loaded in it): its
+        editor starts at the beginning next time. */
+    void forget (const std::string& partId);
 
     /** An editor was asked for again: the page's hiding is undone. */
     void reveal();
@@ -99,9 +109,10 @@ private:
     std::unique_ptr<Native> native;
 
     std::int64_t editor = 0;
+    std::string part;               // whose editor it is
     int editorWidth = 0, editorHeight = 0;
     bool showing = false, hiddenByPage = false;
-    int scrollPosition = 0;         // the pane's bar, as the user left it
+    int scrollPosition = 0;         // the pane's bar, as the user left it (for this part's editor)
     int shownPosition = 0;          // where it is now (all the way out while flown out on hover)
     bool hoverFlyOut = false;       // the page's option
     bool hoverOut = false;          // flown all the way out because the pointer is on it
@@ -112,10 +123,15 @@ private:
     double sentWidth = -1.0;
     int sentVisible = -1;
 
+    // Where each part's editor was left: the pane's bar across, the holder's down.
+    struct Scrolled { int across = 0, down = 0; };
+    std::map<std::string, Scrolled> scrolled;
+
     /** Where the dock goes in a window `width` by `height`; tells the page when what it hears changes. */
     Placed place (int width, int height);
     void layout();
     void scrollTo (int position);
+    void remember();
     void watchHover();
     void watchPointer();
 };

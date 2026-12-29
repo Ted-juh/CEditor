@@ -17,6 +17,7 @@
 //
 // Docked: given an EditorDock (useDock), the editors shown go into the dock in the main window
 // instead of windows of their own, one at a time: showing another reports the one before as closed.
+// Each part's editor keeps its own place in the dock's bars; paneHooks().forget drops it.
 //
 // Message thread only.
 
