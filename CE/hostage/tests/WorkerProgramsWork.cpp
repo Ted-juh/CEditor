@@ -204,7 +204,7 @@ int main (int argc, char* argv[])
     auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
     if (proxy != nullptr && proxy->hasEditor() && display)
     {
-        check (proxy->sendEditorOpen (1), "the editor open is accepted");
+        check (proxy->sendEditorOpen (proxy->floatingEditorOnly() ? 0 : 1), "the editor open is accepted");
         std::string state;
         std::int64_t window = 0;
         int width = 0, height = 0, stall = 0, openMs = 0, prewarmMs = 0;
@@ -214,10 +214,10 @@ int main (int argc, char* argv[])
             std::this_thread::sleep_for (std::chrono::milliseconds (50));
             proxy->sendEditorStatus (state, window, width, height, stall, openMs, reused, prewarmMs, prewarmed);
         }
-        check (state == "ready" && window != 0, "the editor is ready: " + state + ", window " + std::to_string (window)
+        check (state == "ready" && (proxy->floatingEditorOnly() ? window == 0 : window != 0), "the editor is ready: " + state + ", window " + std::to_string (window)
                                                     + ", " + std::to_string (width) + "x" + std::to_string (height));
         std::this_thread::sleep_for (std::chrono::milliseconds (pictured ? 1500 : 3000));
-        if (pictured)
+        if (pictured && ! proxy->floatingEditorOnly())
         {
             const auto png = proxy->requestEditorSnapshotPng();
             check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");

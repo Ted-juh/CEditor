@@ -171,6 +171,7 @@ cv::Value createMetadata (HostedPlugin& processor, bool crashDumpsAvailable,
     object.set ("producesMidi", processor.producesMidi());
     object.set ("midiEffect", processor.isMidiEffect());
     object.set ("hasEditor", processor.hasEditor());
+    object.set ("floatingEditorOnly", processor.floatingEditorOnly());
     object.set ("editorNote", firstCharacters (processor.editorUnavailableReason(), 512));
     object.set ("latencySamples", processor.latencySamples());
     object.set ("tailSeconds", processor.tailSeconds());
@@ -609,7 +610,7 @@ public:
     void prewarm()
     {
        #if defined (_WIN32)
-        if (processor.hasEditor())
+        if (processor.hasEditor() && ! processor.floatingEditorOnly())
             MessageLoop::instance().post ([this] { prewarmOnMessageThread(); });
        #endif
     }
@@ -630,7 +631,7 @@ public:
         control thread; and Hostage polls with requests that return in under a millisecond. */
     bool open (std::int64_t hostWindow)
     {
-        if (hostWindow == 0)
+        if (hostWindow == 0 && ! processor.floatingEditorOnly())
             return false;
         // Always posted, never short-circuited on "already ready": the pane's editor closes
         // and a floating one opens in the same instant, and the close is a posted message
@@ -687,8 +688,24 @@ public:
 
     void closeNow() { closeOnMessageThread(); }
 
+    void checkFloatingClose()
+    {
+        if (floating && floating->startupFailed())
+        {
+            floating.reset();
+            state.store (State::failed, std::memory_order_release);
+        }
+        else if (floating && floating->closedByUser()) destroyNow();
+        else if (floating && state.load() == State::opening && ! floating->startupPending())
+        {
+            openDurationMs.store (static_cast<int> (counterMs() - floatingStarted));
+            state.store (State::ready, std::memory_order_release);
+        }
+    }
+
     void destroyNow()
     {
+        floating.reset();
         frame.reset();
         frameHostWindow = 0;
         handle.store (0, std::memory_order_release);
@@ -865,9 +882,26 @@ private:
         return true;
     }
 
+    double floatingStarted = 0; // message thread only
+
     void openOnMessageThread (std::int64_t hostWindow)
     {
         const auto started = counterMs();
+        if (processor.floatingEditorOnly())
+        {
+            try
+            {
+                const ProcessorControl control (processorControlActive);
+                floating = processor.createEditor ([] (int, int) {});
+                if (! floating || ! floating->attach (0)) floating.reset();
+            }
+            catch (...) { floating.reset(); }
+            openDurationMs.store (static_cast<int> (counterMs() - started), std::memory_order_release);
+            floatingStarted = started;
+            if (! floating || ! floating->startupPending())
+                state.store (floating ? State::ready : State::failed, std::memory_order_release);
+            return;
+        }
         const auto parent = static_cast<std::uintptr_t> (hostWindow);
         if (frame != nullptr && ! frame->window.isValid())
             frame.reset();
@@ -912,6 +946,7 @@ private:
 
     void closeOnMessageThread()
     {
+        floating.reset();
         if (frame != nullptr)
         {
             frame->window.setVisible (false);
@@ -946,6 +981,7 @@ private:
 
     HostedPlugin& processor;
     std::atomic<bool>& processorControlActive;
+    std::unique_ptr<worker::HostedEditor> floating;
     std::unique_ptr<Frame> frame;            // message thread only
     std::int64_t frameHostWindow = 0;        // message thread only: which Hostage window it is in
     std::atomic<State> state { State::idle };
@@ -1804,6 +1840,7 @@ int main (int argc, char* argv[])
         const auto started = counterMs();
         loop.runFor (20);
         processor->idle();
+        editor.checkFloatingClose();
         const auto took = static_cast<int> (counterMs() - started);
         if (took > longestDispatchMs.load (std::memory_order_relaxed))
             longestDispatchMs.store (took, std::memory_order_relaxed);

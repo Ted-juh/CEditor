@@ -3702,7 +3702,13 @@ cv::Value InstrumentHostService::buildStatePayload()
         return fallback;
     };
 
-    const auto effectsProjection = [this] (const std::vector<EffectSlot>& chain)
+    std::vector<std::string> floatingOnly;
+    const auto noteEditor = [&floatingOnly] (const std::string& id, cr::Processor* processor)
+    {
+        if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor); proxy && proxy->floatingEditorOnly())
+            floatingOnly.push_back (id);
+    };
+    const auto effectsProjection = [this, &noteEditor] (const std::vector<EffectSlot>& chain)
     {
         cv::Array out;
         for (const auto& slot : chain)
@@ -3716,6 +3722,7 @@ cv::Value InstrumentHostService::buildStatePayload()
             e.set ("laneB", slot.laneB);
             e.set ("mix", (double) slot.mix);
             e.set ("bypassed",     slot.bypassed);
+            noteEditor (slot.effectId, rack->getEffect (slot.effectId));
             e.set ("hasProcessor", rack->effectHasProcessor (slot.effectId));
             e.set ("unresolved",   ! slot.pluginCeId.empty()
                                      && ! rack->effectHasProcessor (slot.effectId));
@@ -3728,6 +3735,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     for (const auto& part : performance.parts)
     {
         cv::Object obj;
+        noteEditor (part.partId, rack->getInstrument (part.partId));
         obj.set ("effects", effectsProjection (part.effects));
         obj.set ("partId",        part.partId);
         obj.set ("pluginCeId",    part.pluginCeId);
@@ -4462,6 +4470,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("editorOpenPartId", editorTargetIds.empty()
                                     ? std::string()
                                     : editorTargetIds.back());
+    root.set ("floatingOnlyEditorIds", stringListValue (floatingOnly));
     root.set ("floatingEditorPartIds", stringListValue (floatingEditorIds));
     // The named handshakes a hardware part can choose (SysexHandshake.h).
     root.set ("hardwareHandshakes", handshake::presetsVar());

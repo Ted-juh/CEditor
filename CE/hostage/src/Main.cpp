@@ -364,6 +364,12 @@ public:
         // A plug-in's own editor, in a window of ours with the worker's editor inside it, or
         // docked in the main window (EditorDock, below; a window of its own where there is no
         // dock). A window the user closes asks the service, which closes it through these same hooks.
+        floatingEditors.onOpenError = [this] (const std::string& message)
+        {
+            cv::Object error;
+            error.set ("message", message);
+            bridge.emit ("instrumentHostError", cv::Value (std::move (error)));
+        };
         options.editorWindows = floatingEditors.windowHooks();
         options.editorPane = dockedEditors.paneHooks();
 
