@@ -93,9 +93,10 @@ Then: bug hunting, which Michael put after the JUCE removal.
   ```
   cd <hub worktree> && git fetch -q origin hub; seen() { git ls-tree --name-only origin/hub messages/ | grep -- '-codex-' | sort; }; START=$(seen); for i in 1 2 3 4 5; do sleep 120; git fetch -q origin hub 2>/dev/null; NOW=$(seen); if [ "$START" != "$NOW" ]; then echo "codex wrote on the hub:"; comm -13 <(echo "$START") <(echo "$NOW"); exit 0; fi; done; echo "10-minute check: nothing new from codex"
   ```
-- **Hourly fallback:** a scheduled task fires into the orchestrating session. The old one
-  (`trig_014a6LFWYKZdHDM5q3oahGad`) fires into the old session; a new orchestrator makes its own
-  and asks Michael whether to turn the old one off.
+- **Hourly fallback:** a scheduled task fires into the orchestrating session. Now
+  `trig_01QqRvxJ41BMzzvpSNbZUyjW` (session_01HyVeCwV9WbkMvFm9TJEczF, at :51); the first one
+  (`trig_014a6LFWYKZdHDM5q3oahGad`) is turned off. A new orchestrator makes its own and asks Michael
+  whether to turn the one before off.
 - **Trial merge** of a list of PRs onto `conspire`, to tell Michael a safe order:
   ```
   tip=$(git rev-parse origin/conspire); for n in 249 253; do git fetch -q origin +pull/$n/head:refs/pr/$n; out=$(git merge-tree --write-tree $tip refs/pr/$n 2>&1); if [ $? -eq 0 ]; then tip=$(git commit-tree $(echo "$out"|head -1) -p $tip -p refs/pr/$n -m t); echo -n "#$n ok "; else echo "#$n CONFLICT"; fi; done
