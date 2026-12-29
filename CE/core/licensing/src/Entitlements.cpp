@@ -56,7 +56,6 @@ std::string Entitlements::label() const
 {
     switch (edition)
     {
-        case Edition::founder: return "Founder";
         case Edition::pro:     return "Pro";
         case Edition::free:    break;
     }

@@ -2703,9 +2703,9 @@ export function emptyLicence() {
   };
 }
 
-// Pro and Founder (Pro at an early price) have the same features; there is no other paid edition.
+// Pro is the one paid edition, in HoSTage and CONspire alike (Core and Founder are gone).
 export function hasPro(edition) {
-  return edition === 'pro' || edition === 'founder';
+  return edition === 'pro';
 }
 
 export function normalizeLicence(payload) {
@@ -2714,7 +2714,7 @@ export function normalizeLicence(payload) {
   // An edition or state this build does not recognise reads as the safe one, exactly as the
   // native side reads it: a licence from a future build must leave the product usable rather
   // than showing a word the panel cannot explain.
-  const editions = ['free', 'founder', 'pro'];
+  const editions = ['free', 'pro'];
   const states = ['unlicensed', 'licensed', 'updatesExpired', 'sunsetUnlocked',
                   'wrongProduct', 'tampered'];
 

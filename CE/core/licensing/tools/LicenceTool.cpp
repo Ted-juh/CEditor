@@ -52,7 +52,7 @@ int usage()
              Writes public.key and private.key. Keep the private key OUT of the repository
              and off any machine that does not need to issue codes.
 
-  issue    --key <private.key> --product <appId> --edition free|founder|pro
+  issue    --key <private.key> --product <appId> --edition free|pro
            --name "<licensee>" [--email <address>] [--order <reference>]
            [--activations 3] [--updates-until YYYY-MM-DD] [--out <file>]
              Prints the code, and writes it to --out when given. --updates-until is an
@@ -154,7 +154,7 @@ int doIssue (const Args& args, bool sunset)
             std::cout << "No --edition given; issuing pro." << std::endl;
         else if (cl::editionName (document.edition) != argValue (args, "edition"))
         {
-            std::cout << "--edition must be free, founder or pro." << std::endl;
+            std::cout << "--edition must be free or pro." << std::endl;
             return 64;
         }
 

@@ -982,7 +982,7 @@ this machine**.
 | Edition | What it adds |
 |---|---|
 | **Free** (no licence) | One instrument plugin loaded at a time — effects do not count, and you can always replace the loaded instrument. |
-| **Pro** and **Founder** (Pro at the early-access price) | Any number of plugins, plus patterns and clips (with the looper, gestures, Capture last and Freeze MIDI), scenes and setlists (songs, sections, the Cue and Soundcheck pages), buses, returns and extra outputs, and script actions. |
+| **Pro** | Any number of plugins, plus patterns and clips (with the looper, gestures, Capture last and Freeze MIDI), scenes and setlists (songs, sections, the Cue and Soundcheck pages), buses, returns and extra outputs, and script actions. |
 
 Free has none of the Pro features. Never withheld, whatever the edition: VST3 hosting, the CTRL49's screen and normal control pages,
 mappings, preset browsing, splits, layers and multis, saving and recalling complete set-ups, basic MIDI

@@ -4621,11 +4621,12 @@ test('normalizeLicence: an unknown edition never locks the product, and it alway
 
 test('normalizeHostState carries the licence block', () => {
   const state = normalizeHostState({
-    licence: { edition: 'founder', editionLabel: 'Founder', state: 'licensed', seatsAllowed: 3 },
+    licence: { edition: 'pro', editionLabel: 'Pro', state: 'licensed', seatsAllowed: 3 },
   });
-  assert.equal(state.licence.edition, 'founder');
+  assert.equal(state.licence.edition, 'pro');
   assert.equal(normalizeLicence({ edition: 'core' }).edition, 'free', 'there is no Core edition');
-  assert.ok(hasPro('founder') && hasPro('pro') && !hasPro('free'), 'Founder has what Pro has');
+  assert.equal(normalizeLicence({ edition: 'founder' }).edition, 'free', 'nor a Founder edition: the native side reads a founder code as pro');
+  assert.ok(hasPro('pro') && !hasPro('free'), 'Pro is the paid edition');
   assert.equal(state.licence.seatsAllowed, 3);
   assert.deepEqual(emptyHostState().licence, emptyLicence(),
     'the empty state is the same shape, so the panel renders before the first push');
