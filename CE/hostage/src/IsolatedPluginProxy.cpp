@@ -248,6 +248,7 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
         PluginWorkerBlockBridge::ChannelCounts {
             static_cast<std::uint32_t> (metadata.inputs),
             static_cast<std::uint32_t> (metadata.outputs) });
+    blockBridge->prepareParameterHistory (metadata.parameters.size());
     blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize), initialRate);
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
@@ -895,7 +896,8 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
     const auto result = blockBridge->process (
         audio, midi, collectParameterEvents(), captureTransport(),
         [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },
-        [this] { return connection->mapping->signalInputReady(); });
+        [this] { return connection->mapping->signalInputReady(); },
+        [this] (const PluginWorkerBlockBridge::Result& late) { applyWorkerParameterEvents (late); });
     applyWorkerParameterEvents (result);
     const auto now = cb::counterMs();
     const auto period = 1000.0 * audio.frames() / streamRate;

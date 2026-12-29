@@ -25,11 +25,21 @@ int main()
     float* channel = samples;
     cr::MidiEvents midi (8, 64);
     std::span<const ParameterEvent> parameters;
+    bridge.prepareParameterHistory (4);
+    int lateCalls = 0;
     int wakes = 0;
     auto process = [&] (bool signalled = false) {
         std::fill_n (samples, 4, float (wakes + 1));
         return bridge.process ({ &channel, 1, 4 }, midi, parameters, {}, [=] { return signalled; },
-                               [&] { ++wakes; return true; });
+                               [&] { ++wakes; return true; },
+                               [&] (const PluginWorkerBlockBridge::Result& late) {
+                                   ++lateCalls;
+                                   const auto events = plane.slotForSequence (late.renderedSequence).outputParameterCapacity();
+                                   check (late.renderedSequence == 2 && late.outputParameterEvents == 2
+                                          && events[0].normalizedValue == 0.5f, "late editor value");
+                                   check (events[1].normalizedValue == 0.75f && events[1].flags == parameterGestureEnd,
+                                          "retain release without undoing newer host write");
+                               });
     };
     auto complete = [&] (std::uint64_t sequence, BlockStatus status = BlockStatus::processed) {
         auto block = plane.slotForSequence (sequence);
@@ -56,6 +66,10 @@ int main()
     }
 
     // Both notifications can collapse into one. The worker takes the latest input only.
+    auto second = plane.slotForSequence (2);
+    second.outputParameterCapacity()[0] = { 1, 0, 0.5f };
+    second.outputParameterCapacity()[1] = { 3, 0, 0.1f, parameterGestureEnd };
+    second.getHeader()->outputParameterEvents = 2;
     complete (2);
     auto resumed = process (true);
     check (resumed.publishedSequence == 3 && ! resumed.workerOutputUsed && samples[0] == 0,
@@ -64,6 +78,8 @@ int main()
     check (next.getHeader()->inputParameterEvents == 1 && next.inputParameterCapacity()[0].sampleOffset == 0
            && next.inputParameterCapacity()[0].normalizedValue == 0.75f, "deferred parameter");
     check (next.getHeader()->inputMidiBytes == 11, "deferred note off");
+    next.outputParameterCapacity()[0] = { 1, 0, 0.9f };
+    next.getHeader()->outputParameterEvents = 1;
     complete (3);
     check (process (true).workerOutputUsed && samples[0] == 103, "next output on time");
     // A worker can finish each block just after the poll, in time for
@@ -75,6 +91,7 @@ int main()
                "consecutive missed deadlines are recoverable");
         complete (i);
     }
+    check (lateCalls == 1, "late list once, no replay of on-time list");
     complete (12, BlockStatus::processorException);
     check (process (true).workerFailed, "processor exceptions still fail");
 

@@ -141,6 +141,9 @@ public:
         fifoWritePosition = frames;
     }
 
+    // Sized once before processing. A late value must not undo a newer host write.
+    void prepareParameterHistory (size_t count) { hostWrites.resize (count); }
+
     bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
 
     bool takeFailure() noexcept
@@ -161,11 +164,12 @@ public:
                         std::forward<SignalInput> (signalInput));
     }
 
-    template <typename PollOutput, typename SignalInput>
+    template <typename PollOutput, typename SignalInput, typename Late = void (*) (const Result&)>
     Result process (const cr::AudioBlock& audio, cr::MidiEvents& midi,
                     std::span<const ParameterEvent> parameterEvents,
                     const TransportState& transport,
-                    PollOutput&& pollOutput, SignalInput&& signalInput) noexcept
+                    PollOutput&& pollOutput, SignalInput&& signalInput,
+                    Late deliverLate = [] (const Result&) {}) noexcept
     {
         Result result;
         if (! plane)
@@ -212,6 +216,9 @@ public:
         }
 
         const auto sequence = nextSequence + 1;
+        for (const auto& event : parameterEvents)
+            if (event.parameterIndex < hostWrites.size())
+                hostWrites[event.parameterIndex] = { sequence, event.normalizedValue };
         const auto current = plane.slotForSequence (sequence);
         const auto& config = plane.getHeader()->config;
 
@@ -258,6 +265,27 @@ public:
                 result.fallbackUsed = result.workerFailed = true;
                 result.failureReason = currentFailureReason();
                 return result;
+            }
+            // This slot is about to be overwritten. Its audio deadline has passed,
+            // but the worker only reports a changed parameter once. Consume that
+            // bounded list before the next (newer) result, never replay audio/MIDI.
+            if (oldOutput == oldInput && oldOutput > lastParameters)
+            {
+                const auto status = static_cast<BlockStatus> (reused->status.load (std::memory_order_acquire));
+                if (status == BlockStatus::processed || status == BlockStatus::processedMidiOverflow)
+                {
+                    lastParameters = oldOutput;
+                    Result late;
+                    late.renderedSequence = oldOutput;
+                    late.workerOutputUsed = true;
+                    late.outputParameterEvents = std::min (reused->outputParameterEvents, config.maxParameterEvents);
+                    // Keep gesture flags even when the host already replaced the value.
+                    for (auto& event : current.outputParameterCapacity().first (late.outputParameterEvents))
+                        if (event.parameterIndex < hostWrites.size())
+                            if (const auto& write = hostWrites[event.parameterIndex]; write.sequence > oldOutput)
+                                event.normalizedValue = write.value;
+                    if (late.outputParameterEvents != 0) deliverLate (late);
+                }
             }
         }
         nextSequence = result.publishedSequence = sequence;
@@ -325,7 +353,7 @@ public:
                     rendered = ! skipped && queueWorkerOutput (previous, config);
                     if (rendered)
                     {
-                        result.renderedSequence = expected;
+                        lastParameters = result.renderedSequence = expected;
                         result.workerOutputUsed = true;
                         result.outputParameterEvents = std::min (
                             header->outputParameterEvents, config.maxParameterEvents);
@@ -346,7 +374,7 @@ public:
         else if (! rendered)
         {
             queueDelayedFallback (expected, config);
-            result.renderedSequence = expected;
+            lastParameters = result.renderedSequence = expected;
             result.fallbackUsed = true;
         }
 
@@ -575,6 +603,9 @@ private:
     std::uint32_t fifoFrames = 0;
     std::int64_t fifoReadPosition = 0;
     std::int64_t fifoWritePosition = 0;
+    struct HostWrite { std::uint64_t sequence = 0; float value = 0; };
+    std::vector<HostWrite> hostWrites;
+    std::uint64_t lastParameters = 0;
     std::uint64_t nextSequence = 0;
     std::uint64_t lastCompletion = 0, stalledFrames = 0, stallLimit = 0;
     cr::MidiEvents deferredReleases;
