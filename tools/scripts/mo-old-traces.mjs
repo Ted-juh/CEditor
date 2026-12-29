@@ -51,8 +51,68 @@ function windowsEntries() {
     { encoding: 'utf8', windowsHide: true }));
 }
 
+// Query capabilities only. Never open a MIDI device or change a driver.
+function windowsMidi() {
+  const script = String.raw`
+    $ErrorActionPreference = 'Stop'
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $rows = @()
+    try {
+      Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MidiNames {
+    [DllImport("winmm.dll", ExactSpelling=true)] public static extern uint midiInGetNumDevs();
+    [DllImport("winmm.dll", ExactSpelling=true)] public static extern uint midiOutGetNumDevs();
+    [DllImport("winmm.dll", ExactSpelling=true)] public static extern uint midiInGetDevCapsW(UIntPtr id, [Out] byte[] caps, uint size);
+    [DllImport("winmm.dll", ExactSpelling=true)] public static extern uint midiOutGetDevCapsW(UIntPtr id, [Out] byte[] caps, uint size);
+}
+'@
+      foreach ($direction in 'input','output') {
+        $inputPort = $direction -eq 'input'
+        $count = if ($inputPort) { [MidiNames]::midiInGetNumDevs() } else { [MidiNames]::midiOutGetNumDevs() }
+        # MIDIINCAPSW and MIDIOUTCAPSW both put WCHAR szPname[32] at byte 8.
+        $size = if ($inputPort) { 76 } else { 84 }
+        $caps = [byte[]]::new($size)
+        for ($i = 0; $i -lt $count; ++$i) {
+          $id = [UIntPtr]::new([uint32]$i)
+          $rc = if ($inputPort) { [MidiNames]::midiInGetDevCapsW($id,$caps,$size) }
+                else { [MidiNames]::midiOutGetDevCapsW($id,$caps,$size) }
+          if ($rc) { $rows += @{ warning="WinMM $direction $i returned $rc" }; continue }
+          $name = [Text.Encoding]::Unicode.GetString($caps,8,64).TrimEnd([char]0)
+          if ($name -match 'CEditor') { $rows += @{ source="WinMM $direction $i"; name=$name } }
+        }
+      }
+    } catch { $rows += @{ warning="WinMM: $_" } }
+    foreach ($base in 'Software','Software\WOW6432Node') {
+      foreach ($path in "HKLM:\$base\Microsoft\Windows NT\CurrentVersion\Drivers32",
+                         "HKCU:\$base\Tobias Erichsen\loopMIDI",
+                         "HKLM:\$base\Tobias Erichsen\virtualMIDI") {
+        try {
+          if (!(Test-Path -LiteralPath $path)) { continue }
+          $keys = @(Get-Item -LiteralPath $path)
+          if ($path -notlike '*Drivers32') { $keys += @(Get-ChildItem -LiteralPath $path -Recurse) }
+          foreach ($key in $keys) {
+            foreach ($value in $key.GetValueNames()) {
+              if ($path -like '*Drivers32' -and $value -notmatch '^midi[0-9]*$') { continue }
+              foreach ($name in @($key.GetValue($value))) {
+                if ($name -is [string] -and "$value $name" -match 'CEditor') {
+                  $rows += @{ source="$($key.Name) [$value]"; name="$value $name" }
+                }
+              }
+            }
+          }
+        } catch { $rows += @{ warning="$path - $_" } }
+      }
+    }
+    ConvertTo-Json -InputObject $rows -Compress
+  `;
+  return JSON.parse(execFileSync(join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 15000 }));
+}
+
 // Tests supply the entire environment, including registry results and system root.
-export function inventory({ platform, home, temp, env, system = '/', roots = [], registry = windowsEntries }) {
+export function inventory({ platform, home, temp, env, system = '/', roots = [], registry = windowsEntries, midi = windowsMidi }) {
   const windows = platform === 'win32';
   if (!windows && platform !== 'linux') throw new Error('Use Windows or Linux');
   const actions = new Map();
@@ -278,6 +338,42 @@ export function inventory({ platform, home, temp, env, system = '/', roots = [],
     for (const source of actions.keys())
       if (item.path.startsWith(source + sep)) item.action = 'included in ' + source;
   }
+  // Add MIDI evidence after the filesystem actions are settled. No entry here is a removal target.
+  if (windows && midi) {
+    function record(source, name) {
+      if (typeof name !== 'string' || !/ceditor/i.test(name)) return;
+      const path = 'MIDI: ' + source;
+      items.set(path + '\0' + name, { path, what: 'Possible CEditor MIDI trace', evidence: name, bytes: null, action: 'review only' });
+    }
+    for (const row of inspect('Windows MIDI', midi) ?? []) {
+      if (row.warning) warnings.add(row.warning);
+      else record(row.source, row.name);
+    }
+    // loopMIDI can retain ports while stopped. Check only its own configuration folders,
+    // including versioned .NET user.config files, and show only the matching text.
+    function settings(path, depth) {
+      const info = stat(path);
+      if (info?.isDirectory() && depth) {
+        for (const name of children(path)) settings(join(path, name), depth - 1);
+      }
+      if (!info?.isFile() || !/\.(config|xml|json|ini|tms)$/i.test(path)) return;
+      if (info.size > 1024 * 1024) { warnings.add('Skipped large loopMIDI settings ' + path); return; }
+      const bytes = inspect(path, readFileSync);
+      if (!bytes) return;
+      const text = bytes.toString(bytes[0] === 255 && bytes[1] === 254 ? 'utf16le' : 'utf8');
+      for (const [value] of text.matchAll(/[^<>"'\r\n]+/g)) {
+        if (value.length <= 256) record(path, value.trim());
+      }
+    }
+    for (const base of new Set([config, local])) {
+      for (const dir of [base, join(base, 'Tobias Erichsen'), join(base, 'Tobias_Erichsen')]) {
+        for (const name of children(dir)) {
+          if (!/^loopmidi(?:$|[._-])/i.test(name)) continue;
+          settings(join(dir, name), 3);
+        }
+      }
+    }
+  }
   return { actions: [...actions.values()], items: [...items.values()].sort((a, b) => a.path.localeCompare(b.path)), warnings: [...warnings] };
 }
 
@@ -342,7 +438,7 @@ function verify({ source, noCopy }, destination, context) {
 }
 
 export function removeTraces(context, copies = [], run = execFileSync) {
-  const { actions, warnings } = inventory(context);
+  const { actions, warnings } = inventory({ ...context, midi: null });
   if (warnings.length) throw new Error('Incomplete inventory: ' + warnings.join('; '));
   if (!actions.length) throw new Error('No confirmed removal targets');
   const folders = new Map();
