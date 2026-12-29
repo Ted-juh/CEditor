@@ -3819,6 +3819,12 @@ int main()
             "function onArmT() { after(10, function () { log('T1 fired'); }); }"));
         iso.push_back (makeScript ("isoT2", "javascript", "panel", "onArmT", "*",
             "function onArmT() { after(10, function () { log('T2 fired'); }); }"));
+        iso.push_back (makeScript ("late", "javascript", "panel", "onInstall", "*",
+            "function onInstall() {"
+            " on('*', 'onLate', function () { log('late event'); });"
+            " watch('late.value', function () { log('late watch'); });"
+            " interceptMidiOut(function () { return false; });"
+            "}"));
         share.loadScripts (cv::Value (iso));
 
         share.dispatchEvent ("onPing", "panel", cv::Value());
@@ -3850,6 +3856,19 @@ int main()
         share.dispatchEvent ("onShout", "panel", cv::Value());
         check (shareHost.logs.size() == 1 && shareHost.logs[0] == "A heard",
                "off() in one script leaves another script's listener alone");
+
+        // A panel can add hooks in a handler long after loading, including after empty dispatches.
+        cv::Value lateNote = cv::Array { 0x90, 60, 20 };
+        share.dispatchEvent ("onLate", "panel", {});
+        check (! txt::contains (shareHost.logs, "late event") && share.filterMidi (false, lateNote),
+               "no listener or MIDI filter before installation");
+        shareHost.values["late.value"] = 1;
+        share.dispatchEvent ("onInstall", "panel", {});
+        shareHost.values["late.value"] = 2;
+        share.dispatchEvent ("onLate", "panel", {});
+        check (txt::contains (shareHost.logs, "late event"), "late JavaScript listener receives the next event");
+        check (txt::contains (shareHost.logs, "late watch"), "late JavaScript rule settles on dispatch");
+        check (! share.filterMidi (false, lateNote), "late JavaScript MIDI filter runs");
 
         share.runAction ("onSelfJs", cv::Value());
         check (shareHost.values.count ("knob.value") == 1 && intOf (shareHost.values["knob.value"]) == 7,

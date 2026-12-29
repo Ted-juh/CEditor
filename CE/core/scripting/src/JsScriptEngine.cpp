@@ -186,6 +186,7 @@ function __hookRefused(verb, what, name, fn) {
 }
 function on(target, event, fn) {
   if (__hookRefused("ce.core.on", "event", event, fn)) return;
+  __api.listener(__scriptId, event);
   __listeners.push({ t: target === undefined || target === null ? "*" : target, e: event, fn: fn });
 }
 // off(target, event) — __listeners is the calling script's own list (__CE_OWN), so filtering here
@@ -215,6 +216,7 @@ function __sig(v) { return v === undefined ? "\u0000void" : JSON.stringify(v); }
 // A rule REPLACES the same path's rule rather than stacking beside it: two filters on one path
 // would make the result depend on the order they happened to register in.
 function __putRule(list, rule) {
+  __api.rule(__scriptId);
   for (var i = 0; i < list.length; i++) if (list[i].path === rule.path) { list[i] = rule; return; }
   list.push(rule);
 }
@@ -6636,8 +6638,8 @@ function sendNote(channel, note, velocity, ms) {
 function routeMidi(role, fn) { __api.beginRoute(String(role || "")); try { fn(); } finally { __api.endRoute(); } }
 function feedMidi(bytes) { return __api.feedMidi(bytes); }
 // __midiIn and __midiOut are the running script's own (__CE_OWN).
-function interceptMidiIn(fn) { __midiIn = [fn]; }
-function interceptMidiOut(fn) { __midiOut = [fn]; }
+function interceptMidiIn(fn) { __api.midiFilter(__scriptId); __midiIn = [fn]; }
+function interceptMidiOut(fn) { __api.midiFilter(__scriptId); __midiOut = [fn]; }
 function __applyMidiFilter(inbound, bytes) {
   var chain = inbound ? __midiIn : __midiOut;
   for (var i = 0; i < chain.length; i++) {
@@ -8466,8 +8468,11 @@ public:
     void deliverEvent (const std::string& target, const std::string& event,
                        const cv::Value& payload, const ScriptErrorSink& onError) override
     {
+        const bool inherited = preludeEvents.count (event) != 0;
+        if (! inherited && listeners.empty()) return;
         for (const auto& id : loadedNow())
         {
+            if (! inherited && ! listeners.count (id)) continue;
             std::string err;
             callIn (id, "__deliver", { target, event, payload }, err);
             if (! err.empty()) onError ("on:" + event, withoutWrapperFrames (err));
@@ -8480,8 +8485,11 @@ public:
      * whatever moved in another. */
     void runReactive (const ScriptErrorSink& onError) override
     {
+        const bool inherited = rules.count ("") != 0;
+        if (! inherited && rules.empty()) return;
         for (const auto& id : loadedNow())
         {
+            if (! inherited && ! rules.count (id)) continue;
             std::string err;
             callIn (id, "__runReactive", {}, err);
             if (! err.empty()) onError ("compute/watch", withoutWrapperFrames (err));
@@ -8490,8 +8498,11 @@ public:
 
     bool applyMidiFilter (bool inbound, cv::Value& bytes, const ScriptErrorSink& onError) override
     {
+        const bool inherited = midiFilters.count ("") != 0;
+        if (! inherited && midiFilters.empty()) return true;
         for (const auto& id : loadedNow())
         {
+            if (! inherited && ! midiFilters.count (id)) continue;
             std::string err;
             auto out = callIn (id, "__applyMidiFilter", { inbound, bytes }, err);
             if (! err.empty()) { onError ("interceptMidi", withoutWrapperFrames (err)); continue; }
@@ -8536,6 +8547,10 @@ public:
     {
         engine.reset();
         loaded.clear();
+        preludeEvents.clear();
+        listeners.clear();
+        rules.clear();
+        midiFilters.clear();
         preludeError.clear();
     }
 
@@ -8605,7 +8620,28 @@ private:
         if (! preludeError.empty()) return false;
 
         auto eng = std::make_unique<QuickJs>();
-        eng->registerObject ("__api", makeApi (host));
+        auto api = makeApi (host);
+        api.emplace_back ("listener", [this] (const Args& a) -> cv::Value
+        {
+            if (a.size() == 2)
+            {
+                const auto id = textOf (a[0]);
+                if (id.empty()) preludeEvents.insert (textOf (a[1]));
+                else listeners.insert (id);
+            }
+            return {};
+        });
+        api.emplace_back ("rule", [this] (const Args& a) -> cv::Value
+        {
+            if (! a.empty()) rules.insert (textOf (a[0]));
+            return {};
+        });
+        api.emplace_back ("midiFilter", [this] (const Args& a) -> cv::Value
+        {
+            if (! a.empty()) midiFilters.insert (textOf (a[0]));
+            return {};
+        });
+        eng->registerObject ("__api", std::move (api));
         const auto error = eng->execute (std::string (kJsPrelude) + "\n" + extensionBoot() + moduleGateCall());
         if (! error.empty())
         {
@@ -8650,6 +8686,10 @@ private:
     static std::string jsString (const std::string& s) { return toJson (cv::Value (s)); }
 
     std::unique_ptr<QuickJs> engine;
+    // A 232-script panel otherwise marshals every event and MIDI packet into QuickJS
+    // hundreds of times. Record which scripts ever registered a hook. JS still owns
+    // matching and off(). A stale entry only costs an extra visit until reset.
+    std::set<std::string> preludeEvents, listeners, rules, midiFilters;
     std::set<std::string> loaded;       // sorted by id, the order scripts were always visited in: it decides
                                         // which script's action answers a run() first
     std::string preludeError;
