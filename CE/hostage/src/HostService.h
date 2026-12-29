@@ -1633,7 +1633,7 @@ private:
     void pollInputLearn();
     std::string midiInterfaceKey() const;
     bool saveMidiConnections (const InterfaceMidiMap&);
-    void refreshHardwarePorts();
+    void refreshHardwarePorts (bool refreshClock = true);
     void pollMidiPortLearn();
     void stopMidiPortLearn (const std::string& result = {});
     std::atomic<bool> midiPortLearnArmed {false};
@@ -1650,6 +1650,7 @@ private:
     // -- hardware-part MIDI (Stage 5) ---------------------------------------------------
     std::map<std::string, std::string> listMidiOutputsNow() const;
     std::map<std::string, std::weak_ptr<cm::MidiSystem::Output>> openMidiPorts;
+    std::map<std::string, std::string> openMidiPortNames, enabledInputNames;
     std::shared_ptr<cm::MidiSystem::Output> sharedMidiPort (const std::string& id);
     MidiSink openMidiOutputNow (const std::string& deviceId, std::string& errorOut);
     /** (Re)opens the part's configured MIDI output into its sender; failures land in
@@ -1673,13 +1674,14 @@ private:
     } profileRead;
     std::atomic<bool> readingProfile { false };
     std::mutex profileReadLock;
-    std::string readEndpoint;
+    std::string readEndpoint, readEndpointName;
     std::vector<cm::MidiMessage> readMessages;
     size_t readBytes = 0;
     void importPanelDocument (const std::string& partId, bool profile);
     void openHardwarePanel (const std::string& partId);
     void closeHardwarePanel();
     void pollHardwarePanel();
+    void refreshHardwareInputs();
     Box<TabletRemote> tablet;
     Box<BandFollower> bandFollower;
     std::string bandStatus;
@@ -1701,12 +1703,12 @@ private:
     void handleHardwareOffer (const cv::Value&);
     unsigned shownLayerNote = 0;
     void publishLayerNote();
-    std::string openedPanelPart, openedPanelOutput, panelInput;
+    std::string openedPanelPart, openedPanelOutput, panelInput, panelInputName;
     std::mutex panelMidiLock;
     std::vector<cm::MidiMessage> panelMidi;
     std::atomic<bool> panelListening { false };
     unsigned panelEpoch = 0, panelWindowGeneration = 0;
-    void openHardwareMidi (const std::string& partId);
+    void openHardwareMidi (const std::string& partId, bool refresh = false);
     /** Opens the software part's plug-in MIDI output port into its sender (none = off); a port
         already open stays as it is unless `reopen`. Failures land in `pluginMidiErrors`. */
     void openPluginMidi (const std::string& partId, bool reopen = false);

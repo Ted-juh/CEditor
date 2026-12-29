@@ -394,6 +394,7 @@ bool RackHost::removePart (const std::string& partId)
     // The destinations are being destroyed, so forget rather than panic.
     lp->midi->filter.requestClear();
     lp->pluginMidiSend->send.setSink ({});   // but the port is not: what it holds is released
+    if (lp->midiSend) lp->midiSend->send.setSink ({});
     if (lp->instrument != nullptr && onInstrumentWillBeRemoved)
         onInstrumentWillBeRemoved (partId, *lp->instrument->processor);
 
@@ -1068,6 +1069,7 @@ bool RackHost::clearHardware (const std::string& partId)
 {
     auto* part = model.findPart (partId);
     if (part == nullptr || ! part->hardware) return false;
+    setHardwareMidiSink (partId, {});
     part->hardware = false;
     rewireAudio();
     return true;
@@ -1093,11 +1095,11 @@ bool RackHost::setPartMidiSource (const std::string& partId, const std::string& 
     return true;
 }
 
-bool RackHost::setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink)
+bool RackHost::setHardwareMidiSink (const std::string& partId, MidiSend::Sink sink, MidiSend::Handover handover)
 {
     auto* lp = runtime->find (partId);
     if (lp == nullptr || lp->midiSend == nullptr) return false;
-    lp->midiSend->send.setSink (std::move (sink));
+    lp->midiSend->send.setSink (std::move (sink), handover);
     return true;
 }
 
