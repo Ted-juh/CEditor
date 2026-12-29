@@ -9,7 +9,8 @@
 //
 // An editor wider than the pane shows its left part in it, and a scroll bar at the pane's foot
 // says there is more. Scrolling that bar slides the editor out to the left over the page (always
-// leaving a strip of the page), the pane staying where it is; scrolling back slides it in. An
+// leaving a strip of the page), the pane staying where it is; only the editor flies, so the page
+// shows below a short one. Scrolling back slides it in. An
 // editor taller than the space scrolls up and down inside its own area, by a bar at its right.
 // "Fly out on hover" (the page's toggle, off unless asked for) slides it all the way out while the
 // pointer is on it, and back once the pointer has left.
@@ -23,10 +24,11 @@
 // The worker makes its editor a child of embeddingHandle(), as it does for a floating window
 // (EditorWindows); EditorWindows drives one docked editor at a time through showEditor and clear.
 //
-// Windows: a child HWND of the main window, above the web view's. Linux: a GtkOverlay holds the
-// web view, and the dock is a widget over it with an X11 window of its own; an editor that does not
-// fit is cut off there (no scroll bar, no flying out yet). macOS: not done (available() is false),
-// and docked editors there stay in windows of their own.
+// Windows: child HWNDs of the main window, above the web view's. Linux: a GtkOverlay holds the web
+// view, and the pane's dark ground, the holder (an area with an X11 window of its own) and two
+// GtkScrollbars lie over it; the editor, another process's X11 window, is moved inside the holder
+// by its id. macOS: not done (available() is false), and docked editors there stay in windows of
+// their own.
 //
 // Message thread only.
 
@@ -84,7 +86,7 @@ public:
     {
         Rect pane;                  // stays put: the dark area, with its scroll bar at the foot
         bool visible = false;
-        Rect holder;                // the editor's parent: the pane less its bar, out to the left by the fly
+        Rect holder;                // the editor's parent: as tall as the editor (at most the pane less its bar), out to the left by the fly
         int childX = 0;             // where the editor sits across in the holder (0, or less once flown as far as it goes)
         bool across = false;        // the pane's horizontal bar
         bool down = false;          // the holder's vertical bar

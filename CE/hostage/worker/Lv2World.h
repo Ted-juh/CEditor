@@ -28,6 +28,7 @@ namespace uri
     inline constexpr const char* atom    = "http://lv2plug.in/ns/ext/atom#";
     inline constexpr const char* midi    = "http://lv2plug.in/ns/ext/midi#";
     inline constexpr const char* ui      = "http://lv2plug.in/ns/extensions/ui#";
+    inline constexpr const char* externalUi = "http://kxstudio.sf.net/ns/lv2ext/external-ui#Widget";
     inline constexpr const char* pset    = "http://lv2plug.in/ns/ext/presets#";
     inline constexpr const char* state   = "http://lv2plug.in/ns/ext/state#";
     inline constexpr const char* pprops  = "http://lv2plug.in/ns/ext/port-props#";
