@@ -71,10 +71,8 @@ HoSTage's own project and run its tests under Wine.
 
 The whole root build also cross-compiles for Windows with MinGW (a toolchain file with
 `CMAKE_SYSTEM_NAME Windows` and the `x86_64-w64-mingw32-*-posix` compilers; checked 2026-12-28).
-One trap: Ableton Link's SDK includes `<WinSock2.h>`, `<WS2tcpip.h>` and `<Windows.h>` in mixed
-case. Windows does not mind, but MinGW's headers on Linux are lower case. Put three one-line
-headers that include the lower-case names in a folder, and add it with `-I` to
-`CMAKE_CXX_FLAGS`. MSVC needs none of this.
+Write Windows headers in lower case (`<winsock2.h>`, `<windows.h>`): Windows does not mind
+either way, but MinGW's headers on Linux are lower case.
 
 The Windows tests load the CLAP module, process audio and MIDI, and check the VST3 factory.
 INFOrmant runs its native tests with simulated MIDI. Wine does not cover MSVC, WebView2,

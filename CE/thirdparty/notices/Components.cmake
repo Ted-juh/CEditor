@@ -49,11 +49,6 @@ set (CONSPIRE_NOTICE_sqlite_LICENCE "Public domain")
 set (CONSPIRE_NOTICE_sqlite_SOURCE  "https://sqlite.org")
 set (CONSPIRE_NOTICE_sqlite_FILES   "${_notices}/sqlite.txt")
 
-set (CONSPIRE_NOTICE_link_TITLE   "Ableton Link 3.1.3, with Asio")
-set (CONSPIRE_NOTICE_link_LICENCE "GPL-2.0-or-later (Link), BSL-1.0 (Asio)")
-set (CONSPIRE_NOTICE_link_SOURCE  "https://github.com/Ableton/link at bdcda7474114b39dea5a371cdc802536dda00d03; the exact sources are in CE/thirdparty/ableton-link/link-3.1.3-headers.tar.xz in this program's source repository")
-set (CONSPIRE_NOTICE_link_FILES   "${_thirdparty}/ableton-link/Link-Licenses.txt")
-
 # CPython is not in the repository: its licence comes from the Python the build embedded
 # (CE/cmake/ThirdPartyNotices.cmake looks for it beside Python's standard library).
 set (CONSPIRE_NOTICE_python_TITLE   "CPython")
@@ -65,5 +60,5 @@ set (CONSPIRE_NOTICE_python_FILES   "")
 # says so itself with the CONSPIRE_NOTICES property (conspire_notices_use).
 set (CONSPIRE_NOTICE_TARGET_MAP
     "conspire_quickjs=quickjs" "lua_static=lua" "sol2=sol2" "sol2::sol2=sol2"
-    "hostage_sqlite=sqlite" "hostage_link=link" "Ableton::Link=link" "Python3::Python=python"
+    "hostage_sqlite=sqlite" "Python3::Python=python"
     "clap=clap")

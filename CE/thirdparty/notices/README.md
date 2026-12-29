@@ -1,6 +1,6 @@
 # Third-party notices
 
-Most licences of the code we build in (MIT, ISC, BSD, Boost, and the GPL of Ableton Link) ask that
+Most licences of the code we build in (MIT, ISC, BSD, and the PSF licence) ask that
 their notice goes with every copy, a built program included. So every program and plug-in we ship
 carries a `THIRD-PARTY-NOTICES.txt`: beside the binary, or inside its bundle.
 

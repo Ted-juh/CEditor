@@ -219,7 +219,6 @@ export function resolveArtifacts({ candidateDirs, listDir }) {
     // The tests and probes are built beside it, so the program is found by its name.
     standaloneExe: firstMatch(candidateDirs.standalone, (n) => n.toLowerCase() === 'hostage.exe'),
     hardwareCatalog: firstMatch(candidateDirs.standalone, (n) => n === "Hardware instruments"),
-    linkLicenses: firstMatch(candidateDirs.standalone, (n) => n === 'Link-Licenses.txt'),
     notices: firstMatch(candidateDirs.standalone, (n) => n === 'THIRD-PARTY-NOTICES.txt'),
     vst3Bundle: firstMatch(candidateDirs.vst3, (n) => n.toLowerCase().endsWith('.vst3')),
     scannerExe: firstMatch(candidateDirs.scanner, (n) => n.toLowerCase() === 'hostagepluginscanner.exe'),
@@ -278,8 +277,6 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
       // The page: the program shows host.html from a web/dist beside it (CE/hostage/src/Main.cpp).
       if (!artifacts.webDist) missing.push('the page (no host.html in CE/web/dist: npm run build in CE/web)');
       else ops.push({ kind: 'copyDir', from: artifacts.webDist, to: path.join(stageDir, 'Standalone', 'web', 'dist') });
-      if (artifacts.linkLicenses)
-        ops.push({ kind: 'copyFile', from: artifacts.linkLicenses, to: path.join(stageDir, 'Standalone', 'Link-Licenses.txt') });
       // Every third-party licence in HoSTage and its worker and scanner (CE/cmake/ThirdPartyNotices.cmake).
       if (!artifacts.notices) missing.push('THIRD-PARTY-NOTICES.txt beside the program (rebuild HoSTage)');
       else ops.push({ kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'Standalone', 'THIRD-PARTY-NOTICES.txt') });

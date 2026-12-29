@@ -18,5 +18,6 @@ public:
     virtual int peers() const = 0;
 };
 
-std::unique_ptr<LinkSession> joinAbletonLink (double initialTempo);
+// Our own tempo sync on the local network (CE/hostage/src/sync), compatible with Link apps.
+std::unique_ptr<LinkSession> joinTempoSync (double initialTempo);
 }

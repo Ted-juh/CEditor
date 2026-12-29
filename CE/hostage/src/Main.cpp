@@ -266,7 +266,7 @@ public:
        #if defined (HOSTAGE_PIPEWIRE_LISTEN)
         options.listenDevice = makePipeWireListen();
        #endif
-        options.joinLink = conspire::perf::joinAbletonLink;
+        options.joinLink = conspire::perf::joinTempoSync;
         options.confirmRackChangesOnClose = true;
 
         options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
@@ -275,8 +275,8 @@ public:
         };
         options.askLinkNetwork = [this] (std::function<void (bool)> answer)
         {
-            ask ("Allow Ableton Link?",
-                 "HoSTage will discover music apps on your local network and share tempo and beat. Remember this permission on this computer.",
+            ask ("Allow tempo sync?",
+                 "HoSTage will find music apps on your local network that sync tempo (Ableton Live and others) and share tempo and beat with them. Remember this permission on this computer.",
                  "Allow", "Don't allow", std::move (answer));
         };
         options.workerExecutable = findHostScannerWorker ({ options.dataDirectory });

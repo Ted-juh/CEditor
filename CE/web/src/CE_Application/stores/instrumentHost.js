@@ -10824,7 +10824,7 @@ export const closeEditor = (partId = '') => send(partId
 export const floatEditor = (partId) => send({ cmd: 'floatEditor', partId });
 export const closeEditorWindow = (partId) => send({ cmd: 'closeEditorWindow', partId });
 export const configureOscOutput = fields => send({cmd:'configureOscOutput', ...fields});
-export const setAbletonLink = enabled => send({ cmd: 'setAbletonLink', enabled });
+export const setTempoSync = enabled => send({ cmd: 'setTempoSync', enabled });
 export const setMidiClockOutput = (id) => send({ cmd: 'setMidiClockOutput', id });
 export const requestAudioDevices = () => send({ cmd: 'getAudioDevices' });
 export const setAudioDevice = (choice) => send({ cmd: 'setAudioDevice', ...(typeof choice === 'string' ? {name:choice} : choice) });

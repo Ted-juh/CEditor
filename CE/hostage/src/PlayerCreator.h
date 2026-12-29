@@ -243,11 +243,6 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
     {
         const auto standalone = folder / "Standalone";
         result.operations.push_back ({ Operation::Kind::copyProgram, from.standalone, standalone / cb::pathFromUtf8 (contents.programName), {} });
-        auto linkLicenses = from.standalone.parent_path() / "Link-Licenses.txt";
-        if (! fs::is_regular_file (linkLicenses))
-            linkLicenses = from.standalone.parent_path().parent_path() / "Resources" / "Link-Licenses.txt";
-        if (fs::is_regular_file (linkLicenses))
-            result.operations.push_back ({ Operation::Kind::copyFile, linkLicenses, standalone / linkLicenses.filename(), {} });
         addCompanions (standalone);
         // The page and the hardware catalogue: the copy looks for both beside itself, as HoSTage does.
         if (from.hasPage())

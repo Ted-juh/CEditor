@@ -431,7 +431,7 @@ void InstrumentHostService::setLinkEnabled (bool enabled)
     if (transport.linkPeers() >= 0 || linkConsentPending) return;
     if (! options.joinLink || transport.isExternalClockEnabled() || transport.isHostSyncEnabled())
     {
-        emitError ("Ableton Link requires the standalone internal transport.");
+        emitError ("Tempo sync needs the standalone internal transport.");
         return;
     }
     const auto grant = options.dataDirectory / ("link-network-permission");
@@ -447,7 +447,7 @@ void InstrumentHostService::setLinkEnabled (bool enabled)
                 && ! writeTextAtomically (grant, "allow"))
                 emitError ("Could not remember the Link permission on this computer.");
             try { clock.setLinkSession (options.joinLink (clock.getTempo())); }
-            catch (const std::exception& e) { emitError ("Could not join Ableton Link: " + std::string (e.what())); }
+            catch (const std::exception& e) { emitError ("Could not start tempo sync: " + std::string (e.what())); }
         }
         emitState();
     };
@@ -457,7 +457,7 @@ void InstrumentHostService::setLinkEnabled (bool enabled)
         linkConsentPending = true;
         options.askLinkNetwork (join);
     }
-    else emitError ("A local confirmation is required to join Ableton Link.");
+    else emitError ("Tempo sync needs your permission on this computer first.");
 }
 
 bool InstrumentHostService::openClockOutput (const std::string& id)
