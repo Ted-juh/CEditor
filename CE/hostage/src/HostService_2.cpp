@@ -6,6 +6,7 @@
 // monitor pan, extra outs, hardware config, programs, patches, handshake).
 
 #include "HostServiceAll.h"
+#include <iterator>
 
 #include <random>
 
@@ -44,7 +45,7 @@ std::vector<ctrl49::LayoutWidget> screenLayoutFromVar (const cv::Value& layout)
         return out;
     for (const auto& w : *widgets)
     {
-        ctrl49::WidgetKind kind;
+        ctrl49::WidgetKind kind = ctrl49::WidgetKind::dial;
         if (out.size() == ctrl49::kMaxLayoutWidgets
             || ! w.isObject() || ! ctrl49::widgetKindFromName (textOf (prop (w, "kind")), kind))
             continue;
@@ -768,7 +769,7 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
 
         // Regeneration replaces exactly this part's generated pages; user-authored pages
         // and other parts' generated pages are never touched (baseline §18.5.7).
-        for (int i = rack->getPerformance().pages.size(); --i >= 0;)
+        for (auto i = std::ssize (rack->getPerformance().pages); --i >= 0;)
         {
             const auto& page = rack->getPerformance().pages[i];
             if (page.generated && page.generatedForPartId == partId)
@@ -1396,7 +1397,7 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
 
             if (cmd == "removeLayerGroup")
             {
-                for (int i = performance.layerGroups.size(); --i >= 0;)
+                for (auto i = std::ssize (performance.layerGroups); --i >= 0;)
                     if (performance.layerGroups[i].layerGroupId == groupId)
                         performance.layerGroups.erase (performance.layerGroups.begin() + i);
             }
@@ -1488,7 +1489,7 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
                     {
                         group->members.erase (group->members.begin() + memberIndex);
                         if (group->members.size() < 2)
-                            for (int i = performance.layerGroups.size(); --i >= 0;)
+                            for (auto i = std::ssize (performance.layerGroups); --i >= 0;)
                                 if (performance.layerGroups[i].layerGroupId == groupId)
                                     performance.layerGroups.erase (performance.layerGroups.begin() + i);
                     }
@@ -1671,7 +1672,7 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
         }
         else
         {
-            for (int i = macro->targets.size(); --i >= 0;)
+            for (auto i = std::ssize (macro->targets); --i >= 0;)
             {
                 auto& target = macro->targets[i];
                 if (target.partId != targetId || target.parameterId != parameterId)
@@ -1902,7 +1903,7 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
         const auto routeId = textOf (prop (payload, "routeId"));
         ModulationRoute removed;
         bool found = false;
-        for (int i = routes.size(); --i >= 0;)
+        for (auto i = std::ssize (routes); --i >= 0;)
             if (routes[i].routeId == routeId)
             {
                 removed = routes[i];

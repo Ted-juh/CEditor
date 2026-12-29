@@ -30,27 +30,27 @@ public:
             [] (const auto& sound) { return ! sound.categories.empty(); });
         for (const auto& sound : sounds)
         {
-            auto index = [&] (Path path)
+            auto index = [&] (Path nodePath)
             {
-                auto& node = nodes[path];
+                auto& node = nodes[nodePath];
                 if (node.sounds.empty() || node.sounds.back().id != sound.id)
                     node.sounds.push_back ({ sound.name, sound.id, {} });
-                if (firstMatch.empty() && sound.id == loaded) firstMatch = path;
-                while (path.size() > 1)
+                if (firstMatch.empty() && sound.id == loaded) firstMatch = nodePath;
+                while (nodePath.size() > 1)
                 {
-                    const auto child = path.back();
-                    path.pop_back();
-                    nodes[path].children.insert (child);
-                    auto& members = nodes[path].sounds;
+                    const auto child = nodePath.back();
+                    nodePath.pop_back();
+                    nodes[nodePath].children.insert (child);
+                    auto& members = nodes[nodePath].sounds;
                     if (members.empty() || members.back().id != sound.id)
                         members.push_back ({ sound.name, sound.id, {} });
                 }
             };
             for (const auto& category : sound.categories)
             {
-                Path path { "Categories" };
-                for (const auto& level : category) path.push_back (level);
-                index (path);
+                Path categoryPath { "Categories" };
+                for (const auto& level : category) categoryPath.push_back (level);
+                index (categoryPath);
             }
             if (categorized && sound.categories.empty()) index ({ "Categories", "Uncategorized" });
             if (! sound.bank.empty()) index ({ "Banks", sound.bank });

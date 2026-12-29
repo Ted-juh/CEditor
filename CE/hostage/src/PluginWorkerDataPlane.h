@@ -114,6 +114,11 @@ struct alignas (64) DataPlaneHeader
     std::uint32_t reserved = 0;
 };
 
+// Shared blocks deliberately end on a cache-line boundary (asserted below).
+#ifdef _MSC_VER
+ #pragma warning(push)
+ #pragma warning(disable: 4324)
+#endif
 struct alignas (64) BlockHeader
 {
     std::atomic<std::uint64_t> inputSequence { 0 };
@@ -134,6 +139,10 @@ struct alignas (64) BlockHeader
     double ppqPosition = 0.0;
     double bpm = 0.0;
 };
+
+#ifdef _MSC_VER
+ #pragma warning(pop)
+#endif
 
 static_assert (sizeof (DataPlaneHeader) % 64 == 0);
 static_assert (sizeof (BlockHeader) % 64 == 0);

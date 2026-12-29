@@ -6,6 +6,7 @@
 // send, preset pages, practice, parameter events, the editor pane, snapshots and artwork, plug-in
 // folders and scans, emitState, emitStateSoon, emitError and buildStatePayload.
 
+#include <cb/Environment.h>
 #include "HostServiceAll.h"
 
 #include <cstring>
@@ -4549,7 +4550,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("responseProfileForPorts",
               textOf (prop (responseProfileForPorts(), "name")));
     root.set ("audio", cv::Value (std::move (audio)));
-    if (const char* ready = std::getenv ("HOSTAGE_PACKAGE_READY_FILE"); ready != nullptr && *ready != 0)
+    if (const auto ready = cb::environment ("HOSTAGE_PACKAGE_READY_FILE"); ready && ! ready->empty())
         root.set ("confirmRackReady", true);
     root.set ("rack", cv::Value (std::move (rackObj)));
     return cv::Value (std::move (root));

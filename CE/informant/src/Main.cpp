@@ -6,6 +6,7 @@
 // incoming MIDI to window.informantReceive(batch) every 30 ms, once the page has said "pageReady"
 // (PageDelivery.h), and a changed port list to window.informantState(state).
 
+#include <cb/Environment.h>
 #include "MessageQueue.h"
 #include "MidiInputs.h"
 #include "MidiOutputs.h"
@@ -111,7 +112,7 @@ public:
         window->setMinimumSize (520, 360);
         window->onCloseRequested = [this] { quit(); };
         cw::WebView::Options options;
-        options.developerTools = std::getenv ("INFORMANT_DEBUG") != nullptr;
+        options.developerTools = cb::environment ("INFORMANT_DEBUG").has_value();
         options.fetchResource = [this] (const std::string& path) { return fetch (path); };
         webview = std::make_unique<cw::WebView> (options);
 
@@ -172,7 +173,7 @@ private:
     /** INFORMANT_LOG=1 writes what happens to the ports to stderr, for finding out why a port did not open. */
     static void log (const std::string& text)
     {
-        static const bool enabled = std::getenv ("INFORMANT_LOG") != nullptr;
+        static const bool enabled = cb::environment ("INFORMANT_LOG").has_value();
         if (enabled)
             std::fprintf (stderr, "[INFOrmant] %s\n", text.c_str());
     }

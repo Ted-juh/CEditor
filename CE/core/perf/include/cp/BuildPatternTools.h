@@ -74,7 +74,7 @@ inline cb::Result importDrumBars(const practice::Score& score, const practice::T
     const int length = std::max(1,(int)std::ceil((end-start)*rate-0.000001));
     if (length > 64) return cb::Result::fail("Choose fewer bars. A pattern holds up to 64 steps.");
     auto pattern = Pattern::create(score.title + " · " + track.name);
-    std::map<std::pair<int,int>,int> lanes;
+    std::map<std::pair<int,int>,std::size_t> lanes;
     for (const auto& note : track.notes)
     {
         if (note.beat < start || note.beat >= end) continue;

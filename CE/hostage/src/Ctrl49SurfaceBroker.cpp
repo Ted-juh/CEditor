@@ -1,3 +1,4 @@
+#include "HostCount.h"
 #include "Ctrl49SurfaceBroker.h"
 #include "Ctrl49LuaStrip.h"
 #include "Ctrl49RackDisplay.h"
@@ -926,8 +927,8 @@ std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta
         if(encoder==3) write("setPartMixer","volume",clampTo(0.f,2.f,part->volume+delta*.01f));
         if(encoder==4)
         {
-            const std::vector<std::string> options{"ask","always","never"};
-            write("setHardwareRestorePolicy","policy",options[clampTo(0,2,indexIn (options, part->hardwareRestore)+delta)]);
+            const std::vector<std::string> policies{"ask","always","never"};
+            write("setHardwareRestorePolicy","policy",policies[clampTo(0,2,indexIn (policies, part->hardwareRestore)+delta)]);
         }
         buttons={"Program","Patch","Capture","Read"};
         if(pad>=0 && pad<4)
@@ -1040,7 +1041,7 @@ Ctrl49SurfaceBroker::Pages Ctrl49SurfaceBroker::pages() const
     // Every control page reaches the keyboard. This used to stop at two — the reducer's four
     // mode-button pages less the performance and browser pages — so a third page existed on the
     // computer and Page Right simply never arrived at it.
-    layout.control = service.getRackHost().getPerformance().pages.size();
+    layout.control = hostCount (service.getRackHost().getPerformance().pages.size());
     layout.performance = layout.control;
     auto next = layout.performance + 1;
     layout.cue = next++;
@@ -1910,8 +1911,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             else if (encoderMoved && action->encoderSlot == 1)
             {
                 auto* lane = drums[std::min(drumIndex,(int) drums.size()-1)];
-                const int size = reducer.page()==layout.kit ? drums.size() : lane->stepCount;
-                drumBank = clampTo(0,(size-1)/8,drumBank + action->encoderDelta); return;
+                const int bankSize = reducer.page()==layout.kit ? hostCount (drums.size()) : lane->stepCount;
+                drumBank = clampTo(0,(bankSize-1)/8,drumBank + action->encoderDelta); return;
             }
             else if (action->padChanged && action->velocity>0 && isPositiveAndBelow(action->pad-1,8))
             {
@@ -2122,7 +2123,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
             }
             else if (action->padChanged && action->pad >= 1 && action->velocity > 0)
             {
-                const auto row = discoverFirstRow (sounds.size(), discoverSelected) + action->pad - 1;
+                const auto row = discoverFirstRow (hostCount (sounds.size()), discoverSelected) + action->pad - 1;
                 if (row < (int) sounds.size())
                 {
                     cv::Object payloadObject; auto* payload = &payloadObject;
@@ -2554,7 +2555,7 @@ void Ctrl49SurfaceBroker::paintPads()
     const auto layout = pages();
     const auto onControlPage = page < layout.control;
     const auto discoverRows = std::min (kDiscoverRows, (int) discoverRead.sounds.size()
-                                                         - discoverFirstRow (discoverRead.sounds.size(), discoverSelected));
+                                                         - discoverFirstRow (hostCount (discoverRead.sounds.size()), discoverSelected));
     // Only the blue strip buttons mirror the selected half of the LIVE lane.
     std::vector<LiveStep> liveSteps;
     if (page == layout.live && livePart() >= 0)
@@ -2837,7 +2838,7 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
             const auto preset = part.hardware ? part.hardwarePatchName : part.lastPresetName;
             rows.emplace_back (label, preset);
         }
-        stage = buildRackListPayload (performance.name, cursor, parts.size(), first, rows);
+        stage = buildRackListPayload (performance.name, cursor, hostCount (parts.size()), first, rows);
         stageCall = "set_rack";
     }
     else if (reducer.page()==layout.eq && performance.masterEq.graphic)
@@ -3096,14 +3097,14 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     else if(reducer.page()>=layout.groove && reducer.page()<=layout.energy)
     {
         const auto kind=std::vector<std::string>{"groove","beatbox","steps","duck","samples","keys","energy"}[reducer.page()-layout.groove];
-        auto labels=service.buildToolPage(kind);
+        auto toolLabels=service.buildToolPage(kind);
         RackSlotViews views{};
-        for(int i=0;i<std::min(8,(int) labels.size());++i)
+        for(int i=0;i<std::min(8,(int) toolLabels.size());++i)
         {
-            views[(size_t)i].assigned=views[(size_t)i].resolved=! labels[(size_t)i].empty();
-            views[(size_t)i].label=labels[i];
+            views[(size_t)i].assigned=views[(size_t)i].resolved=! toolLabels[(size_t)i].empty();
+            views[(size_t)i].label=toolLabels[i];
         }
-        const auto heading=txt::toUpperCase(kind)+(labels.size()>8?"~"+labels[8]:std::string());
+        const auto heading=txt::toUpperCase(kind)+(toolLabels.size()>8?"~"+toolLabels[8]:std::string());
         stage=buildRackLabelPayload(heading,views);stageCall="set_build_kit";
     }
     else if(reducer.page()==layout.line)
@@ -3163,10 +3164,10 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     else if (reducer.page() == layout.practice)
     {
         RackSlotViews views {};
-        const auto& session = service.getPracticeSession();
-        const auto& song = session.song();
-        const auto opts = session.preferences();
-        const auto status = session.state (false);
+        const auto& practiceSession = service.getPracticeSession();
+        const auto& song = practiceSession.song();
+        const auto opts = practiceSession.preferences();
+        const auto status = practiceSession.state (false);
         const auto barName = [&] (int bar) { return isPositiveAndBelow (bar, (int)song.bars.size())
             ? song.bars[(size_t)bar].label : std::string ("-"); };
         std::vector<std::string> lines;
