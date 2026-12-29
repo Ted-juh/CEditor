@@ -64,6 +64,9 @@ export function lookPaths(control) {
     }
   };
   for (const [section, node] of Object.entries(control?._children ?? {})) {
+    // Children belong to separate controls. No editor look starts with "Children.",
+    // so walking every nested control here only repeats failed path checks.
+    if (section === 'Children') continue;
     if (section === 'States' || section === 'Animations' || section === 'Scripts') continue;
     walk(node, section);
   }

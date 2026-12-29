@@ -9,7 +9,7 @@ import { getControlSet, isTokenReference, resolveColourValue } from '../src/CE_A
 import {
   familyPatchFor, pristineControlFor, readControlPath, resolveControlForSet, writeControlPath,
 } from '../src/CE_Application/models/controlSetFamilies.js';
-import { colourRoleName, colourRolePaths, ownLookControl, resetToSetPatch, setOwnership } from '../src/CE_Application/models/controlSetOwnership.js';
+import { colourRoleName, colourRolePaths, lookPaths, ownLookControl, resetToSetPatch, setOwnership } from '../src/CE_Application/models/controlSetOwnership.js';
 import { activePanelId, panels } from '../src/CE_Application/stores/panels.js';
 import { makeControlLookOwn, resetControlLookToSet } from '../src/CE_Application/stores/controlSets.js';
 
@@ -175,4 +175,16 @@ test('the properties panel marks overrides and offers the commands, in the agree
       assert.ok(!text.includes(casual), `no "${casual}"`);
     }
   }
+});
+
+test('a container checks its own looks without scanning its child controls', () => {
+  const child = { _children: { Background: { Fill: { colour: 'FF123456' } } } };
+  let visits = 0;
+  const container = { _children: {
+    Background: { Border: { colour: 'FF123456' } },
+    Children: { _children: { get nested() { visits++; return child; } } },
+  } };
+  assert.deepEqual(lookPaths(container), ['Background.Border.colour']);
+  assert.equal(visits, 0);
+  assert.deepEqual(lookPaths(child), ['Background.Fill.colour']);
 });
