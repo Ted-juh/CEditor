@@ -3461,7 +3461,7 @@ void InstrumentHostService::indexStateFolder (int index, std::vector<LibraryReco
     auto& folder = stateFolders[(size_t) index];
     folder.count = (int) records.size();
     // Scoped to the folder, with its separator, so "Sugar" never claims "Sugar Bytes".
-    const auto scope = pathText (fs::path (folder.path)) + std::string (1, (char) fs::path::preferred_separator);
+    const auto scope = pathText (cb::pathFromUtf8 (folder.path)) + std::string (1, (char) fs::path::preferred_separator);
     library->mergeVendorScan ("stateFile", std::move (records), scope);
 }
 
@@ -3673,7 +3673,7 @@ std::string InstrumentHostService::recordUnavailableReason (const LibraryRecord&
         if (const auto why = module->unavailableReason(); ! why.empty())
             return "Requires " + record.instrument + ", whose module is " + why + ".";
 
-    if (isVendorPresetSource (record.sourceType) && ! fs::is_regular_file (fs::path (record.sourceLocator)))
+    if (isVendorPresetSource (record.sourceType) && ! fs::is_regular_file (cb::pathFromUtf8 (record.sourceLocator)))
         return "The preset file is gone: " + record.sourceLocator;
 
     return {};
@@ -3686,7 +3686,7 @@ std::string InstrumentHostService::applyRecordState (cr::Processor& instrument,
     {
         if (options.applyVstPreset == nullptr)
             return "Vendor preset loading is not available in this build.";
-        if (! options.applyVstPreset (instrument, fs::path (record.sourceLocator)))
+        if (! options.applyVstPreset (instrument, cb::pathFromUtf8 (record.sourceLocator)))
             return "The plug-in refused this preset: " + record.name;
         return {};
     }
