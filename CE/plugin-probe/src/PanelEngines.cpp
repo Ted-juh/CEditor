@@ -1,6 +1,7 @@
 #include <map>
 #include <optional>
 #include "PanelHost.h"
+#include "ClosedFeedback.h"
 #include "PanelPreset.h"
 #include "BridgeScriptHost.h"
 #include "TimerManager.h"
@@ -70,6 +71,7 @@ struct Player final : Engines
 {
     std::deque<Parameter>& params;
     cv::Value devices = cv::parse (profiles());
+    std::unique_ptr<ClosedFeedback> feedback;
     // Native device state is per instance and role, independent of control
     // defaults and DAW recall. Reads never send a query to the instrument.
     std::map<std::string, cv::Object> deviceState;
@@ -105,6 +107,7 @@ struct Player final : Engines
             if (auto* settings = scripting->find ("settings"); settings && settings->isObject())
                 panelSettings = settings->asObject();
         loadDeviceOverrides (panel);
+        feedback = std::make_unique<ClosedFeedback> (panel, devices);
         bridge.attachRuntime (&runtime);
         runtime.setEnabledModules (ScriptRuntime::modulesFromPanel (panel));
         timers.setFireCallback ([this] (const std::string& id)
@@ -569,7 +572,11 @@ struct Player final : Engines
     }
 
     MidiInDecoder decoder;
-    void resetInput() override { decoder.reset(); }
+    void resetInput() override
+    {
+        decoder.reset();
+        feedback->receive ("");
+    }
 
     int timerPeriod() const override
     {
@@ -621,7 +628,26 @@ struct Player final : Engines
     {
         cv::Array array;
         for (auto b : packet) array.emplace_back (int (b));
-        deliverInput (cv::Value (std::move (array)));
+        deliverInput (cv::Value (std::move (array)), true);
+    }
+
+    void followDevice (const Bytes& packet)
+    {
+        auto changes = feedback->receive (midiHex (packet));
+        if (!changes.isObject()) return;
+        for (const auto& [key, value] : changes.asObject())
+        {
+            size_t i = 0;
+            if (std::from_chars (key.data(), key.data() + key.size(), i).ec != std::errc {}
+                || i >= params.size() || !value.isNumber()) continue;
+            auto& p = params[i];
+            const auto next = p.constrain (value.asNumber());
+            auto previous = p.value.load();
+            if (previous == next || p.changed.load() || p.edits.dragging.load()) continue;
+            if (!p.value.compare_exchange_strong (previous, next)) continue;
+            p.edits.publish (next, true);
+            outputReady = true;
+        }
     }
 
     // Nested event dispatch clears the caller's script context. Restore it
@@ -711,7 +737,7 @@ struct Player final : Engines
     }
 
     bool feeding = false, applyingDump = false;
-    void deliverInput (cv::Value bytes)
+    void deliverInput (cv::Value bytes, bool fromHost = false)
     {
         if (!runtime.filterMidi (true, bytes) || !bytes.isArray() || bytes.asArray().empty()) return;
         std::vector<int> raw;
@@ -721,6 +747,9 @@ struct Player final : Engines
             raw.push_back (int (item.asNumber()));
         }
         cv::Object event;
+        // Only physical input reaches the host as an edit. A script feeding
+        // itself MIDI should not start an automation gesture.
+        if (fromHost) followDevice (Bytes (raw.begin(), raw.end()));
         event.set ("bytes", bytes);
         event.set ("status", raw.front());
         event.set ("channel", raw.front() & 15);

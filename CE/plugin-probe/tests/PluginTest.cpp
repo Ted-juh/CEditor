@@ -150,6 +150,19 @@ int main()
     CHECK (edits.emit (&record, 1) == -1 && !edits.needsFlush());
     CHECK (types == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_END }));
 
+    // Device origin survives a full queue and does not leak to the next UI edit.
+    queue = {};
+    edits.publish (15, true);
+    bool feedback = false;
+    CHECK (!edits.emitValue (&limited, 1, &feedback));
+    edits.publish (27);
+    queue.full = false;
+    CHECK (edits.emitValue (&limited, 1, &feedback) == 15 && feedback);
+    queue.full = false;
+    CHECK (!edits.emitValue (&limited, 1, &feedback));
+    CHECK (edits.emitValue (&record, 1, &feedback) == 27 && !feedback);
+    CHECK (!edits.needsFlush());
+
     clap_host_t host {};
     host.clap_version = CLAP_VERSION;
     host.name = "Probe test";

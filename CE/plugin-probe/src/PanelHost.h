@@ -333,11 +333,17 @@ struct Instance
         bool retry = false;
         for (auto& param : parameters)
         {
-            if (auto edit = param.edits.emitValue (out, param.info.id))
+            bool feedback = false;
+            if (auto edit = param.edits.emitValue (out, param.info.id, &feedback))
             {
-                param.value.store (param.constrain (*edit));
-                param.pending.store (true);
-                param.changed.store (true);
+                // Device values already took effect on receipt. A delayed
+                // host acknowledgement must not roll back a newer value.
+                if (!feedback)
+                {
+                    param.value.store (param.constrain (*edit));
+                    param.pending.store (true);
+                    param.changed.store (true);
+                }
                 retry = true;
             }
             retry |= param.edits.needsFlush();
