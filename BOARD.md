@@ -70,7 +70,7 @@ working, ready for review, merged.
 | - | GAIA selector labels | codex | Claude approved. 36 tests passed, 24 selectors gained labels | `codex/gaia-choice-labels`, merged #246 at 72e3f279 | LV2 with #242 |
 | - | MSVC warnings from Michael’s build | codex | Checking MinGW and Linux tests | `codex/msvc-warnings` | EditorDock stays with #253 |
 | - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, merged #250 at 1bc0e342 | merged after #243, forget unnamed handles on refresh |
-| - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, draft #249 at 0f3a0415 | Claude retest, LV2 reports on open |
+| - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, draft #249 at ce434780 | CLAP bulk choice and single DT1 gestures passed. Claude retest, LV2 reports on open |
 | - | LV2 release ordering | codex | Linux Turtle tests passed | `codex/lv2-prerelease`, merged #251 at b5e31ed9 | Claude approved |
 | - | One command for Mac checks | codex | POSIX shell and simulated AU checks passed | `codex/mac-checks`, merged #252 at 3e9f176a | Claude approved, Mac VM pending |
 | - | Exported GAIA panel | codex | Claude approved after combined retest, no edits on reopen across all three formats | `codex/exported-panel`, #242 at d590a7cc | after #241 |
