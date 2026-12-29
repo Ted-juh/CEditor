@@ -196,6 +196,7 @@ void bundle()
 <urn:test:synth> a lv2:Plugin , lv2:InstrumentPlugin ;
     doap:name "Test Synth" ; doap:maintainer [ foaf:name "Someone" ] ;
     lv2:minorVersion 2 ; lv2:microVersion 4 ;
+    doap:release [ doap:revision "1.9.2" ] , [ doap:revision "1.10.0" ] , [ doap:revision "1.2" ] ;
     lv2:requiredFeature urid:map ; lv2:optionalFeature lv2:hardRTCapable ;
     ui:ui <urn:test:synth#ui> ;
     lv2:port [ a lv2:InputPort , atom:AtomPort ; lv2:index 0 ; lv2:symbol "midi_in" ; lv2:name "MIDI" ;
@@ -234,8 +235,8 @@ void bundle()
     const auto plugins = lv2::readBundle (dir, true, error);
     if (! check (plugins.size() == 1, "a bundle written here reads as one plug-in: " + error)) return;
     const auto& p = plugins[0];
-    check (p.uri == "urn:test:synth" && p.name == "Test Synth" && p.vendor == "Someone" && p.version == "2.4",
-           "its URI, name, maintainer and version: " + p.name + ", " + p.vendor + ", " + p.version);
+    check (p.uri == "urn:test:synth" && p.name == "Test Synth" && p.vendor == "Someone" && p.version == "1.10.0",
+           "its URI, name, maintainer and newest release: " + p.name + ", " + p.vendor + ", " + p.version);
     check (p.binary == fs::weakly_canonical (dir) / "synth.so", "its binary is in the bundle: " + ttl::pathText (p.binary));
     check (p.instrument && p.requiredFeatures.size() == 1 && p.requiredFeatures[0] == "http://lv2plug.in/ns/ext/urid#map",
            "it is an instrument and needs urid:map");
