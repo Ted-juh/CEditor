@@ -345,10 +345,28 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     const auto take = *found;
     const auto retainedTakes = current.performanceTakes;
     stopPerformanceReplay (false);
+    // The take started on the rack that is loaded now: its starting states go into the running
+    // plug-ins, and nothing is relaunched. Otherwise the restore rebuilds the rack, relaunching
+    // every plug-in, and their editors close with them.
+    const bool matches = liveRackMatches (initial);
+    int pluginCount = 0;
+    for (const auto& [id, ceId] : pluginPlaces (initial))
+        pluginCount += ceId.empty() ? 0 : 1;
+    std::vector<std::string> kept;
+    std::vector<std::pair<std::string, EditorPlace>> openEditors;
+    for (const auto& targetId : editorTargetIds)   openEditors.emplace_back (targetId, EditorPlace::docked);
+    for (const auto& targetId : floatingEditorIds) openEditors.emplace_back (targetId, EditorPlace::floating);
     initial.performanceTakes = retainedTakes;
-    applyPerformance (std::move (initial));
+    applyPerformance (std::move (initial), matches ? &kept : nullptr);
 
     performanceReplay = {};
+    // What happened, not what was hoped: a plug-in with no starting state, or one that refused
+    // it, was reloaded.
+    performanceReplay.reusedPlugins = (int) kept.size();
+    performanceReplay.reloadedPlugins = pluginCount - (int) kept.size();
+    performanceReplay.inPlace = matches && performanceReplay.reloadedPlugins == 0;
+    // Kept in place too: a plug-in that refused its state was reloaded, and its editor with it.
+    performanceReplay.editors = std::move (openEditors);
     performanceReplay.state = PerformanceReplayRuntime::State::restoring;
     *performanceReplay.take = take;
     performanceReplay.midi = decodePerformanceMidi (take);
@@ -356,6 +374,41 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     rack->getEngine().clearReplayMidi();
     emitState();
     return true;
+}
+
+bool InstrumentHostService::liveRackMatches (const Performance& start) const
+{
+    // Same parts, and the same plug-in class in every part and insert slot, each one running.
+    if (! instrumentLoadsInFlight.empty())
+        return false;
+    const auto live = pluginPlaces (rack->getPerformance());
+    if (live != pluginPlaces (start))
+        return false;
+    const auto& model = rack->getPerformance();
+    for (const auto& [id, ceId] : live)
+        if (! ceId.empty() && (model.findPart (id) != nullptr ? rack->getInstrument (id) : rack->getEffect (id)) == nullptr)
+            return false;
+    return true;
+}
+
+std::map<std::string, std::string> InstrumentHostService::pluginPlaces (const Performance& performance)
+{
+    std::map<std::string, std::string> places;
+    const auto addEffects = [&] (const auto& slots)
+    {
+        for (const auto& slot : slots)
+            if (! slot.pluginCeId.empty())
+                places[slot.effectId] = slot.pluginCeId;
+    };
+    for (const auto& part : performance.parts)
+    {
+        places[part.partId] = part.hardware || part.liveInput ? std::string() : part.pluginCeId;
+        addEffects (part.effects);
+    }
+    addEffects (performance.masterEffects);
+    for (const auto& chain : performance.returns) addEffects (chain.effects);
+    for (const auto& chain : performance.buses)   addEffects (chain.effects);
+    return places;
 }
 
 void InstrumentHostService::stopPerformanceReplay (bool announce)
@@ -416,6 +469,14 @@ void InstrumentHostService::tickPerformanceReplay()
         performanceReplay.startSample = engine.midiHistorySamplePosition()
                                       + std::max (1, options.blockSize);
         performanceReplay.state = PerformanceReplayRuntime::State::playing;
+        // The rack is back: so are the editors that were open when the replay began (after a
+        // restore in place they never closed, and this leaves them as they are).
+        if (const auto editors = std::exchange (performanceReplay.editors, {}); ! editors.empty())
+        {
+            for (const auto& [targetId, place] : editors)
+                reopenEditor (targetId, place);
+            emitState();
+        }
     }
 
     const auto currentSample = engine.midiHistorySamplePosition();
@@ -2891,6 +2952,10 @@ void InstrumentHostService::drainParameterEvents()
     tickPlayerCreation();
     tickProductBuild();
     followPresetPages();
+    // A plan the audio thread has handed back is freed here too, not only at the next edit:
+    // a removed part's plug-in (and its worker process) goes with the plan that last played it,
+    // and without this it lived on until something else in the rack changed.
+    rack->collectGarbage();
     drainProcessorFailures();
     tickAutomaticFailover();
     if (! drainPerformanceRecordingMidi()) finishPerformanceRecording();
@@ -3690,7 +3755,13 @@ cv::Value InstrumentHostService::buildStatePayload()
         return fallback;
     };
 
-    const auto effectsProjection = [this] (const std::vector<EffectSlot>& chain)
+    std::vector<std::string> floatingOnly;
+    const auto noteEditor = [&floatingOnly] (const std::string& id, cr::Processor* processor)
+    {
+        if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor); proxy && proxy->floatingEditorOnly())
+            floatingOnly.push_back (id);
+    };
+    const auto effectsProjection = [this, &noteEditor] (const std::vector<EffectSlot>& chain)
     {
         cv::Array out;
         for (const auto& slot : chain)
@@ -3704,6 +3775,7 @@ cv::Value InstrumentHostService::buildStatePayload()
             e.set ("laneB", slot.laneB);
             e.set ("mix", (double) slot.mix);
             e.set ("bypassed",     slot.bypassed);
+            noteEditor (slot.effectId, rack->getEffect (slot.effectId));
             e.set ("hasProcessor", rack->effectHasProcessor (slot.effectId));
             e.set ("unresolved",   ! slot.pluginCeId.empty()
                                      && ! rack->effectHasProcessor (slot.effectId));
@@ -3716,6 +3788,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     for (const auto& part : performance.parts)
     {
         cv::Object obj;
+        noteEditor (part.partId, rack->getInstrument (part.partId));
         obj.set ("effects", effectsProjection (part.effects));
         obj.set ("partId",        part.partId);
         obj.set ("pluginCeId",    part.pluginCeId);
@@ -4461,6 +4534,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("editorOpenPartId", editorTargetIds.empty()
                                     ? std::string()
                                     : editorTargetIds.back());
+    root.set ("floatingOnlyEditorIds", stringListValue (floatingOnly));
     root.set ("floatingEditorPartIds", stringListValue (floatingEditorIds));
     // The named handshakes a hardware part can choose (SysexHandshake.h).
     root.set ("hardwareHandshakes", handshake::presetsVar());

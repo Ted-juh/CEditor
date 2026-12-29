@@ -305,7 +305,7 @@ public:
     };
     /** Processors that threw, each delivered once; they stay silent (or dry) until replaced
         through the normal load transaction. */
-    std::vector<ProcessorFailure> takeProcessorFailures();
+    std::vector<ProcessorFailure> takeProcessorFailures (void (*onFailure) (Processor&) noexcept = nullptr);
 
     // -- returns ----------------------------------------------------------------------------------
     std::string addReturn (const std::string& name);
@@ -518,7 +518,14 @@ public:
         the parts that name a plug-in class come back for the caller to load and commit. */
     /** `keepSongTail`: the old rack let the previous song ring out; this one does not yet (the
         flag is accepted and the old song stops). */
-    std::vector<UnresolvedPart> loadModel (Performance performance, bool keepSongTail = false);
+    /** `keepLive`: a loaded instrument or effect that the new document keeps in the same part or
+        slot, as the same class, stays loaded and takes the document's state in place (no
+        relaunch, and onInstrumentWillBeRemoved is not called for it); its id goes into
+        `keepLive` and it is not returned as unresolved. One with no state in the document (an
+        empty blob), or that refuses its state, is reloaded as usual. Null replaces every
+        processor. */
+    std::vector<UnresolvedPart> loadModel (Performance performance, bool keepSongTail = false,
+                                           std::vector<std::string>* keepLive = nullptr);
     void collectSongTail() {}
 
     // -- panic ------------------------------------------------------------------------------------

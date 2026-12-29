@@ -1,10 +1,12 @@
 #pragma once
+#include "ParameterGestures.h"
 #include "TimedParameterBlock.h"
 
 #include "PluginWorkerBlockBridge.h"
 #include "PluginWorkerBoundary.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerSharedMemory.h"
+#include "ProcessorListener.h"
 #include <cr/Parameter.h>
 #include <cr/Processor.h>
 #include <atomic>
@@ -31,9 +33,12 @@ namespace conspire::host
       - The play head is a callback (setTransportSource); the rack has none of its own yet.
       - Delayed and main-thread work goes through the `post` and `postAfter` a program gives
         launchAsync (the old framework's message loop did it before).
-      - A parameter changed by the worker updates its value; there are no listeners to tell (the
-        rack's parameters have none), so a reader polls, as the service's parameter sync does. */
-class IsolatedPluginProxy final : public cr::Processor, public cr::ParameterOwner, public PluginWorkerBoundary
+      - A parameter the worker reports changed (the plug-in's own window, its own automation, a
+        program or state it loaded) or one set with setValueNotifyingHost is only MARKED where
+        that happens, often the audio thread; the listeners hear of it on their own thread, from
+        deliverPendingChanges (the service's parameter sync calls it as it drains). */
+class IsolatedPluginProxy final : public cr::Processor, public cr::ParameterOwner, public PluginWorkerBoundary,
+                                  public ListenableProcessor
 {
 public:
     std::shared_ptr<perf::TimedParameterBlock> timedParameters=std::make_shared<perf::TimedParameterBlock>();
@@ -75,10 +80,19 @@ public:
     std::string name() const override { return getName(); }
     std::vector<std::uint8_t> getState() override;
     void setState (const std::uint8_t* data, std::size_t size) override;
+    bool trySetState (const std::uint8_t* data, std::size_t size) override;
     bool outOfProcess() const override { return true; }
 
     // cr::ParameterOwner
     std::vector<cr::Parameter*> getParameters() override;
+
+    // ListenableProcessor. Listeners are added, removed and called on the controlling thread.
+    void addListener (ProcessorListener*) override;
+    void removeListener (ProcessorListener*) override;
+    /** Tells the listeners which parameters changed since the last call (each once, however
+        often it moved) and the gestures begun or ended. Costs one load when nothing changed,
+        and one word per 64 parameters when something did. */
+    void deliverPendingChanges() override;
 
     void prepareToPlay (double sampleRate, int blockSize);
     void releaseResources();
@@ -91,6 +105,7 @@ public:
     bool supportsDoublePrecisionProcessing() const;
     double getTailLengthSeconds() const;
     bool hasEditor() const;
+    bool floatingEditorOnly() const noexcept { return metadata.floatingEditorOnly; }
     /** Why the plug-in's own window cannot be shown here, when it has one HoSTage cannot show
         ("This plug-in's window needs Gtk, which HoSTage does not load"); empty otherwise. */
     const std::string& editorNote() const noexcept { return metadata.editorNote; }
@@ -103,6 +118,8 @@ public:
     void getStateInformation (std::vector<std::uint8_t>&);
     bool lastStateReadUsedCache() const noexcept override { return lastStateFromCache.load(); }
     void setStateInformation (const void*, int);
+    /** False when the plug-in refused the state and kept its own; throws as setState does. */
+    bool applyStateInformation (const void*, int);
 
     /** Used by the vendor-preset loader without exposing worker details to the service. */
     bool applyVstPreset (const fs::path& presetFile);
@@ -167,6 +184,7 @@ private:
         bool midiEffect = false;
         bool instrument = false;
         bool hasEditor = false;
+        bool floatingEditorOnly = false;
         std::string editorNote;
         bool supportsDouble = false;
         bool crashDumpsAvailable = false;
@@ -189,6 +207,7 @@ private:
     IsolatedPluginProxy (Metadata, std::unique_ptr<Connection>, int initialBlockSize, double initialRate);
 
     static Metadata parseMetadata (const cv::Value&, std::string& error);
+    bool processIsAlive() const noexcept;
     bool request (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
                   plugin_worker::MessageType expectedReply, plugin_worker::Bytes& reply,
                   int timeoutMs, std::string& error, bool retryBusy = true);
@@ -196,7 +215,8 @@ private:
     bool flushParameterValues (int timeoutMs, std::string& error);
     bool requestAndSyncParameters (plugin_worker::MessageType type,
                                    const plugin_worker::Bytes& payload,
-                                   int timeoutMs, std::string& error);
+                                   int timeoutMs, std::string& error,
+                                   plugin_worker::Bytes* replyOut = nullptr);
     void requestOrThrow (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
                          plugin_worker::MessageType expectedReply, int timeoutMs);
 
@@ -209,6 +229,9 @@ private:
         receiveWhileAnsweringWindowMessages (int timeoutMs);
     void waitAnsweringWindowMessages (int milliseconds);
     void refreshStateCache() noexcept;
+    /** Any thread, the audio thread included: no lock, no allocation. */
+    void markParameterChanged (int index) noexcept;
+    void queueGesture (int index, bool begin);
     [[noreturn]] static void throwFailure (const std::string&);
 
     const Metadata metadata;
@@ -220,10 +243,25 @@ private:
     std::atomic<int> currentProgram { 0 };
     std::mutex programLock;
     std::vector<std::uint32_t> sentParameterRevisions;
+    // Audio thread: the block each parameter's newest write went out in, counted by blocksSent.
+    std::vector<std::uint64_t> sentParameterBlocks;
+    std::uint64_t blocksSent = 0;
+    // Which parameters changed since deliverPendingChanges last ran: one bit each, set from any
+    // thread, taken a word at a time; parametersChanged says whether to look at all.
+    std::unique_ptr<std::atomic<std::uint64_t>[]> changedParameterWords;
+    size_t changedParameterWordCount = 0;
+    std::atomic<bool> parametersChanged { false };
+    std::mutex listenerLock;   // never taken on the audio thread
+    std::vector<ProcessorListener*> listeners;
+    std::mutex gestureLock;    // nor this
+    ParameterGestures workerGestures;
+    std::atomic<bool> workerGesturesPending { false };
+    std::vector<std::pair<int, bool>> pendingGestures;
     std::vector<plugin_worker::ParameterEvent> pendingParameterEvents;
     size_t parameterScanCursor = 0;
     std::atomic<std::int64_t> nextRequestId { 1 };
     std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
+    std::atomic<bool> editorOpening { false };
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
     std::atomic<bool> controlFailed { false };
     // Audio thread only until workerFailed publishes the first failure to shutdown.

@@ -171,6 +171,7 @@ cv::Value createMetadata (HostedPlugin& processor, bool crashDumpsAvailable,
     object.set ("producesMidi", processor.producesMidi());
     object.set ("midiEffect", processor.isMidiEffect());
     object.set ("hasEditor", processor.hasEditor());
+    object.set ("floatingEditorOnly", processor.floatingEditorOnly());
     object.set ("editorNote", firstCharacters (processor.editorUnavailableReason(), 512));
     object.set ("latencySamples", processor.latencySamples());
     object.set ("tailSeconds", processor.tailSeconds());
@@ -513,10 +514,13 @@ private:
             const auto index = parameterScanCursor;
             parameterScanCursor = (parameterScanCursor + 1) % count;
             ++inspected;
+            const auto gesture = processor.takeGesture (index);
             const auto value = processor.getValue (index);
-            if (index >= lastParameterValues.size() || value != lastParameterValues[index])
+            if (gesture != ParameterGestures::none || index >= lastParameterValues.size() || value != lastParameterValues[index])
             {
-                output[written++] = { static_cast<std::uint32_t> (index), 0, value, parameterValue };
+                const auto flags = gesture == ParameterGestures::began ? parameterGestureBegin
+                                 : gesture == ParameterGestures::ended ? parameterGestureEnd : parameterValue;
+                output[written++] = { static_cast<std::uint32_t> (index), 0, value, flags };
                 if (index < lastParameterValues.size())
                     lastParameterValues[index] = value;
             }
@@ -606,7 +610,7 @@ public:
     void prewarm()
     {
        #if defined (_WIN32)
-        if (processor.hasEditor())
+        if (processor.hasEditor() && ! processor.floatingEditorOnly())
             MessageLoop::instance().post ([this] { prewarmOnMessageThread(); });
        #endif
     }
@@ -627,7 +631,7 @@ public:
         control thread; and Hostage polls with requests that return in under a millisecond. */
     bool open (std::int64_t hostWindow)
     {
-        if (hostWindow == 0)
+        if (hostWindow == 0 && ! processor.floatingEditorOnly())
             return false;
         // Always posted, never short-circuited on "already ready": the pane's editor closes
         // and a floating one opens in the same instant, and the close is a posted message
@@ -684,8 +688,24 @@ public:
 
     void closeNow() { closeOnMessageThread(); }
 
+    void checkFloatingClose()
+    {
+        if (floating && floating->startupFailed())
+        {
+            floating.reset();
+            state.store (State::failed, std::memory_order_release);
+        }
+        else if (floating && floating->closedByUser()) destroyNow();
+        else if (floating && state.load() == State::opening && ! floating->startupPending())
+        {
+            openDurationMs.store (static_cast<int> (counterMs() - floatingStarted));
+            state.store (State::ready, std::memory_order_release);
+        }
+    }
+
     void destroyNow()
     {
+        floating.reset();
         frame.reset();
         frameHostWindow = 0;
         handle.store (0, std::memory_order_release);
@@ -862,9 +882,26 @@ private:
         return true;
     }
 
+    double floatingStarted = 0; // message thread only
+
     void openOnMessageThread (std::int64_t hostWindow)
     {
         const auto started = counterMs();
+        if (processor.floatingEditorOnly())
+        {
+            try
+            {
+                const ProcessorControl control (processorControlActive);
+                floating = processor.createEditor ([] (int, int) {});
+                if (! floating || ! floating->attach (0)) floating.reset();
+            }
+            catch (...) { floating.reset(); }
+            openDurationMs.store (static_cast<int> (counterMs() - started), std::memory_order_release);
+            floatingStarted = started;
+            if (! floating || ! floating->startupPending())
+                state.store (floating ? State::ready : State::failed, std::memory_order_release);
+            return;
+        }
         const auto parent = static_cast<std::uintptr_t> (hostWindow);
         if (frame != nullptr && ! frame->window.isValid())
             frame.reset();
@@ -909,6 +946,7 @@ private:
 
     void closeOnMessageThread()
     {
+        floating.reset();
         if (frame != nullptr)
         {
             frame->window.setVisible (false);
@@ -943,6 +981,7 @@ private:
 
     HostedPlugin& processor;
     std::atomic<bool>& processorControlActive;
+    std::unique_ptr<worker::HostedEditor> floating;
     std::unique_ptr<Frame> frame;            // message thread only
     std::int64_t frameHostWindow = 0;        // message thread only: which Hostage window it is in
     std::atomic<State> state { State::idle };
@@ -1168,17 +1207,21 @@ private:
             // during save, and that copy was one more place it did so. A
             // state saved with the copy still loads; the copy is ignored.
             Bytes beforeState;
-            bool deferredState = false;
+            bool deferredState = false, taken = false;
             invokeExclusiveProcessor ([&]
             {
                 deferredState = processor.name() == "Massive X" || processor.name() == "Vanguard";
                 if (deferredState) processor.getState (beforeState);
-                processor.setState (message.payload.data(), message.payload.size());
+                taken = processor.setState (message.payload.data(), message.payload.size());
             });
-            if (deferredState) waitForDeferredState (beforeState);
+            if (deferredState && taken) waitForDeferredState (beforeState);
             invokeExclusiveProcessor ([&]
             {
-                reply = makeJsonMessage (MessageType::setState, generation, requestId, processorSnapshot (processor));
+                // A refusal is the plug-in's answer, not a failure: the snapshot still goes back
+                // (its parameters are as they were), marked so the host knows.
+                auto snapshot = processorSnapshot (processor);
+                if (! taken) snapshot.asObject().set ("stateRefused", true);
+                reply = makeJsonMessage (MessageType::setState, generation, requestId, snapshot);
             });
         }
         else if (message.type == MessageType::reset)
@@ -1801,6 +1844,7 @@ int main (int argc, char* argv[])
         const auto started = counterMs();
         loop.runFor (20);
         processor->idle();
+        editor.checkFloatingClose();
         const auto took = static_cast<int> (counterMs() - started);
         if (took > longestDispatchMs.load (std::memory_order_relaxed))
             longestDispatchMs.store (took, std::memory_order_relaxed);

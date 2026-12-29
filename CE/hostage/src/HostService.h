@@ -1383,7 +1383,10 @@ private:
     bool ingestProgramList (const std::string& partId);
     void loadRackRecord (const LibraryRecord& record);
     void attachParameters (const std::string& partId);
-    void applyPerformance (Performance&& performance);
+    /** `keptPlugins`, when given: plug-ins the document keeps in the same place, as the same
+        class, stay loaded and take its state in place (cr::RackHost::loadModel's keepLive); it
+        gets the ids of those kept. The rest are reloaded. */
+    void applyPerformance (Performance&& performance, std::vector<std::string>* keptPlugins = nullptr);
     /** Mirrors requestInstrument for an effect slot, through the rack's effect transaction. */
     void requestEffect (const std::string& effectId, const std::string& ceId,
                         std::function<void (bool, const std::string&)> completion = {},
@@ -1546,8 +1549,20 @@ private:
     void emitHostProject();
     void showEditorFor (const std::string& partId);
     void hideEditor (const std::string& targetId = {});
+    /** Where a target's editor is open now: docked in the pane, in a window of its own, or not. */
+    enum class EditorPlace { none, docked, floating };
+    EditorPlace openEditorPlace (const std::string& targetId) const;
+    /** The floatEditor command: the target's editor in a window of its own, leaving the dock.
+        False when nothing is loaded there; true when it is shown or refused with a reason. */
+    bool floatEditorFor (const std::string& targetId);
+    /** Brings back an editor that went with its plug-in's worker (a failover, the relaunch a
+        take's replay restores through), in the place it had. Nothing when it is open already. */
+    void reopenEditor (const std::string& targetId, EditorPlace place);
+    /** The user closed every docked editor (or Stage Lock did): none comes back by itself. */
+    void forgetDockedEditorReopens();
     /** True, and the reason said (emitError), when `processor` has a window of its own that
         HoSTage cannot show: an LV2 plug-in whose UI needs Gtk or Qt, say. */
+    bool showFloatingOnly (const std::string&, cr::Processor&);
     bool editorCannotBeShown (cr::Processor& processor);
     void startAudio();
     void saveAudioPreferences();
@@ -1783,6 +1798,10 @@ private:
     bool drainPerformanceRecordingMidi();
     void recordPerformanceAction (const cv::Value& payload);
     bool startPerformanceReplay (const std::string& takeId);
+    bool liveRackMatches (const Performance& start) const;
+    /** Every plug-in place in a document: part or insert slot id -> class (empty for a part with
+        none, a hardware part or a live input). */
+    static std::map<std::string, std::string> pluginPlaces (const Performance& performance);
     void stopPerformanceReplay (bool announce = true);
     void tickPerformanceReplay();
     static bool isPerformanceReplayableCommand (const std::string& command);
@@ -2245,6 +2264,9 @@ private:
         // authoritative, but many plug-ins do not serialize every automatable value promptly;
         // replaying this stable-ID overlay avoids jumping back to an older captured sound.
         std::map<std::string, float> parameterValues;
+        // The editor that closed with the failed worker, reopened where it was once the
+        // replacement loads; cleared when the user closes it in the meantime.
+        EditorPlace editor = EditorPlace::none;
     };
     std::map<std::string, FailoverRuntime> failovers;
     struct SceneMorphTarget
@@ -2327,6 +2349,13 @@ private:
         double restoreStartedMs = 0.0;
         float progress = 0.0f;
         bool degraded = false;
+        // How the start was restored: inPlace when every plug-in took its starting state where
+        // it was running; otherwise the counts say how many were reused and how many reloaded.
+        bool inPlace = false;
+        int reusedPlugins = 0, reloadedPlugins = 0;
+        // The editors open when the replay began: restoring the take's start by a rebuild
+        // relaunches every worker, and they come back once the rack has loaded again.
+        std::vector<std::pair<std::string, EditorPlace>> editors;
     } performanceReplay;
     bool performanceReplayDispatching = false;
     bool handlingCommand = false;

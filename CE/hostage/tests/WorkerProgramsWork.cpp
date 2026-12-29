@@ -12,6 +12,7 @@
 #include "ChildProcess.h"
 #include "IsolatedPluginProxy.h"
 #include "MiniXml.h"
+#include "ParameterModel.h"
 
 #include <cmath>
 #include <condition_variable>
@@ -156,6 +157,18 @@ int main (int argc, char* argv[])
     processor->setState (state.data(), state.size());
     const auto again = processor->getState();
     check (! again.empty(), "and takes it back (" + std::to_string (again.size()) + " bytes after)");
+    check (processor->trySetState (state.data(), state.size()), "a state the plug-in takes is reported taken");
+    {
+        // Bytes no plug-in reads as its state: the worker passes the refusal back, nothing fails,
+        // and the plug-in keeps the state it had.
+        std::vector<std::uint8_t> junk (64, 0xEE);
+        bool taken = true;
+        try { taken = processor->trySetState (junk.data(), junk.size()); }
+        catch (const std::exception& e) { check (false, std::string ("a refused state throws: ") + e.what()); }
+        check (! taken, "a state the plug-in refuses is reported refused, not taken");
+        const auto kept = processor->getState();
+        check (kept == again, "and the worker answers with the state it had (" + std::to_string (kept.size()) + " bytes)");
+    }
     if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
     {
         const auto parameters = proxy->getParameters();
@@ -172,6 +185,15 @@ int main (int argc, char* argv[])
                    "parameter \"" + first->getName (64) + "\" reads " + std::to_string (before) + " (" + first->getText (before, 32)
                        + "), set to " + std::to_string (target) + ", reads " + std::to_string (first->getValue())
                        + " (" + first->getCurrentValueAsText() + ")");
+
+            // Listeners hear of a change: the service's parameter sync, as it drains.
+            PartParameterSync sync ("part", *processor);
+            first->setValueNotifyingHost (before);
+            std::set<int> changed;
+            std::vector<PartParameterSync::Gesture> gestures;
+            sync.drain (changed, gestures);
+            check (changed.count (first->getParameterIndex()) == 1,
+                   "a parameter set again reaches the parameter sync (" + std::to_string (changed.size()) + " changed)");
         }
         // Programs (an LV2 plug-in's presets): the second one chosen, where there is one.
         if (const auto programs = proxy->getNumPrograms(); programs > 1)
@@ -194,7 +216,7 @@ int main (int argc, char* argv[])
     auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
     if (proxy != nullptr && proxy->hasEditor() && display)
     {
-        check (proxy->sendEditorOpen (1), "the editor open is accepted");
+        check (proxy->sendEditorOpen (proxy->floatingEditorOnly() ? 0 : 1), "the editor open is accepted");
         std::string state;
         std::int64_t window = 0;
         int width = 0, height = 0, stall = 0, openMs = 0, prewarmMs = 0;
@@ -204,10 +226,10 @@ int main (int argc, char* argv[])
             std::this_thread::sleep_for (std::chrono::milliseconds (50));
             proxy->sendEditorStatus (state, window, width, height, stall, openMs, reused, prewarmMs, prewarmed);
         }
-        check (state == "ready" && window != 0, "the editor is ready: " + state + ", window " + std::to_string (window)
+        check (state == "ready" && (proxy->floatingEditorOnly() ? window == 0 : window != 0), "the editor is ready: " + state + ", window " + std::to_string (window)
                                                     + ", " + std::to_string (width) + "x" + std::to_string (height));
         std::this_thread::sleep_for (std::chrono::milliseconds (pictured ? 1500 : 3000));
-        if (pictured)
+        if (pictured && ! proxy->floatingEditorOnly())
         {
             const auto png = proxy->requestEditorSnapshotPng();
             check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");

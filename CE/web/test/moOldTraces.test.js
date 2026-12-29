@@ -23,7 +23,7 @@ function fixture(t, platform = 'linux') {
   const env = { ProgramFiles: path('programs'), APPDATA: path('roaming'), LOCALAPPDATA: path('local'),
     PUBLIC: path('public'), ProgramData: path('common') };
   const context = { platform, system: root, home: path('home'), temp: path('temp'),
-    env, registry: () => [] };
+    env, registry: () => [], midi: () => [] };
   const scan = extra => inventory({ ...context, ...extra });
   const copy = (from, to = 'copies') => {
     convertCopies(path(from), path(to), () => {}, context);
@@ -274,4 +274,43 @@ test('even unbacked trees reject links and protected products before removing an
       assert.ok(existsSync(path(dir + '/cache')));
     }
   }
+});
+
+test('Windows MIDI names and loopMIDI settings are evidence only, even with --remove', t => {
+  const { context, path, put, scan } = fixture(t, 'win32');
+  const settings = 'local/Tobias Erichsen/loopMIDI.exe_Url_x/1.0/user.config';
+  const xml = '<settings><string>CEditor Test Out 1</string><string>Music</string></settings>';
+  put(settings, xml);
+  put('roaming/loopMIDI/ports.json', { ports: ['ceditor Test In 2', 'Unrelated'] });
+  put('roaming/Other/user.config', xml);
+  writeFileSync(path('roaming/loopMIDI.tms'), Buffer.from('\uFEFF<port>CEditor ♯ 日</port>', 'utf16le'));
+  context.midi = () => [
+    { source: 'WinMM input 0', name: 'CEditor Test Out 1' },
+    { source: 'WinMM output 1', name: 'CEditor Test Out 1' },
+    { source: 'Drivers32 MIDI', name: 'virtual CEDITOR' },
+    { source: 'WinMM input 2', name: 'Other' },
+    { warning: 'WinMM output 2 returned 2' },
+  ];
+  const result = scan();
+  assert.equal(result.items.length, 6);
+  assert.deepEqual(result.warnings, ['WinMM output 2 returned 2']);
+  assert.match(formatReport(result), /CEditor ♯ 日/);
+  assert.ok(result.items.every(item => item.action === 'review only' && /ceditor/i.test(item.evidence)));
+  assert.deepEqual(result.actions, []);
+  assert.match(formatReport(result), /WinMM input 0/);
+  assert.doesNotMatch(formatReport(result, true), /Unrelated/);
+  assert.throws(() => removeTraces(context), /No confirmed removal targets/);
+  assert.equal(readFileSync(path(settings), 'utf8'), xml);
+});
+
+test('MIDI scan failures warn in preview and cannot block or add removal actions', t => {
+  const { context, scan, put } = fixture(t, 'win32');
+  put('temp/CEditor_WebView2/cache');
+  let calls = 0;
+  context.midi = () => { ++calls; throw Error('WinMM unavailable'); };
+  assert.match(scan().warnings.join(' '), /Windows MIDI: invalid data/);
+  assert.equal(removeTraces(context).length, 1);
+  assert.equal(calls, 1);
+  assert.equal(scan({ platform: 'linux' }).items.length, 0);
+  assert.equal(calls, 1);
 });

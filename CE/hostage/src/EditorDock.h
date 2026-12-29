@@ -4,25 +4,36 @@
 // HoSTage" rather than in a window of its own. It is a native area of the main window, over the
 // web view at the bottom right: from where the page's rack body starts (the page says where, as a
 // fraction of the window's height) to the window's foot, as wide as the editor (at least 280, at
-// most half the window; a wider editor flies out of it to the left, the pane staying put). The page leaves room under the
-// dock by the width it is told, and the web view is clipped there so the two never draw over
-// each other.
+// most half the window). The page leaves room under the dock by the width it is told, and the web
+// view is clipped there so the two never draw over each other.
+//
+// An editor wider than the pane shows its left part in it, and a scroll bar at the pane's foot
+// says there is more. Scrolling that bar slides the editor out to the left over the page (always
+// leaving a strip of the page), the pane staying where it is; only the editor flies, so the page
+// shows below a short one. Scrolling back slides it in. An
+// editor taller than the space scrolls up and down inside its own area, by a bar at its right.
+// "Fly out on hover" (the page's toggle, off unless asked for) slides it all the way out while the
+// pointer is on it, and back once the pointer has left.
 //
 // The page's side is CE/web/src/CE_Application/sections/hostNativeDock.js: it sees that a dock
 // exists from the initialisation data ("hostDockLayout": [true], initialisationEntry()), sends
-// "hostDockMetrics" { topFraction } and "hostDockVisibility" <bool> (its "VST3 pane" button), and
-// hears "hostDockLayout" { widthFraction, visible } after each change.
+// "hostDockMetrics" { topFraction }, "hostDockVisibility" <bool> (its "VST3 pane" button) and
+// "hostDockHoverFlyOut" <bool> (its "Fly out on hover" button), and hears "hostDockLayout"
+// { widthFraction, visible } after each change.
 //
 // The worker makes its editor a child of embeddingHandle(), as it does for a floating window
 // (EditorWindows); EditorWindows drives one docked editor at a time through showEditor and clear.
 //
-// Windows: a child HWND of the main window, above the web view's. Linux: a GtkOverlay holds the
-// web view, and the dock is a widget over it with an X11 window of its own. macOS: not done
-// (available() is false), and docked editors there stay in windows of their own.
+// Windows: child HWNDs of the main window, above the web view's. Linux: a GtkOverlay holds the web
+// view, and the pane's dark ground, the holder (an area with an X11 window of its own) and two
+// GtkScrollbars lie over it; the editor, another process's X11 window, is moved inside the holder
+// by its id. macOS: not done (available() is false), and docked editors there stay in windows of
+// their own.
 //
 // Message thread only.
 
 #include "cw/AppWindow.h"
+#include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cv/Value.h"
 
@@ -65,8 +76,22 @@ public:
     // From the page.
     void setTopFraction (double top);
     void setHiddenByPage (bool hidden);
+    void setHoverFlyOut (bool on);
 
     struct Native;
+    struct Rect { int x = 0, y = 0, width = 0, height = 0; };
+
+    /** Where everything goes, in the units the platform places children in. */
+    struct Placed
+    {
+        Rect pane;                  // stays put: the dark area, with its scroll bar at the foot
+        bool visible = false;
+        Rect holder;                // the editor's parent: as tall as the editor (at most the pane less its bar), out to the left by the fly
+        int childX = 0;             // where the editor sits across in the holder (0, or less once flown as far as it goes)
+        bool across = false;        // the pane's horizontal bar
+        bool down = false;          // the holder's vertical bar
+        int content = 0, page = 0, position = 0, range = 0;   // the pane's bar
+    };
 
 private:
     cw::AppWindow& window;
@@ -76,18 +101,23 @@ private:
     std::int64_t editor = 0;
     int editorWidth = 0, editorHeight = 0;
     bool showing = false, hiddenByPage = false;
+    int scrollPosition = 0;         // the pane's bar, as the user left it
+    int shownPosition = 0;          // where it is now (all the way out while flown out on hover)
+    bool hoverFlyOut = false;       // the page's option
+    bool hoverOut = false;          // flown all the way out because the pointer is on it
+    bool hoverSuppressed = false;   // the bar was used while out: no flying out until the pointer leaves
+    int outsideTicks = 0;
+    cw::Timer hover;
     double topFraction = 0.0;
     double sentWidth = -1.0;
     int sentVisible = -1;
 
-    /** The pane, and the editor's own area: the pane itself, or wider and out of it to the left. */
-    struct Placed { int x = 0, y = 0, width = 0, height = 0; bool visible = false;
-                    int editorX = 0, editorY = 0, editorWidth = 0, editorHeight = 0; };
-
-    /** Where the dock goes in a window `width` by `height`, in the units the platform places
-        children in; tells the page when what it hears changes. */
+    /** Where the dock goes in a window `width` by `height`; tells the page when what it hears changes. */
     Placed place (int width, int height);
     void layout();
+    void scrollTo (int position);
+    void watchHover();
+    void watchPointer();
 };
 
 } // namespace conspire::host

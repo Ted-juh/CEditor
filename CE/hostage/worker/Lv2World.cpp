@@ -345,7 +345,7 @@ std::vector<PluginInfo> readBundle (const fs::path& bundleToRead, bool withPrese
             ui.uri = uiNode.value;
             ui.bundle = bundle;
             for (const auto& type : iris (g, uiNode, rdfType()))
-                if (type.rfind (uri::ui, 0) == 0 && type != std::string (uri::ui) + "UI") { ui.type = type; break; }
+                if ((type.rfind (uri::ui, 0) == 0 && type != std::string (uri::ui) + "UI") || type == uri::externalUi) { ui.type = type; break; }
             if (const auto binary = g.object (uiNode, std::string (uri::ui) + "binary")) ui.binary = pathOf (*binary);
             ui.requiredFeatures = iris (g, uiNode, core ("requiredFeature"));
             ui.optionalFeatures = iris (g, uiNode, core ("optionalFeature"));

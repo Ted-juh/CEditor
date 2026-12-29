@@ -32,6 +32,8 @@
  #include <windows.h>
  #include <dwmapi.h>
 #endif
+#include <atomic>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -50,6 +52,30 @@ namespace fs = std::filesystem;
 using namespace conspire::host;
 
 const char* const nativeFunctionName = "conspire_native";
+
+// A quit asked by signal (SIGTERM from a logout, a service manager or `kill`; SIGINT; SIGHUP).
+// The handler only notes it; the main loop's tick does the quit, saving the rack as it is.
+// The signal can land on any thread, so the note is an atomic, and one that never takes a lock.
+std::atomic<int> quitSignal { 0 };
+static_assert (std::atomic<int>::is_always_lock_free);
+
+#if ! defined (_WIN32)
+extern "C" void noteQuitSignal (int signalNumber)
+{
+    quitSignal.store (signalNumber, std::memory_order_relaxed);
+}
+
+void catchQuitSignals()
+{
+    struct sigaction action {};
+    action.sa_handler = noteQuitSignal;
+    sigemptyset (&action.sa_mask);
+    for (int signalNumber : { SIGTERM, SIGINT, SIGHUP })
+        sigaction (signalNumber, &action, nullptr);
+}
+#else
+void catchQuitSignals() {}
+#endif
 
 // The log goes to stderr and, once the data folder is known, to hostage.log there: on Windows
 // HoSTage is a GUI program, and its stderr reaches nothing. The lines before the file opens are
@@ -338,6 +364,12 @@ public:
         // A plug-in's own editor, in a window of ours with the worker's editor inside it, or
         // docked in the main window (EditorDock, below; a window of its own where there is no
         // dock). A window the user closes asks the service, which closes it through these same hooks.
+        floatingEditors.onOpenError = [this] (const std::string& message)
+        {
+            cv::Object error;
+            error.set ("message", message);
+            bridge.emit ("instrumentHostError", cv::Value (std::move (error)));
+        };
         options.editorWindows = floatingEditors.windowHooks();
         options.editorPane = dockedEditors.paneHooks();
 
@@ -354,6 +386,11 @@ public:
             if (dock != nullptr && visible.isBool())
                 dock->setHiddenByPage (! visible.asBool());
         });
+        bridge.on ("hostDockHoverFlyOut", [this] (const cv::Value& on)
+        {
+            if (dock != nullptr && on.isBool())
+                dock->setHoverFlyOut (on.asBool());
+        });
         bridge.on ("saveHostKeyboardView", [this] (const cv::Value& view)
         {
             cb::writeFileAtomically (keyboardViewFile, cv::write (view));
@@ -362,6 +399,11 @@ public:
         // 30 Hz, as before: parameter changes go to the page in batches.
         tick = cw::Timer (33, [this]
         {
+            if (quitSignal.load (std::memory_order_relaxed) != 0)
+            {
+                quitForSignal();
+                return false;
+            }
             if (service) service->drainParameterEvents();
             return true;
         });
@@ -371,6 +413,8 @@ public:
         window->setResizable (true);
         window->setMinimumSize (800, 500);
         window->onCloseRequested = [this] { requestClose(); };
+        // Windows ends the program right after this, so the save cannot wait for the next tick.
+        window->onSessionEnding = [this] { saveBeforeQuit ("the Windows session is ending"); };
         darkTitleBar (window->nativeHandle());
 
         cw::WebView::Options webOptions;
@@ -447,7 +491,10 @@ private:
     fs::path webRoot, keyboardViewFile, windowStateFile;
     std::string productName;
     bool pageSpoke = false;
-    bool closeAsked = false;
+    // The Save/Discard question is on screen (it runs its own loop, inside which the session's
+    // end can arrive), and the rack has been closed, saved or not: once, whoever comes first.
+    bool closeQuestionOpen = false;
+    bool rackClosed = false;
 
     void* handle() { return window ? window->nativeHandle() : nullptr; }
 
@@ -483,21 +530,50 @@ private:
     // started with.
     void requestClose()
     {
-        if (closeAsked || ! service)
+        if (closeQuestionOpen || rackClosed || ! service)
             return;
-        closeAsked = true;
         auto finish = [this] (bool keep)
         {
-            const auto result = service->finishRackClose (keep);
-            if (! result.wasOk())
-                log ("rack did not close cleanly: " + result.getErrorMessage());
+            // The session may have ended while the question was open, and saved the rack then:
+            // the answer that comes back afterwards neither saves nor discards a second time.
+            if (! rackClosed)
+            {
+                rackClosed = true;
+                const auto result = service->finishRackClose (keep);
+                if (! result.wasOk())
+                    log ("rack did not close cleanly: " + result.getErrorMessage());
+            }
             cw::stop();
         };
         if (! service->rackChangedForClose())
             return finish (false);
-        finish (conspire::askYesNo (handle(), "Save rack changes?",
-                                    "Save to reopen this rack with its current plug-in settings. Discard to restore the rack you started with.",
-                                    "Save rack", "Discard"));
+        closeQuestionOpen = true;
+        const auto keep = conspire::askYesNo (handle(), "Save rack changes?",
+                                              "Save to reopen this rack with its current plug-in settings. Discard to restore the rack you started with.",
+                                              "Save rack", "Discard");
+        closeQuestionOpen = false;
+        finish (keep);
+    }
+
+    // Nobody is there to answer the window's question, and a quit that throws away the moves
+    // since the last save is the worse answer: the rack is saved as it stands, its plug-ins'
+    // states read from their workers now.
+    void quitForSignal()
+    {
+        saveBeforeQuit ("quit by signal " + std::to_string (quitSignal.load (std::memory_order_relaxed)));
+        cw::stop();
+    }
+
+    void saveBeforeQuit (const std::string& why)
+    {
+        log (why + ": saving the rack");
+        if (! rackClosed && service)
+        {
+            rackClosed = true;
+            const auto result = service->finishRackClose (true);
+            if (! result.wasOk())
+                log ("rack not saved on quit: " + result.getErrorMessage());
+        }
     }
 
     cv::Value initialisationData()
@@ -523,6 +599,7 @@ private:
 
 int main()
 {
+    catchQuitSignals();
     EditorWindows::preferPluginWindowSystem();
     if (! cw::initialise())
     {

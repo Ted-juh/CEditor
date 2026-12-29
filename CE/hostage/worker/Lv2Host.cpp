@@ -52,6 +52,13 @@
 #include <lv2/urid/urid.h>
 #include <lv2/worker/worker.h>
 
+#if defined (__linux__)
+#include <sys/wait.h>
+#include <unistd.h>
+#include <sstream>
+#include <cerrno>
+#include <chrono>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
@@ -69,6 +76,48 @@ namespace conspire::host::worker
 {
 namespace
 {
+#if defined (__linux__)
+// Zyn's showInterface forks its GUI and its idle callback never observes
+// window-manager closes. Only follow a new child of this worker.
+static std::set<pid_t> guiChildren()
+{
+    std::set<pid_t> result;
+    std::error_code error;
+    bool supported = false;
+    for (const auto& task : fs::directory_iterator ("/proc/self/task", error))
+    {
+        std::ifstream children (task.path() / "children");
+        if (! children) continue;
+        supported = true;
+        for (pid_t child; children >> child;) result.insert (child);
+    }
+    // Kernels without CONFIG_CHECKPOINT_RESTORE omit the children files.
+    if (! supported)
+    {
+        for (const auto& entry : fs::directory_iterator ("/proc", error))
+        {
+            const auto name = entry.path().filename().string();
+            if (name.find_first_not_of ("0123456789") != std::string::npos) continue;
+            std::ifstream stat (entry.path() / "stat");
+            std::string line;
+            if (! std::getline (stat, line)) continue;
+            const auto end = line.rfind (')');
+            if (end == std::string::npos) continue;
+            std::istringstream fields (line.substr (end + 1));
+            char state;
+            pid_t parent;
+            if (fields >> state >> parent && parent == getpid())
+                result.insert (static_cast<pid_t> (std::stol (name)));
+        }
+    }
+    return result;
+}
+
+// A host close can precede the GUI process exit. Reap on later idle ticks.
+static thread_local std::vector<pid_t> closingGuis;
+#endif
+
+
 using lv2::PortInfo;
 
 constexpr const char* makeResidentUri = "http://lv2plug.in/ns/extensions/ui#makeResident";
@@ -355,20 +404,55 @@ const lv2::UiInfo* embeddableUi (const lv2::PluginInfo& info)
     return nullptr;
 }
 
+/** A UI that opens a window of its own rather than going into one it is given: the external UI
+    of either kind, or a plain ui:UI with the show interface (ZynAddSubFX's). */
+bool opensItsOwnWindow (const lv2::UiInfo& u)
+{
+    const std::string ui = lv2::uri::ui;
+    if (u.type == lv2::uri::externalUi || u.type == ui + "external") return true;
+    return u.type.empty()
+        && std::find (u.extensionData.begin(), u.extensionData.end(), ui + "showInterface") != u.extensionData.end();
+}
+
+constexpr auto externalHostUri = "http://kxstudio.sf.net/ns/lv2ext/external-ui#Host";
+constexpr auto legacyExternalUri = "http://lv2plug.in/ns/extensions/ui#external";
+
+bool supportsUiFeature (const lv2::UiInfo& ui, const std::string& feature)
+{
+    if (feature == LV2_UI__parent) return false;
+    if (feature == externalHostUri || feature == legacyExternalUri) return ! ui.type.empty();
+    return uiFeatures().count (feature) != 0;
+}
+
+const lv2::UiInfo* preferredUi (const lv2::PluginInfo& info)
+{
+    if (auto* native = embeddableUi (info)) return native;
+    for (const auto& ui : info.uis)
+    {
+        std::error_code error;
+        if (! opensItsOwnWindow (ui) || ! fs::is_regular_file (ui.binary, error)) continue;
+        if (std::all_of (ui.requiredFeatures.begin(), ui.requiredFeatures.end(),
+                         [&] (const auto& f) { return supportsUiFeature (ui, f); }))
+            return &ui;
+    }
+    return nullptr;
+}
+
 /** Why none of the plug-in's UIs can be shown here, when it has some: the first that comes
     closest says. Empty when one can be, or when it has none. */
 std::string refusalOf (const lv2::PluginInfo& info)
 {
-    if (info.uis.empty() || embeddableUi (info) != nullptr) return {};
+    if (info.uis.empty() || preferredUi (info) != nullptr) return {};
     const std::string ui = lv2::uri::ui;
     bool gtk = false, qt = false;
     std::string missingFeature, otherSystem, missingBinary;
     for (const auto& u : info.uis)
     {
+        const bool ownWindow = opensItsOwnWindow (u);
         const auto kind = u.type.rfind (ui, 0) == 0 ? u.type.substr (ui.size()) : u.type;
         if (kind.rfind ("Gtk", 0) == 0) { gtk = true; continue; }
         if (kind.rfind ("Qt", 0) == 0) { qt = true; continue; }
-        if (u.type != nativeUiType())
+        if (! ownWindow && u.type != nativeUiType())
         {
             if (otherSystem.empty()) otherSystem = kind.empty() ? std::string ("an unknown kind") : kind;
             continue;
@@ -380,7 +464,7 @@ std::string refusalOf (const lv2::PluginInfo& info)
             continue;
         }
         for (const auto& f : u.requiredFeatures)
-            if (uiFeatures().count (f) == 0 && missingFeature.empty()) missingFeature = f;
+            if (missingFeature.empty() && ! (ownWindow ? supportsUiFeature (u, f) : uiFeatures().count (f) != 0)) missingFeature = f;
     }
     if (! missingFeature.empty()) return "This plug-in's window needs " + missingFeature + ", which HoSTage does not supply";
     if (! missingBinary.empty()) return "This plug-in's window is missing its library: " + missingBinary;
@@ -489,6 +573,9 @@ public:
     ~Lv2Editor() override;
 
     bool attach (std::uintptr_t parent) override;
+    bool startupPending() const override { return awaitingGui; }
+    bool startupFailed() const override { return failed; }
+    bool closedByUser() const override { return closed; }
     void size (int& width, int& height) override;
     bool resizable() override;
     bool followFrameSize (int& width, int& height) override;
@@ -518,6 +605,32 @@ private:
     const LV2UI_Idle_Interface* idleInterface = nullptr;
     const LV2UI_Resize* uiResize = nullptr;   // the UI's own: the host gives it a size
     int requestedWidth = 0, requestedHeight = 0;
+    // Both external UI extensions use this C ABI. The widget is not a native handle.
+    struct ExternalWidget
+    {
+        void (*run) (ExternalWidget*);
+        void (*show) (ExternalWidget*);
+        void (*hide) (ExternalWidget*);
+    };
+    struct ExternalHost
+    {
+        void (*closed) (LV2UI_Controller);
+        const char* title;
+    };
+    ExternalHost externalHost { [] (LV2UI_Controller c)
+    {
+        static_cast<Lv2Editor*> (const_cast<void*> (c))->closed = true;
+    }, nullptr };
+    ExternalWidget* external = nullptr;
+    const LV2UI_Show_Interface* showInterface = nullptr;
+    bool failed = false;
+    bool awaitingGui = false;
+   #if defined (__linux__)
+    pid_t guiChild = 0;
+    std::set<pid_t> previousChildren;
+    std::chrono::steady_clock::time_point launched;
+   #endif
+    bool shown = false;
     bool closed = false;
 
     LV2UI_Resize resizeFeature { this, [] (LV2UI_Feature_Handle h, int w, int height)
@@ -536,7 +649,8 @@ private:
         { return subscribe (h, port, protocol, true); },
         [] (LV2UI_Feature_Handle h, std::uint32_t port, std::uint32_t protocol, const LV2_Feature* const*) -> std::uint32_t
         { return subscribe (h, port, protocol, false); } };
-    LV2UI_Touch touchFeature { this, [] (LV2UI_Feature_Handle, std::uint32_t, bool) {} };
+    static void touch (LV2UI_Feature_Handle, std::uint32_t port, bool grabbed);
+    LV2UI_Touch touchFeature { this, touch };
     LV2_Extension_Data_Feature dataAccess {};
     std::vector<LV2_Options_Option> options;
     float scaleFactor = 1.0f;
@@ -654,7 +768,8 @@ public:
     }
     double tailSeconds() const override { return 0.0; }
     bool supportsDouble() const override { return false; }
-    bool hasEditor() const override { return embeddableUi (info) != nullptr; }
+    bool hasEditor() const override { return selectedUi != nullptr; }
+    bool floatingEditorOnly() const override { return selectedUi && opensItsOwnWindow (*selectedUi); }
     std::string editorUnavailableReason() const override { return refusalOf (info); }
 
     int numPrograms() override { return std::max (1, (int) info.presets.size()); }
@@ -843,6 +958,13 @@ public:
 
     void idle() override
     {
+       #if defined (__linux__)
+        std::erase_if (closingGuis, [] (pid_t pid)
+        {
+            const auto result = waitpid (pid, nullptr, WNOHANG);
+            return result == pid || (result < 0 && errno == ECHILD);
+        });
+       #endif
         if (editor != nullptr) editor->idle();
     }
 
@@ -980,7 +1102,7 @@ public:
 
     std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
     {
-        const auto* ui = embeddableUi (info);
+        const auto* ui = selectedUi;
         if (ui == nullptr) return {};
         return std::make_unique<Lv2Editor> (*this, *ui, std::move (resized));
     }
@@ -1024,6 +1146,12 @@ public:
         if (port < sentToUi.size()) sentToUi[port] = std::numeric_limits<float>::quiet_NaN();
     }
 
+    void touchFromUi (std::uint32_t port, bool grabbed)
+    {
+        if (port < portParameter.size() && portParameter[port] >= 0)
+            storeGesture (static_cast<std::size_t> (portParameter[port]), grabbed);
+    }
+
     /** From the UI: a control value, or an atom for an input port. */
     void writeFromUi (std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
     {
@@ -1032,7 +1160,7 @@ public:
         {
             float value;
             std::memcpy (&value, buffer, sizeof (float));
-            sentToUi[port] = value;   // the UI knows it already
+            if (port < sentToUi.size()) sentToUi[port] = value;  // instantiate may write before editorOpened
             if (portParameter[port] >= 0)
                 setValueFromHost ((std::size_t) portParameter[port], normalise (info.ports[port], value));
         }
@@ -1377,6 +1505,7 @@ private:
     } };
 
     lv2::PluginInfo info;
+    const lv2::UiInfo* const selectedUi = preferredUi (info);
     SharedLibrary library;
     const LV2_Descriptor* descriptor = nullptr;
     LV2_Handle instance = nullptr;
@@ -1431,6 +1560,15 @@ private:
 
 Lv2Editor::~Lv2Editor()
 {
+    if (shown && showInterface) showInterface->hide (handle);
+   #if defined (__linux__)
+    if (guiChild > 0)
+    {
+        const auto result = waitpid (guiChild, nullptr, WNOHANG);
+        if (result == 0 || (result < 0 && errno == EINTR)) closingGuis.push_back (guiChild);
+    }
+   #endif
+    if (shown && external && ! closed) external->hide (external);
     if (handle != nullptr) owner.editorOpened (nullptr);
     if (descriptor != nullptr && handle != nullptr && descriptor->cleanup) descriptor->cleanup (handle);
 }
@@ -1448,6 +1586,11 @@ std::uint32_t Lv2Editor::subscribe (LV2UI_Feature_Handle h, std::uint32_t port, 
     e.muted[port] = ! on;
     if (on) e.owner.resendToUi (port);
     return 0;
+}
+
+void Lv2Editor::touch (LV2UI_Feature_Handle handle, std::uint32_t port, bool grabbed)
+{
+    static_cast<Lv2Editor*> (handle)->owner.touchFromUi (port, grabbed);
 }
 
 void Lv2Editor::write (LV2UI_Controller controller, std::uint32_t port, std::uint32_t size, std::uint32_t protocol, const void* buffer)
@@ -1511,17 +1654,56 @@ bool Lv2Editor::attach (std::uintptr_t parent)
         { LV2_LOG__log, &logFeature },
     };
     std::vector<const LV2_Feature*> pointers;
-    for (const auto& f : features) pointers.push_back (&f);
+    const auto floating = opensItsOwnWindow (ui);
+    externalHost.title = owner.pluginInfo().name.c_str();
+    const LV2_Feature host { externalHostUri, &externalHost };
+    const LV2_Feature legacy { legacyExternalUri, &externalHost };
+    for (const auto& f : features)
+        if (! floating || std::string_view (f.URI) != LV2_UI__parent) pointers.push_back (&f);
+    if (floating && ! ui.type.empty())
+    {
+        pointers.push_back (&host);
+        pointers.push_back (&legacy);
+    }
     pointers.push_back (nullptr);
 
+   #if defined (__linux__)
+    const bool zyn = ui.uri == "http://zynaddsubfx.sourceforge.net#DPF_UI";
+    if (zyn) previousChildren = guiChildren();
+   #endif
     handle = descriptor->instantiate (descriptor, owner.pluginInfo().uri.c_str(), bundlePathText (ui.bundle).c_str(),
                                       &Lv2Editor::write, this, &widget, pointers.data());
     if (handle == nullptr) return false;
-    if (widget != nullptr) nativeView::embed (reinterpret_cast<std::uintptr_t> (widget), parent);
+    if (! floating && widget != nullptr) nativeView::embed (reinterpret_cast<std::uintptr_t> (widget), parent);
     if (descriptor->extension_data)
     {
         idleInterface = static_cast<const LV2UI_Idle_Interface*> (descriptor->extension_data (LV2_UI__idleInterface));
         uiResize = static_cast<const LV2UI_Resize*> (descriptor->extension_data (LV2_UI__resize));
+    }
+    if (floating)
+    {
+        if (ui.type.empty())
+        {
+            if (! descriptor->extension_data || ! idleInterface || ! idleInterface->idle) return false;
+            showInterface = static_cast<const LV2UI_Show_Interface*> (descriptor->extension_data (LV2_UI__showInterface));
+            if (! showInterface || ! showInterface->show || ! showInterface->hide || showInterface->show (handle) != 0)
+                return false;
+        }
+        else
+        {
+            external = static_cast<ExternalWidget*> (widget);
+            if (! external || ! external->run || ! external->show || ! external->hide) return false;
+            external->show (external);
+        }
+        shown = true;
+       #if defined (__linux__)
+        if (zyn)
+        {
+            launched = std::chrono::steady_clock::now();
+            awaitingGui = true;
+        }
+       #endif
+        if (closed) return false;
     }
     owner.editorOpened (this);
     owner.feedEditor (*this);
@@ -1570,9 +1752,42 @@ bool Lv2Editor::followFrameSize (int& width, int& height)
 void Lv2Editor::idle()
 {
     if (handle == nullptr || closed) return;
+   #if defined (__linux__)
+    if (awaitingGui)
+    {
+        auto children = guiChildren();
+        for (auto pid : previousChildren) children.erase (pid);
+        if (children.size() == 1)
+        {
+            guiChild = *children.begin();
+            awaitingGui = false;
+        }
+        else if (std::chrono::steady_clock::now() - launched >= std::chrono::seconds (2))
+        {
+            failed = true;
+            return;
+        }
+    }
+    if (guiChild > 0)
+    {
+        // Let Zyn's hide() do its own wait first. The next idle tick
+        // collects the exit status if the plug-in left it behind.
+        siginfo_t info {};
+        const auto result = waitid (P_PID, static_cast<id_t> (guiChild), &info, WEXITED | WNOHANG | WNOWAIT);
+        if (info.si_pid == guiChild || (result < 0 && errno == ECHILD))
+        {
+            failed = info.si_pid == guiChild && std::chrono::steady_clock::now() - launched < std::chrono::seconds (2)
+                  && (info.si_code != CLD_EXITED || info.si_status != 0);
+            if (result < 0) guiChild = 0;
+            closed = true;
+            return;
+        }
+    }
+   #endif
     owner.feedEditor (*this);
-    if (idleInterface != nullptr && idleInterface->idle (handle) != 0)
-        closed = true;   // the UI closed itself; the worker's window stays until HoSTage closes it
+    if (external) external->run (external);
+    else if (idleInterface && idleInterface->idle && idleInterface->idle (handle) != 0)
+        closed = true;
 }
 
 lv2::PluginInfo findPlugin (const fs::path& bundle, const std::string& pluginUri, bool withPresets)

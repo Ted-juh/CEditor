@@ -189,7 +189,7 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     {
         if (dock != nullptr)
             dock->reveal();
-        else
+        else if (found->second->window)
             found->second->window->toFront();
         return;
     }
@@ -201,6 +201,11 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     auto w = std::make_unique<Window>();
     w->partId = partId;
     w->proxy = proxy;
+    if (proxy->floatingEditorOnly())
+    {
+        openEditor (std::move (w), 0);
+        return;
+    }
 
     if (dock != nullptr)
     {
@@ -240,7 +245,7 @@ bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
 {
     const auto partId = w->partId;
     auto* proxy = w->proxy;
-    if (parent == 0 || ! proxy->sendEditorOpen (parent))
+    if ((parent == 0 && ! proxy->floatingEditorOnly()) || ! proxy->sendEditorOpen (parent))
     {
         log ("editor window: the worker could not open the editor of " + partId
              + (proxy->editorNote().empty() ? std::string() : ": " + proxy->editorNote()));
@@ -296,8 +301,17 @@ bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
             raw->ask();
             return true;
         }
-        if (status.state == "failed" || (status.state == "idle" && raw->wasReady))
+        if (status.state == "failed" || (status.state == "idle" && (raw->wasReady || raw->proxy->floatingEditorOnly())))
         {
+            if (status.state == "failed" && raw->proxy->floatingEditorOnly())
+            {
+                const auto name = raw->proxy->getName();
+                const auto message = name + " editor program could not start."
+                     + (name.find ("ZynAddSubFX") != std::string::npos
+                        ? " Check that zynaddsubfx-ext-gui is installed and on PATH." : "");
+                log (message);
+                if (onOpenError) onOpenError (message);
+            }
             log ("editor window: the editor of " + raw->partId + " is " + (status.state == "failed" ? "failed" : "gone"));
             userClosed (raw->partId);
             return false;

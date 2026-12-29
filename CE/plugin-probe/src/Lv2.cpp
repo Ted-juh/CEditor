@@ -22,6 +22,7 @@
 #endif
 
 const void* CLAP_ABI probeFactory (const char*);
+void adoptPlayerThread (const clap_plugin_t*) noexcept;
 void* playerWidget (const clap_plugin_t*, bool);
 std::string savePlayerSession (const clap_plugin_t*, bool);
 bool restorePlayerSession (const clap_plugin_t*, std::string_view);
@@ -80,7 +81,18 @@ struct Player
     std::atomic<bool> callback {}, wake {};
     std::mutex dispatch;
     bool uiOpen = false;
+    std::thread::id owner = std::this_thread::get_id();
     std::jthread worker;
+
+    // Caller holds dispatch. The worker, state callbacks and editor share one
+    // serialized message thread role. Audio processing never takes this lock.
+    void adopt()
+    {
+        const auto caller = std::this_thread::get_id();
+        if (owner == caller) return;
+        adoptPlayerThread (plugin);
+        owner = caller;
+    }
 
     void signal()
     {
@@ -99,7 +111,11 @@ struct Player
             wake.store (false);
             if (stop.stop_requested()) return;
             std::lock_guard guard (dispatch);
-            if (!uiOpen && callback.exchange (false)) plugin->on_main_thread (plugin);
+            if (!uiOpen && callback.exchange (false))
+            {
+                adopt();
+                plugin->on_main_thread (plugin);
+            }
         }
     }
 
@@ -115,6 +131,8 @@ struct Player
             signal();
             worker.join();
         }
+        std::lock_guard guard (dispatch);
+        if (plugin) adopt();
         stop();
         if (plugin) plugin->destroy (plugin);
     }
@@ -332,9 +350,13 @@ struct Player
 
     void idle()
     {
-        if (callback.exchange (false)) plugin->on_main_thread (plugin);
-        if (timer != CLAP_INVALID_ID)
-            static_cast<const clap_plugin_timer_support_t*> (plugin->get_extension (plugin, CLAP_EXT_TIMER_SUPPORT))->on_timer (plugin, timer);
+        {
+            std::lock_guard guard (dispatch);
+            adopt();
+            if (callback.exchange (false)) plugin->on_main_thread (plugin);
+            if (timer != CLAP_INVALID_ID)
+                static_cast<const clap_plugin_timer_support_t*> (plugin->get_extension (plugin, CLAP_EXT_TIMER_SUPPORT))->on_timer (plugin, timer);
+        }
         for (uint32_t i = 0; i < count; ++i)
             if (controls[i].dirty.exchange (false))
             {
@@ -353,7 +375,12 @@ const LV2_State_Interface state {
         auto& player = *static_cast<Player*> (h);
         try
         {
-            const auto data = savePlayerSession (player.plugin, true);
+            std::string data;
+            {
+                std::lock_guard guard (player.dispatch);
+                player.adopt();
+                data = savePlayerSession (player.plugin, true);
+            }
             if (data.size() > sessionLimit) return LV2_STATE_ERR_NO_SPACE;
             return store (handle, player.sessionKey, data.c_str(), data.size() + 1,
                           player.stringType, LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE);
@@ -373,7 +400,12 @@ const LV2_State_Interface state {
                 || std::memchr (data, 0, size - 1)) return LV2_STATE_ERR_BAD_TYPE;
             session = {data, size - 1};
         }
-        try { return restorePlayerSession (player.plugin, session) ? LV2_STATE_SUCCESS : LV2_STATE_ERR_BAD_TYPE; }
+        try
+        {
+            std::lock_guard guard (player.dispatch);
+            player.adopt();
+            return restorePlayerSession (player.plugin, session) ? LV2_STATE_SUCCESS : LV2_STATE_ERR_BAD_TYPE;
+        }
         catch (...) { return LV2_STATE_ERR_UNKNOWN; }
     }
 };
@@ -438,6 +470,7 @@ LV2_SYMBOL_EXPORT const LV2UI_Descriptor* lv2ui_descriptor (uint32_t index)
             window.x11 = reinterpret_cast<uintptr_t> (parent);
            #endif
             std::unique_lock guard (p->dispatch);
+            p->adopt();
             p->creatingUI = true;
             bool created = gui && gui->create (p->plugin, window.api, false);
             p->creatingUI = false;
@@ -473,6 +506,7 @@ LV2_SYMBOL_EXPORT const LV2UI_Descriptor* lv2ui_descriptor (uint32_t index)
             p->gtkTimer = 0;
            #endif
             std::lock_guard guard (p->dispatch);
+            p->adopt();
             p->gui()->destroy (p->plugin);
             p->uiOpen = false;
             p->signal();

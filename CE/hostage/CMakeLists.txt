@@ -101,6 +101,11 @@ endif()
 if (HOSTAGE_TESTS)
     enable_testing()
 
+    add_executable (HoSTageWorkerBurstTests tests/WorkerBurst.cpp)
+    target_include_directories (HoSTageWorkerBurstTests PRIVATE src ../core/perf/include)
+    target_link_libraries (HoSTageWorkerBurstTests PRIVATE cr_rack)
+    add_test (NAME HoSTageWorkerBurst COMMAND HoSTageWorkerBurstTests)
+
     # The header compiles in a file of its own, with what is not ported yet only declared.
     add_executable (HoSTageHeaderTests tests/HeaderCompiles.cpp)
     target_link_libraries (HoSTageHeaderTests PRIVATE hostage_core)
@@ -121,6 +126,10 @@ if (HOSTAGE_TESTS)
     target_compile_definitions (HoSTageLibraryTests PRIVATE
         "HOSTAGE_PROFILES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/../profiles/test\"")
     add_test (NAME HoSTageLibrary COMMAND HoSTageLibraryTests)
+
+    add_executable (HoSTageScanRootsTests tests/ScanRoots.cpp)
+    target_link_libraries (HoSTageScanRootsTests PRIVATE hostage_core)
+    add_test (NAME HoSTageScanRoots COMMAND HoSTageScanRootsTests)
 
     add_test (NAME HoSTageHasNoJuce
               COMMAND "${CMAKE_COMMAND}" "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}"

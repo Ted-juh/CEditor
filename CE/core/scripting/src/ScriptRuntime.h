@@ -17,7 +17,7 @@
 // Spec: docs/design/panel-api-spec.md (Q1–Q11). The JS side of the API surface lives in
 // CE/web/src/CE_Application/scripting/panelApi.js — keep the two in sync.
 //
-// THREADING: every public method here must be called on the host's message thread. The audio thread
+// THREADING: except for adoptCallingThread(), every public method here must be called on the host's message thread. The audio thread
 // marshals incoming MIDI to the message thread before dispatching.
 //
 // Text is std::string holding UTF-8, values are cv::Value (CE/core/value). Values.h has the loose
@@ -431,6 +431,11 @@ class ScriptRuntime
 {
 public:
     explicit ScriptRuntime (ScriptHostApi& host);
+
+    /** Transfer message-thread ownership between calls. Only for hosts that serialize
+        all access themselves, with engines that support moving between threads.
+        This provides no synchronization and must never run during a script call. */
+    void adoptCallingThread() noexcept { ownerThread = std::this_thread::get_id(); }
     ~ScriptRuntime();
 
     /** Where caught errors go (editor console / log file). */

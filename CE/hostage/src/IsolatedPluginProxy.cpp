@@ -111,16 +111,28 @@ public:
     void setValue (float newValue) override
     {
         const auto normal = std::clamp (newValue, 0.0f, 1.0f);
-        value->store (normal, std::memory_order_release);
         // Keep the host command separate from the display mirror, which worker feedback
         // updates too. Both delivery paths must see the same value for a given revision.
+        // The command is published before the mirror: a worker reading that took its snapshot
+        // of the mirror before this store then fails its exchange (fromWorkerBlock), and one
+        // that checks the revision after the publish skips the reading.
         auto previous = hostEdit.load();
         std::uint64_t next;
         do {
             next = ((previous + (std::uint64_t { 1 } << 32)) & 0xffffffff00000000ULL)
                  | std::bit_cast<std::uint32_t> (normal);
         } while (! hostEdit.compare_exchange_weak (previous, next));
+        value->store (normal, std::memory_order_release);
     }
+    /** The page, a hardware control, a macro: a write the listeners hear of, as the old
+        parameter's did. setValue alone (automation as it plays) tells nobody. */
+    void setValueNotifyingHost (float newValue) override
+    {
+        setValue (newValue);
+        owner.markParameterChanged (index);
+    }
+    void beginChangeGesture() override { owner.queueGesture (index, true); }
+    void endChangeGesture() override   { owner.queueGesture (index, false); }
     float getDefaultValue() const override { return metadata.defaultValue; }
     std::string getName (int maximumLength) const override
     {
@@ -151,12 +163,28 @@ public:
                  static_cast<std::uint32_t> (edit >> 32) };
     }
     std::uint32_t flushedRevision = 0; // serialized by requestLock
-    void setFromWorker (float newValue)
+
+    /** A value the worker returned with a block (audio thread). Taken only if no write of ours
+        is newer than what the worker had seen (`sentRevision`, and not sent in this very block),
+        and only if the mirror has not been written since the reading began. */
+    void fromWorkerBlock (float newValue, std::uint32_t sentRevision, bool sentThisBlock) noexcept
     {
-        // ported: the old parameter told its listeners when this changed the value; the rack's
-        // parameters have none, and readers poll getValue().
         const auto normal = std::clamp (newValue, 0.0f, 1.0f);
-        value->store (normal, std::memory_order_release);
+        auto snapshot = value->load (std::memory_order_acquire);
+        if (sentThisBlock || static_cast<std::uint32_t> (hostEdit.load() >> 32) != sentRevision || snapshot == normal)
+            return;
+        if (value->compare_exchange_strong (snapshot, normal, std::memory_order_acq_rel))
+            owner.markParameterChanged (index);
+    }
+
+    /** A value read back from the worker outside the audio path (a state or program load). */
+    void setFromWorker (float newValue) noexcept
+    {
+        // As the old parameter did, tell the listeners when this changed the value; on the
+        // audio thread that is a mark, and they hear of it from deliverPendingChanges.
+        const auto normal = std::clamp (newValue, 0.0f, 1.0f);
+        if (value->exchange (normal, std::memory_order_acq_rel) != normal)
+            owner.markParameterChanged (index);
     }
 
 private:
@@ -194,6 +222,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
     result.producesMidi = boolOf (propOr (value, "producesMidi", false));
     result.midiEffect = boolOf (propOr (value, "midiEffect", false));
     result.hasEditor = boolOf (propOr (value, "hasEditor", false));
+    result.floatingEditorOnly = boolOf (propOr (value, "floatingEditorOnly", false));
     result.editorNote = firstCharacters (textOf (prop (value, "editorNote")), 512);
     result.supportsDouble = boolOf (propOr (value, "doublePrecision", false));
     result.crashDumpsAvailable = boolOf (propOr (value, "crashDumpsAvailable", false));
@@ -248,11 +277,16 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
         PluginWorkerBlockBridge::ChannelCounts {
             static_cast<std::uint32_t> (metadata.inputs),
             static_cast<std::uint32_t> (metadata.outputs) });
-    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize));
+    blockBridge->prepareParameterHistory (metadata.parameters.size());
+    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize), initialRate);
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
+    sentParameterBlocks.resize (metadata.parameters.size());
     pendingParameterEvents.resize (maxParameterEventsPerBlock);
     timedParameters->prepare (metadata.parameters.size());
+    workerGestures.prepare (metadata.parameters.size());
+    changedParameterWordCount = (metadata.parameters.size() + 63) / 64;
+    changedParameterWords = std::make_unique<std::atomic<std::uint64_t>[]> (changedParameterWordCount);
     for (const auto& parameter : metadata.parameters)
     {
         auto remote = std::make_unique<RemoteParameter> (*this, parameter);
@@ -327,9 +361,17 @@ double IsolatedPluginProxy::workerLoadPercent() const noexcept
 
 bool IsolatedPluginProxy::workerIsRunning() const noexcept
 {
-    return ! controlFailed.load (std::memory_order_acquire)
-        && connection != nullptr && connection->process != nullptr
-        && connection->process->isRunning();
+    return processIsAlive() && ! controlFailed.load (std::memory_order_acquire);
+}
+
+bool IsolatedPluginProxy::processIsAlive() const noexcept
+{
+    if (connection == nullptr || connection->process == nullptr || ! connection->process->isRunning())
+    {
+        blockBridge->notifyWorkerExit();
+        return false;
+    }
+    return true;
 }
 
 void IsolatedPluginProxy::launchAsync (const fs::path& workerExecutable,
@@ -545,6 +587,11 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
                                    MessageType expectedReply, Bytes& reply,
                                    int timeoutMs, std::string& error, bool retryBusy)
 {
+    if (processFailed())
+    {
+        error = "plug-in worker failed during audio processing";
+        return false;
+    }
     const std::scoped_lock lock (requestLock);
     struct ActivityEndStamp
     {
@@ -570,8 +617,12 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
     // slow, which is not the worker being dead — and only the deadline decides dead.
     for (;;)
     {
-        if (connection == nullptr || connection->control == nullptr
-            || connection->process == nullptr || ! connection->process->isRunning())
+        if (processFailed())
+        {
+            error = "plug-in worker failed during audio processing";
+            return false;
+        }
+        if (! processIsAlive() || connection->control == nullptr)
         {
             controlFailed.store (true, std::memory_order_release);
             error = "plug-in worker is not running";
@@ -583,9 +634,11 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
         requestMessage.generation = connection->generation;
         requestMessage.requestId = nextRequestId.fetch_add (1, std::memory_order_relaxed);
         requestMessage.payload = payload;
-        if (! connection->control->send (requestMessage, std::max (1, remaining()), error))
+        if (! connection->control->send (requestMessage, std::max (1, remaining()), error,
+                                         [this] { return processFailed() || ! processIsAlive(); }))
         {
             controlFailed.store (true, std::memory_order_release);
+            processIsAlive();  // A disconnected pipe may have failed before its first timeout.
             logDiagnostic ("control_send_failed", error);
             return false;
         }
@@ -738,13 +791,17 @@ bool IsolatedPluginProxy::flushParameterValues (int timeoutMs, std::string& erro
 
 bool IsolatedPluginProxy::requestAndSyncParameters (MessageType type,
                                                      const Bytes& payload,
-                                                     int timeoutMs, std::string& error)
+                                                     int timeoutMs, std::string& error,
+                                                     Bytes* replyOut)
 {
     Bytes reply;
     if (! flushParameterValues (timeoutMs, error)
         || ! request (type, payload, type, reply, timeoutMs, error))
         return false;
-    return applyParameterValues (reply, error);
+    if (! applyParameterValues (reply, error))
+        return false;
+    if (replyOut != nullptr) *replyOut = std::move (reply);
+    return true;
 }
 
 void IsolatedPluginProxy::requestOrThrow (MessageType type, const Bytes& payload,
@@ -768,7 +825,7 @@ void IsolatedPluginProxy::prepareToPlay (double sampleRate, int blockSize)
     requestOrThrow (MessageType::prepare, jsonPayload (cv::Value (std::move (object))),
                     MessageType::prepare, 5000);
     streamRate = sampleRate;
-    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize));
+    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize), sampleRate);
     latencySamples.store (metadata.latencySamples + blockSize, std::memory_order_release);
     // Seed the fallback now, while the worker's message thread is certainly free: the first
     // session save can otherwise land while an editor is being built, with nothing to hand
@@ -838,6 +895,7 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         // the last emitted parameter, so an inventory larger than the shared-memory capacity
         // is delivered over later blocks without losing or starving its high indexes.
         sentParameterRevisions[index] = command.revision;
+        sentParameterBlocks[index] = blocksSent;
     }
     for (const auto& point : timedParameters->finish())
     {
@@ -851,6 +909,7 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         event.sampleOffset = static_cast<std::uint32_t> (point.offset);
         pendingParameterEvents[count++] = event;
         sentParameterRevisions[static_cast<size_t> (point.parameter)] = event.revision;
+        sentParameterBlocks[static_cast<size_t> (point.parameter)] = blocksSent;
     }
     std::sort(pendingParameterEvents.begin(),pendingParameterEvents.begin()+(std::ptrdiff_t)count,[](const auto& a,const auto& b){
         if(a.sampleOffset!=b.sampleOffset)return a.sampleOffset<b.sampleOffset;
@@ -885,17 +944,110 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
     const auto block = connection->mapping->dataPlane().slotForSequence (result.renderedSequence);
     const auto events = block.outputParameterCapacity();
     for (std::uint32_t index = 0; index < result.outputParameterEvents; ++index)
-        if (events[index].parameterIndex < remoteParameters.size())
-            remoteParameters[events[index].parameterIndex]->setFromWorker (
-                events[index].normalizedValue);
+    {
+        const auto& event = events[index];
+        if (event.parameterIndex >= remoteParameters.size())
+            continue;
+        // A host write can supersede the value without cancelling the editor's touch.
+        if (event.flags & (parameterGestureBegin | parameterGestureEnd))
+        {
+            if (event.flags & parameterGestureBegin) workerGestures.mark (event.parameterIndex, true);
+            if (event.flags & parameterGestureEnd)   workerGestures.mark (event.parameterIndex, false);
+            workerGesturesPending.store (true, std::memory_order_release);
+        }
+        auto& parameter = *remoteParameters[event.parameterIndex];
+        // The worker reports every value that moved, ours included, as it was at the end of
+        // the block sent the call before this one. Unless our newest write went out in that
+        // block or earlier, the reading is from before it (the page's slider or a modulation
+        // moving faster than blocks come back) and holds a value we have already replaced:
+        // taking it would put the parameter back for a block, and tell the listeners the
+        // plug-in's window moved it. Measured on Dragonfly Hall with a write every 2 ms: 375
+        // of 960 writes were put back, and 24 of 60 drains reported such a value.
+        parameter.fromWorkerBlock (event.normalizedValue, sentParameterRevisions[event.parameterIndex],
+                                   sentParameterBlocks[event.parameterIndex] == blocksSent);
+    }
+}
+
+void IsolatedPluginProxy::markParameterChanged (int index) noexcept
+{
+    if (index < 0 || static_cast<size_t> (index) >= remoteParameters.size())
+        return;
+    changedParameterWords[static_cast<size_t> (index) / 64].fetch_or (
+        std::uint64_t { 1 } << (index % 64), std::memory_order_release);   // the value stored before it travels with the bit
+    parametersChanged.store (true, std::memory_order_release);
+}
+
+void IsolatedPluginProxy::queueGesture (int index, bool begin)
+{
+    // Bounded for a proxy nobody drains: a gesture is a hint, a value change is not lost.
+    const std::scoped_lock lock (gestureLock);
+    if (pendingGestures.size() < 4096)
+        pendingGestures.emplace_back (index, begin);
+}
+
+void IsolatedPluginProxy::addListener (ProcessorListener* listener)
+{
+    const std::scoped_lock lock (listenerLock);
+    if (listener != nullptr && std::find (listeners.begin(), listeners.end(), listener) == listeners.end())
+        listeners.push_back (listener);
+}
+
+void IsolatedPluginProxy::removeListener (ProcessorListener* listener)
+{
+    const std::scoped_lock lock (listenerLock);
+    std::erase (listeners, listener);
+}
+
+void IsolatedPluginProxy::deliverPendingChanges()
+{
+    std::vector<std::pair<int, bool>> gestures;
+    {
+        const std::scoped_lock lock (gestureLock);
+        gestures.swap (pendingGestures);
+    }
+    // Take one edge per parameter per tick so a short drag brackets the coalesced
+    // value even when both edges arrived before this tick. Only the UI allocates.
+    if (workerGesturesPending.exchange (false, std::memory_order_acq_rel))
+        for (size_t i = 0; i < remoteParameters.size(); ++i)
+            if (const auto edge = workerGestures.take (i); edge != ParameterGestures::none)
+            {
+                gestures.emplace_back (static_cast<int> (i), edge == ParameterGestures::began);
+                workerGesturesPending.store (true, std::memory_order_release);
+            }
+    const auto changed = parametersChanged.exchange (false, std::memory_order_acq_rel);
+    if (! changed && gestures.empty())
+        return;
+
+    const std::scoped_lock lock (listenerLock);
+    for (const auto& [index, begin] : gestures)
+        for (auto* listener : listeners)
+        {
+            if (begin) listener->processorParameterChangeGestureBegin (this, index);
+            else       listener->processorParameterChangeGestureEnd (this, index);
+        }
+    if (! changed)
+        return;
+    // A bit set after its word is taken here stays for the next call, and so does the flag
+    // set with it.
+    for (size_t word = 0; word < changedParameterWordCount; ++word)
+        for (auto bits = changedParameterWords[word].exchange (0, std::memory_order_acq_rel); bits != 0;
+             bits &= bits - 1)
+        {
+            const auto index = static_cast<int> (word * 64 + static_cast<size_t> (std::countr_zero (bits)));
+            const auto value = remoteParameters[static_cast<size_t> (index)]->getValue();
+            for (auto* listener : listeners)
+                listener->processorParameterChanged (this, index, value);
+        }
 }
 
 void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
 {
+    ++blocksSent;
     const auto result = blockBridge->process (
         audio, midi, collectParameterEvents(), captureTransport(),
         [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },
-        [this] { return connection->mapping->signalInputReady(); });
+        [this] { return connection->mapping->signalInputReady(); },
+        [this] (const PluginWorkerBlockBridge::Result& late) { applyWorkerParameterEvents (late); });
     applyWorkerParameterEvents (result);
     const auto now = cb::counterMs();
     const auto period = 1000.0 * audio.frames() / streamRate;
@@ -998,7 +1150,9 @@ std::string IsolatedPluginProxy::parameterText (int index, float value, int maxi
     // 250 ms of retries for each froze the host for over a minute. So a busy plug-in is not
     // asked again at once, and after one refusal its labels are plain numbers for a second.
     const auto now = cb::counterMs();
-    const bool asking = now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
+    // Open is acknowledged before the GUI thread starts building. Do not
+    // queue label lookups behind that build during the subsequent page refresh.
+    const bool asking = ! editorOpening.load() && now >= parameterTextRetryAtMs.load (std::memory_order_relaxed);
     const bool answered = asking
         && request (MessageType::parameterText, jsonPayload (cv::Value (std::move (object))),
                     MessageType::parameterText, reply, 250, error, false);
@@ -1040,7 +1194,7 @@ float IsolatedPluginProxy::parameterValueFromText (int index, const std::string&
 
 bool IsolatedPluginProxy::prewarmEditorIfIdle (int quietMs) noexcept
 {
-    if (! metadata.hasEditor)
+    if (! metadata.hasEditor || metadata.floatingEditorOnly)
         return true;
     try
     {
@@ -1067,10 +1221,13 @@ bool IsolatedPluginProxy::sendEditorOpen (std::int64_t hostWindow)
     Bytes reply;
     std::string error;
     // Acknowledged the moment the worker has STARTED; the build itself is not waited for.
+    editorOpening.store (true);
     const auto accepted = request (MessageType::editorOpen, jsonPayload (cv::Value (std::move (object))),
                                    MessageType::editorOpen, reply, 3000, error);
     if (accepted)
-        logDiagnostic ("editor_open_requested", "worker accepted the new parent");
+        logDiagnostic ("editor_open_requested", "worker accepted the editor request");
+    else
+        editorOpening.store (false);
     return accepted;
 }
 
@@ -1096,6 +1253,7 @@ bool IsolatedPluginProxy::sendEditorStatus (std::string& stateOut, std::int64_t&
     if (! jsonError.empty() || ! json.isObject())
         return false;
     stateOut = textOf (propOr (json, "state", "idle"));
+    if (stateOut != "opening") editorOpening.store (false);
     nativeHandleOut = int64Of (propOr (json, "hwnd", 0));
     widthOut = intOf (propOr (json, "width", 0));
     heightOut = intOf (propOr (json, "height", 0));
@@ -1153,6 +1311,15 @@ void IsolatedPluginProxy::waitAnsweringWindowMessages (int milliseconds)
 DecodeResult
 IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
 {
+    const auto receive = [this, timeoutMs]
+    {
+        auto reply = connection->control->receive (timeoutMs, [this]
+        {
+            return processFailed() || ! processIsAlive();
+        });
+        if (! reply) processIsAlive();
+        return reply;
+    };
    #if defined (_WIN32)
     // The worker's editor is a child of a Hostage window, and Windows delivers some messages
     // about a child to its ancestors SYNCHRONOUSLY — WM_PARENTNOTIFY as it is created,
@@ -1172,7 +1339,7 @@ IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
         {
             std::thread reader ([&]
             {
-                result = connection->control->receive (timeoutMs);
+                result = receive();
                 SetEvent (done);
             });
             for (;;)
@@ -1192,11 +1359,12 @@ IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
         }
     }
    #endif
-    return connection->control->receive (timeoutMs);
+    return receive();
 }
 
 void IsolatedPluginProxy::sendEditorClose() noexcept
 {
+    editorOpening.store (false);
     try
     {
         Bytes reply;
@@ -1229,6 +1397,11 @@ std::vector<std::uint8_t> IsolatedPluginProxy::getState()
 void IsolatedPluginProxy::setState (const std::uint8_t* data, std::size_t size)
 {
     setStateInformation (data, static_cast<int> (size));
+}
+
+bool IsolatedPluginProxy::trySetState (const std::uint8_t* data, std::size_t size)
+{
+    return applyStateInformation (data, static_cast<int> (size));
 }
 
 void IsolatedPluginProxy::getStateInformation (std::vector<std::uint8_t>& state)
@@ -1268,16 +1441,28 @@ void IsolatedPluginProxy::getStateInformation (std::vector<std::uint8_t>& state)
 
 void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 {
+    applyStateInformation (data, size);
+}
+
+bool IsolatedPluginProxy::applyStateInformation (const void* data, int size)
+{
     const std::scoped_lock stateGuard (requestLock);
     Bytes payload;
     if (data != nullptr && size > 0)
         payload.assign (static_cast<const std::uint8_t*> (data),
                         static_cast<const std::uint8_t*> (data) + size);
     std::string error;
-    if (! requestAndSyncParameters (MessageType::setState, payload, 3000, error))
+    Bytes reply;
+    if (! requestAndSyncParameters (MessageType::setState, payload, 3000, error, &reply))
         throwFailure (error);
+    Message message;
+    message.payload = reply;
+    std::string jsonError;
+    if (boolOf (propOr (decodeJsonPayload (message, jsonError), "stateRefused", false)))
+        return false;   // the plug-in kept its own state, so the cached one still stands
     lastKnownState = payload;
     hasLastKnownState = true;
+    return true;
 }
 
 void IsolatedPluginProxy::refreshStateCache() noexcept

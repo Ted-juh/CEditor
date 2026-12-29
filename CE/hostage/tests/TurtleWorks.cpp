@@ -327,6 +327,13 @@ void uiRefusals()
            "a Gtk UI is refused, saying so");
     check (lv2::uiRefusal (plugin ({ uiOf (ui + "Qt5UI"), uiOf (ui + "Gtk3UI") })) == "This plug-in's window needs Gtk or Qt, which HoSTage does not load",
            "a Qt UI and a Gtk 3 one");
+    check (lv2::uiRefusal (plugin ({ uiOf (lv2::uri::externalUi, library) })).empty(), "an external UI says it opens a window of its own");
+    check (lv2::uiRefusal (plugin ({ uiOf (ui + "external", library) })).empty(), "the LV2 external UI too");
+    auto shown = uiOf ({}, library);
+    shown.extensionData = { ui + "showInterface" };
+    check (lv2::uiRefusal (plugin ({ shown })).empty(), "a plain UI with the show interface (ZynAddSubFX's) too");
+    shown.requiredFeatures = { ui + "parent" };
+    check (! lv2::uiRefusal (plugin ({ shown })).empty(), "a floating UI cannot require an embedding parent");
     check (lv2::uiRefusal (plugin ({ uiOf (foreign, library) })).find (foreignName) != std::string::npos,
            "another system's UI is named: " + lv2::uiRefusal (plugin ({ uiOf (foreign, library) })));
     check (lv2::uiRefusal (plugin ({ uiOf (native, library, { "http://example.org/needs#this" }) }))

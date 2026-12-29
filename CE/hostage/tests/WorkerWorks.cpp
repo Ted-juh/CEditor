@@ -1,10 +1,12 @@
 // The catalogue and the worker channel work: a catalogue of plug-ins is saved and read back, and
 // one message crosses the control pipe and one block's signal the shared mapping, each way, with a
 // thread playing the worker.
+#include "ParameterGestures.h"
 #include "PluginCatalog.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerSharedMemory.h"
 
+#include <atomic>
 #include <cstdio>
 #include <thread>
 #include <string>
@@ -24,6 +26,22 @@ void check (bool condition, const char* what)
 
 int main()
 {
+    {
+        ParameterGestures editor, proxy;
+        editor.prepare (2);
+        proxy.prepare (2);
+        editor.mark (0, false);
+        editor.mark (2, true);
+        editor.mark (1, true);
+        editor.mark (1, true);
+        editor.mark (1, false);
+        for (auto edge = editor.take (1); edge != ParameterGestures::none; edge = editor.take (1))
+            proxy.mark (1, edge == ParameterGestures::began);
+        check (proxy.take (1) == ParameterGestures::began && proxy.take (1) == ParameterGestures::ended
+               && proxy.take (1) == ParameterGestures::none, "quick gesture survives both scans exactly once");
+        check (editor.take (0) == ParameterGestures::none && editor.take (2) == ParameterGestures::none,
+               "ignore unmatched ends and unknown parameters");
+    }
     // -- the catalogue --------------------------------------------------------------------------
     {
         const auto folder = fs::temp_directory_path() / ("hostage-worker-test-" + cb::uuidHex());
@@ -70,6 +88,7 @@ int main()
         std::string error;
         check (host.createHost (names.controlPipe, error), "the host makes the control pipe");
 
+        std::atomic<bool> done { false };
         std::thread worker ([&]
         {
             PluginWorkerControlChannel side;
@@ -84,7 +103,7 @@ int main()
                                           cv::Value (cv::Object { { "ok", true }, { "name", "Stub Synth" } }));
             side.send (reply, 5000, workerError);
             // Held open until the host has read the reply.
-            std::this_thread::sleep_for (std::chrono::milliseconds (200));
+            done.wait (false);
         });
 
         Message request;
@@ -94,6 +113,15 @@ int main()
         request.payload = { 1, 2, 3 };
         check (host.send (request, 5000, error), "the host sends");
         const auto reply = host.receive (5000);
+        bool polled = false;
+        const auto cancelled = host.receive (3000, [&] { polled = true; return true; });
+        check (! cancelled && polled, "cancel a blocked reply while the peer is still open");
+        polled = false;
+        request.payload.resize (1024 * 1024);
+        check (! host.send (request, 3000, error, [&] { polled = true; return true; }) && polled,
+               "cancel a blocked write while the peer is still open");
+        done.store (true);
+        done.notify_one();
         std::string jsonError;
         const auto json = reply ? decodeJsonPayload (reply.message, jsonError) : cv::Value();
         check (reply && reply.message.type == MessageType::createReply

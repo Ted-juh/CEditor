@@ -10,9 +10,10 @@
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
-  import { hostNativeDock, setNativeDockVisible } from './hostNativeDock.js';
+  import { hostNativeDock, setNativeDockVisible, nativeDockHoverFlyOut, setNativeDockHoverFlyOut } from './hostNativeDock.js';
   const nativeDockSupported = !!hostInitialisationData()?.hostDockLayout?.[0];
   let nativeDockVisible = $state(true);
+  let nativeDockHover = $state(nativeDockHoverFlyOut());
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -669,12 +670,21 @@
     void fitDock(dockTab);
   });
 
+  const floatingOnly = (id) => $hostState.floatingOnlyEditorIds?.includes(id);
+  const editorIsOpen = (id) => (floatingOnly(id) ? $hostState.floatingEditorPartIds : $hostState.editorOpenPartIds).includes(id);
+  const floatingHint = 'This editor opens in its own window and cannot be docked.';
   function toggleEditor(part) {
+    if (floatingOnly(part.partId)) return toggleFloating(part.partId);
     if ($hostState.editorOpenPartIds.includes(part.partId)) closeEditor(part.partId);
     else openEditor(part.partId);
   }
 
+  function toggleFloating(id) {
+    return $hostState.floatingEditorPartIds.includes(id) ? closeEditorWindow(id) : floatEditor(id);
+  }
+
   function toggleEffectEditor(effectId) {
+    if (floatingOnly(effectId)) return toggleFloating(effectId);
     if ($hostState.editorOpenPartIds.includes(effectId)) closeEditor(effectId);
     else openEffectEditor(effectId);
   }
@@ -1589,6 +1599,9 @@
           <button type="button" class="toggle" class:on={nativeDockVisible} aria-expanded={nativeDockVisible}
                   title="Show or hide all native plug-in editors without closing them"
                   data-testid="host-native-pane-toggle" onclick={() => setNativeDockVisible(!nativeDockVisible)}>VST3 pane</button>
+          <button type="button" class="toggle" class:on={nativeDockHover} aria-pressed={nativeDockHover}
+                  title="A plug-in editor wider than the pane slides out over the page while the pointer is on it"
+                  data-testid="host-native-pane-hover" onclick={() => { nativeDockHover = !nativeDockHover; setNativeDockHoverFlyOut(nativeDockHover); }}>Fly out on hover</button>
         {/if}
         <span class="view-switch">
           {#each [['list', 'List'], ['canvas', 'Canvas']] as [value, label] (value)}
@@ -1725,16 +1738,16 @@
                       ondragend={() => { hoveredPart = ''; hostCanvasDrag.set({kind:'', id:'', label:''}); }}>⠿</button>
               <span class="action-sep" aria-hidden="true"></span>
               <button type="button" class="toggle icon" disabled={!part.hasInstrument}
-                      class:on={$hostState.editorOpenPartIds.includes(part.partId)}
+                      class:on={editorIsOpen(part.partId)}
                       data-testid="part-open-editor"
-                      aria-label={`Show ${partTitle(part)}'s own interface in the host`}
-                      title="Show the plug-in's own interface in the native pane"
+                      aria-label={floatingOnly(part.partId) ? floatingHint : `Show ${partTitle(part)}'s own interface in the host`}
+                      title={floatingOnly(part.partId) ? floatingHint : "Show the plug-in's own interface in the native pane"}
                       onclick={() => toggleEditor(part)}><AppWindow size={19} strokeWidth={1.75} /></button>
               <button type="button" class="toggle icon" disabled={!part.hasInstrument}
                       class:on={$hostState.floatingEditorPartIds.includes(part.partId)}
                       data-testid="part-float-editor"
                       aria-label={`Pop ${partTitle(part)}'s interface out into its own window`}
-                      title="Pop the plug-in's interface out into its own window"
+                      title={floatingOnly(part.partId) ? floatingHint : "Pop the plug-in's interface out into its own window"}
                       onclick={() => ($hostState.floatingEditorPartIds.includes(part.partId)
                                         ? closeEditorWindow(part.partId)
                                         : floatEditor(part.partId))}><PictureInPicture2 size={19} strokeWidth={1.75} /></button>
@@ -2204,8 +2217,8 @@
               {/each}
             </select>
             <span class="target-context-path" data-testid="target-context-path">{paramContext.ownerLabel}{paramContext.effect ? ` › ${paramContext.label}` : ''}</span>
-            <button type="button" class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
-              onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{$hostState.editorOpenPartIds.includes(paramTargetId) ? 'Close editor' : 'Open editor'}</button>
+            <button type="button" title={floatingOnly(paramTargetId) ? floatingHint : undefined} class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
+              onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{editorIsOpen(paramTargetId) ? "Close editor" : floatingOnly(paramTargetId) ? "Open floating editor" : "Open editor"}</button>
           {:else if dockTab === 'chain'}
             <span class="target-context-path">Signal chain</span>
           {/if}
@@ -2316,13 +2329,13 @@
                   <PropertyToggle compact label="Byp" value={effect.bypassed} ariaLabel={`Bypass ${effect.pluginName}`}
                                   onchange={(on) => setEffectBypassed(effect.effectId, on)} />
                   <button type="button" class="toggle" disabled={!effect.hasProcessor}
-                          class:on={$hostState.editorOpenPartIds.includes(effect.effectId)}
-                          title="Show the effect's own interface"
+                          class:on={editorIsOpen(effect.effectId)}
+                          title={floatingOnly(effect.effectId) ? floatingHint : "Show the effect's own interface"}
                           onclick={() => toggleEffectEditor(effect.effectId)}>Editor</button>
                   <button type="button" class="toggle"
                           class:on={$hostState.floatingEditorPartIds.includes(effect.effectId)}
                           disabled={!effect.hasProcessor}
-                          title="Pop this effect's interface out into its own window"
+                          title={floatingOnly(effect.effectId) ? floatingHint : "Pop this effect's interface out into its own window"}
                           onclick={() => ($hostState.floatingEditorPartIds.includes(effect.effectId)
                                             ? closeEditorWindow(effect.effectId)
                                             : floatEditor(effect.effectId))}>⧉</button>
