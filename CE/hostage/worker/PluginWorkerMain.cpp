@@ -568,7 +568,7 @@ private:
                          block.outputMidiCapacity().data());
             midiBytes = header.inputMidiBytes;
         }
-        publish (block, sequence, midiBytes, BlockStatus::processed);
+        publish (block, sequence, midiBytes, BlockStatus::processedPassThrough);
     }
 
     double smoothedLoad = -1.0;

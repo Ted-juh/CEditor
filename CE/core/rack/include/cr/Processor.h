@@ -46,6 +46,10 @@ public:
     virtual int outputChannels() const { return 2; }
     virtual bool acceptsMidi() const   { return true; }
     virtual bool producesMidi() const  { return false; }
+    /** Audio thread, after process(): what the processor itself sent in that block, without the
+        MIDI it passed through (a worker that was late hands the input back). nullptr means the
+        list process() left is exactly that. */
+    virtual const MidiEvents* producedMidi() const noexcept { return nullptr; }
     /** How long the processor keeps sounding after its input stops, in seconds. */
     virtual double tailSeconds() const { return 0.0; }
     virtual std::string name() const   { return {}; }

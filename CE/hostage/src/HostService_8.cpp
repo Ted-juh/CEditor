@@ -1229,7 +1229,10 @@ void InstrumentHostService::setOfflineRender (bool offline)
     for (const auto& part : rack->getPerformance().parts)
     {
         if (! part.hardware)
+        {
+            openPluginMidi (part.partId, true);   // closed while offline, open again after
             continue;
+        }
 
         if (offline)
             rack->setHardwareMidiSink (part.partId, {});

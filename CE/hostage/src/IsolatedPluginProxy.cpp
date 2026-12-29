@@ -926,6 +926,7 @@ bool IsolatedPluginProxy::processFailed() const noexcept
 std::string IsolatedPluginProxy::getName() const { return metadata.name; }
 bool IsolatedPluginProxy::acceptsMidi() const { return metadata.acceptsMidi; }
 bool IsolatedPluginProxy::producesMidi() const { return metadata.producesMidi; }
+const cr::MidiEvents* IsolatedPluginProxy::producedMidi() const noexcept { return &blockBridge->producedMidi(); }
 bool IsolatedPluginProxy::isMidiEffect() const { return metadata.midiEffect; }
 bool IsolatedPluginProxy::supportsDoublePrecisionProcessing() const { return metadata.supportsDouble; }
 double IsolatedPluginProxy::getTailLengthSeconds() const { return metadata.tailSeconds; }

@@ -150,6 +150,9 @@ struct RackPart
 
     std::string destinationBusId;     // empty = the master path
     std::string midiSourcePartId;     // empty = the keyboard; else that part's chain output
+    /** A software part's plug-in MIDI output (empty = off): only the MIDI the plug-in itself
+        sends goes to this port, its channels and system exclusive as it sent them. */
+    std::string pluginMidiOutputId, pluginMidiOutputName;
 
     bool liveInput = false;
     float inputTrimDb = 0.0f;

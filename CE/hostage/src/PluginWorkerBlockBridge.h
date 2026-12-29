@@ -111,6 +111,9 @@ public:
             // A decoded event is at least nine bytes on the wire (eight of header, one of data).
             decodeScratch.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1),
                                    static_cast<int> (config.maxMidiBytes));
+            // At most what is queued, all of it the plug-in's.
+            ownMidi.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1) * 2,
+                             static_cast<int> (config.maxMidiBytes) * 2);
             setPipelineLatency (fifoCapacity);
         }
     }
@@ -137,6 +140,11 @@ public:
 
     bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
 
+    /** After process(): the part of the block's MIDI the plug-in itself sent. What a late or
+        failed worker's block passed through (the input, handed back) is in the block's list and
+        never here. */
+    const cr::MidiEvents& producedMidi() const noexcept { return ownMidi; }
+
     bool takeFailure() noexcept
     {
         return failurePending.exchange (false, std::memory_order_acq_rel);
@@ -162,6 +170,7 @@ public:
                     PollOutput&& pollOutput, SignalInput&& signalInput) noexcept
     {
         Result result;
+        ownMidi.clear();
         if (! plane)
         {
             trip (FailureReason::unavailableDataPlane);
@@ -262,9 +271,11 @@ public:
                 const auto status = static_cast<BlockStatus> (
                     header->status.load (std::memory_order_acquire));
                 if (status == BlockStatus::processed
-                    || status == BlockStatus::processedMidiOverflow)
+                    || status == BlockStatus::processedMidiOverflow
+                    || status == BlockStatus::processedPassThrough)
                 {
-                    rendered = queueWorkerOutput (previous, config);
+                    rendered = queueWorkerOutput (previous, config,
+                                                  status != BlockStatus::processedPassThrough);
                     if (rendered)
                     {
                         result.renderedSequence = expected;
@@ -321,7 +332,8 @@ private:
         }
     }
 
-    bool queueWorkerOutput (const BlockView& block, const DataPlaneConfig& config) noexcept
+    bool queueWorkerOutput (const BlockView& block, const DataPlaneConfig& config,
+                            bool fromPlugin) noexcept
     {
         const auto* header = block.getHeader();
         if (header == nullptr || header->numFrames > config.maxFrames
@@ -339,7 +351,7 @@ private:
                             [&] (std::uint32_t channel, std::uint32_t frame)
                             {
                                 return block.outputChannel (channel)[frame];
-                            }, decoded);
+                            }, decoded, fromPlugin);
     }
 
     void queueDelayedFallback (std::uint64_t expected,
@@ -371,13 +383,14 @@ private:
                            [&] (std::uint32_t channel, std::uint32_t frame)
                            {
                                return previous.inputChannel (channel)[frame];
-                           }, decoded))
+                           }, decoded, false))
             queueSilence (header->numFrames);
     }
 
     template <typename ReadSample>
     bool queueFrames (std::uint32_t frames, std::uint32_t channels,
-                      ReadSample&& readSample, const cr::MidiEvents& midi) noexcept
+                      ReadSample&& readSample, const cr::MidiEvents& midi,
+                      bool fromPlugin) noexcept
     {
         if (frames > fifoCapacity || fifoFrames + frames > fifoCapacity)
             return false;
@@ -397,7 +410,7 @@ private:
                 break;  // never grow on the audio thread; a full queue drops the rest of this block's MIDI
             queuedMidi.push_back ({ fifoWritePosition + metadata.time,
                                     static_cast<std::uint32_t> (queuedMidiBytes.size()),
-                                    static_cast<std::uint32_t> (metadata.size) });
+                                    static_cast<std::uint32_t> (metadata.size), fromPlugin });
             queuedMidiBytes.insert (queuedMidiBytes.end(), metadata.data, metadata.data + metadata.size);
         }
         fifoWritePosition += frames;
@@ -408,7 +421,7 @@ private:
     void queueSilence (std::uint32_t frames) noexcept
     {
         static const cr::MidiEvents noMidi;
-        queueFrames (frames, 0, [] (std::uint32_t, std::uint32_t) { return 0.0; }, noMidi);
+        queueFrames (frames, 0, [] (std::uint32_t, std::uint32_t) { return 0.0; }, noMidi, false);
     }
 
     void popQueuedOutput (const cr::AudioBlock& audio, cr::MidiEvents& midi) noexcept
@@ -439,8 +452,12 @@ private:
         {
             const auto& event = queuedMidi[consumedMidi++];
             if (event.position >= fifoReadPosition)
-                midi.add (static_cast<int> (event.position - fifoReadPosition),
-                          queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+            {
+                const auto time = static_cast<int> (event.position - fifoReadPosition);
+                midi.add (time, queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+                if (event.fromPlugin)
+                    ownMidi.add (time, queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+            }
         }
         if (consumedMidi != 0)
         {
@@ -502,11 +519,13 @@ private:
         std::int64_t position = 0;
         std::uint32_t offset = 0;   // into queuedMidiBytes
         std::uint32_t size = 0;
+        bool fromPlugin = false;    // the plug-in's own output, not input handed back
     };
     std::vector<double> audioFifo;
     std::vector<QueuedMidiEvent> queuedMidi;
     std::vector<std::uint8_t> queuedMidiBytes;
     cr::MidiEvents decodeScratch;
+    cr::MidiEvents ownMidi;
     std::uint32_t fifoCapacity = 0;
     std::uint32_t fifoChannels = 0;
     std::uint32_t fifoReadFrame = 0;

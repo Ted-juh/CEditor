@@ -517,6 +517,7 @@ void InstrumentHostService::refreshHardwarePorts()
     refreshClockOutput();
     for (const auto& part : rack->getPerformance().parts)
         if (part.hardware) openHardwareMidi(part.partId);
+        else openPluginMidi (part.partId);
 }
 
 HardwarePageProfile* InstrumentHostService::pageProfile (const std::string& partId) const
@@ -1148,6 +1149,53 @@ void InstrumentHostService::openHardwareMidi (const std::string& partId)
     rack->setHardwareMidiSink (partId, toRackSink (std::move (sink)));
     if (part->microtuningEnabled && rack->getPerformance().microtuning.enabled)
         sendMicrotuningToPart (partId, false);
+}
+
+void InstrumentHostService::openPluginMidi (const std::string& partId, bool reopen)
+{
+    const auto* part = rack->getPerformance().findPart (partId);
+    if (part == nullptr) { forgetPluginMidi (partId); return; }
+    if (part->hardware || part->liveInput || offlineRender
+        || (part->pluginMidiOutputId.empty() && part->pluginMidiOutputName.empty()))
+    {
+        rack->setPluginMidiSink (partId, {});
+        forgetPluginMidi (partId);
+        return;
+    }
+    // A port still there stays open: reopening it would release the notes the plug-in holds.
+    if (const auto open = resolvedPluginOutputs.find (partId); ! reopen && open != resolvedPluginOutputs.end())
+        if (const auto outputs = listMidiOutputsNow(); outputs.contains (open->second)
+            && (open->second == part->pluginMidiOutputId || ! outputs.contains (part->pluginMidiOutputId)))
+            return;
+
+    forgetPluginMidi (partId);
+    std::string error;
+    auto resolved = part->pluginMidiOutputId;
+    auto sink = resolved.empty() ? MidiSink{} : openMidiOutputNow (resolved, error);
+    if (sink == nullptr && ! part->pluginMidiOutputName.empty())
+    {
+        // The port's id moved (a replug, another interface): its name, if exactly one port has it.
+        std::vector<std::string> matches;
+        for (const auto& [id, portName] : listMidiOutputsNow())
+            if (portName == part->pluginMidiOutputName) matches.push_back (id);
+        if (matches.size() == 1 && matches[0] != resolved)
+        {
+            resolved = matches[0];
+            error.clear();
+            sink = openMidiOutputNow (resolved, error);
+        }
+        else if (matches.size() > 1)
+            error = "Several MIDI outputs have this name. Choose the port again.";
+    }
+    if (sink == nullptr)
+    {
+        rack->setPluginMidiSink (partId, {});
+        pluginMidiErrors[partId] = (! error.empty() ? error : std::string ("Cannot open MIDI output."))
+                                     + (! part->pluginMidiOutputName.empty() ? " (" + part->pluginMidiOutputName + ")" : std::string());
+        return;
+    }
+    resolvedPluginOutputs[partId] = resolved;
+    rack->setPluginMidiSink (partId, toRackSink (std::move (sink)));
 }
 
 bool InstrumentHostService::sendMicrotuningToPart (const std::string& partId, bool reportError, const perf::Microtuning* reset)
