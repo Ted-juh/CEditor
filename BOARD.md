@@ -73,7 +73,7 @@ working, ready for review, merged.
 | - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, merged #249 at 59568bc5 | Claude approved after VST3, CLAP and LV2 retest |
 | - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, merged #256 at 9728c5fd | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
 | - | Web bundle notices | codex | Seven Vite pages, 48 packages, 19 focused tests passed | `codex/web-notices`, merged #261 at d54db92c | Claude approved |
-| - | Clean-room tempo sync description | codex | ready for review, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Claude implements, then interoperability tests |
+| - | Clean-room tempo sync description | codex | used in #263, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Local interoperability passed. Windows and Live after merge |
 | - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | PR #263 | Michael merges. Windows and Live untested here |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
