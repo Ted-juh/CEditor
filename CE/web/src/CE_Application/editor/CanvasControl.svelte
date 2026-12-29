@@ -3809,6 +3809,7 @@
 
   // The thumb: the chosen option's mark in its chosen look alone (the pointer over it is the
   // option's business), where it stands now, the way it last went, and its timing.
+  const playerSettling = getContext('playerSettling');
   let lastThumbBox = null;
   let lastThumbDirection = 1;
   let choiceThumb = $derived.by(() => {
@@ -3829,7 +3830,8 @@
       box,
       resolved,
       edges: thumbEdges(box, displayW, displayH),
-      timing: thumbTransition(bucket, lastThumbDirection, orientation),
+      // Sample at the move. Ending startup must not start a transition of its own.
+      timing: untrack(() => playerSettling?.()) ? '' : thumbTransition(bucket, lastThumbDirection, orientation),
       moves: animationDeclaration(activeKeyframes?.parts?.get?.('thumb') ?? null),
       colours: colours ? colourVariables(colours) : '',
     };
