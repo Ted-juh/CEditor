@@ -1,9 +1,30 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 
 namespace conspire::host
 {
+// Block N+1 is submitted before the proxy applies feedback from N. Protect
+// all its lane points too, even if the editor has already released the knob.
+struct EditorOverride
+{
+    bool suppress (std::uint64_t block, bool edited) noexcept
+    {
+        if (edited) pending = true;
+        return pending || block == protectBlock;
+    }
+
+    void reported (std::uint64_t block) noexcept
+    {
+        pending = false;
+        protectBlock = block + 1;
+    }
+
+    bool pending = false;
+    std::uint64_t protectBlock = 0;
+};
+
 // A host control and a plug-in editor can hold the same parameter independently.
 // The host publishes from the UI, the worker events and lane meet on the audio thread.
 class AutomationTouch

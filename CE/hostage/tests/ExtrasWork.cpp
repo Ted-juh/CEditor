@@ -78,6 +78,11 @@ int main()
 
     // -- the parameter model -------------------------------------------------------------------
     {
+        EditorOverride edit;
+        check (edit.suppress (10, true) && edit.suppress (11, false), "a delayed editor report keeps priority");
+        edit.reported (11);
+        check (edit.suppress (12, false) && edit.suppress (12, false) && ! edit.suppress (13, false),
+               "all lane points already in flight are ignored without extending the hold");
         AutomationTouch touch, other;
         touch.editorGesture (true, 0);
         touch.hostGesture (true, 10);
