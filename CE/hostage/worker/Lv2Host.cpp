@@ -52,6 +52,13 @@
 #include <lv2/urid/urid.h>
 #include <lv2/worker/worker.h>
 
+#if defined (__linux__)
+#include <sys/wait.h>
+#include <unistd.h>
+#include <sstream>
+#include <cerrno>
+#include <chrono>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
@@ -69,6 +76,48 @@ namespace conspire::host::worker
 {
 namespace
 {
+#if defined (__linux__)
+// Zyn's showInterface forks its GUI and its idle callback never observes
+// window-manager closes. Only follow a new child of this worker.
+static std::set<pid_t> guiChildren()
+{
+    std::set<pid_t> result;
+    std::error_code error;
+    bool supported = false;
+    for (const auto& task : fs::directory_iterator ("/proc/self/task", error))
+    {
+        std::ifstream children (task.path() / "children");
+        if (! children) continue;
+        supported = true;
+        for (pid_t child; children >> child;) result.insert (child);
+    }
+    // Kernels without CONFIG_CHECKPOINT_RESTORE omit the children files.
+    if (! supported)
+    {
+        for (const auto& entry : fs::directory_iterator ("/proc", error))
+        {
+            const auto name = entry.path().filename().string();
+            if (name.find_first_not_of ("0123456789") != std::string::npos) continue;
+            std::ifstream stat (entry.path() / "stat");
+            std::string line;
+            if (! std::getline (stat, line)) continue;
+            const auto end = line.rfind (')');
+            if (end == std::string::npos) continue;
+            std::istringstream fields (line.substr (end + 1));
+            char state;
+            pid_t parent;
+            if (fields >> state >> parent && parent == getpid())
+                result.insert (static_cast<pid_t> (std::stol (name)));
+        }
+    }
+    return result;
+}
+
+// A host close can precede the GUI process exit. Reap on later idle ticks.
+static thread_local std::vector<pid_t> closingGuis;
+#endif
+
+
 using lv2::PortInfo;
 
 constexpr const char* makeResidentUri = "http://lv2plug.in/ns/extensions/ui#makeResident";
@@ -524,6 +573,8 @@ public:
     ~Lv2Editor() override;
 
     bool attach (std::uintptr_t parent) override;
+    bool startupPending() const override { return awaitingGui; }
+    bool startupFailed() const override { return failed; }
     bool closedByUser() const override { return closed; }
     void size (int& width, int& height) override;
     bool resizable() override;
@@ -572,6 +623,13 @@ private:
     }, nullptr };
     ExternalWidget* external = nullptr;
     const LV2UI_Show_Interface* showInterface = nullptr;
+    bool failed = false;
+    bool awaitingGui = false;
+   #if defined (__linux__)
+    pid_t guiChild = 0;
+    std::set<pid_t> previousChildren;
+    std::chrono::steady_clock::time_point launched;
+   #endif
     bool shown = false;
     bool closed = false;
 
@@ -899,6 +957,13 @@ public:
 
     void idle() override
     {
+       #if defined (__linux__)
+        std::erase_if (closingGuis, [] (pid_t pid)
+        {
+            const auto result = waitpid (pid, nullptr, WNOHANG);
+            return result == pid || (result < 0 && errno == ECHILD);
+        });
+       #endif
         if (editor != nullptr) editor->idle();
     }
 
@@ -1489,6 +1554,13 @@ private:
 Lv2Editor::~Lv2Editor()
 {
     if (shown && showInterface) showInterface->hide (handle);
+   #if defined (__linux__)
+    if (guiChild > 0)
+    {
+        const auto result = waitpid (guiChild, nullptr, WNOHANG);
+        if (result == 0 || (result < 0 && errno == EINTR)) closingGuis.push_back (guiChild);
+    }
+   #endif
     if (shown && external && ! closed) external->hide (external);
     if (handle != nullptr) owner.editorOpened (nullptr);
     if (descriptor != nullptr && handle != nullptr && descriptor->cleanup) descriptor->cleanup (handle);
@@ -1583,6 +1655,10 @@ bool Lv2Editor::attach (std::uintptr_t parent)
     }
     pointers.push_back (nullptr);
 
+   #if defined (__linux__)
+    const bool zyn = ui.uri == "http://zynaddsubfx.sourceforge.net#DPF_UI";
+    if (zyn) previousChildren = guiChildren();
+   #endif
     handle = descriptor->instantiate (descriptor, owner.pluginInfo().uri.c_str(), bundlePathText (ui.bundle).c_str(),
                                       &Lv2Editor::write, this, &widget, pointers.data());
     if (handle == nullptr) return false;
@@ -1608,6 +1684,13 @@ bool Lv2Editor::attach (std::uintptr_t parent)
             external->show (external);
         }
         shown = true;
+       #if defined (__linux__)
+        if (zyn)
+        {
+            launched = std::chrono::steady_clock::now();
+            awaitingGui = true;
+        }
+       #endif
         if (closed) return false;
     }
     owner.editorOpened (this);
@@ -1657,6 +1740,38 @@ bool Lv2Editor::followFrameSize (int& width, int& height)
 void Lv2Editor::idle()
 {
     if (handle == nullptr || closed) return;
+   #if defined (__linux__)
+    if (awaitingGui)
+    {
+        auto children = guiChildren();
+        for (auto pid : previousChildren) children.erase (pid);
+        if (children.size() == 1)
+        {
+            guiChild = *children.begin();
+            awaitingGui = false;
+        }
+        else if (std::chrono::steady_clock::now() - launched >= std::chrono::seconds (2))
+        {
+            failed = true;
+            return;
+        }
+    }
+    if (guiChild > 0)
+    {
+        // Let Zyn's hide() do its own wait first. The next idle tick
+        // collects the exit status if the plug-in left it behind.
+        siginfo_t info {};
+        const auto result = waitid (P_PID, static_cast<id_t> (guiChild), &info, WEXITED | WNOHANG | WNOWAIT);
+        if (info.si_pid == guiChild || (result < 0 && errno == ECHILD))
+        {
+            failed = info.si_pid == guiChild && std::chrono::steady_clock::now() - launched < std::chrono::seconds (2)
+                  && (info.si_code != CLD_EXITED || info.si_status != 0);
+            if (result < 0) guiChild = 0;
+            closed = true;
+            return;
+        }
+    }
+   #endif
     owner.feedEditor (*this);
     if (external) external->run (external);
     else if (idleInterface && idleInterface->idle && idleInterface->idle (handle) != 0)

@@ -303,6 +303,13 @@ bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
         }
         if (status.state == "failed" || (status.state == "idle" && (raw->wasReady || raw->proxy->floatingEditorOnly())))
         {
+            if (status.state == "failed" && raw->proxy->floatingEditorOnly())
+            {
+                const auto name = raw->proxy->getName();
+                log (name + " editor program could not start."
+                     + (name.find ("ZynAddSubFX") != std::string::npos
+                        ? " Check that zynaddsubfx-ext-gui is installed and on PATH." : ""));
+            }
             log ("editor window: the editor of " + raw->partId + " is " + (status.state == "failed" ? "failed" : "gone"));
             userClosed (raw->partId);
             return false;

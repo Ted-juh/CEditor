@@ -687,7 +687,17 @@ public:
 
     void checkFloatingClose()
     {
-        if (floating && floating->closedByUser()) destroyNow();
+        if (floating && floating->startupFailed())
+        {
+            floating.reset();
+            state.store (State::failed, std::memory_order_release);
+        }
+        else if (floating && floating->closedByUser()) destroyNow();
+        else if (floating && state.load() == State::opening && ! floating->startupPending())
+        {
+            openDurationMs.store (static_cast<int> (counterMs() - floatingStarted));
+            state.store (State::ready, std::memory_order_release);
+        }
     }
 
     void destroyNow()
@@ -869,6 +879,8 @@ private:
         return true;
     }
 
+    double floatingStarted = 0; // message thread only
+
     void openOnMessageThread (std::int64_t hostWindow)
     {
         const auto started = counterMs();
@@ -882,7 +894,9 @@ private:
             }
             catch (...) { floating.reset(); }
             openDurationMs.store (static_cast<int> (counterMs() - started), std::memory_order_release);
-            state.store (floating ? State::ready : State::failed, std::memory_order_release);
+            floatingStarted = started;
+            if (! floating || ! floating->startupPending())
+                state.store (floating ? State::ready : State::failed, std::memory_order_release);
             return;
         }
         const auto parent = static_cast<std::uintptr_t> (hostWindow);

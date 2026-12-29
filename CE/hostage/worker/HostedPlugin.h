@@ -103,6 +103,8 @@ public:
     virtual ~HostedEditor() = default;
     /** Puts the view inside `parent` (an X11 window id, an HWND) and shows it. */
     virtual bool attach (std::uintptr_t parent) = 0;
+    virtual bool startupPending() const { return false; }
+    virtual bool startupFailed() const { return false; }
     virtual bool closedByUser() const { return false; }
     /** The size the view wants, in pixels. */
     virtual void size (int& width, int& height) = 0;
