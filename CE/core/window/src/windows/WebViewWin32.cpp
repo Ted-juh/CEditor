@@ -265,17 +265,21 @@ std::string narrowAndFree (LPWSTR text)
 struct Win32View final : WebView::Impl
 {
     HWND host = nullptr;
-    bool comStarted = false;
+    // S_FALSE means the host already owns an STA. It still adds a reference
+    // that belongs to this view. Release it after all the WebView2 objects.
+    struct Apartment
+    {
+        HRESULT result = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED);
+        ~Apartment() { if (SUCCEEDED (result)) CoUninitialize(); }
+    } apartment;
     Com<ICoreWebView2Environment> environment;
     Com<ICoreWebView2Controller> controller;
     Com<ICoreWebView2> web;
 
     Win32View (WebView& o, WebView::Options opts) : Impl (o, std::move (opts))
     {
-        // WebView2 needs a single-threaded apartment; a program has one from cw::initialise, and a
-        // plug-in's host has one on its editor's thread. Only if there was none is one made here,
-        // and given back when the view goes.
-        comStarted = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED) == S_OK;
+        if (FAILED (apartment.result))
+            return;   // a host's MTA cannot be converted into a WebView2 STA
 
         const auto& load = loader();
         if (load.createEnvironment == nullptr)
@@ -332,8 +336,6 @@ struct Win32View final : WebView::Impl
             SetWindowLongPtrW (host, GWLP_USERDATA, 0);
             DestroyWindow (host);
         }
-        if (comStarted)
-            CoUninitialize();
     }
 
     HRESULT makeController()
