@@ -229,6 +229,21 @@ clap_process_status CLAP_ABI process (const clap_plugin_t* p, const clap_process
 using probe::Editor;
 // A wrapper idle thread may deliver timers even while the main thread tears down the GUI.
 thread_local char threadToken;
+bool editorSize (const clap_plugin_t* p, uint32_t* w, uint32_t* h)
+{
+    auto& self = instance (p);
+#ifdef _WIN32
+    if (self.editor)
+    {
+        self.editor->pixelSize (*w, *h);
+        return true;
+    }
+#endif
+    *w = self.width;
+    *h = self.height;
+    return true;
+}
+
 const clap_plugin_gui_t gui {
     [] (const clap_plugin_t*, const char* api, bool floating) { return Editor::supports (api, floating); },
     [] (const clap_plugin_t*, const char** api, bool* floating)
@@ -277,12 +292,25 @@ const clap_plugin_gui_t gui {
         if (self.endGestures()) p->on_main_thread (p);
        #endif
     },
+#ifdef _WIN32
+    [] (const clap_plugin_t* p, double scale) { auto& e = instance (p).editor; return e && e->setScale (scale); },
+#else
     [] (const clap_plugin_t*, double) { return false; },
-    [] (const clap_plugin_t* p, uint32_t* w, uint32_t* h) { *w = instance (p).width; *h = instance (p).height; return true; },
+#endif
+    editorSize,
+    // Fixed panel layout. A scale change changes the sole allowed size.
     [] (const clap_plugin_t*) { return false; },
     [] (const clap_plugin_t*, clap_gui_resize_hints_t*) { return false; },
+#ifdef _WIN32
+    editorSize,
+#else
     [] (const clap_plugin_t*, uint32_t*, uint32_t*) { return false; },
-    [] (const clap_plugin_t* p, uint32_t w, uint32_t h) { return w == instance (p).width && h == instance (p).height; },
+#endif
+    [] (const clap_plugin_t* p, uint32_t w, uint32_t h)
+    {
+        uint32_t width, height;
+        return editorSize (p, &width, &height) && w == width && h == height;
+    },
     [] (const clap_plugin_t* p, const clap_window_t* parent)
     {
         auto& editor = instance (p).editor;

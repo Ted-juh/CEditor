@@ -17,6 +17,7 @@
 #endif
 #include "EditorView.h"
 #include <cv/Json.h>
+#include <climits>
 #include <cmath>
 #include <cstring>
 
@@ -87,18 +88,74 @@ struct Window final : Editor
         view.reset();
     }
 
+#ifdef _WIN32
+    // Scale the outer window once, always from logical panel dimensions.
+    // WebView2 handles the content DPI itself.
+    double scale = 1.0;
+    bool hostScale = false;
+
+    void pixelSize (uint32_t& w, uint32_t& h) const override
+    {
+        w = uint32_t (std::round (width * scale));
+        h = uint32_t (std::round (height * scale));
+    }
+
+    void requestSize (uint32_t w, uint32_t h)
+    {
+        auto* gui = static_cast<const clap_host_gui_t*> (host->get_extension (host, CLAP_EXT_GUI));
+        if (gui && gui->request_resize) gui->request_resize (host, w, h);
+    }
+
+    bool applyScale (double factor)
+    {
+        if (!std::isfinite (factor) || width * factor < 0.5 || height * factor < 0.5
+            || width * factor > INT_MAX || height * factor > INT_MAX) return false;
+        if (factor == scale) return true;
+        uint32_t oldW, oldH, w, h;
+        pixelSize (oldW, oldH);
+        const auto previous = scale;
+        scale = factor;
+        pixelSize (w, h);
+        if ((w != oldW || h != oldH) && view->isAttached())
+        {
+            if (!SetWindowPos (static_cast<HWND> (view->nativeHandle()), nullptr, 0, 0, int (w), int (h),
+                               SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER))
+            {
+                scale = previous;
+                return false;
+            }
+            requestSize (w, h);
+        }
+        return true;
+    }
+
+    bool setScale (double factor) override
+    {
+        if (!applyScale (factor)) return false;
+        hostScale = true;
+        return true;
+    }
+#endif
+
     bool attach (const clap_window_t& parent) override
     {
         if (!supports (parent.api, false)) return false;
         if (view->isAttached()) resetDrag(); // VST3 hosts can reattach without a preceding hide.
 #ifdef _WIN32
-        const auto handle = reinterpret_cast<std::uintptr_t> (parent.win32);
-#elif defined(PANEL_AU)
-        const auto handle = reinterpret_cast<std::uintptr_t> (parent.cocoa);
+        uint32_t w, h;
+        pixelSize (w, h);
+        if (!view->attach (reinterpret_cast<std::uintptr_t> (parent.win32), int (w), int (h))) return false;
+        if (!hostScale)
+            if (auto dpi = GetDpiForWindow (static_cast<HWND> (parent.win32))) return applyScale (dpi / 96.0);
+        return true;
 #else
+       #ifdef PANEL_AU
+        const auto handle = reinterpret_cast<std::uintptr_t> (parent.cocoa);
+       #else
         const auto handle = static_cast<std::uintptr_t> (parent.x11);
-#endif
+       #endif
         return view->attach (handle, int (width), int (height));
+#endif
     }
 
     void* nativeWidget (bool gtk) override
@@ -355,6 +412,13 @@ struct Window final : Editor
         // On Linux, GTK's events when the host's loop is not GLib's (the CLAP timer is the pump).
         view->pump();
         refresh();
+#ifdef _WIN32
+        // The parent belongs to the host. Observe its new DPI after
+        // WM_DPICHANGED on our existing UI timer without subclassing it.
+        if (!hostScale && view->isAttached())
+            if (auto dpi = GetDpiForWindow (GetParent (static_cast<HWND> (view->nativeHandle()))))
+                applyScale (dpi / 96.0);
+#endif
     }
 };
 }

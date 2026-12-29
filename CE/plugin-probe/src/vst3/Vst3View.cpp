@@ -94,7 +94,9 @@ tresult PLUGIN_API View::attached (void* parent, FIDString type)
         return kResultFalse;
     }
 #endif
+#ifndef _WIN32
     if (scale > 0 && std::strcmp (api, CLAP_WINDOW_API_COCOA)) gui->set_scale (plugin, scale);
+#endif
     clap_window_t window {};
     window.api = api;
 #ifdef _WIN32
@@ -180,9 +182,13 @@ tresult PLUGIN_API View::checkSizeConstraint (ViewRect* rect)
 tresult PLUGIN_API View::setContentScaleFactor (ScaleFactor factor)
 {
     Guard guard (owner.mainLock());
+#ifdef _WIN32
+    if (!ready || !owner.gui->set_scale (owner.clap(), factor)) return kResultFalse;
+#else
     scale = factor;
     // A Cocoa window is measured in points, and its scale is the system's business.
     if (ready && std::strcmp (api, CLAP_WINDOW_API_COCOA)) owner.gui->set_scale (owner.clap(), factor);
+#endif
     return kResultOk;
 }
 
