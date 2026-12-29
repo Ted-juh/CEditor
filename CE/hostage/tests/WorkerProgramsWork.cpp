@@ -12,6 +12,7 @@
 #include "ChildProcess.h"
 #include "IsolatedPluginProxy.h"
 #include "MiniXml.h"
+#include "ParameterModel.h"
 
 #include <cmath>
 #include <condition_variable>
@@ -172,6 +173,15 @@ int main (int argc, char* argv[])
                    "parameter \"" + first->getName (64) + "\" reads " + std::to_string (before) + " (" + first->getText (before, 32)
                        + "), set to " + std::to_string (target) + ", reads " + std::to_string (first->getValue())
                        + " (" + first->getCurrentValueAsText() + ")");
+
+            // Listeners hear of a change: the service's parameter sync, as it drains.
+            PartParameterSync sync ("part", *processor);
+            first->setValueNotifyingHost (before);
+            std::set<int> changed;
+            std::vector<PartParameterSync::Gesture> gestures;
+            sync.drain (changed, gestures);
+            check (changed.count (first->getParameterIndex()) == 1,
+                   "a parameter set again reaches the parameter sync (" + std::to_string (changed.size()) + " changed)");
         }
         // Programs (an LV2 plug-in's presets): the second one chosen, where there is one.
         if (const auto programs = proxy->getNumPrograms(); programs > 1)

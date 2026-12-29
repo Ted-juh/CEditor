@@ -5,6 +5,7 @@
 #include "PluginWorkerBoundary.h"
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerSharedMemory.h"
+#include "ProcessorListener.h"
 #include <cr/Parameter.h>
 #include <cr/Processor.h>
 #include <atomic>
@@ -31,9 +32,12 @@ namespace conspire::host
       - The play head is a callback (setTransportSource); the rack has none of its own yet.
       - Delayed and main-thread work goes through the `post` and `postAfter` a program gives
         launchAsync (the old framework's message loop did it before).
-      - A parameter changed by the worker updates its value; there are no listeners to tell (the
-        rack's parameters have none), so a reader polls, as the service's parameter sync does. */
-class IsolatedPluginProxy final : public cr::Processor, public cr::ParameterOwner, public PluginWorkerBoundary
+      - A parameter the worker reports changed (the plug-in's own window, its own automation, a
+        program or state it loaded) or one set with setValueNotifyingHost is only MARKED where
+        that happens, often the audio thread; the listeners hear of it on their own thread, from
+        deliverPendingChanges (the service's parameter sync calls it as it drains). */
+class IsolatedPluginProxy final : public cr::Processor, public cr::ParameterOwner, public PluginWorkerBoundary,
+                                  public ListenableProcessor
 {
 public:
     std::shared_ptr<perf::TimedParameterBlock> timedParameters=std::make_shared<perf::TimedParameterBlock>();
@@ -77,6 +81,14 @@ public:
 
     // cr::ParameterOwner
     std::vector<cr::Parameter*> getParameters() override;
+
+    // ListenableProcessor. Listeners are added, removed and called on the controlling thread.
+    void addListener (ProcessorListener*) override;
+    void removeListener (ProcessorListener*) override;
+    /** Tells the listeners which parameters changed since the last call (each once, however
+        often it moved) and the gestures begun or ended. Costs one load when nothing changed,
+        and one word per 64 parameters when something did. */
+    void deliverPendingChanges() override;
 
     void prepareToPlay (double sampleRate, int blockSize);
     void releaseResources();
@@ -207,6 +219,9 @@ private:
         receiveWhileAnsweringWindowMessages (int timeoutMs);
     void waitAnsweringWindowMessages (int milliseconds);
     void refreshStateCache() noexcept;
+    /** Any thread, the audio thread included: no lock, no allocation. */
+    void markParameterChanged (int index) noexcept;
+    void queueGesture (int index, bool begin);
     [[noreturn]] static void throwFailure (const std::string&);
 
     const Metadata metadata;
@@ -218,6 +233,18 @@ private:
     std::atomic<int> currentProgram { 0 };
     std::mutex programLock;
     std::vector<std::uint32_t> sentParameterRevisions;
+    // Audio thread: the block each parameter's newest write went out in, counted by blocksSent.
+    std::vector<std::uint64_t> sentParameterBlocks;
+    std::uint64_t blocksSent = 0;
+    // Which parameters changed since deliverPendingChanges last ran: one bit each, set from any
+    // thread, taken a word at a time; parametersChanged says whether to look at all.
+    std::unique_ptr<std::atomic<std::uint64_t>[]> changedParameterWords;
+    size_t changedParameterWordCount = 0;
+    std::atomic<bool> parametersChanged { false };
+    std::mutex listenerLock;   // never taken on the audio thread
+    std::vector<ProcessorListener*> listeners;
+    std::mutex gestureLock;    // nor this
+    std::vector<std::pair<int, bool>> pendingGestures;
     std::vector<plugin_worker::ParameterEvent> pendingParameterEvents;
     size_t parameterScanCursor = 0;
     std::atomic<std::int64_t> nextRequestId { 1 };
