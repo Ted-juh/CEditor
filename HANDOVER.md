@@ -60,7 +60,8 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 | What | Who | State |
 |---|---|---|
 | #249, #257, #256, #253 | codex, claude | **merged** into conspire 2026-12-29 11:51-11:53 (tip `f10a7090`); conspire builds on Linux after it |
-| Bug hunting: Interrogator, then Forger | codex (new chat) | assigned 2026-12-29 0915Z, not started |
+| **Licence audit** (no JUCE or other open-source code left; Michael 2026-12-29) | claude: C++ and CMake; codex: web, tools, installers, data | started 1240Z; findings in `LICENCE-AUDIT.md`. Before the bug hunt. |
+| Bug hunting: Interrogator, then Forger | codex (new chat) | after the licence audit |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
 in the side pane. The scrollbar should already show that there is more to see. it is when you scroll
