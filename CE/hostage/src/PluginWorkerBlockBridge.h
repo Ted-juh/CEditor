@@ -81,18 +81,14 @@ public:
         FailureReason failureReason = FailureReason::none;
     };
 
-    PluginWorkerBlockBridge (DataPlaneView planeToUse, bool effectToUse,
-                             int missedBlocksBeforeFailureToUse = 4) noexcept
-        : PluginWorkerBlockBridge (planeToUse, effectToUse, capacityOf (planeToUse),
-                                   missedBlocksBeforeFailureToUse)
+    PluginWorkerBlockBridge (DataPlaneView planeToUse, bool effectToUse) noexcept
+        : PluginWorkerBlockBridge (planeToUse, effectToUse, capacityOf (planeToUse))
     {
     }
 
     PluginWorkerBlockBridge (DataPlaneView planeToUse, bool effectToUse,
-                             ChannelCounts activeChannelsToUse,
-                             int missedBlocksBeforeFailureToUse = 4) noexcept
-        : plane (planeToUse), effect (effectToUse),
-          missedBlocksBeforeFailure (std::max (1, missedBlocksBeforeFailureToUse))
+                             ChannelCounts activeChannelsToUse) noexcept
+        : plane (planeToUse), effect (effectToUse)
     {
         if (plane)
         {
@@ -111,6 +107,9 @@ public:
             // A decoded event is at least nine bytes on the wire (eight of header, one of data).
             decodeScratch.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1),
                                    static_cast<int> (config.maxMidiBytes));
+            deferredParameters.reserve (config.maxParameterEvents);
+            deferredReleases.reserve (static_cast<int> (config.maxMidiBytes / 11),
+                                      static_cast<int> (config.maxMidiBytes));
             setPipelineLatency (fifoCapacity);
         }
     }
@@ -119,13 +118,20 @@ public:
         stopped, immediately after the worker accepts prepareToPlay. */
     void setFailSilent (bool silent) noexcept { failSilent.store (silent); }
 
-    void setPipelineLatency (std::uint32_t frames) noexcept
+    void setPipelineLatency (std::uint32_t frames, double sampleRate = 48000.0) noexcept
     {
         if (fifoCapacity == 0)
             return;
 
         frames = std::clamp<std::uint32_t> (frames, 1, fifoCapacity);
         std::fill (audioFifo.begin(), audioFifo.end(), 0.0);
+        stallLimit = sampleRate > 0.0 && sampleRate <= 1.0e9
+                   ? static_cast<std::uint64_t> (2.0 * sampleRate) : 96000;
+        stalledFrames = 0;
+        lastCompletion = plane.getHeader()->latestOutputSequence.load (std::memory_order_acquire);
+        skipped = false;
+        deferredReleases.clear();
+        deferredParameters.clear();
         queuedMidi.clear();
         queuedMidiBytes.clear();
         fifoReadFrame = 0;
@@ -134,6 +140,9 @@ public:
         fifoReadPosition = 0;
         fifoWritePosition = frames;
     }
+
+    // Sized once before processing. A late value must not undo a newer host write.
+    void prepareParameterHistory (size_t count) { hostWrites.resize (count); }
 
     bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
 
@@ -155,11 +164,12 @@ public:
                         std::forward<SignalInput> (signalInput));
     }
 
-    template <typename PollOutput, typename SignalInput>
+    template <typename PollOutput, typename SignalInput, typename Late = void (*) (const Result&)>
     Result process (const cr::AudioBlock& audio, cr::MidiEvents& midi,
                     std::span<const ParameterEvent> parameterEvents,
                     const TransportState& transport,
-                    PollOutput&& pollOutput, SignalInput&& signalInput) noexcept
+                    PollOutput&& pollOutput, SignalInput&& signalInput,
+                    Late deliverLate = [] (const Result&) {}) noexcept
     {
         Result result;
         if (! plane)
@@ -187,29 +197,98 @@ public:
         if (outputSignal)
             std::atomic_thread_fence (std::memory_order_acquire);
 
-        const auto sequence = ++nextSequence;
-        result.publishedSequence = sequence;
+        // Count only audio callbacks with outstanding work. Once both slots
+        // fill, publication stops, but the device keeps asking for frames.
+        // A stopped device spends no budget. Any completion starts a new one.
+        const auto completed = plane.getHeader()->latestOutputSequence.load (std::memory_order_acquire);
+        if (completed != lastCompletion || completed == nextSequence)
+        {
+            lastCompletion = completed;
+            stalledFrames = 0;
+        }
+        else if ((stalledFrames += static_cast<std::uint32_t> (audio.frames())) >= stallLimit)
+        {
+            trip (FailureReason::missedDeadline);
+            applyImmediateFailure (audio, midi);
+            result.fallbackUsed = result.workerFailed = true;
+            result.failureReason = currentFailureReason();
+            return result;
+        }
+
+        const auto sequence = nextSequence + 1;
+        for (const auto& event : parameterEvents)
+            if (event.parameterIndex < hostWrites.size())
+                hostWrites[event.parameterIndex] = { sequence, event.normalizedValue };
         const auto current = plane.slotForSequence (sequence);
         const auto& config = plane.getHeader()->config;
-        // Two slots are sufficient only while a slot is never reused under a worker that still
-        // owns its earlier sequence. If the worker is more than one full block behind, fail it
-        // here and leave that memory untouched; the service will terminate/recreate the process.
-        // This check is what turns a worker hang into bypass/silence instead of shared-memory
-        // corruption.
-        if (const auto* reused = current.getHeader(); reused != nullptr)
+
+        // The worker processes one block at a time and reads latestInputSequence.
+        // Two wakes can coalesce. Completion of a newer block also retires an
+        // older skipped input, which will never receive its own outputSequence.
+        if (const auto* reused = current.getHeader())
         {
             const auto oldInput = reused->inputSequence.load (std::memory_order_acquire);
             const auto oldOutput = reused->outputSequence.load (std::memory_order_acquire);
-            if (oldInput != 0 && oldOutput != oldInput)
+            if (oldInput != oldOutput && completed <= oldInput)
             {
-                trip (FailureReason::slotStillOwned);
-                applyImmediateFailure (audio, midi);
+                // Leave both slots intact. Advance the audio timeline, but retry
+                // this publication sequence once the worker has made progress.
+                if (! skipped) queueDelayedFallback (nextSequence, config);
+                else          queueSilence (skippedFrames);
+                // The proxy already marked these writes sent. Keep them and
+                // note/pedal releases for frame zero of the next publication.
+                for (auto event : parameterEvents)
+                {
+                    if (deferredParameters.size() >= config.maxParameterEvents)
+                    {
+                        result.inputParameterOverflow = true;
+                        break;
+                    }
+                    event.sampleOffset = 0;
+                    deferredParameters.push_back (event);
+                }
+                for (auto event : midi)
+                    if (perf::isMidiRelease (event.data, event.size)
+                        && ! deferredReleases.add (0, event.data, event.size))
+                        result.inputMidiOverflow = true;
+                skipped = true;
+                skippedFrames = static_cast<std::uint32_t> (audio.frames());
                 result.fallbackUsed = true;
-                result.workerFailed = true;
+                popQueuedOutput (audio, midi);
+                return result;
+            }
+            if (oldInput != 0 && oldOutput == oldInput)
+                checkWorkerStatus (*reused);
+            if (hasFailed())
+            {
+                applyImmediateFailure (audio, midi);
+                result.fallbackUsed = result.workerFailed = true;
                 result.failureReason = currentFailureReason();
                 return result;
             }
+            // This slot is about to be overwritten. Its audio deadline has passed,
+            // but the worker only reports a changed parameter once. Consume that
+            // bounded list before the next (newer) result, never replay audio/MIDI.
+            if (oldOutput == oldInput && oldOutput > lastParameters)
+            {
+                const auto status = static_cast<BlockStatus> (reused->status.load (std::memory_order_acquire));
+                if (status == BlockStatus::processed || status == BlockStatus::processedMidiOverflow)
+                {
+                    lastParameters = oldOutput;
+                    Result late;
+                    late.renderedSequence = oldOutput;
+                    late.workerOutputUsed = true;
+                    late.outputParameterEvents = std::min (reused->outputParameterEvents, config.maxParameterEvents);
+                    // Keep gesture flags even when the host already replaced the value.
+                    for (auto& event : current.outputParameterCapacity().first (late.outputParameterEvents))
+                        if (event.parameterIndex < hostWrites.size())
+                            if (const auto& write = hostWrites[event.parameterIndex]; write.sequence > oldOutput)
+                                event.normalizedValue = write.value;
+                    if (late.outputParameterEvents != 0) deliverLate (late);
+                }
+            }
         }
+        nextSequence = result.publishedSequence = sequence;
         if (! current.beginInput (sequence, static_cast<std::uint32_t> (audio.frames()),
                                   activeChannels.inputs, activeChannels.outputs))
         {
@@ -222,14 +301,21 @@ public:
         }
 
         copyInputAudio (audio, current);
-        const auto encodedMidi = encodeMidiKeepingReleases (midi, current.inputMidiCapacity());
-        current.getHeader()->inputMidiBytes = encodedMidi.bytes;
-        result.inputMidiOverflow = encodedMidi.overflow;
-        auto parameterCapacity = current.inputParameterCapacity();
-        const auto parameterCount = std::min (parameterCapacity.size(), parameterEvents.size());
-        std::copy_n (parameterEvents.begin(), parameterCount, parameterCapacity.begin());
-        current.getHeader()->inputParameterEvents = static_cast<std::uint32_t> (parameterCount);
-        result.inputParameterOverflow = parameterCount != parameterEvents.size();
+        auto bytes = current.inputMidiCapacity();
+        const auto releases = encodeMidi (deferredReleases, bytes);
+        deferredReleases.clear();
+        const auto encodedMidi = encodeMidiKeepingReleases (midi, bytes.subspan (releases.bytes));
+        current.getHeader()->inputMidiBytes = releases.bytes + encodedMidi.bytes;
+        result.inputMidiOverflow = releases.overflow || encodedMidi.overflow;
+
+        auto parameters = current.inputParameterCapacity();
+        const auto count = std::min (parameters.size(), parameterEvents.size());
+        const auto deferred = std::min (parameters.size() - count, deferredParameters.size());
+        std::copy_n (deferredParameters.end() - deferred, deferred, parameters.begin());
+        std::copy_n (parameterEvents.begin(), count, parameters.begin() + deferred);
+        current.getHeader()->inputParameterEvents = static_cast<std::uint32_t> (deferred + count);
+        result.inputParameterOverflow = count != parameterEvents.size() || deferred != deferredParameters.size();
+        deferredParameters.clear();
         current.getHeader()->transportFlags = transport.flags;
         current.getHeader()->timeSignature = static_cast<std::uint32_t> (transport.timeSigNumerator)
                                            | (static_cast<std::uint32_t> (transport.timeSigDenominator) << 16);
@@ -264,35 +350,32 @@ public:
                 if (status == BlockStatus::processed
                     || status == BlockStatus::processedMidiOverflow)
                 {
-                    rendered = queueWorkerOutput (previous, config);
+                    rendered = ! skipped && queueWorkerOutput (previous, config);
                     if (rendered)
                     {
-                        result.renderedSequence = expected;
+                        lastParameters = result.renderedSequence = expected;
                         result.workerOutputUsed = true;
                         result.outputParameterEvents = std::min (
                             header->outputParameterEvents, config.maxParameterEvents);
-                        consecutiveMisses = 0;
                     }
                 }
-                else if (status == BlockStatus::processorException)
-                {
-                    trip (FailureReason::processorException);
-                }
-                else if (status == BlockStatus::invalidBlock)
-                {
-                    trip (FailureReason::invalidWorkerBlock);
-                }
+                else checkWorkerStatus (*header);
             }
         }
 
-        if (! rendered)
+        if (skipped)
+        {
+            // The last submitted block already got its fallback. Never replay
+            // late audio, MIDI or parameter changes in a later callback.
+            queueSilence (skippedFrames);
+            result.fallbackUsed = true;
+            skipped = false;
+        }
+        else if (! rendered)
         {
             queueDelayedFallback (expected, config);
-            result.renderedSequence = expected;
+            lastParameters = result.renderedSequence = expected;
             result.fallbackUsed = true;
-            if (expected != 0 && ! failed.load (std::memory_order_acquire)
-                && ++consecutiveMisses >= missedBlocksBeforeFailure)
-                trip (FailureReason::missedDeadline);
         }
 
         popQueuedOutput (audio, midi);
@@ -474,6 +557,13 @@ private:
         return static_cast<FailureReason> (failureReason.load (std::memory_order_acquire));
     }
 
+    void checkWorkerStatus (const BlockHeader& header) noexcept
+    {
+        const auto status = static_cast<BlockStatus> (header.status.load (std::memory_order_acquire));
+        if (status == BlockStatus::processorException) trip (FailureReason::processorException);
+        if (status == BlockStatus::invalidBlock) trip (FailureReason::invalidWorkerBlock);
+    }
+
     void trip (FailureReason reason) noexcept
     {
         bool expected = false;
@@ -495,7 +585,6 @@ private:
     DataPlaneView plane;
     const bool effect = false;
     std::atomic<bool> failSilent { false };
-    const int missedBlocksBeforeFailure = 4;
     ChannelCounts activeChannels;
     struct QueuedMidiEvent
     {
@@ -514,8 +603,15 @@ private:
     std::uint32_t fifoFrames = 0;
     std::int64_t fifoReadPosition = 0;
     std::int64_t fifoWritePosition = 0;
+    struct HostWrite { std::uint64_t sequence = 0; float value = 0; };
+    std::vector<HostWrite> hostWrites;
+    std::uint64_t lastParameters = 0;
     std::uint64_t nextSequence = 0;
-    int consecutiveMisses = 0;
+    std::uint64_t lastCompletion = 0, stalledFrames = 0, stallLimit = 0;
+    cr::MidiEvents deferredReleases;
+    std::vector<ParameterEvent> deferredParameters;
+    bool skipped = false;
+    std::uint32_t skippedFrames = 0;
     std::atomic<bool> failed { false };
     std::atomic<int> failureReason { static_cast<int> (FailureReason::none) };
     std::atomic<bool> failurePending { false };

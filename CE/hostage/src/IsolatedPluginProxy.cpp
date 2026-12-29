@@ -248,7 +248,8 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
         PluginWorkerBlockBridge::ChannelCounts {
             static_cast<std::uint32_t> (metadata.inputs),
             static_cast<std::uint32_t> (metadata.outputs) });
-    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize));
+    blockBridge->prepareParameterHistory (metadata.parameters.size());
+    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize), initialRate);
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
     pendingParameterEvents.resize (maxParameterEventsPerBlock);
@@ -768,7 +769,7 @@ void IsolatedPluginProxy::prepareToPlay (double sampleRate, int blockSize)
     requestOrThrow (MessageType::prepare, jsonPayload (cv::Value (std::move (object))),
                     MessageType::prepare, 5000);
     streamRate = sampleRate;
-    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize));
+    blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize), sampleRate);
     latencySamples.store (metadata.latencySamples + blockSize, std::memory_order_release);
     // Seed the fallback now, while the worker's message thread is certainly free: the first
     // session save can otherwise land while an editor is being built, with nothing to hand
@@ -895,7 +896,8 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
     const auto result = blockBridge->process (
         audio, midi, collectParameterEvents(), captureTransport(),
         [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },
-        [this] { return connection->mapping->signalInputReady(); });
+        [this] { return connection->mapping->signalInputReady(); },
+        [this] (const PluginWorkerBlockBridge::Result& late) { applyWorkerParameterEvents (late); });
     applyWorkerParameterEvents (result);
     const auto now = cb::counterMs();
     const auto period = 1000.0 * audio.frames() / streamRate;
