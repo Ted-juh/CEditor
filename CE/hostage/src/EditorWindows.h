@@ -15,10 +15,14 @@
 // macOS is not done: the worker's editor there is drawn another way (sendEditorInput and
 // requestEditorSnapshotPng), and nothing shows it yet.
 //
+// Docked: given an EditorDock (useDock), the editors shown go into the dock in the main window
+// instead of windows of their own, one at a time: showing another reports the one before as closed.
+//
 // Message thread only.
 
 #include "HostService.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -26,6 +30,8 @@
 
 namespace conspire::host
 {
+
+class EditorDock;
 
 class EditorWindows
 {
@@ -46,6 +52,9 @@ public:
         does nothing. */
     static void preferPluginWindowSystem();
 
+    /** Shows the editors in `dock` from now on (nullptr: in windows again). Call while none is open. */
+    void useDock (EditorDock* dockToUse) { dock = dockToUse; }
+
 private:
     struct Window;
     struct Place { int x = 0, y = 0, width = 0, height = 0; };
@@ -54,8 +63,11 @@ private:
     std::function<void (const std::string&)> log;
     std::map<std::string, std::unique_ptr<Window>> windows;
     std::map<std::string, Place> remembered;
+    EditorDock* dock = nullptr;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 
+    /** Asks the worker for the editor inside `parent` and polls it until it is ready or gone. */
+    bool openEditor (std::unique_ptr<Window> window, std::int64_t parent);
     void userClosed (const std::string& partId);
     void destroy (std::unique_ptr<Window> window);
 };

@@ -4,10 +4,11 @@
 //
 // The page comes from disk: HOSTAGE_WEB_ROOT if set, else the first web/dist folder (holding
 // host.html) found beside the program or above it. HOSTAGE_DEV_URL shows the Vite dev server instead.
-// HOSTAGE_LOG=1 writes what happens to stderr.
+// HOSTAGE_LOG=1 writes what happens to stderr and to hostage.log in HoSTage's data folder.
 
 #include "HostRuntime.h"
 #include "EditorWindows.h"
+#include "EditorDock.h"
 #include "IsolatedPluginProxy.h"
 #include <cp/PerformanceEngine.h>
 #include <cr/RackHost.h>
@@ -33,7 +34,9 @@
 #endif
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <thread>
 
@@ -48,11 +51,63 @@ using namespace conspire::host;
 
 const char* const nativeFunctionName = "conspire_native";
 
-void log (const std::string& text)
+// The log goes to stderr and, once the data folder is known, to hostage.log there: on Windows
+// HoSTage is a GUI program, and its stderr reaches nothing. The lines before the file opens are
+// kept and written first. Each line is flushed, so a crash loses none. Any thread.
+struct LogFile
+{
+    std::mutex lock;
+    std::ofstream file;
+    std::vector<std::string> early;
+    bool opened = false;
+};
+
+LogFile& logFile()
+{
+    static LogFile instance;
+    return instance;
+}
+
+bool loggingEnabled()
 {
     static const bool enabled = std::getenv ("HOSTAGE_LOG") != nullptr;
-    if (enabled)
-        std::fprintf (stderr, "[HoSTage] %s\n", text.c_str());
+    return enabled;
+}
+
+void log (const std::string& text)
+{
+    if (! loggingEnabled())
+        return;
+    std::fprintf (stderr, "[HoSTage] %s\n", text.c_str());
+    std::fflush (stderr);
+    auto& f = logFile();
+    std::lock_guard<std::mutex> l (f.lock);
+    if (! f.opened)
+        f.early.push_back (text);
+    else if (f.file.is_open())
+        f.file << text << std::endl;
+}
+
+void openLogFile (const fs::path& folder)
+{
+    if (! loggingEnabled())
+        return;
+    auto& f = logFile();
+    {
+        std::lock_guard<std::mutex> l (f.lock);
+        if (f.opened)
+            return;
+        f.opened = true;
+        std::error_code error;
+        fs::create_directories (folder, error);
+        f.file.open (folder / "hostage.log", std::ios::out | std::ios::trunc);
+        for (const auto& line : f.early)
+            if (f.file.is_open())
+                f.file << line << std::endl;
+        f.early.clear();
+    }
+    log (logFile().file.is_open() ? "log in " + cb::utf8FromPath (folder / "hostage.log")
+                                  : "could not write " + cb::utf8FromPath (folder / "hostage.log"));
 }
 
 std::string mimeTypeForPage (const fs::path& file)
@@ -177,6 +232,7 @@ public:
         InstrumentHostService::Options options;
         const auto manifest = configureForThisProgram (options);
         productName = manifest.productName.empty() ? std::string (HOSTAGE_PRODUCT_NAME) : manifest.productName;
+        openLogFile (options.dataDirectory);
         log ("data in " + cb::utf8FromPath (options.dataDirectory));
         keyboardViewFile = options.dataDirectory / "keyboard-view.json";
         windowStateFile = options.dataDirectory / "window-state.json";
@@ -279,15 +335,25 @@ public:
         };
         options.enableAudio = true;   // this program is the Performance Runtime: it owns the device
 
-        // A plug-in's own editor, in a window of ours with the worker's editor inside it. The
-        // docked pane is a window too, for now. A window the user closes asks the service, which
-        // closes it through these same hooks.
+        // A plug-in's own editor, in a window of ours with the worker's editor inside it, or
+        // docked in the main window (EditorDock, below; a window of its own where there is no
+        // dock). A window the user closes asks the service, which closes it through these same hooks.
         options.editorWindows = floatingEditors.windowHooks();
         options.editorPane = dockedEditors.paneHooks();
 
         service = std::make_unique<InstrumentHostService> (std::move (options));
 
         bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
+        bridge.on ("hostDockMetrics", [this] (const cv::Value& metrics)
+        {
+            if (auto* top = metrics.find ("topFraction"); dock != nullptr && top != nullptr && top->isNumber())
+                dock->setTopFraction (top->asNumber());
+        });
+        bridge.on ("hostDockVisibility", [this] (const cv::Value& visible)
+        {
+            if (dock != nullptr && visible.isBool())
+                dock->setHiddenByPage (! visible.asBool());
+        });
         bridge.on ("saveHostKeyboardView", [this] (const cv::Value& view)
         {
             cb::writeFileAtomically (keyboardViewFile, cv::write (view));
@@ -320,6 +386,15 @@ public:
             failedToStart = true;
             return;
         }
+        // The web view fills the window; the dock for plug-in editors sits over it.
+        dock = std::make_unique<EditorDock> (*window, *webview, [this] (const char* event, const cv::Value& payload)
+        {
+            bridge.emit (event, payload);
+        });
+        if (dock->available())
+            dockedEditors.useDock (dock.get());
+        log (dock->available() ? "editors dock in the main window" : "docked editors open in windows of their own");
+
         // The web view keeps these until it is ready (WebView2 makes itself on the message loop).
         webview->addInitScript (conspire::pageShim (initialisationData(), nativeFunctionName));
         webview->bind (nativeFunctionName, [this] (const cv::Value& args) -> cv::Value
@@ -338,7 +413,6 @@ public:
             return {};
         });
         webview->navigate (devUrl != nullptr && *devUrl != 0 ? std::string (devUrl) + "/host.html" : std::string());
-        window->setContent (*webview);
         window->setVisible (true);
     }
 
@@ -348,8 +422,11 @@ public:
         bridge.pageGone();
         // The editors go while their plug-ins are still there (the service closes only the
         // floating ones on its way out).
+        // The page has gone, so the dock is let go first and tells it nothing more.
+        dockedEditors.useDock (nullptr);
         dockedEditors.closeAll();
         floatingEditors.closeAll();
+        dock.reset();
         webview.reset();
         window.reset();
         service.reset();
@@ -366,6 +443,7 @@ private:
     cw::Timer tick;
     std::unique_ptr<cw::AppWindow> window;
     std::unique_ptr<cw::WebView> webview;
+    std::unique_ptr<EditorDock> dock;
     fs::path webRoot, keyboardViewFile, windowStateFile;
     std::string productName;
     bool pageSpoke = false;
@@ -434,8 +512,10 @@ private:
         cv::Value keyboardView;
         if (auto text = cb::readFile (keyboardViewFile))
             try { keyboardView = cv::parse (*text); } catch (...) {}
-        return cv::Value (cv::Object { { "platform", platform }, { "program", "HoSTage" },
-                                       { "hostKeyboardView", keyboardView } });
+        cv::Object data { { "platform", platform }, { "program", "HoSTage" }, { "hostKeyboardView", keyboardView } };
+        if (dock != nullptr && dock->available())
+            data.set ("hostDockLayout", EditorDock::initialisationEntry());
+        return cv::Value (std::move (data));
     }
 };
 
