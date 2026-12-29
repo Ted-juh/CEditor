@@ -1380,7 +1380,9 @@ private:
     bool ingestProgramList (const std::string& partId);
     void loadRackRecord (const LibraryRecord& record);
     void attachParameters (const std::string& partId);
-    void applyPerformance (Performance&& performance);
+    /** `keepLivePlugins`: plug-ins the document keeps in the same place, as the same class, stay
+        loaded and take its state in place (cr::RackHost::loadModel's keepLive). */
+    void applyPerformance (Performance&& performance, bool keepLivePlugins = false);
     /** Mirrors requestInstrument for an effect slot, through the rack's effect transaction. */
     void requestEffect (const std::string& effectId, const std::string& ceId,
                         std::function<void (bool, const std::string&)> completion = {},
@@ -1787,6 +1789,7 @@ private:
     bool drainPerformanceRecordingMidi();
     void recordPerformanceAction (const cv::Value& payload);
     bool startPerformanceReplay (const std::string& takeId);
+    bool liveRackMatches (const Performance& start) const;
     void stopPerformanceReplay (bool announce = true);
     void tickPerformanceReplay();
     static bool isPerformanceReplayableCommand (const std::string& command);
@@ -2333,8 +2336,9 @@ private:
         double restoreStartedMs = 0.0;
         float progress = 0.0f;
         bool degraded = false;
-        // The editors open when the replay began: restoring the take's start relaunches every
-        // worker, and they come back once the rack has loaded again.
+        bool inPlace = false;   // the start was restored into the running plug-ins
+        // The editors open when the replay began: restoring the take's start by a rebuild
+        // relaunches every worker, and they come back once the rack has loaded again.
         std::vector<std::pair<std::string, EditorPlace>> editors;
     } performanceReplay;
     bool performanceReplayDispatching = false;

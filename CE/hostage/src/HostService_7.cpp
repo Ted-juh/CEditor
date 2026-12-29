@@ -345,14 +345,19 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     const auto take = *found;
     const auto retainedTakes = current.performanceTakes;
     stopPerformanceReplay (false);
-    // The restore below relaunches every plug-in, and their editors close with them.
+    // The take started on the rack that is loaded now: its starting states go into the running
+    // plug-ins, and nothing is relaunched. Otherwise the restore rebuilds the rack, relaunching
+    // every plug-in, and their editors close with them.
+    const bool inPlace = liveRackMatches (initial);
     std::vector<std::pair<std::string, EditorPlace>> openEditors;
     for (const auto& targetId : editorTargetIds)   openEditors.emplace_back (targetId, EditorPlace::docked);
     for (const auto& targetId : floatingEditorIds) openEditors.emplace_back (targetId, EditorPlace::floating);
     initial.performanceTakes = retainedTakes;
-    applyPerformance (std::move (initial));
+    applyPerformance (std::move (initial), inPlace);
 
     performanceReplay = {};
+    performanceReplay.inPlace = inPlace;
+    // Kept in place too: a plug-in that refused its state was reloaded, and its editor with it.
     performanceReplay.editors = std::move (openEditors);
     performanceReplay.state = PerformanceReplayRuntime::State::restoring;
     *performanceReplay.take = take;
@@ -360,6 +365,43 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     performanceReplay.restoreStartedMs = cb::counterMs();
     rack->getEngine().clearReplayMidi();
     emitState();
+    return true;
+}
+
+bool InstrumentHostService::liveRackMatches (const Performance& start) const
+{
+    // Same parts, and the same plug-in class in every part and insert slot, each one running.
+    if (! instrumentLoadsInFlight.empty())
+        return false;
+    using Places = std::map<std::string, std::string>;   // part or slot id -> class
+    const auto placesOf = [] (const Performance& performance, Places& instruments, Places& effects)
+    {
+        const auto addEffects = [&] (const auto& slots)
+        {
+            for (const auto& slot : slots)
+                if (! slot.pluginCeId.empty())
+                    effects[slot.effectId] = slot.pluginCeId;
+        };
+        for (const auto& part : performance.parts)
+        {
+            instruments[part.partId] = part.hardware || part.liveInput ? std::string() : part.pluginCeId;
+            addEffects (part.effects);
+        }
+        addEffects (performance.masterEffects);
+        for (const auto& chain : performance.returns) addEffects (chain.effects);
+        for (const auto& chain : performance.buses)   addEffects (chain.effects);
+    };
+    Places liveInstruments, liveEffects, startInstruments, startEffects;
+    placesOf (rack->getPerformance(), liveInstruments, liveEffects);
+    placesOf (start, startInstruments, startEffects);
+    if (liveInstruments != startInstruments || liveEffects != startEffects)
+        return false;
+    for (const auto& [partId, ceId] : liveInstruments)
+        if (! ceId.empty() && rack->getInstrument (partId) == nullptr)
+            return false;
+    for (const auto& [effectId, ceId] : liveEffects)
+        if (rack->getEffect (effectId) == nullptr)
+            return false;
     return true;
 }
 
@@ -421,7 +463,8 @@ void InstrumentHostService::tickPerformanceReplay()
         performanceReplay.startSample = engine.midiHistorySamplePosition()
                                       + std::max (1, options.blockSize);
         performanceReplay.state = PerformanceReplayRuntime::State::playing;
-        // The rack is back: so are the editors that were open when the replay began.
+        // The rack is back: so are the editors that were open when the replay began (after a
+        // restore in place they never closed, and this leaves them as they are).
         if (const auto editors = std::exchange (performanceReplay.editors, {}); ! editors.empty())
         {
             for (const auto& [targetId, place] : editors)

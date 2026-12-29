@@ -2318,7 +2318,7 @@ bool InstrumentHostService::restoreLastKnownGood()
     return true;
 }
 
-void InstrumentHostService::applyPerformance (Performance&& performance)
+void InstrumentHostService::applyPerformance (Performance&& performance, bool keepLivePlugins)
 {
     if (macroLearning) finishMacroLearn(false, {});
     rangeCapture = {};
@@ -2403,7 +2403,9 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
     if (! restoringEditHistory)
         for (auto& part : performance.parts)
             if (part.liveInput) part.mute = true;
-    for (const auto& unresolved : rack->loadModel (std::move (performance), ! consumingSetlistPreloadRecordId.empty()))
+    std::vector<std::string> keptPlugins;
+    for (const auto& unresolved : rack->loadModel (std::move (performance), ! consumingSetlistPreloadRecordId.empty(),
+                                                   keepLivePlugins ? &keptPlugins : nullptr))
         if (! restoringEditHistory || ! txt::contains (historyUnloadedParts, unresolved.partId))
             requestInstrument (unresolved.partId, unresolved.ceId);
 
@@ -2433,7 +2435,22 @@ void InstrumentHostService::applyPerformance (Performance&& performance)
                 effectLoads.push_back ({ slot.effectId, slot.pluginCeId });
 
     for (const auto& [effectId, ceId] : effectLoads)
-        requestEffect (effectId, ceId);
+        if (! txt::contains (keptPlugins, effectId))
+            requestEffect (effectId, ceId);
+
+    // A kept plug-in took its new state in place: read its parameters afresh, as a load does,
+    // silence what it was playing (its part's note tracking started over), and send its tuning.
+    for (const auto& targetId : keptPlugins)
+    {
+        attachParameters (targetId);
+        if (const auto* part = model.findPart (targetId); part != nullptr)
+        {
+            rack->panicPart (targetId);
+            deliveredTunings.erase (targetId);
+            if (part->microtuningEnabled && model.microtuning.enabled)
+                sendMicrotuningToPart (targetId, false);
+        }
+    }
 
     // The Stage 6 half: transport defaults become live, and the patterns compile so the
     // engine has something to play the moment a clip is launched.

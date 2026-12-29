@@ -3637,6 +3637,7 @@ cv::Value InstrumentHostService::performancePayload() const
     replay.set ("name", performanceReplay.take->name);
     replay.set ("progress", performanceReplay.progress);
     replay.set ("degraded", performanceReplay.degraded);
+    replay.set ("inPlace", performanceReplay.inPlace);
 
     cv::Object root;
     root.set ("transport", cv::Value (std::move (transportObj)));
