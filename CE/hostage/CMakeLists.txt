@@ -122,6 +122,10 @@ if (HOSTAGE_TESTS)
         "HOSTAGE_PROFILES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/../profiles/test\"")
     add_test (NAME HoSTageLibrary COMMAND HoSTageLibraryTests)
 
+    add_executable (HoSTageScanRootsTests tests/ScanRoots.cpp)
+    target_link_libraries (HoSTageScanRootsTests PRIVATE hostage_core)
+    add_test (NAME HoSTageScanRoots COMMAND HoSTageScanRootsTests)
+
     add_test (NAME HoSTageHasNoJuce
               COMMAND "${CMAKE_COMMAND}" "-DSOURCES=${CMAKE_CURRENT_SOURCE_DIR}"
                       "-DPROGRAM=$<TARGET_FILE:HoSTageHeaderTests>" "-DCACHE=${CMAKE_BINARY_DIR}/CMakeCache.txt"
