@@ -3236,6 +3236,10 @@ void InstrumentHostService::drainParameterEvents()
             cv::Object obj;
             obj.set ("id",    id);
             obj.set ("phase", gesture.begin ? "begin" : "end");
+            if (gestureRecording && ! gestureReplace && ! gestureTargetClipId.empty()
+                && isPositiveAndBelow (gesture.index, processorParams.size()))
+                if (auto* parameter = processorParams[(size_t) gesture.index])
+                    recordGestureValue (partId, id, parameter->getValue(), false, gesture.begin);
             gestureEvents.push_back (cv::Value (std::move (obj)));
         }
 

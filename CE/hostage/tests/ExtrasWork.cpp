@@ -3,6 +3,8 @@
 #include "HostService.h"
 #include "ParameterModel.h"
 #include "AutomationTouch.h"
+#include "HeldGesture.h"
+#include "TimedParameterBlock.h"
 #include "PlaybackLabels.h"
 #include <future>
 #include "HostedParameterGroups.h"
@@ -83,6 +85,17 @@ int main()
         edit.reported (11);
         check (edit.suppress (12, false) && edit.suppress (12, false) && ! edit.suppress (13, false),
                "all lane points already in flight are ignored without extending the hold");
+        std::vector<int> filled;
+        fillHeldSteps (14.2, 18.2, 16, [&] (int step) { filled.push_back (step); });
+        check (filled == std::vector<int> { 15, 0, 1 }, "held overdub crosses the loop without overwriting its endpoints");
+        filled.clear();
+        fillHeldSteps (0, 40, 64, [&] (int step) { filled.push_back (step); });
+        check (filled.size() == 39 && filled.front() == 1 && filled.back() == 39, "a stationary hand fills every passed step");
+        conspire::perf::TimedParameterBlock lane;
+        lane.prepare (2);
+        lane.requestRefresh (1);
+        check (! lane.takeRefresh (0) && lane.takeRefresh (1) && ! lane.takeRefresh (1),
+               "a touch requests one fresh lane value for only its own parameter");
         AutomationTouch touch, other;
         touch.editorGesture (true, 0);
         touch.hostGesture (true, 10);
@@ -120,6 +133,22 @@ int main()
         check (refreshed && labels.request (0, 0.75f, 32) == std::to_string (0.75f),
                "a missed reply cannot displace the latest queued label");
         labels.stop();
+
+        int attempts = 0;
+        PlaybackLabels retry ([&] (int, float, int)
+        {
+            return ++attempts < 3 ? std::string() : std::string ("3.46 s");
+        });
+        retry.request (17, 0.35f, 32, true);
+        bool recovered = false;
+        for (int i = 0; i < 500 && ! recovered; ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            recovered = retry.takeReady().contains (17);
+        }
+        check (recovered && retry.request (17, 0.35f, 32) == "3.46 s",
+               "the final label recovers from two busy replies without another edit");
+        retry.stop();
         FakeSynth synth;
         const auto inventory = describeParameters (synth);
         check (inventory.descriptors.size() == 3 && inventory.descriptors[0].definitionId == "cutoff"

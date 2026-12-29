@@ -1764,7 +1764,7 @@ private:
     void rememberMacroStart(const std::string& targetId);
     void finishMacroLearn(bool keep, const std::string& name);
     void recordGestureValue (const std::string& targetId, const std::string& parameterId,
-                             float value, bool moved = true);
+                             float value, bool moved = true, std::optional<bool> hold = {});
     /** Writes one automation value to its target. No gestures: automation is a continuous
         stream, and wrapping every value would spam the host with begin/end pairs. */
     void applyAutomationValue (const std::string& targetId, const std::string& parameterId,
@@ -2289,6 +2289,7 @@ private:
         std::int64_t samplePosition = 0;
         std::string targetId, parameterId, targetCeId, name;
         float value = 0.0f;
+        bool held = false;
     };
     bool gestureRecording = false;
     bool gestureReplace = false;

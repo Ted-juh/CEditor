@@ -753,6 +753,16 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& 
         if (isParameterLane ? (lane.targetIndex < 0 && lane.gatePart<0) : lane.partIndex < 0)
             continue;   // unresolved: marked in the UI, silent here — never retargeted
 
+        const auto* target = isParameterLane && lane.gatePart < 0
+            && isPositiveAndBelow (lane.targetIndex, (int) song.parameterTargets.size())
+            ? &song.parameterTargets[(size_t) lane.targetIndex] : nullptr;
+        const bool stepped = ! lane.glide || lane.events.size() < 2 || laneIndex >= maxGlideLanes;
+        const bool refresh = target && target->timed && target->timed->takeRefresh (target->parameter);
+        // Replay only the last step that actually fired (including probability).
+        // New events later in this block still win in sample order.
+        if (refresh && stepped && laneIndex < maxGlideLanes && state.lastGlide[laneIndex] >= 0)
+            target->schedule (block.leadingSamples, state.lastGlide[laneIndex]);
+
         const auto laneLength = std::max (0.0625, lane.lengthPpq);
         const double advance=lane.advanceMs*.001*currentSampleRate*block.ppqPerSample;
         const auto windowStart = clipStart - launchBeat+(clipStart<=launchBeat+timingEpsilon?0:advance);
@@ -872,8 +882,11 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& 
                         // a plug-in parameter object.
                         if(isPositiveAndBelow(lane.gatePart,maxParts))
                         {gateBlocks[(size_t)lane.gatePart].add(offset,event.value>.5f);break;}
-                        if(isPositiveAndBelow(lane.targetIndex,(int)song.parameterTargets.size()))
-                            song.parameterTargets[(size_t)lane.targetIndex].schedule(offset,event.value);
+                        if (target)
+                        {
+                            if (stepped && laneIndex < maxGlideLanes) state.lastGlide[laneIndex] = event.value;
+                            target->schedule (offset, event.value);
+                        }
                         pushEvent (OutEvent::Type::parameterValue, lane.targetIndex, event.value, clipIndex);
                         break;
                 }
@@ -909,6 +922,8 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& 
             const auto value = (float) ((double) before->value * (1.0 - t) + (double) after->value * t);
 
             auto& last = state.lastGlide[laneIndex];
+            if (refresh && std::abs (value - last) <= 0.002f)
+                target->schedule (glideOffset, value);
             if (std::abs (value - last) > 0.002f)
             {
                 last = value;

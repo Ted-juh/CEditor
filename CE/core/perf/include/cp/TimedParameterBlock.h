@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <span>
 #include <tuple>
@@ -18,6 +19,22 @@ public:
     {
         points.resize (detailedPoints + parameters);
         overflowSlot.assign (parameters, -1);
+        refresh = std::vector<std::atomic<bool>> (parameters);
+    }
+
+    // The proxy asks the active lane to resend its value, even when the
+    // normal change threshold would suppress it. No replay after clip stop.
+    void requestRefresh (int parameter) noexcept
+    {
+        if (static_cast<std::size_t> (parameter) < refresh.size())
+            refresh[static_cast<std::size_t> (parameter)].store (true, std::memory_order_relaxed);
+    }
+
+    bool takeRefresh (int parameter) noexcept
+    {
+        if (static_cast<std::size_t> (parameter) >= refresh.size()) return false;
+        auto& flag = refresh[static_cast<std::size_t> (parameter)];
+        return flag.load (std::memory_order_relaxed) && flag.exchange (false, std::memory_order_relaxed);
     }
 
     void append (int parameter, int offset, float value) noexcept
@@ -57,6 +74,7 @@ public:
     }
 
 private:
+    std::vector<std::atomic<bool>> refresh;
     std::vector<Point> points;
     std::vector<int> overflowSlot;
     int count = 0;

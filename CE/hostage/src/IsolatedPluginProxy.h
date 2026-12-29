@@ -216,10 +216,10 @@ private:
     std::span<const plugin_worker::ParameterEvent> collectParameterEvents() noexcept;
     void applyWorkerParameterEvents (const plugin_worker::PluginWorkerBlockBridge::Result&) noexcept;
     std::string parameterText (int index, float value, int maximumLength);
-    std::string fetchParameterText (int index, float value, int maximumLength);
+    std::string fetchParameterText (int index, float value, int maximumLength, bool background = false);
     PlaybackLabels labels { [this] (int index, float value, int length)
     {
-        return fetchParameterText (index, value, length);
+        return fetchParameterText (index, value, length, true);
     } };
     float parameterValueFromText (int index, const std::string& text);
     plugin_worker::DecodeResult
@@ -259,6 +259,7 @@ private:
     std::atomic<std::int64_t> nextRequestId { 1 };
     std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
+    std::atomic<double> bulkTextRetryAtMs { 0.0 }; // keep rack-wide scans cheap on a busy worker
     std::atomic<bool> controlFailed { false };
     // Audio thread only until workerFailed publishes the first failure to shutdown.
     struct BlockTiming { double sentMs = 0, periodMs = 0; };

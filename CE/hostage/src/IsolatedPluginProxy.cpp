@@ -129,12 +129,15 @@ public:
     // tick should refresh just the display or also report an edit.
     std::atomic<bool> playback { false };
     AutomationTouch touch;
+    std::atomic<bool> handLabel { false };
 
     /** The page, a hardware control, a macro: a write the listeners hear of, as the old
         parameter's did. Plain setValue updates the mirror without notifying listeners. */
     void setValueNotifyingHost (float newValue) override
     {
         touch.hostEdit (cb::counterMs());
+        owner.timedParameters->requestRefresh (index);
+        handLabel.store (true);
         setValue (newValue);
         owner.markParameterChanged (index);
     }
@@ -685,6 +688,7 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
                 waitAnsweringWindowMessages (busyRetryDelayMs);
                 continue;
             }
+            if (type == MessageType::parameterText && txt::startsWith (error, "busy:")) return false;
             logDiagnostic ("worker_operation_failed",
                            error + " (message type " + std::to_string ((int) type) + ")");
             return false;
@@ -886,7 +890,11 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
     for (const auto& point : timedParameters->finish())
     {
         auto& parameter = *remoteParameters[static_cast<size_t> (point.parameter)];
-        if (parameter.touch.suspended (now)) continue;
+        if (parameter.touch.suspended (now))
+        {
+            timedParameters->requestRefresh (point.parameter);
+            continue;
+        }
         const auto before = parameter.getValue();
         parameter.setValue (point.value);
         if (before != parameter.getValue())
@@ -953,7 +961,16 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
         const bool overrideLane = (event.flags & parameterEditorOverride) && parameter.playback.load();
         if (overrideLane || (result.outputParameterEvents == 1 && parameter.getValue() != event.normalizedValue
                              && sentParameterBlocks[event.parameterIndex] != blocksSent))
+        {
             parameter.touch.editorEdit (now);
+            parameter.handLabel.store (true);
+            timedParameters->requestRefresh (static_cast<int> (event.parameterIndex));
+        }
+        if (event.flags & (parameterGestureBegin | parameterGestureEnd))
+        {
+            parameter.handLabel.store (true);
+            timedParameters->requestRefresh (static_cast<int> (event.parameterIndex));
+        }
         // The worker reports every value that moved, ours included, as it was at the end of
         // the block sent the call before this one. Unless our newest write went out in that
         // block or earlier, the reading is from before it (the page's slider or a modulation
@@ -978,6 +995,7 @@ void IsolatedPluginProxy::markParameterChanged (int index, bool playback) noexce
 
 void IsolatedPluginProxy::queueGesture (int index, bool begin)
 {
+    timedParameters->requestRefresh (index);
     // Bounded for a proxy nobody drains: a gesture is a hint, a value change is not lost.
     const std::scoped_lock lock (gestureLock);
     if (pendingGestures.size() < 4096)
@@ -1026,9 +1044,8 @@ void IsolatedPluginProxy::deliverPendingChanges()
             else       listener->processorParameterChangeGestureEnd (this, index);
         }
     for (const auto index : refreshed)
-        if (remoteParameters[static_cast<size_t> (index)]->playback.load())
-            for (auto* listener : listeners)
-                listener->processorParameterPlayback (this, index);
+        for (auto* listener : listeners)
+            listener->processorParameterPlayback (this, index);
     if (! changed)
         return;
     // A bit set after its word is taken here stays for the next call, and so does the flag
@@ -1141,19 +1158,22 @@ void IsolatedPluginProxy::changeProgramName (int index, const std::string& name)
 
 std::string IsolatedPluginProxy::parameterText (int index, float value, int maximumLength)
 {
-    const auto& parameter = *remoteParameters[static_cast<size_t> (index)];
-    const auto text = parameter.playback.load()
-        ? labels.request (index, value, maximumLength)
+    auto& parameter = *remoteParameters[static_cast<size_t> (index)];
+    const bool hand = parameter.handLabel.exchange (false);
+    const auto text = hand || parameter.playback.load() || labels.tracking (index, value)
+        ? labels.request (index, value, maximumLength, hand)
         : labels.remember (index, fetchParameterText (index, value, maximumLength));
     return text.empty() ? compactNumber (value) : firstCharacters (text, maximumLength);
 }
 
-std::string IsolatedPluginProxy::fetchParameterText (int index, float value, int maximumLength)
+std::string IsolatedPluginProxy::fetchParameterText (int index, float value, int maximumLength, bool background)
 {
     cv::Object object;
     object.set ("index", index);
     object.set ("value", static_cast<double> (std::clamp (value, 0.0f, 1.0f)));
     object.set ("maximumLength", std::clamp (maximumLength, 1, 4096));
+    if (! background && cb::counterMs() < bulkTextRetryAtMs.load (std::memory_order_relaxed))
+        return {};
     // A label is decoration. The worker is told to wait almost no time for its message
     // thread — a busy plug-in costs a blank label, not the 400 ms per label that froze the
     // host in bursts of five while Spire's window was working — and the budget here is
@@ -1171,8 +1191,10 @@ std::string IsolatedPluginProxy::fetchParameterText (int index, float value, int
         && request (MessageType::parameterText, jsonPayload (cv::Value (std::move (object))),
                     MessageType::parameterText, reply, 250, error, false);
     if (asking && ! answered)
-        parameterTextRetryAtMs.store (cb::counterMs() + 1000.0,
-                                      std::memory_order_relaxed);
+    {
+        parameterTextRetryAtMs.store (cb::counterMs() + 20.0, std::memory_order_relaxed);
+        bulkTextRetryAtMs.store (cb::counterMs() + 1000.0, std::memory_order_relaxed);
+    }
     if (answered)
     {
         Message message;

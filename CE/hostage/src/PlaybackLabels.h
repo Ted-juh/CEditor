@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -30,13 +32,26 @@ public:
         if (reader.joinable()) reader.join();
     }
 
-    std::string request (int index, float value, int length)
+    bool tracking (int index, float value)
+    {
+        const std::scoped_lock lock (mutex);
+        auto it = labels.find (index);
+        return it != labels.end() && it->second.length > 0 && it->second.value == value;
+    }
+
+    std::string request (int index, float value, int length, bool priority = false)
     {
         const std::scoped_lock lock (mutex);
         auto& entry = labels[index];
         if (! stopped && (entry.value != value || entry.length < length))
         {
-            if (! entry.queued) pending.push_back (index);
+            entry.misses = 0;
+            if (priority)
+            {
+                if (entry.queued) std::erase (pending, index);
+                pending.push_front (index);
+            }
+            else if (! entry.queued) pending.push_back (index);
             entry.queued = true;
             entry.value = value;
             entry.length = length;
@@ -72,6 +87,7 @@ private:
         float value = 0;
         int length = 0;
         bool queued = false;
+        int misses = 0;
         std::string text;
     };
 
@@ -96,7 +112,19 @@ private:
             if (entry.length == 0) continue;
             if (answer.empty())
             {
-                if (! entry.queued) entry.length = 0;
+                // The last point may never get another UI tick. Retry it in
+                // the background, yielding immediately to a new request.
+                if (! entry.queued && ++entry.misses <= 12)
+                {
+                    wake.wait_for (lock, std::chrono::milliseconds (std::min (400, 50 * entry.misses)),
+                                   [this] { return stopped || ! pending.empty(); });
+                    if (! stopped && ! entry.queued && entry.length > 0)
+                    {
+                        pending.push_back (index);
+                        entry.queued = true;
+                    }
+                }
+                else if (! entry.queued) entry.length = 0;
                 continue;
             }
             // During continuous playback the next tick will read this answer.
