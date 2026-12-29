@@ -14,6 +14,15 @@
 // configured with -DCONSPIRE_PYTHON=ON, as CONspirePythonScriptCoreTests.
 // Requires the bundled/installed stdlib to be discoverable (env CONSPIRE_PYTHONHOME or a dev install).
 
+// Match the engine's use of the standard CPython import library in MSVC debug builds.
+#if defined(_MSC_VER) && defined(_DEBUG)
+ #pragma push_macro("_DEBUG")
+ #undef _DEBUG
+ #include <Python.h>
+ #pragma pop_macro("_DEBUG")
+#else
+ #include <Python.h>
+#endif
 #include "ScriptRuntime.h"
 #include "BridgeScriptHost.h"
 #include <algorithm>
@@ -21,6 +30,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <thread>
 
 using namespace conspire::scripting;
 namespace txt = conspire::txt;
@@ -137,6 +147,19 @@ int main()
         "    set(\"r1\", round(2.5))\n"
         "    set(\"r2\", round(3.14159, 2))\n"));
     runtime.loadScripts (cv::Value (scripts));
+
+    // An LV2 instance can alternate between its closed-editor worker and the UI.
+    bool restoredBinding = false;
+    std::thread worker ([&] {
+        auto* before = PyGILState_GetThisThreadState();
+        runtime.adoptCallingThread();
+        runtime.dispatchEvent ("onValueChanged", "panel", cv::Value (32));
+        restoredBinding = PyGILState_GetThisThreadState() == before;
+    });
+    worker.join();
+    check (restoredBinding, "Worker left with its original Python binding");
+    runtime.adoptCallingThread();
+    check (txt::contains (host.logs, "py got 32"), "Python ran on the temporary owner thread");
 
     runtime.dispatchEvent ("onValueChanged", "panel", cv::Value (64));
 

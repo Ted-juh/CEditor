@@ -400,6 +400,15 @@ void* playerWidget (const clap_plugin_t* p, bool gtk)
 #endif
 
 #ifdef BAKED_PANEL
+void adoptPlayerThread (const clap_plugin_t* p) noexcept
+{
+   #ifdef PANEL_ENGINES
+    if (auto& engines = instance (p).engines) engines->adoptCallingThread();
+   #else
+    (void) p;
+   #endif
+}
+
 // LV2 hosts persist control ports themselves. Keep only the script session
 // here so a restore never replays stale automation values over host controls.
 std::string savePlayerSession (const clap_plugin_t* p, bool snapshot)

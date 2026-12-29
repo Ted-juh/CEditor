@@ -151,6 +151,7 @@ struct Parameter
 struct Engines
 {
     virtual ~Engines() = default;
+    virtual void adoptCallingThread() noexcept = 0;
     bool scriptWrite = false, outputReady = false;
     MidiInput input;
     virtual void resetInput() = 0;

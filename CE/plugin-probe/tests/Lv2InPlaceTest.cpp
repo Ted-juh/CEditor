@@ -2,9 +2,12 @@
 // Build on Linux with the CLAP, LV2 and glib-2.0 include paths and glib-2.0.
 #include "../src/Lv2.cpp"
 #include <cstdlib>
+#include <future>
 
 const void* CLAP_ABI probeFactory (const char*) { return nullptr; }
 void* playerWidget (const clap_plugin_t*, bool) { return nullptr; }
+static auto scriptOwner = std::this_thread::get_id();
+void adoptPlayerThread (const clap_plugin_t*) noexcept { scriptOwner = std::this_thread::get_id(); }
 std::string savePlayerSession (const clap_plugin_t*, bool) { return {}; }
 bool restorePlayerSession (const clap_plugin_t*, std::string_view) { return false; }
 
@@ -32,6 +35,27 @@ int main()
     };
     auto p = std::make_unique<Player>();
     p->plugin = &core;
+    // A closed editor dispatches on the worker. The next idle call takes
+    // ownership back before entering the same core on the UI thread.
+    std::promise<void> dispatched;
+    auto done = dispatched.get_future();
+    core.plugin_data = &dispatched;
+    core.on_main_thread = [] (const clap_plugin_t* plugin) {
+        check (scriptOwner == std::this_thread::get_id());
+        if (plugin->plugin_data) static_cast<std::promise<void>*> (plugin->plugin_data)->set_value();
+    };
+    p->callback = true;
+    p->worker = std::jthread ([&] (std::stop_token stop) { p->dispatchClosed (stop); });
+    p->signal();
+    check (done.wait_for (std::chrono::seconds (5)) == std::future_status::ready);
+    {
+        std::lock_guard guard (p->dispatch);
+        p->uiOpen = true;
+        core.plugin_data = nullptr;
+        p->callback = true;
+    }
+    p->idle();
+    check (!p->callback);
     p->sequence = 1;
     p->midi = 2;
     p->started = true;

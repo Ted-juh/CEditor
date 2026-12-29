@@ -14,8 +14,8 @@
 namespace conspire::scripting
 {
 
-// Every public ScriptRuntime method must run on the host's message thread (see the header), which
-// is the thread that made the runtime. This catches violations in debug builds.
+// The constructing thread owns the runtime until a serialized host explicitly
+// hands it off with adoptCallingThread(). Keep checking every script entry.
 #define assertMessageThread() assert (std::this_thread::get_id() == ownerThread)
 
 void writeLog (const std::string& line)

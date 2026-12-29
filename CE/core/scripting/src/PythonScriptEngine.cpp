@@ -8275,6 +8275,17 @@ const PythonRuntime& pythonRuntime()
     return runtime;
 }
 
+/** A fresh LV2 worker has no PyGILState binding to put back. Give it a temporary
+    main-interpreter state before entering a panel, otherwise CPython 3.12 can
+    leave the worker bound to a panel that another thread later destroys.
+    The normal swap back to the previous state must precede Release. */
+struct CallerBinding
+{
+    const bool needed = currentThreadState() == nullptr && PyGILState_GetThisThreadState() == nullptr;
+    const PyGILState_STATE state = needed ? PyGILState_Ensure() : PyGILState_UNLOCKED;
+    ~CallerBinding() { if (needed) PyGILState_Release (state); }
+};
+
 /** The thread state to make current again when an entry ends with nothing current: the main
     interpreter's, if PyGILState had that one bound to this thread. Since 3.12, making a thread state
     current binds PyGILState to it, so after an entry into an instance PyGILState_Ensure on this
@@ -8333,6 +8344,7 @@ public:
         }
         // Ended from nothing current, or from inside another instance's call, which is current
         // again afterwards. Py_EndInterpreter leaves nothing current and the GIL let go.
+        const CallerBinding binding;
         PyThreadState* const prev = currentThreadState();
         PyThreadState* const restore = prev == nullptr ? gilStateToRestore() : nullptr;
         if (prev == nullptr) PyEval_RestoreThread (sub);
@@ -8779,6 +8791,7 @@ private:
     private:
         const PythonScriptEngine& engine;
         const bool timed;
+        const CallerBinding binding {};
         PyThreadState* const prev;
         PyThreadState* const restore;
     };
@@ -8796,6 +8809,7 @@ private:
 
         // Made from nothing current, or from inside another instance's call, which is current
         // again afterwards. On success the new interpreter's thread state is current, holding the GIL.
+        const CallerBinding binding;
         PyThreadState* const prev = currentThreadState();
         PyThreadState* const restore = prev == nullptr ? gilStateToRestore() : nullptr;
         const auto handBack = [prev, restore]
