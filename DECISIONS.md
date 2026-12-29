@@ -93,3 +93,15 @@ The JUCE-removal steps (7 onwards) are built now as draft PRs into `conspire`, s
   VST3, CLAP, LV2, ALSA) stay: they are language runtimes and system interfaces, not libraries
   we could sensibly write.
 
+
+## 2026-12-29 — Michael: everything closed
+
+- **The licence becomes closed** for every program: CONspire, HoSTage, INFOrmant, Interrogator,
+  Forger and the exported player. Michael was offered AGPL, dual licensing, or closed, and said
+  "everything closed". The AGPL was there only because JUCE required it.
+- **Kept as they are:** the third-party notices (#260, #261), and the Blender add-on's own GPL
+  (Blender requires it).
+- **Open:**
+  - Ableton Link in HoSTage is GPL. Michael asked whether we can write our own instead.
+  - What panel makers may do with their exports, tied to the licence key that made them.
+- No licence wording changes until both are answered.
