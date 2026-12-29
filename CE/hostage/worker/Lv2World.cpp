@@ -1,6 +1,7 @@
 // Lv2World.cpp — reading an LV2 bundle's Turtle into PluginInfo (Lv2World.h says what is read).
 
 #include "Lv2World.h"
+#include <cb/Files.h>
 
 #include <algorithm>
 #include <cmath>
@@ -260,16 +261,16 @@ std::vector<fs::path> searchPath()
    #else
     const char separator = ':';
    #endif
-    if (const auto* variable = std::getenv ("LV2_PATH"); variable != nullptr && *variable != 0)
+    if (const auto variable = cb::pathFromEnvironment ("LV2_PATH"); ! variable.empty())
     {
-        std::stringstream list (variable);
+        std::stringstream list (cb::utf8FromPath (variable));
         for (std::string item; std::getline (list, item, separator);)
-            if (! item.empty()) add (fs::path (item));
+            if (! item.empty()) add (cb::pathFromUtf8 (item));
         return out;
     }
    #if defined (_WIN32)
-    if (const auto* appData = std::getenv ("APPDATA")) add (fs::path (appData) / "LV2");
-    if (const auto* common = std::getenv ("COMMONPROGRAMFILES")) add (fs::path (common) / "LV2");
+    if (const auto appData = cb::pathFromEnvironment ("APPDATA"); ! appData.empty()) add (appData / "LV2");
+    if (const auto common = cb::pathFromEnvironment ("COMMONPROGRAMFILES"); ! common.empty()) add (common / "LV2");
    #elif defined (__APPLE__)
     if (const auto* home = std::getenv ("HOME")) add (fs::path (home) / "Library/Audio/Plug-Ins/LV2");
     add ("/Library/Audio/Plug-Ins/LV2");
@@ -454,7 +455,7 @@ PresetData presetDataOf (const ttl::Graph& g, const Node& subject, const fs::pat
             else if (o.datatype == atom + "Path")
             {
                 property.type = atom + "Path";
-                auto path = fs::path (o.value);
+                auto path = cb::pathFromUtf8 (o.value);
                 if (path.is_relative()) path = bundle / path;
                 property.value = bytesOf (ttl::pathText (path), true);
             }
