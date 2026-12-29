@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <filesystem>
@@ -154,6 +155,20 @@ void bundle()
 {
     std::mt19937 random (std::random_device {}());
     const auto root = fs::temp_directory_path() / ("hostage-turtle-" + std::to_string (random()));
+   #ifdef _WIN32
+    // A plug-in folder outside the ANSI code page must survive the semicolon-separated list.
+    const auto unicode = root / L"Music \u266F \u65E5";
+    fs::create_directories (unicode);
+    const auto* previous = _wgetenv (L"LV2_PATH");
+    const std::wstring saved = previous ? previous : L"";
+    const auto list = root.native() + L";" + unicode.native();
+    if (check (_wputenv_s (L"LV2_PATH", list.c_str()) == 0, "set the LV2 search path"))
+    {
+        const auto found = lv2::searchPath();
+        check (_wputenv_s (L"LV2_PATH", saved.c_str()) == 0, "restore the LV2 search path");
+        check (found == std::vector<fs::path> { root, unicode }, "the Unicode LV2 search path survives");
+    }
+   #endif
     const auto dir = root / "Test.lv2";
     fs::create_directories (dir);
     std::ofstream (dir / "manifest.ttl") << R"TTL(
@@ -201,7 +216,7 @@ void bundle()
 @prefix atom: <http://lv2plug.in/ns/ext/atom#> .
 <urn:test:synth#warm> a pset:Preset ; rdfs:label "Warm" ;
     lv2:port [ lv2:symbol "cutoff" ; pset:value 440.0 ] ;
-    state:state [ <urn:test:name> "warm pad" ; <urn:test:sample> "samples/pad.wav"^^atom:Path ; <urn:test:voices> 8 ] .
+    state:state [ <urn:test:name> "warm pad" ; <urn:test:sample> "samples/pad-\u266F.wav"^^atom:Path ; <urn:test:voices> 8 ] .
 )TTL";
     // A preset bundle beside it, as ZynAddSubFX.lv2presets is.
     fs::create_directories (root / "Test.lv2presets");
@@ -246,7 +261,7 @@ void bundle()
             {
                 if (property.key == "urn:test:name") name = std::string ((const char*) property.value.data()) == "warm pad";
                 if (property.key == "urn:test:sample") path = property.type == "http://lv2plug.in/ns/ext/atom#Path"
-                    && std::string ((const char*) property.value.data()) == ttl::pathText (preset.bundle / "samples/pad.wav");
+                    && std::string ((const char*) property.value.data()) == ttl::pathText (preset.bundle / u8"samples/pad-\u266F.wav");
                 if (property.key == "urn:test:voices") voices = property.type == "http://lv2plug.in/ns/ext/atom#Int" && property.value.size() == 4;
             }
             check (name && path && voices, "its state: a string, a path made absolute, an int");
