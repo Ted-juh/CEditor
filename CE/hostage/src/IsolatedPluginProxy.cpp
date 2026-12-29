@@ -111,16 +111,28 @@ public:
     void setValue (float newValue) override
     {
         const auto normal = std::clamp (newValue, 0.0f, 1.0f);
-        value->store (normal, std::memory_order_release);
         // Keep the host command separate from the display mirror, which worker feedback
         // updates too. Both delivery paths must see the same value for a given revision.
+        // The command is published before the mirror: a worker reading that took its snapshot
+        // of the mirror before this store then fails its exchange (fromWorkerBlock), and one
+        // that checks the revision after the publish skips the reading.
         auto previous = hostEdit.load();
         std::uint64_t next;
         do {
             next = ((previous + (std::uint64_t { 1 } << 32)) & 0xffffffff00000000ULL)
                  | std::bit_cast<std::uint32_t> (normal);
         } while (! hostEdit.compare_exchange_weak (previous, next));
+        value->store (normal, std::memory_order_release);
     }
+    /** The page, a hardware control, a macro: a write the listeners hear of, as the old
+        parameter's did. setValue alone (automation as it plays) tells nobody. */
+    void setValueNotifyingHost (float newValue) override
+    {
+        setValue (newValue);
+        owner.markParameterChanged (index);
+    }
+    void beginChangeGesture() override { owner.queueGesture (index, true); }
+    void endChangeGesture() override   { owner.queueGesture (index, false); }
     float getDefaultValue() const override { return metadata.defaultValue; }
     std::string getName (int maximumLength) const override
     {
@@ -151,12 +163,28 @@ public:
                  static_cast<std::uint32_t> (edit >> 32) };
     }
     std::uint32_t flushedRevision = 0; // serialized by requestLock
-    void setFromWorker (float newValue)
+
+    /** A value the worker returned with a block (audio thread). Taken only if no write of ours
+        is newer than what the worker had seen (`sentRevision`, and not sent in this very block),
+        and only if the mirror has not been written since the reading began. */
+    void fromWorkerBlock (float newValue, std::uint32_t sentRevision, bool sentThisBlock) noexcept
     {
-        // ported: the old parameter told its listeners when this changed the value; the rack's
-        // parameters have none, and readers poll getValue().
         const auto normal = std::clamp (newValue, 0.0f, 1.0f);
-        value->store (normal, std::memory_order_release);
+        auto snapshot = value->load (std::memory_order_acquire);
+        if (sentThisBlock || static_cast<std::uint32_t> (hostEdit.load() >> 32) != sentRevision || snapshot == normal)
+            return;
+        if (value->compare_exchange_strong (snapshot, normal, std::memory_order_acq_rel))
+            owner.markParameterChanged (index);
+    }
+
+    /** A value read back from the worker outside the audio path (a state or program load). */
+    void setFromWorker (float newValue) noexcept
+    {
+        // As the old parameter did, tell the listeners when this changed the value; on the
+        // audio thread that is a mark, and they hear of it from deliverPendingChanges.
+        const auto normal = std::clamp (newValue, 0.0f, 1.0f);
+        if (value->exchange (normal, std::memory_order_acq_rel) != normal)
+            owner.markParameterChanged (index);
     }
 
 private:
@@ -252,8 +280,11 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
     blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize), initialRate);
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
+    sentParameterBlocks.resize (metadata.parameters.size());
     pendingParameterEvents.resize (maxParameterEventsPerBlock);
     timedParameters->prepare (metadata.parameters.size());
+    changedParameterWordCount = (metadata.parameters.size() + 63) / 64;
+    changedParameterWords = std::make_unique<std::atomic<std::uint64_t>[]> (changedParameterWordCount);
     for (const auto& parameter : metadata.parameters)
     {
         auto remote = std::make_unique<RemoteParameter> (*this, parameter);
@@ -839,6 +870,7 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         // the last emitted parameter, so an inventory larger than the shared-memory capacity
         // is delivered over later blocks without losing or starving its high indexes.
         sentParameterRevisions[index] = command.revision;
+        sentParameterBlocks[index] = blocksSent;
     }
     for (const auto& point : timedParameters->finish())
     {
@@ -852,6 +884,7 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
         event.sampleOffset = static_cast<std::uint32_t> (point.offset);
         pendingParameterEvents[count++] = event;
         sentParameterRevisions[static_cast<size_t> (point.parameter)] = event.revision;
+        sentParameterBlocks[static_cast<size_t> (point.parameter)] = blocksSent;
     }
     std::sort(pendingParameterEvents.begin(),pendingParameterEvents.begin()+(std::ptrdiff_t)count,[](const auto& a,const auto& b){
         if(a.sampleOffset!=b.sampleOffset)return a.sampleOffset<b.sampleOffset;
@@ -886,13 +919,89 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
     const auto block = connection->mapping->dataPlane().slotForSequence (result.renderedSequence);
     const auto events = block.outputParameterCapacity();
     for (std::uint32_t index = 0; index < result.outputParameterEvents; ++index)
-        if (events[index].parameterIndex < remoteParameters.size())
-            remoteParameters[events[index].parameterIndex]->setFromWorker (
-                events[index].normalizedValue);
+    {
+        const auto& event = events[index];
+        if (event.parameterIndex >= remoteParameters.size())
+            continue;
+        auto& parameter = *remoteParameters[event.parameterIndex];
+        // The worker reports every value that moved, ours included, as it was at the end of
+        // the block sent the call before this one. Unless our newest write went out in that
+        // block or earlier, the reading is from before it (the page's slider or a modulation
+        // moving faster than blocks come back) and holds a value we have already replaced:
+        // taking it would put the parameter back for a block, and tell the listeners the
+        // plug-in's window moved it. Measured on Dragonfly Hall with a write every 2 ms: 375
+        // of 960 writes were put back, and 24 of 60 drains reported such a value.
+        parameter.fromWorkerBlock (event.normalizedValue, sentParameterRevisions[event.parameterIndex],
+                                   sentParameterBlocks[event.parameterIndex] == blocksSent);
+    }
+}
+
+void IsolatedPluginProxy::markParameterChanged (int index) noexcept
+{
+    if (index < 0 || static_cast<size_t> (index) >= remoteParameters.size())
+        return;
+    changedParameterWords[static_cast<size_t> (index) / 64].fetch_or (
+        std::uint64_t { 1 } << (index % 64), std::memory_order_release);   // the value stored before it travels with the bit
+    parametersChanged.store (true, std::memory_order_release);
+}
+
+void IsolatedPluginProxy::queueGesture (int index, bool begin)
+{
+    // Bounded for a proxy nobody drains: a gesture is a hint, a value change is not lost.
+    const std::scoped_lock lock (gestureLock);
+    if (pendingGestures.size() < 4096)
+        pendingGestures.emplace_back (index, begin);
+}
+
+void IsolatedPluginProxy::addListener (ProcessorListener* listener)
+{
+    const std::scoped_lock lock (listenerLock);
+    if (listener != nullptr && std::find (listeners.begin(), listeners.end(), listener) == listeners.end())
+        listeners.push_back (listener);
+}
+
+void IsolatedPluginProxy::removeListener (ProcessorListener* listener)
+{
+    const std::scoped_lock lock (listenerLock);
+    std::erase (listeners, listener);
+}
+
+void IsolatedPluginProxy::deliverPendingChanges()
+{
+    std::vector<std::pair<int, bool>> gestures;
+    {
+        const std::scoped_lock lock (gestureLock);
+        gestures.swap (pendingGestures);
+    }
+    const auto changed = parametersChanged.exchange (false, std::memory_order_acq_rel);
+    if (! changed && gestures.empty())
+        return;
+
+    const std::scoped_lock lock (listenerLock);
+    for (const auto& [index, begin] : gestures)
+        for (auto* listener : listeners)
+        {
+            if (begin) listener->processorParameterChangeGestureBegin (this, index);
+            else       listener->processorParameterChangeGestureEnd (this, index);
+        }
+    if (! changed)
+        return;
+    // A bit set after its word is taken here stays for the next call, and so does the flag
+    // set with it.
+    for (size_t word = 0; word < changedParameterWordCount; ++word)
+        for (auto bits = changedParameterWords[word].exchange (0, std::memory_order_acq_rel); bits != 0;
+             bits &= bits - 1)
+        {
+            const auto index = static_cast<int> (word * 64 + static_cast<size_t> (std::countr_zero (bits)));
+            const auto value = remoteParameters[static_cast<size_t> (index)]->getValue();
+            for (auto* listener : listeners)
+                listener->processorParameterChanged (this, index, value);
+        }
 }
 
 void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
 {
+    ++blocksSent;
     const auto result = blockBridge->process (
         audio, midi, collectParameterEvents(), captureTransport(),
         [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },

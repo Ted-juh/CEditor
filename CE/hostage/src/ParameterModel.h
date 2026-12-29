@@ -2,6 +2,7 @@
 
 #include "HostTypes.h"
 #include "HostForward.h"
+#include "ProcessorListener.h"
 
 #include <cr/Parameter.h>
 #include <cr/Processor.h>
@@ -25,8 +26,8 @@
 // silently letting two parameters answer to one address.
 //
 // THE SYNC is the plug-in→CONspire half of the bidirectional path (§18.4.5). Vendor editors
-// and automation report through a processor listener (ported: ProcessorListener, below; it was
-// the old framework's), and those callbacks may arrive on the
+// and automation report through a processor listener (ported: ProcessorListener, in
+// ProcessorListener.h; it was the old framework's), and those callbacks may arrive on the
 // audio thread — so the listener only marks WHICH parameter changed, into a fixed lock-free
 // FIFO, and never reads values, formats text, allocates or locks. The controlling thread
 // drains the marks and reads the CURRENT value per parameter — later than the callback saw,
@@ -100,37 +101,6 @@ std::vector<ControlPage> generateControlPages (const std::string& partId,
                                                const ParameterInventory& inventory,
                                                int slotsPerPage = 8);
 
-/** ported: the old framework's processor listener. A processor whose parameters report their
-    changes (the worker proxy, a plug-in hosted in process) also derives from ListenableProcessor
-    and calls these, on whatever thread the change happened. */
-class ProcessorListener
-{
-public:
-    virtual ~ProcessorListener() = default;
-
-    struct ChangeDetails
-    {
-        bool latencyChanged = false;
-        bool parameterInfoChanged = false;
-        bool programChanged = false;
-        bool nonParameterStateChanged = false;
-    };
-
-    virtual void processorParameterChanged (cr::Processor*, int index, float newValue) = 0;
-    virtual void processorParameterChangeGestureBegin (cr::Processor*, int) {}
-    virtual void processorParameterChangeGestureEnd (cr::Processor*, int) {}
-    virtual void processorChanged (cr::Processor*, const ChangeDetails&) {}
-};
-
-/** ported: the listener list the old framework's processor carried. */
-class ListenableProcessor
-{
-public:
-    virtual ~ListenableProcessor() = default;
-    virtual void addListener (ProcessorListener*) = 0;
-    virtual void removeListener (ProcessorListener*) = 0;
-};
-
 class PartParameterSync final : private ProcessorListener
 {
 public:
@@ -159,6 +129,11 @@ public:
     bool drain (std::set<int>& changedIndices, std::vector<Gesture>& gestures)
     {
         bool any = false;
+
+        // A processor that gathers its changes rather than calling back as they happen (the
+        // worker proxy) hands them over now, on this thread, into the FIFO read below.
+        if (listenable != nullptr)
+            listenable->deliverPendingChanges();
 
         if (overflowed.exchange (false))
         {
