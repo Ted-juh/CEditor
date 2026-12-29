@@ -69,3 +69,7 @@ if (APPLE)
     include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/MacBundle.cmake")
     ce_mac_bundle (Forger org.conspire.forger web/dist-forger)
 endif ()
+
+# The third-party notices that go with the program (CE/cmake/ThirdPartyNotices.cmake).
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ThirdPartyNotices.cmake")
+conspire_third_party_notices (NAME Forger TARGETS Forger)

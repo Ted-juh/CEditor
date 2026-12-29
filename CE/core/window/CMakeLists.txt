@@ -28,6 +28,11 @@ add_library (ce_window STATIC src/WebView.cpp)
 target_include_directories (ce_window PUBLIC include)
 target_compile_features (ce_window PUBLIC cxx_std_20)
 target_link_libraries (ce_window PUBLIC cv_value)
+if (WIN32)
+    # The WebView2 loader is linked or built in (below): its notice goes with every program on it
+    # (CE/cmake/ThirdPartyNotices.cmake).
+    set_property (TARGET ce_window APPEND PROPERTY CONSPIRE_NOTICES webview2)
+endif()
 # Plug-ins link it into shared modules.
 set_target_properties (ce_window PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

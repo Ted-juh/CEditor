@@ -31,6 +31,7 @@ binaries=()
 for name in CONspire INFOrmant Interrogator Forger; do
     id=${name,,}
     install -m755 "$build/CE/$id/$name" "$app/$name"
+    install -Dm644 "$build/CE/$id/THIRD-PARTY-NOTICES.txt" "$root/usr/share/doc/conspire-suite/$name-THIRD-PARTY-NOTICES.txt"
     binaries+=("$app/$name")
     cat > "$root/usr/bin/$id" <<LAUNCH
 #!/bin/sh
@@ -81,6 +82,7 @@ if [[ -n $template_build ]]; then
     cp -R "$players/ConspireTemplate.vst3" "$players/ConspireTemplate.lv2" "$templates/"
     install -m755 "$players/ConspireTemplate.clap" "$players/ConspireTemplate" "$players/conspire-editor" \
                   "$players/conspire-editor-gtk.so" "$templates/"
+    install -m644 "$players/THIRD-PARTY-NOTICES.txt" "$templates/"
     for binary in "$templates"/ConspireTemplate.clap "$templates"/ConspireTemplate.vst3/Contents/*-linux/ConspireTemplate.so \
                   "$templates"/ConspireTemplate.lv2/player.so; do
         for part in conspire-editor conspire-editor-gtk.so; do

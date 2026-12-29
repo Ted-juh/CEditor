@@ -62,3 +62,9 @@ foreach (instrument IN ITEMS "roland-sh-201|Roland SH-201" "roland-gaia-sh01|Rol
                 "${HOSTAGE_CE_ROOT}/panels/${panel}.conspire" "${HOSTAGE_CATALOG}/${profile}.conspire"
         VERBATIM)
 endforeach()
+
+# Every third-party component in HoSTage and the worker and scanner beside it, in one notices
+# file beside Link-Licenses.txt (CE/cmake/ThirdPartyNotices.cmake).
+include ("${HOSTAGE_CE_ROOT}/cmake/ThirdPartyNotices.cmake")
+conspire_third_party_notices (NAME HoSTage TARGETS HoSTage ALSO HoSTagePluginWorker HoSTagePluginScanner
+                              DESTINATIONS "${hostage_resources}")

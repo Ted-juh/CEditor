@@ -129,6 +129,7 @@ export function copyPanelProfiles(panelDoc, from, to) {
 
 /** The Linux plug-in's editor, beside its binary (CE/plugin-probe/src/EditorLinux.cpp): not the binary. */
 const LINUX_EDITOR_PARTS = ['conspire-editor', 'conspire-editor-gtk.so'];
+const NOTICES = 'THIRD-PARTY-NOTICES.txt';
 
 export function findTemplate(templatesDir, format) {
   if (!existsSync(templatesDir)) return null;
@@ -226,6 +227,13 @@ export async function exportFromTemplate({ panelFile, guid, templatesDir, outDir
           const from = path.join(path.dirname(template), part);
           if (existsSync(from)) cpSync(from, path.join(path.dirname(dest), part));
         }
+      }
+      // The third-party notices go with every copy (CE/cmake/ThirdPartyNotices.cmake). A bundle carries
+      // its own; a one-file CLAP or standalone has them beside it in the templates folder.
+      if (format.folder) {
+        const notices = path.join(path.dirname(template), NOTICES);
+        if (!existsSync(notices)) throw new Error(`Missing ${NOTICES} beside ${template}. Reinstall the player templates.`);
+        cpSync(notices, path.join(path.dirname(dest), NOTICES));
       }
 
       // A VST3 loader derives the module's name from its enclosing bundle's: Contents/<arch>-win/<Name>.vst3

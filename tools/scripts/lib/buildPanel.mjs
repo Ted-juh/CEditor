@@ -103,7 +103,11 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
         throw new Error('A different file or folder already occupies ' + dest);
       cpSync(src, temp, { recursive: bundle });
       if (format === 'vst3') await prepareVst3(temp, stage);
-      files.push({ format, temp, dest });
+      // A bundle carries its third-party notices inside; a one-file plug-in has them beside it
+      // (CE/cmake/ThirdPartyNotices.cmake), and so they go beside it in the export too.
+      const notices = bundle ? null : path.join(path.dirname(src), 'THIRD-PARTY-NOTICES.txt');
+      if (notices && !existsSync(notices)) throw new Error('The build left no THIRD-PARTY-NOTICES.txt beside ' + src);
+      files.push({ format, temp, dest, notices });
     }
     try {
       for (const { temp, dest } of files) {
@@ -126,6 +130,8 @@ export async function buildPanel({ repo, outDir, panelDoc, identity, formats, en
       }
       throw error;
     }
+    for (const { notices } of files)
+      if (notices) cpSync(notices, path.join(outDir, 'THIRD-PARTY-NOTICES.txt'));
     for (const file of placed) log('EXPORTED: ' + file);
     const paths = Object.fromEntries(files.map(({ format, dest }) => [format, dest]));
     return { written: placed, paths, outDir: path.resolve(outDir), identity: { ...identity, clapId: id }, productName: name };

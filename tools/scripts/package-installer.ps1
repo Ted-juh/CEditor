@@ -170,7 +170,10 @@ function Copy-PlayerTemplates([string]$BuildDir, [string]$TemplatesDir) {
         "VST3\ConspireTemplate.vst3",
         "CLAP\ConspireTemplate.clap",
         "ConspireTemplate.lv2",
-        "ConspireTemplate.exe"
+        "ConspireTemplate.exe",
+        # The notices of the one-file CLAP and standalone; the exporter copies them beside each export.
+        # The VST3 and LV2 bundles carry their own.
+        "THIRD-PARTY-NOTICES.txt"
     )) {
         Copy-Item -LiteralPath (Join-Path $BuildDir "plugins\$player") -Destination $TemplatesDir -Recurse -Force -ErrorAction Stop
     }
@@ -188,7 +191,12 @@ function Assert-InstallerStage([string]$StageDir) {
         "templates\ConspireTemplate.vst3\Contents\x86_64-win\ConspireTemplate.vst3",
         "templates\ConspireTemplate.clap",
         "templates\ConspireTemplate.lv2\player.dll",
-        "templates\ConspireTemplate.exe"
+        "templates\ConspireTemplate.exe",
+        "templates\THIRD-PARTY-NOTICES.txt",
+        "templates\ConspireTemplate.vst3\Contents\Resources\THIRD-PARTY-NOTICES.txt",
+        "templates\ConspireTemplate.lv2\THIRD-PARTY-NOTICES.txt",
+        "THIRD-PARTY-NOTICES.txt",
+        "tools\node\LICENSE.txt"
     )) {
         $file = Join-Path $StageDir $relative
         if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {
@@ -260,6 +268,13 @@ function Stage-NodeRuntime([string]$StageDir) {
     $nodeDst = Join-Path $StageDir "tools\node"
     New-Item -ItemType Directory -Path $nodeDst -Force | Out-Null
     Copy-Item -LiteralPath $node -Destination (Join-Path $nodeDst "node.exe") -Force
+    # Node's licence (MIT, with the licences of what node.exe bundles) must travel with node.exe.
+    # The official Windows installer puts it beside the program.
+    $nodeLicence = Join-Path (Split-Path $node) "LICENSE"
+    if (-not (Test-Path -LiteralPath $nodeLicence -PathType Leaf)) {
+        throw "Node's LICENSE is not beside $node. Install Node from nodejs.org, whose installer puts it there."
+    }
+    Copy-Item -LiteralPath $nodeLicence -Destination (Join-Path $nodeDst "LICENSE.txt") -Force
     Write-Host "Bundled Node runtime: $node -> $nodeDst\node.exe"
 }
 
