@@ -68,6 +68,16 @@ Start-Process -FilePath $exe.Path
 3. Expected: the Dragonfly reverbs are listed as LV2 effects. Add one as an insert on a part and play: you hear the reverb.
 4. Open its editor floating, then docked.
 
+## 2d. Tempo sync with Ableton Live · #263 · 5 min · after #263 is merged
+
+1. Open Ableton Live with Link on. Open HoSTage on its own internal transport.
+2. In HoSTage, under Tempo sync, click **Join local network** and allow it. It should say **Leave session** and **1 peer**.
+3. Set Live to 100 BPM: HoSTage should show 100. Then set HoSTage to 120: Live should show 120.
+4. Wait 35 seconds and look again: both should still show the same tempo, and their beats should still line up.
+5. Click **Leave session**, then **Join local network** again: it should be back to **1 peer**.
+
+Play and stop are separate in each program; that's expected.
+
 ## 3. Check the GAIA panel at two sizes · #230, #232 · 10 min
 
 1. Use a **fresh GAIA VST3 export made with the updated player**. An old exported binary cannot prove this fix. Close HoSTage first. Open the export in a DAW. Without a DAW, load the VST3 in standalone HoSTage in a separate test rack. If you only have the GAIA standalone, check its display and mark VST3 untested. If neither is available, report the WindowsScale result and skip the visual check.
