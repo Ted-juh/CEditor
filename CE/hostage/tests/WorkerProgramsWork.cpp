@@ -8,6 +8,7 @@
 //
 // With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
 // plug-in in the repository to run.
+#include "WorkerArguments.h"
 #include "ChildProcess.h"
 #include "IsolatedPluginProxy.h"
 #include "MiniXml.h"
@@ -25,8 +26,38 @@
 
 using namespace conspire::host;
 
+static std::string scanModule (const std::string& scanner, const std::string& module)
+{
+    ChildProcess scan;
+    std::string output;
+    if (scan.start ({ scanner, "--scan", module }, true))
+    {
+        char buffer[4096];
+        for (int read; (read = scan.readProcessOutput (buffer, sizeof (buffer))) > 0;)
+            output.append (buffer, (size_t) read);
+    }
+    return output;
+}
+
+#ifdef _WIN32
+int wmain (int argc, wchar_t** wide)
+{
+    const auto argv = conspire::host::workerArguments (argc, wide);
+#else
 int main (int argc, char* argv[])
 {
+#endif
+    // Even without a plug-in the scanner echoes the requested module in its error report.
+    if (argc >= 2)
+    {
+        const std::string missing = "missing module \xE2\x99\xAF \xE6\x97\xA5.clap";
+        const auto result = xml::parse (scanModule (argv[1], missing));
+        if (! result || result->getStringAttribute ("module") != missing)
+        {
+            std::printf ("FAIL  scanner did not receive the UTF-8 module path intact\n");
+            return 1;
+        }
+    }
     if (argc < 4 || std::string (argv[3]).empty())
     {
         std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2, or AudioUnit:system)\n");
@@ -41,14 +72,7 @@ int main (int argc, char* argv[])
     };
 
     // -- the scanner ----------------------------------------------------------------------------
-    ChildProcess scan;
-    std::string output;
-    if (scan.start ({ argv[1], "--scan", argv[3] }, true))
-    {
-        char buffer[4096];
-        for (int read; (read = scan.readProcessOutput (buffer, sizeof (buffer))) > 0;)
-            output.append (buffer, (size_t) read);
-    }
+    const auto output = scanModule (argv[1], argv[3]);
     const auto report = xml::parse (output);
     const xml::Element* plugin = nullptr;
     const std::string wanted = argc > 4 ? argv[4] : "";
@@ -73,7 +97,7 @@ int main (int argc, char* argv[])
     bool finished = false;
     const auto temporary = fs::temp_directory_path() / ("hostage-programs-" + cb::uuidHex());
     fs::create_directories (temporary);
-    IsolatedPluginProxy::launchAsync (argv[2], temporary, xml::toString (*plugin), 48000.0, 256,
+    IsolatedPluginProxy::launchAsync (cb::pathFromUtf8 (argv[2]), temporary, xml::toString (*plugin), 48000.0, 256,
         [&] (std::unique_ptr<cr::Processor> made, const std::string& why)
         {
             const std::scoped_lock hold (lock);
