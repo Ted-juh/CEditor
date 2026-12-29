@@ -3,7 +3,7 @@
 // where the page's rack body starts, and the page is told its width as a fraction of the window's
 // so the rack leaves room for it.
 //
-// An editor wider than the pane (Windows): its left part shows in the pane and a scroll bar at the
+// An editor wider than the pane: its left part shows in the pane and a scroll bar at the
 // pane's foot runs over the rest. Scrolling it moves the editor's area (the holder) out to the left
 // over the page by as much, up to the window less a strip of the page; past that, the editor slides
 // inside the holder. So at the start the pane shows the editor's left part, and at the end the
@@ -316,7 +316,19 @@ struct EditorDock::Native
 {
     EditorDock& owner;
     GtkWidget* overlay = nullptr;
-    GtkWidget* area = nullptr;
+    GtkWidget* across = nullptr;    // the pane's bar, at its foot
+    GtkWidget* holder = nullptr;    // the editor's parent: an X11 window of its own, out to the left by the fly
+    GtkWidget* downBar = nullptr;   // the holder's bar, at its right
+    GtkAdjustment* acrossAdjustment = nullptr;
+    GtkAdjustment* downAdjustment = nullptr;
+    std::int64_t editor = 0;        // the worker's X11 window, a child of the holder's
+    int editorHeight = 0;           // in the editor's pixels
+    int down = 0;                   // how far the holder has scrolled its editor up, in our units
+    int childX = 0;
+    int holderHeight = 0;
+    int laidWidth = -1, laidHeight = -1;    // the overlay's size when the owner last placed the dock
+    guint relayout = 0;
+    bool updating = false;  // placing: setting the bars sends value-changed back
 
     Native (EditorDock& o, cw::AppWindow& window, cw::WebView& view) : owner (o)
     {
@@ -332,21 +344,46 @@ struct EditorDock::Native
             g_object_unref (web);
             gtk_widget_show (web);
         }
-        area = gtk_drawing_area_new();
-        gtk_widget_set_no_show_all (area, TRUE);   // shown only while an editor is docked
-        g_signal_connect (area, "draw", G_CALLBACK (draw), nullptr);
-        gtk_overlay_add_overlay (GTK_OVERLAY (overlay), area);
+        acrossAdjustment = gtk_adjustment_new (0, 0, 1, 40, 1, 1);
+        downAdjustment = gtk_adjustment_new (0, 0, 1, 40, 1, 1);
+        across = gtk_scrollbar_new (GTK_ORIENTATION_HORIZONTAL, acrossAdjustment);
+        holder = gtk_drawing_area_new();
+        downBar = gtk_scrollbar_new (GTK_ORIENTATION_VERTICAL, downAdjustment);
+        // The pane is what the holder and the bars cover between them: the holder all of it but
+        // the bars, the pane's bar its foot, the holder's bar the holder's right. (A widget of its
+        // own under them drew over the pane's bar.)
+        for (auto* made : { across, holder, downBar })
+        {
+            gtk_widget_set_no_show_all (made, TRUE);   // shown only while an editor is docked
+            gtk_overlay_add_overlay (GTK_OVERLAY (overlay), made);
+        }
+        gtk_widget_add_events (holder, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
+        g_signal_connect (holder, "draw", G_CALLBACK (draw), nullptr);
+        g_signal_connect (holder, "scroll-event", G_CALLBACK (wheel), this);
+        gtk_widget_show (across);
+        gtk_widget_show (downBar);
+        measureBars();
+        gtk_widget_hide (across);
+        gtk_widget_hide (downBar);
+        g_signal_connect (acrossAdjustment, "value-changed", G_CALLBACK (acrossMoved), this);
+        g_signal_connect (downAdjustment, "value-changed", G_CALLBACK (downMoved), this);
         g_signal_connect (overlay, "get-child-position", G_CALLBACK (childPosition), this);
+        g_signal_connect_after (overlay, "size-allocate", G_CALLBACK (allocated), this);
         window.setContent (overlay);
     }
 
     ~Native()
     {
-        g_signal_handlers_disconnect_by_data (overlay, this);
+        if (relayout != 0)
+            g_source_remove (relayout);
+        for (gpointer source : { (gpointer) overlay, (gpointer) holder,
+                                 (gpointer) acrossAdjustment, (gpointer) downAdjustment })
+            g_signal_handlers_disconnect_by_data (source, this);
         // The web view stays its maker's: it leaves the overlay, and the dock goes with the overlay.
         if (auto* web = gtk_bin_get_child (GTK_BIN (overlay)))
             gtk_container_remove (GTK_CONTAINER (overlay), web);
-        gtk_widget_destroy (area);
+        for (auto* gone : { downBar, holder, across })
+            gtk_widget_destroy (gone);
         g_object_unref (overlay);
     }
 
@@ -358,24 +395,65 @@ struct EditorDock::Native
         return FALSE;
     }
 
-    // The overlay places the dock where the owner says, in the overlay's size as it is now, and
-    // the page hears the width that came of it.
+    /** Where `child` goes in `p`, in the overlay's units. */
+    Rect area (GtkWidget* child, const Placed& p) const
+    {
+        if (child == across)
+        {
+            const int bar = horizontalBar();
+            return { p.pane.x, p.pane.y + p.pane.height - bar, p.pane.width, bar };
+        }
+        const int bar = p.down ? verticalBar() : 0;
+        if (child == holder)
+            return { p.holder.x, p.holder.y, p.holder.width - bar, p.holder.height };
+        return { p.holder.x + p.holder.width - bar, p.holder.y, bar, p.holder.height };
+    }
+
+    // The overlay places the holder and the bars where the owner says, in the overlay's
+    // size as it is now, and the page hears the width that came of it. The editor moves inside the
+    // holder as the holder moves, so the two go together.
     static gboolean childPosition (GtkOverlay*, GtkWidget* child, GdkRectangle* allocation, gpointer data)
     {
         auto& self = *static_cast<Native*> (data);
-        if (child != self.area)
+        if (child != self.across && child != self.holder && child != self.downBar)
             return FALSE;
         int width = 0, height = 0;
         self.size (width, height);
-        const auto a = self.owner.place (width, height).pane;
+        const auto p = self.owner.place (width, height);
+        const auto a = self.area (child, p);
         allocation->x = a.x;
         allocation->y = a.y;
         allocation->width = std::max (1, a.width);
         allocation->height = std::max (1, a.height);
+        if (child == self.holder)
+        {
+            self.childX = p.childX;
+            self.holderHeight = p.holder.height;
+            self.down = p.down ? std::clamp (self.down, 0, self.downRange()) : 0;
+            self.moveEditor();
+        }
         return TRUE;
     }
 
-    bool ok() const { return area != nullptr; }
+    // The window's configure-event (the owner's onResized) comes before the overlay has its new
+    // size: once it has, the bars and the editor are placed again for it.
+    static void allocated (GtkWidget*, GdkRectangle*, gpointer data)
+    {
+        auto& self = *static_cast<Native*> (data);
+        int width = 0, height = 0;
+        self.size (width, height);
+        if ((width == self.laidWidth && height == self.laidHeight) || self.relayout != 0)
+            return;
+        self.relayout = g_idle_add ([] (gpointer d) -> gboolean
+        {
+            auto& me = *static_cast<Native*> (d);
+            me.relayout = 0;
+            me.owner.layout();
+            return G_SOURCE_REMOVE;
+        }, data);
+    }
+
+    bool ok() const { return holder != nullptr; }
 
     void size (int& width, int& height) const
     {
@@ -383,35 +461,182 @@ struct EditorDock::Native
         height = gtk_widget_get_allocated_height (overlay);
     }
 
+    // The editor's pixels are the screen's; ours are GTK's, scaled by the window's factor.
     double editorPixelsPerUnit() const { return std::max (1, gtk_widget_get_scale_factor (overlay)); }
+    int scale() const { return std::max (1, gtk_widget_get_scale_factor (overlay)); }
     int minimum() const { return minimumWidth; }
     int strip() const { return pageStrip; }
-    bool scrolls() const { return false; }   // no bars and no flying out on Linux yet: what does not fit is cut off
-    int verticalBar() const { return 0; }
-    int horizontalBar() const { return 0; }
-    bool pointerIn (const Rect&) const { return false; }
-    bool buttonHeld() const { return false; }
+    bool scrolls() const { return true; }
+
+    // A hidden widget asks for no room at all, so a bar is measured while it shows, and its last
+    // measure (taken once at the start, shown for the purpose) stands while it does not.
+    mutable int barWidth = 0, barHeight = 0;
+
+    void measureBars() const
+    {
+        int least = 0, natural = 0;
+        if (gtk_widget_get_visible (downBar))
+        {
+            gtk_widget_get_preferred_width (downBar, &least, &natural);
+            barWidth = std::max (least, natural);
+        }
+        if (gtk_widget_get_visible (across))
+        {
+            gtk_widget_get_preferred_height (across, &least, &natural);
+            barHeight = std::max (least, natural);
+        }
+    }
+
+    int verticalBar() const { measureBars(); return barWidth; }
+    int horizontalBar() const { measureBars(); return barHeight; }
+
+    /** Where the pointer is, in the overlay's units, whichever process's window it is over: the
+        editor belongs to the worker. */
+    bool pointer (int& x, int& y, GdkModifierType& mask) const
+    {
+        auto* gdkWindow = gtk_widget_get_window (overlay);
+        auto* seat = gdk_display_get_default_seat (gtk_widget_get_display (overlay));
+        auto* device = seat != nullptr ? gdk_seat_get_pointer (seat) : nullptr;
+        if (gdkWindow == nullptr || device == nullptr)
+            return false;
+        gdk_window_get_device_position (gdkWindow, device, &x, &y, &mask);
+        if (! gtk_widget_get_has_window (overlay))
+        {
+            // Its window is its parent's: the overlay's own place in it comes off.
+            GtkAllocation at {};
+            gtk_widget_get_allocation (overlay, &at);
+            x -= at.x;
+            y -= at.y;
+        }
+        return true;
+    }
+
+    bool pointerIn (const Rect& a) const
+    {
+        int x = 0, y = 0;
+        GdkModifierType mask {};
+        return pointer (x, y, mask) && x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height;
+    }
+
+    /** A mouse button is down: a knob being dragged past the editor's edge keeps it out. */
+    bool buttonHeld() const
+    {
+        int x = 0, y = 0;
+        GdkModifierType mask {};
+        return pointer (x, y, mask) && (mask & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK | GDK_BUTTON3_MASK)) != 0;
+    }
+
+    int tall() const { return (int) std::ceil (editorHeight / editorPixelsPerUnit()); }
+    int downRange() const { return std::max (0, tall() - holderHeight); }
+
+    /** The editor is another process's window: it is moved inside the holder by its id. */
+    void moveEditor()
+    {
+        auto* display = gtk_widget_get_display (overlay);
+        if (editor == 0 || ! GDK_IS_X11_DISPLAY (display))
+            return;
+        auto* x = GDK_DISPLAY_XDISPLAY (display);
+        gdk_x11_display_error_trap_push (display);   // the worker's window may be gone
+        XMoveWindow (x, static_cast<::Window> (editor), childX * scale(), -down * scale());
+        XFlush (x);
+        gdk_x11_display_error_trap_pop_ignored (display);
+    }
 
     void place (const Placed& p)
     {
-        gtk_widget_set_visible (area, p.visible ? TRUE : FALSE);
-        if (p.visible)
-            gtk_widget_queue_resize (area);
+        size (laidWidth, laidHeight);
+        if (! p.visible)
+        {
+            for (auto* hidden : { downBar, holder, across })
+                gtk_widget_set_visible (hidden, FALSE);
+            return;
+        }
+        updating = true;
+        gtk_widget_set_visible (holder, TRUE);
+        gtk_widget_set_visible (across, p.across ? TRUE : FALSE);
+        gtk_widget_set_visible (downBar, p.down ? TRUE : FALSE);
+        if (p.across)
+            gtk_adjustment_configure (acrossAdjustment, p.position, 0, p.content, 40, p.page, p.page);
+        holderHeight = p.holder.height;
+        down = p.down ? std::clamp (down, 0, downRange()) : 0;
+        if (p.down)
+            gtk_adjustment_configure (downAdjustment, down, 0, tall(), 40, holderHeight, holderHeight);
+        childX = p.childX;
+        moveEditor();
+        // Only the overlay's children move: its own size and the web view's stay.
+        gtk_widget_queue_allocate (overlay);
+        updating = false;
     }
 
     std::int64_t handle() const
     {
-        gtk_widget_realize (area);
-        auto* gdkWindow = gtk_widget_get_window (area);
+        gtk_widget_realize (holder);
+        auto* gdkWindow = gtk_widget_get_window (holder);
         if (gdkWindow == nullptr || ! GDK_IS_X11_WINDOW (gdkWindow) || ! gdk_window_ensure_native (gdkWindow))
             return 0;
         // Another process will look for this window on its own connection: make sure the server has it.
-        gdk_display_sync (gtk_widget_get_display (area));
+        gdk_display_sync (gtk_widget_get_display (holder));
         return static_cast<std::int64_t> (gdk_x11_window_get_xid (gdkWindow));
     }
 
-    // The worker made its window at the dock's top left, at the editor's size.
-    void fitEditor (std::int64_t, int, int, bool) {}
+    // The worker made its window at the holder's top left, at the editor's size.
+    void fitEditor (std::int64_t editorHandle, int, int height, bool another)
+    {
+        editor = editorHandle;
+        editorHeight = height;
+        if (another)
+            down = 0;
+    }
+
+    void scrollDown (int position)
+    {
+        down = std::clamp (position, 0, downRange());
+        updating = true;
+        gtk_adjustment_set_value (downAdjustment, down);
+        updating = false;
+        moveEditor();
+    }
+
+    static void acrossMoved (GtkAdjustment* adjustment, gpointer data)
+    {
+        auto& self = *static_cast<Native*> (data);
+        if (! self.updating)
+            self.owner.scrollTo ((int) std::lround (gtk_adjustment_get_value (adjustment)));
+    }
+
+    static void downMoved (GtkAdjustment* adjustment, gpointer data)
+    {
+        auto& self = *static_cast<Native*> (data);
+        if (! self.updating)
+            self.scrollDown ((int) std::lround (gtk_adjustment_get_value (adjustment)));
+    }
+
+    // Over the holder: Shift+wheel or a sideways wheel goes across, a wheel down. (The bars take
+    // the wheel themselves: any wheel over the pane's bar goes across.)
+    static gboolean wheel (GtkWidget*, GdkEventScroll* event, gpointer data)
+    {
+        auto& self = *static_cast<Native*> (data);
+        double dx = 0, dy = 0;
+        switch (event->direction)
+        {
+            case GDK_SCROLL_UP:    dy = -1; break;
+            case GDK_SCROLL_DOWN:  dy = 1; break;
+            case GDK_SCROLL_LEFT:  dx = -1; break;
+            case GDK_SCROLL_RIGHT: dx = 1; break;
+            case GDK_SCROLL_SMOOTH:
+            default:               gdk_event_get_scroll_deltas (reinterpret_cast<GdkEvent*> (event), &dx, &dy); break;
+        }
+        if ((event->state & GDK_SHIFT_MASK) != 0)
+        {
+            dx += dy;
+            dy = 0;
+        }
+        if (const int step = (int) std::lround (dx * 60); step != 0)
+            self.owner.scrollTo (self.owner.shownPosition + step);
+        if (const int step = (int) std::lround (dy * 60); step != 0)
+            self.scrollDown (self.down + step);
+        return TRUE;
+    }
 };
 
 #else

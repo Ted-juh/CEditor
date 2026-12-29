@@ -23,10 +23,10 @@
 // The worker makes its editor a child of embeddingHandle(), as it does for a floating window
 // (EditorWindows); EditorWindows drives one docked editor at a time through showEditor and clear.
 //
-// Windows: a child HWND of the main window, above the web view's. Linux: a GtkOverlay holds the
-// web view, and the dock is a widget over it with an X11 window of its own; an editor that does not
-// fit is cut off there (no scroll bar, no flying out yet). macOS: not done (available() is false),
-// and docked editors there stay in windows of their own.
+// Windows: child HWNDs of the main window, above the web view's. Linux: a GtkOverlay holds the web
+// view, and the holder (an area with an X11 window of its own) and two GtkScrollbars lie over it;
+// the editor, another process's X11 window, is moved inside the holder by its id. macOS: not done
+// (available() is false), and docked editors there stay in windows of their own.
 //
 // Message thread only.
 
