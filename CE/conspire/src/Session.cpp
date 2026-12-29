@@ -51,7 +51,12 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
     {
         std::string problem;
         midi = host.midi (cm::MidiSystem::defaultApi(), "CONspire", {}, problem);
-        if (! midi && bridge.log) bridge.log ("no MIDI: " + problem);
+        if (! midi)
+        {
+            if (bridge.log) bridge.log ("no MIDI: " + problem);
+            // Profile editing and the simulated synth also use DeviceService.
+            midi = cm::MidiSystem::offline();
+        }
     }
     if (midi)
     {
