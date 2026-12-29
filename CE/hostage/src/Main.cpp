@@ -399,6 +399,8 @@ public:
         window->setResizable (true);
         window->setMinimumSize (800, 500);
         window->onCloseRequested = [this] { requestClose(); };
+        // Windows ends the program right after this, so the save cannot wait for the next tick.
+        window->onSessionEnding = [this] { saveBeforeQuit ("the Windows session is ending"); };
         darkTitleBar (window->nativeHandle());
 
         cw::WebView::Options webOptions;
@@ -533,7 +535,13 @@ private:
     // states read from their workers now.
     void quitForSignal()
     {
-        log ("quit by signal " + std::to_string (int (quitSignal)) + ": saving the rack");
+        saveBeforeQuit ("quit by signal " + std::to_string (int (quitSignal)));
+        cw::stop();
+    }
+
+    void saveBeforeQuit (const std::string& why)
+    {
+        log (why + ": saving the rack");
         if (! closeAsked && service)
         {
             closeAsked = true;
@@ -541,7 +549,6 @@ private:
             if (! result.wasOk())
                 log ("rack not saved on quit: " + result.getErrorMessage());
         }
-        cw::stop();
     }
 
     cv::Value initialisationData()

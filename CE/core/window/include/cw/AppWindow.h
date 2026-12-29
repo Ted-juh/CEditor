@@ -74,6 +74,12 @@ public:
     // The close button (or the system's close: Alt+F4, the dock's Quit on macOS).
     std::function<void()> onCloseRequested;
 
+    // The user's session is ending (Windows: logoff, restart, shutdown) and the program is about
+    // to be ended without the close button being asked. Called once, on the main thread; save
+    // what must not be lost before returning. Never called on Linux or macOS, where the session's
+    // end arrives as a signal (SIGTERM) or the application's terminate request instead.
+    std::function<void()> onSessionEnding;
+
     // The size inside the frame changed, in logical units.
     std::function<void (int width, int height)> onResized;
 

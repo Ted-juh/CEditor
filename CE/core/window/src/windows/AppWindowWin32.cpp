@@ -69,6 +69,18 @@ struct AppWindow::Impl
                     self->owner.onCloseRequested();
                 return 0;
 
+            case WM_QUERYENDSESSION:
+                return TRUE;   // never block the end of the session; the save happens below
+
+            case WM_ENDSESSION:
+                // The session ends once this returns: anything to keep is saved now, here.
+                if (wParam != FALSE && self->owner.onSessionEnding)
+                {
+                    auto ending = std::move (self->owner.onSessionEnding);
+                    ending();
+                }
+                return 0;
+
             case WM_SIZE:
             {
                 const int width = LOWORD (lParam), height = HIWORD (lParam);
