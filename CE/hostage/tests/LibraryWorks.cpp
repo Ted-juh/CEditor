@@ -181,7 +181,8 @@ int main()
 
     // -- VendorPreset and VendorPresetDiscovery -----------------------------------------------------
     {
-        const auto presets = folder / "u-he" / "Pads";
+        const auto root = folder / cb::pathFromUtf8 ("\xD0\x97\xD0\xB2\xD1\x83\xD0\xBA") / "u-he";
+        const auto presets = root / "Pads";
         fs::create_directories (presets);
         std::ofstream (presets / "Soft.h2p") << "#AM=Zebra3\n#Vers=1\n#pgm=old\n#cm=MainMix\n#cm=MPreset\nVol=1\n";
         const auto preset = readVendorPreset (presets / "Soft.h2p");
@@ -195,8 +196,9 @@ int main()
 
         Catalog catalog;
         catalog.instruments.push_back ({ "VST3", "ce:zebra3", "Zebra3", "u-he", {} });
-        const auto found = discoverVendorPresets (catalog, { folder / "u-he" });
-        check (found.size() == 1 && found[0].targetCeId == "ce:zebra3" && found[0].fingerprint.size() == 64,
+        const auto found = discoverVendorPresets (catalog, { root });
+        check (found.size() == 1 && found[0].targetCeId == "ce:zebra3" && found[0].fingerprint.size() == 64
+               && cb::pathFromUtf8 (found[0].sourceLocator) == presets / "Soft.h2p",
                "discovery files the patch under its plug-in, fingerprinted");
     }
 

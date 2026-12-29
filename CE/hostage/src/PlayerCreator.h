@@ -427,6 +427,9 @@ inline fs::path findSiblingVst3 (const fs::path& standalone, const std::string& 
    #if defined (_WIN32)
     const auto common = cb::pathFromEnvironment ("CommonProgramFiles");
     installed.push_back ((common.empty() ? fs::path (L"C:\\Program Files\\Common Files") : common) / "VST3");
+    const auto localAppData = cb::pathFromEnvironment ("LOCALAPPDATA");
+    if (! localAppData.empty())
+        installed.push_back (localAppData / "Programs" / "Common" / "VST3");
    #elif defined (__APPLE__)
     installed.push_back ("/Library/Audio/Plug-Ins/VST3");
     installed.push_back (cb::pathFromEnvironment ("HOME") / "Library/Audio/Plug-Ins/VST3");

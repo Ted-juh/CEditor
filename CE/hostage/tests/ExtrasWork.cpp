@@ -22,6 +22,7 @@
 #include "ProductBuilder.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <chrono>
 #include <cmath>
@@ -300,6 +301,27 @@ int main()
                && ! fs::exists (actual / "VST3" / "HoSTage.vst3" / "Contents" / "Resources" / "shows" / "Theirs.hostageshow")
                && fs::is_regular_file (actual / "VST3" / "HoSTage.vst3" / "Contents" / "Resources" / "shows" / "Gig.hostageshow"),
                "a player is made: programs, helpers, manifest and show, and not the template's own show");
+
+       #if defined (_WIN32)
+        const auto common = folder / "Common";
+        const auto local = folder / L"\u0414\u0430\u043D\u043D\u044B\u0435";
+        const auto systemBundle = common / "VST3" / "System.vst3";
+        const auto userBundle = local / "Programs" / "Common" / "VST3" / "User.vst3";
+        const auto binary = fs::path ("Contents") / "x86_64-win" / "hostage.json";
+        const auto json = R"({"product":{"name":"Gig","appId":"8F3A0000-0000-4000-8000-000000000001"}})";
+        const auto oldCommon = cb::pathFromEnvironment ("CommonProgramFiles");
+        const auto oldLocal = cb::pathFromEnvironment ("LOCALAPPDATA");
+        _wputenv_s (L"CommonProgramFiles", common.c_str());
+        _wputenv_s (L"LOCALAPPDATA", local.c_str());
+        touch (userBundle / binary, json);
+        const auto standalone = install / "Standalone" / "Gig.exe";
+        check (player::findSiblingVst3 (standalone, hostageOwnAppId).empty(), "skip another product's user bundle");
+        check (player::findSiblingVst3 (standalone, manifest.appId) == userBundle, "find the matching per-user VST3");
+        touch (systemBundle / binary, json);
+        check (player::findSiblingVst3 (standalone, manifest.appId) == systemBundle, "prefer a matching system VST3");
+        _wputenv_s (L"LOCALAPPDATA", oldLocal.c_str());
+        _wputenv_s (L"CommonProgramFiles", oldCommon.c_str());
+       #endif
 
         product::Request build;
         build.project = product::Project::fromVar (fromJson (R"({"productName":"Super Rack!","version":"1.0","appId":")"
