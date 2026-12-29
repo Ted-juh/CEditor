@@ -58,6 +58,7 @@
   let panelLoadGeneration = $state(0);
   let waitingForParams = $state(false);
   let waitingForScripts = $state(false);
+  let startupTimer;
   // A panel exported from CONspire's Free edition says so each time it opens: "Made with CONspire"
   // over the panel for a few seconds (Michael, 2026-12-29). A Pro export shows nothing. The stamp
   // is CONspire's (exportEdition, src/Licence.h); a panel without one is not an export of a licensed
@@ -684,6 +685,14 @@
     const generation = ++panelLoadGeneration;
     waitingForParams = waitForParamSync;
     waitingForScripts = true;
+    // A stuck handler or missing host reply must not hide the controls indefinitely.
+    clearTimeout(startupTimer);
+    startupTimer = setTimeout(() => {
+      if (generation !== panelLoadGeneration || (!waitingForParams && !waitingForScripts)) return;
+      const pending = [waitingForParams && 'parameter sync', waitingForScripts && 'startup scripts'];
+      console.warn('[Player] Showing panel after 3s waiting for ' + pending.filter(Boolean).join(' and '));
+      waitingForParams = waitingForScripts = false;
+    }, 3000);
     // ce.storage: the plug-in instance's own stores, when there is an instance (the CONspire Player
     // app has none, and the page then keeps its own). Each write goes back to it as it happens. Made
     // once per session the processor hands over: the copy it sent is stale after the first write,
@@ -889,6 +898,7 @@
     const onResize = () => { vw = window.innerWidth; vh = window.innerHeight; };
     window.addEventListener('resize', onResize);
     return () => {
+      clearTimeout(startupTimer);
       window.removeEventListener('resize', onResize);
       if (incomingRaf) cancelAnimationFrame(incomingRaf);
       incomingRaf = 0;
