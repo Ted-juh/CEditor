@@ -6,6 +6,7 @@
 #include "PluginWorkerControlChannel.h"
 #include "PluginWorkerSharedMemory.h"
 
+#include <atomic>
 #include <cstdio>
 #include <thread>
 #include <string>
@@ -87,6 +88,7 @@ int main()
         std::string error;
         check (host.createHost (names.controlPipe, error), "the host makes the control pipe");
 
+        std::atomic<bool> done { false };
         std::thread worker ([&]
         {
             PluginWorkerControlChannel side;
@@ -101,7 +103,7 @@ int main()
                                           cv::Value (cv::Object { { "ok", true }, { "name", "Stub Synth" } }));
             side.send (reply, 5000, workerError);
             // Held open until the host has read the reply.
-            std::this_thread::sleep_for (std::chrono::milliseconds (200));
+            done.wait (false);
         });
 
         Message request;
@@ -111,6 +113,15 @@ int main()
         request.payload = { 1, 2, 3 };
         check (host.send (request, 5000, error), "the host sends");
         const auto reply = host.receive (5000);
+        bool polled = false;
+        const auto cancelled = host.receive (3000, [&] { polled = true; return true; });
+        check (! cancelled && polled, "cancel a blocked reply while the peer is still open");
+        polled = false;
+        request.payload.resize (1024 * 1024);
+        check (! host.send (request, 3000, error, [&] { polled = true; return true; }) && polled,
+               "cancel a blocked write while the peer is still open");
+        done.store (true);
+        done.notify_one();
         std::string jsonError;
         const auto json = reply ? decodeJsonPayload (reply.message, jsonError) : cv::Value();
         check (reply && reply.message.type == MessageType::createReply

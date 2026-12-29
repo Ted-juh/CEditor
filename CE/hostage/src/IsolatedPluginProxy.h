@@ -200,6 +200,7 @@ private:
     IsolatedPluginProxy (Metadata, std::unique_ptr<Connection>, int initialBlockSize, double initialRate);
 
     static Metadata parseMetadata (const cv::Value&, std::string& error);
+    bool processIsAlive() const noexcept;
     bool request (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
                   plugin_worker::MessageType expectedReply, plugin_worker::Bytes& reply,
                   int timeoutMs, std::string& error, bool retryBusy = true);

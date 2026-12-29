@@ -95,6 +95,13 @@ int main()
     complete (12, BlockStatus::processorException);
     check (process (true).workerFailed, "processor exceptions still fail");
 
+    PluginWorkerBlockBridge dead (plane, false);
+    dead.notifyWorkerExit();
+    const auto gone = dead.process ({ &channel, 1, 4 }, midi, [] { return false; }, [] { return true; });
+    check (gone.workerFailed && gone.publishedSequence == 0
+           && gone.failureReason == PluginWorkerBlockBridge::FailureReason::workerExited
+           && dead.takeFailure() && ! dead.takeFailure(), "confirmed exit fails on next callback exactly once");
+
     // A stopped device makes no calls. With continuous audio, a stalled
     // worker gets two seconds at the current stream rate, even with full slots.
     alignas (DataPlaneHeader) std::byte stalledMemory[4096];

@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <mutex>
 
@@ -55,7 +56,8 @@ public:
     }
     bool isOpen() const { return pipe.isOpen(); }
 
-    bool send (const Message& message, int timeoutMs, std::string& error)
+    bool send (const Message& message, int timeoutMs, std::string& error,
+               const std::function<bool()>& cancelled = {})
     {
         const std::scoped_lock lock (writeLock);
         error.clear();
@@ -70,9 +72,9 @@ public:
         wire::put (prefix, static_cast<std::uint32_t> (body.size()), 4);
         const auto deadline = makeDeadline (timeoutMs);
         if (! writeFully (prefix.data(), static_cast<int> (prefix.size()),
-                          timeoutMs, deadline)
+                          timeoutMs, deadline, cancelled)
             || ! writeFully (body.data(), static_cast<int> (body.size()),
-                             timeoutMs, deadline))
+                             timeoutMs, deadline, cancelled))
         {
             error = "plug-in worker control write failed";
             return false;
@@ -80,14 +82,14 @@ public:
         return true;
     }
 
-    DecodeResult receive (int timeoutMs)
+    DecodeResult receive (int timeoutMs, const std::function<bool()>& cancelled = {})
     {
         const std::scoped_lock lock (readLock);
         DecodeResult result;
         const auto deadline = makeDeadline (timeoutMs);
         if (pendingFrameBytes == 0
             && ! readFully (pendingPrefix.data(), static_cast<int> (pendingPrefix.size()),
-                            pendingPrefixBytes, timeoutMs, deadline))
+                            pendingPrefixBytes, timeoutMs, deadline, cancelled))
         {
             result.error = "plug-in worker control read timed out or disconnected";
             return result;
@@ -109,7 +111,7 @@ public:
         }
 
         if (! readFully (pendingBody.data(), static_cast<int> (pendingFrameBytes),
-                         pendingBodyBytes, timeoutMs, deadline))
+                         pendingBodyBytes, timeoutMs, deadline, cancelled))
         {
             // A polling deadline is not a framing boundary. Keep both prefix and body progress so
             // the next receive() resumes this exact frame instead of interpreting its remaining
@@ -140,7 +142,7 @@ private:
     }
 
     bool readFully (void* destination, int bytes, int& received,
-                    int timeoutMs, double deadline)
+                    int timeoutMs, double deadline, const std::function<bool()>& cancelled)
     {
         auto* write = static_cast<std::byte*> (destination);
         while (received < bytes)
@@ -154,8 +156,12 @@ private:
             // cancellation reports no partial progress. Matching the pipe quantum lets each
             // completed piece become resumable state before the polling deadline expires.
             const auto wanted = std::min (pipeTransferChunkBytes, bytes - received);
-            const auto chunk = pipe.read (write + received, wanted,
-                                          remaining);
+            // A reply may already be outstanding when audio declares failure.
+            // Keep the original frame and deadline across short waits.
+            const bool slice = cancelled && (remaining < 0 || remaining > 25);
+            const auto chunk = pipe.read (write + received, wanted, slice ? 25 : remaining);
+            if (chunk == 0 && slice && ! cancelled())
+                continue;
             if (chunk <= 0)
                 return false;
             received += chunk;
@@ -172,7 +178,8 @@ private:
         pendingBodyBytes = 0;
     }
 
-    bool writeFully (const void* source, int bytes, int timeoutMs, double deadline)
+    bool writeFully (const void* source, int bytes, int timeoutMs, double deadline,
+                     const std::function<bool()>& cancelled)
     {
         const auto* read = static_cast<const std::byte*> (source);
         int written = 0;
@@ -183,8 +190,10 @@ private:
                 return false;
 
             const auto wanted = std::min (pipeTransferChunkBytes, bytes - written);
-            const auto chunk = pipe.write (read + written, wanted,
-                                           remaining);
+            const bool slice = cancelled && (remaining < 0 || remaining > 25);
+            const auto chunk = pipe.write (read + written, wanted, slice ? 25 : remaining);
+            if (chunk == 0 && slice && ! cancelled())
+                continue;
             if (chunk <= 0)
                 return false;
             written += chunk;

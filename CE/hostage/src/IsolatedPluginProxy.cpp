@@ -360,9 +360,17 @@ double IsolatedPluginProxy::workerLoadPercent() const noexcept
 
 bool IsolatedPluginProxy::workerIsRunning() const noexcept
 {
-    return ! controlFailed.load (std::memory_order_acquire)
-        && connection != nullptr && connection->process != nullptr
-        && connection->process->isRunning();
+    return processIsAlive() && ! controlFailed.load (std::memory_order_acquire);
+}
+
+bool IsolatedPluginProxy::processIsAlive() const noexcept
+{
+    if (connection == nullptr || connection->process == nullptr || ! connection->process->isRunning())
+    {
+        blockBridge->notifyWorkerExit();
+        return false;
+    }
+    return true;
 }
 
 void IsolatedPluginProxy::launchAsync (const fs::path& workerExecutable,
@@ -578,6 +586,11 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
                                    MessageType expectedReply, Bytes& reply,
                                    int timeoutMs, std::string& error, bool retryBusy)
 {
+    if (processFailed())
+    {
+        error = "plug-in worker failed during audio processing";
+        return false;
+    }
     const std::scoped_lock lock (requestLock);
     struct ActivityEndStamp
     {
@@ -603,8 +616,12 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
     // slow, which is not the worker being dead — and only the deadline decides dead.
     for (;;)
     {
-        if (connection == nullptr || connection->control == nullptr
-            || connection->process == nullptr || ! connection->process->isRunning())
+        if (processFailed())
+        {
+            error = "plug-in worker failed during audio processing";
+            return false;
+        }
+        if (! processIsAlive() || connection->control == nullptr)
         {
             controlFailed.store (true, std::memory_order_release);
             error = "plug-in worker is not running";
@@ -616,9 +633,11 @@ bool IsolatedPluginProxy::request (MessageType type, const Bytes& payload,
         requestMessage.generation = connection->generation;
         requestMessage.requestId = nextRequestId.fetch_add (1, std::memory_order_relaxed);
         requestMessage.payload = payload;
-        if (! connection->control->send (requestMessage, std::max (1, remaining()), error))
+        if (! connection->control->send (requestMessage, std::max (1, remaining()), error,
+                                         [this] { return processFailed() || ! processIsAlive(); }))
         {
             controlFailed.store (true, std::memory_order_release);
+            processIsAlive();  // A disconnected pipe may have failed before its first timeout.
             logDiagnostic ("control_send_failed", error);
             return false;
         }
@@ -1279,6 +1298,15 @@ void IsolatedPluginProxy::waitAnsweringWindowMessages (int milliseconds)
 DecodeResult
 IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
 {
+    const auto receive = [this, timeoutMs]
+    {
+        auto reply = connection->control->receive (timeoutMs, [this]
+        {
+            return processFailed() || ! processIsAlive();
+        });
+        if (! reply) processIsAlive();
+        return reply;
+    };
    #if defined (_WIN32)
     // The worker's editor is a child of a Hostage window, and Windows delivers some messages
     // about a child to its ancestors SYNCHRONOUSLY — WM_PARENTNOTIFY as it is created,
@@ -1298,7 +1326,7 @@ IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
         {
             std::thread reader ([&]
             {
-                result = connection->control->receive (timeoutMs);
+                result = receive();
                 SetEvent (done);
             });
             for (;;)
@@ -1318,7 +1346,7 @@ IsolatedPluginProxy::receiveWhileAnsweringWindowMessages (int timeoutMs)
         }
     }
    #endif
-    return connection->control->receive (timeoutMs);
+    return receive();
 }
 
 void IsolatedPluginProxy::sendEditorClose() noexcept
