@@ -11,6 +11,7 @@
 // Session time is this computer's clock plus `sessionOffset`. A session's age is how much session
 // time has passed; when two meet, the younger one joins the older one.
 
+#include "TempoSync.h"
 #include "TempoWire.h"
 
 #include <cp/LinkSession.h>
@@ -67,7 +68,9 @@ constexpr auto announceEvery = std::chrono::milliseconds (250);
 constexpr int measureRounds = 50;
 constexpr auto measureGap = std::chrono::milliseconds (4);
 constexpr auto measureGiveUp = std::chrono::milliseconds (1500);
-constexpr auto remeasureEvery = std::chrono::seconds (30);
+constexpr auto retryAfterSilence = std::chrono::seconds (2);
+
+std::chrono::milliseconds remeasureEvery() { return std::chrono::milliseconds (testing::remeasureMs.load()); }
 
 std::int64_t hostMicros()
 {
@@ -158,9 +161,16 @@ struct Socket
 };
 
 // The IPv4 interfaces that are up, loopback included (peers on this computer find each other there).
-std::vector<std::uint32_t> interfaceAddresses()
+struct InterfaceAddress
 {
-    std::vector<std::uint32_t> out;
+    std::uint32_t address = 0, mask = 0;
+    bool operator< (const InterfaceAddress& o) const { return address < o.address; }
+    bool operator== (const InterfaceAddress& o) const { return address == o.address; }
+};
+
+std::vector<InterfaceAddress> interfaceAddresses()
+{
+    std::vector<InterfaceAddress> out;
    #if defined (_WIN32)
     ULONG size = 16 * 1024;
     std::vector<std::uint8_t> buffer (size);
@@ -179,7 +189,11 @@ std::vector<std::uint32_t> interfaceAddresses()
         if (adapter->OperStatus != IfOperStatusUp) continue;
         for (auto* unicast = adapter->FirstUnicastAddress; unicast != nullptr; unicast = unicast->Next)
             if (unicast->Address.lpSockaddr->sa_family == AF_INET)
-                out.push_back (ntohl (reinterpret_cast<sockaddr_in*> (unicast->Address.lpSockaddr)->sin_addr.s_addr));
+            {
+                const auto bits = std::min<unsigned> (unicast->OnLinkPrefixLength, 32);
+                out.push_back ({ ntohl (reinterpret_cast<sockaddr_in*> (unicast->Address.lpSockaddr)->sin_addr.s_addr),
+                                 bits == 0 ? 0u : ~std::uint32_t (0) << (32 - bits) });
+            }
     }
    #else
     ifaddrs* list = nullptr;
@@ -187,7 +201,9 @@ std::vector<std::uint32_t> interfaceAddresses()
     {
         for (auto* entry = list; entry != nullptr; entry = entry->ifa_next)
             if (entry->ifa_addr != nullptr && entry->ifa_addr->sa_family == AF_INET && (entry->ifa_flags & IFF_UP) != 0)
-                out.push_back (ntohl (reinterpret_cast<sockaddr_in*> (entry->ifa_addr)->sin_addr.s_addr));
+                out.push_back ({ ntohl (reinterpret_cast<sockaddr_in*> (entry->ifa_addr)->sin_addr.s_addr),
+                                 entry->ifa_netmask != nullptr
+                                     ? ntohl (reinterpret_cast<sockaddr_in*> (entry->ifa_netmask)->sin_addr.s_addr) : 0u });
         freeifaddrs (list);
     }
    #endif
@@ -196,12 +212,12 @@ std::vector<std::uint32_t> interfaceAddresses()
     return out;
 }
 
-bool sameSubnet (std::uint32_t a, std::uint32_t b) { return (a >> 8) == (b >> 8); }
+bool isLoopback (std::uint32_t address) { return (address >> 24) == 127; }
 
 // One interface: the socket that announces on it and hears answers, and the one that measures.
 struct Interface
 {
-    std::uint32_t address = 0;
+    std::uint32_t address = 0, mask = 0;
     Socket discovery;
     Socket measurement;
 };
@@ -240,15 +256,16 @@ public:
         const auto host = hostMicros();
         shared.sessionOffset = -host; // the first session's time starts at zero, on beat zero
         startFreshSession (Timeline { periodFor (tempo), 0, 0 }, host);
-        published = { shared.timeline, shared.sessionOffset };
+        published = { shared.timeline, shared.sessionOffset, shared.joins };
 
         if (! listener.open (INADDR_ANY, groupPort, true)) throw std::runtime_error ("cannot listen for tempo sync on port 20808");
         int loop = 1;
         setsockopt (listener.handle, IPPROTO_IP, IP_MULTICAST_LOOP, reinterpret_cast<const char*> (&loop), sizeof (loop));
-        for (auto address : interfaceAddresses())
+        for (const auto [address, mask] : interfaceAddresses())
         {
             Interface face;
             face.address = address;
+            face.mask = mask;
             if (! face.discovery.open (address, 0, false) || ! face.measurement.open (address, 0, false)) continue;
             ip_mreq join {};
             join.imr_multiaddr.s_addr = htonl (groupAddress);
@@ -282,7 +299,18 @@ public:
         const auto host = hostMicros() + outputLatencyUs;
         std::unique_lock<std::mutex> lock (mutex, std::try_to_lock);
         if (lock.owns_lock() && ! pending)
-            published = { shared.timeline, shared.sessionOffset };
+        {
+            const auto before = published;
+            published = { shared.timeline, shared.sessionOffset, shared.joins };
+            if (published.joins != before.joins)
+            {
+                // Joined another session: take its phase, but keep this transport's beat as near as
+                // whole bars allow, so a transport already running does not jump to their count.
+                const auto was = before.timeline.beatAt (host + before.sessionOffset) + localShift;
+                const auto now = published.timeline.beatAt (host + published.sessionOffset);
+                localShift = quantum > 0 ? quantum * std::round ((was - now) / quantum) : was - now;
+            }
+        }
 
         auto& timeline = published.timeline;
         const auto sessionTime = host + published.sessionOffset;
@@ -338,11 +366,13 @@ private:
         StartStop startStop;
         std::int64_t sessionOffset = 0;
         bool timelineChanged = false;
+        std::uint32_t joins = 0; // sessions joined: each one moves to another grid
     };
     struct Snapshot
     {
         Timeline timeline;
         std::int64_t sessionOffset = 0;
+        std::uint32_t joins = 0;
     };
 
     static std::int64_t periodFor (double tempo)
@@ -380,8 +410,12 @@ private:
     {
         for (const auto& face : interfaces)
             if (face.address == remote) return &face;
+        // The interface whose network holds the peer, by its own mask; else the first that is not
+        // loopback, since a peer that is not on this computer is not reached through loopback.
         for (const auto& face : interfaces)
-            if (sameSubnet (face.address, remote)) return &face;
+            if (face.mask != 0 && (face.address & face.mask) == (remote & face.mask)) return &face;
+        for (const auto& face : interfaces)
+            if (! isLoopback (face.address)) return &face;
         return interfaces.empty() ? nullptr : &interfaces.front();
     }
 
@@ -458,10 +492,10 @@ private:
             if (peer.state.timeline.anchorTime > shared.timeline.anchorTime && ! (peer.state.timeline == shared.timeline))
                 shared.timeline = peer.state.timeline;
             if (peer.state.startStop.time > shared.startStop.time) shared.startStop = peer.state.startStop;
-            if (std::chrono::steady_clock::now() >= nextRemeasure && peer.state.session != shared.peer)
+            if (! measuring && std::chrono::steady_clock::now() >= nextRemeasure && peer.state.session != shared.peer)
                 beginMeasurement (peer);
         }
-        else if (! measuring && ! settled.count (peer.state.session))
+        else if (! measuring && std::chrono::steady_clock::now() >= nextForeignMeasure && ! settled.count (peer.state.session))
             beginMeasurement (peer);
     }
 
@@ -495,6 +529,7 @@ private:
         m.via = peer.via;
         m.started = m.nextSend = std::chrono::steady_clock::now();
         measuring = m;
+        testing::measurementsStarted.fetch_add (1);
     }
 
     void stepMeasurement (std::chrono::steady_clock::time_point now)
@@ -515,6 +550,7 @@ private:
             face->measurement.send (encodeMeasure (ask), m.target.address, m.target.port);
         }
         ++m.sent;
+        testing::requestsSent.fetch_add (1);
         m.nextSend = now + measureGap;
     }
 
@@ -537,14 +573,23 @@ private:
         const auto middle = message->hostTime + (host - message->hostTime) / 2;
         measuring->offsets.push_back (message->sessionTime - middle);
         measuring->previousSessionTime = message->sessionTime;
-        measuring->nextSend = std::chrono::steady_clock::now(); // the next round straight away
+        // The next round straight away (or after the slow network a test asks for).
+        measuring->nextSend = std::chrono::steady_clock::now() + std::chrono::milliseconds (testing::answerGapMs.load());
     }
 
     void finishMeasurement()
     {
         auto m = *measuring;
         measuring.reset();
-        if (m.offsets.empty()) return;
+        testing::measurementsFinished.fetch_add (1);
+        const auto now = std::chrono::steady_clock::now();
+        if (m.offsets.empty())
+        {
+            // No answer at all: try again later, not on the next announcement.
+            if (m.session == shared.session) nextRemeasure = now + remeasureEvery();
+            else nextForeignMeasure = now + retryAfterSilence;
+            return;
+        }
         std::sort (m.offsets.begin(), m.offsets.end());
         const auto offset = m.offsets[m.offsets.size() / 2];
         const auto host = hostMicros();
@@ -554,7 +599,7 @@ private:
         {
             // A fresh reading of our own session's clock: follow it.
             shared.sessionOffset = offset;
-            nextRemeasure = std::chrono::steady_clock::now() + remeasureEvery;
+            nextRemeasure = std::chrono::steady_clock::now() + remeasureEvery();
             return;
         }
         settled.insert (m.session);
@@ -569,7 +614,8 @@ private:
         shared.timeline = it->second.state.timeline;
         shared.startStop = it->second.state.startStop;
         shared.timelineChanged = true;
-        nextRemeasure = std::chrono::steady_clock::now() + remeasureEvery;
+        ++shared.joins;
+        nextRemeasure = std::chrono::steady_clock::now() + remeasureEvery();
     }
 
     Socket listener;
@@ -583,7 +629,7 @@ private:
         void insert (const Id& id) { if (! count (id)) ids.push_back (id); }
         void clear() { ids.clear(); }
     } settled;
-    std::chrono::steady_clock::time_point nextRemeasure {};
+    std::chrono::steady_clock::time_point nextRemeasure {}, nextForeignMeasure {};
 
     std::mutex mutex;
     Shared shared;

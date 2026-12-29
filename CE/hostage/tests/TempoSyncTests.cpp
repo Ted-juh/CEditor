@@ -3,6 +3,7 @@
 // (77) when the machine gives no multicast at all.
 
 #include <cp/LinkSession.h>
+#include "sync/TempoSync.h"
 
 #include <chrono>
 #include <cmath>
@@ -37,9 +38,15 @@ double phase (double beat, double quantum) { return beat - quantum * std::floor 
 
 int main()
 {
+    // A slow network: 10 ms after each clock answer before the next request, so a measurement
+    // outlasts several announcements. And a re-measure every second, to see a few of them.
+    conspire::tempo::testing::answerGapMs = 10;
+    conspire::tempo::testing::remeasureMs = 1000;
+
     auto a = joinTempoSync (120);
     std::this_thread::sleep_for (std::chrono::milliseconds (700)); // a's session is the older one
     auto b = joinTempoSync (90);
+    b->read (4, 100, 0, 0); // b's transport starts at beat 100 before it has found anybody
 
     if (! waitFor ([&] { return a->peers() == 1 && b->peers() == 1; }, 3000))
     {
@@ -52,13 +59,28 @@ int main()
            "the newcomer takes the older session's tempo (120, not its own 90)");
 
     const auto ra = a->read (4, -1, 0, 0), rb = b->read (4, -1, 0, 0);
-    check (std::abs (ra.beat - rb.beat) < 0.01, "and its beat: " + std::to_string (ra.beat) + " against " + std::to_string (rb.beat));
+    check (std::abs (phase (ra.beat, 4) - phase (rb.beat, 4)) < 0.01,
+           "and its phase: " + std::to_string (ra.beat) + " against " + std::to_string (rb.beat));
+    check (std::abs (rb.beat - 100) < 4, "while the newcomer's own count carries on near 100 (" + std::to_string (rb.beat) + ")");
+
+    // Re-measuring the session on a slow network finishes, about 50 requests a time, and does not
+    // start over on every announcement: in three seconds, b re-measures about twice (a founded the
+    // session and does not measure it), and every measurement it starts but the last one finishes.
+    namespace t = conspire::tempo::testing;
+    const int sentBefore = t::requestsSent.load(), startedBefore = t::measurementsStarted.load(),
+              finishedBefore = t::measurementsFinished.load();
+    std::this_thread::sleep_for (std::chrono::seconds (3));
+    const int sent = t::requestsSent.load() - sentBefore, started = t::measurementsStarted.load() - startedBefore,
+              finished = t::measurementsFinished.load() - finishedBefore;
+    check (finished >= 1 && started - finished <= 1 && sent <= 55 * started,
+           "a slow re-measure finishes and goes quiet (" + std::to_string (started) + " started, " + std::to_string (finished)
+               + " finished, " + std::to_string (sent) + " requests in 3 s)");
 
     b->read (4, -1, 135, 0); // b changes the tempo
     check (waitFor ([&] { return std::abs (a->read (4, -1, 0, 0).tempo - 135) < 0.01; }, 2000),
            "a tempo change on one reaches the other");
     const auto pa = a->read (4, -1, 0, 0), pb = b->read (4, -1, 0, 0);
-    check (std::abs (pa.beat - pb.beat) < 0.01, "and both are on the same beat after it");
+    check (std::abs (phase (pa.beat, 4) - phase (pb.beat, 4)) < 0.01, "and both keep the same phase after it");
 
     // A launch with others keeps their bar: the requested beat lands on the shared phase.
     const auto launched = a->read (4, 0, 0, 0);
