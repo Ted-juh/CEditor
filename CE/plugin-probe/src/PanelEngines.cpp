@@ -96,6 +96,7 @@ struct Player final : Engines
     TimerManager timers;
     BridgeScriptHost bridge;
     ScriptRuntime runtime;
+    void adoptCallingThread() noexcept override { runtime.adoptCallingThread(); }
 
     Player (const cv::Value& panel, std::deque<Parameter>& parameters)
         : params (parameters), bridge (callbacks()), runtime (bridge)
