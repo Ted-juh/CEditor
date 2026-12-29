@@ -55,6 +55,7 @@
 #endif
 
 #include "ScriptRuntime.h"
+#include <cb/Files.h>
 
 #include <atomic>
 #include <chrono>
@@ -8172,19 +8173,12 @@ __ce_apply_modules(None)
 namespace
 {
 
-/** A path as UTF-8 text. */
-std::string utf8Of (const std::filesystem::path& p)
-{
-    const auto u8 = p.u8string();
-    return std::string (u8.begin(), u8.end());
-}
-
 // Where the stdlib lives: env override → `PythonRuntime` next to THIS binary → none. `diag`
 // accumulates what we found, surfaced into the script log so a failure is debuggable in-host.
-std::string resolvePythonHome (std::string& diag)
+std::filesystem::path resolvePythonHome (std::string& diag)
 {
-    if (const char* env = std::getenv ("CONSPIRE_PYTHONHOME"); env != nullptr && *env != 0)
-    { diag += "env CONSPIRE_PYTHONHOME=" + std::string (env); return env; }
+    if (auto env = cb::pathFromEnvironment ("CONSPIRE_PYTHONHOME"); ! env.empty())
+    { diag += "env CONSPIRE_PYTHONHOME=" + cb::utf8FromPath (env); return env; }
 
     // In a PLUGIN the process exe is the HOST (reaper.exe), so the executable's folder is wrong. Get
     // the directory of THIS module (the plugin DLL / this code) instead, so we find the bundled runtime.
@@ -8212,13 +8206,13 @@ std::string resolvePythonHome (std::string& diag)
     else if (moduleDir.is_relative())
         moduleDir = std::filesystem::absolute (moduleDir, ec);
 
-    diag += "moduleDir=" + utf8Of (moduleDir);
+    diag += "moduleDir=" + cb::utf8FromPath (moduleDir);
     // Candidates: next to the binary (Windows/Linux layout), a Resources child, and — for the macOS
     // .vst3 bundle, where the binary is in Contents/MacOS — the sibling Contents/Resources.
     for (const auto& candidate : { moduleDir / "PythonRuntime",
                                    moduleDir / "Resources" / "PythonRuntime",
                                    moduleDir.parent_path() / "Resources" / "PythonRuntime" })
-        if (std::filesystem::is_directory (candidate, ec)) { diag += " (found PythonRuntime)"; return utf8Of (candidate); }
+        if (std::filesystem::is_directory (candidate, ec)) { diag += " (found PythonRuntime)"; return candidate; }
 
     diag += " (no PythonRuntime alongside)";
     return {}; // fall back to the interpreter's compiled-in default (a dev Python install)
@@ -8250,11 +8244,19 @@ const PythonRuntime& pythonRuntime()
         config.site_import = 1;                  // but DO import site so the full stdlib is wired up
 
         std::string diag;
-        const auto home = resolvePythonHome (diag);
-        if (! home.empty())
-            PyConfig_SetBytesString (&config, &config.home, home.c_str());
-
-        PyStatus status = Py_InitializeFromConfig (&config);
+        const auto path = resolvePythonHome (diag);
+        const auto home = cb::utf8FromPath (path);
+        PyStatus status = PyStatus_Ok();
+        if (! path.empty())
+        {
+           #if defined(_WIN32)
+            status = PyConfig_SetString (&config, &config.home, path.c_str());
+           #else
+            status = PyConfig_SetBytesString (&config, &config.home, path.c_str());
+           #endif
+        }
+        if (! PyStatus_Exception (status))
+            status = Py_InitializeFromConfig (&config);
         PyConfig_Clear (&config);
 
         if (PyStatus_Exception (status))
