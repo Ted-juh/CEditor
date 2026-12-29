@@ -498,6 +498,11 @@ namespace
         p.set ("pluginVendor", part.pluginVendor);
         p.set ("stateBlob", part.stateBlobBase64);
         p.set ("stateBlobHash", stateHash (part.stateBlobBase64));
+        if (! part.pluginMidiOutputId.empty() || ! part.pluginMidiOutputName.empty())
+        {
+            p.set ("pluginMidiOutputId", part.pluginMidiOutputId);
+            p.set ("pluginMidiOutputName", part.pluginMidiOutputName);
+        }
         p.set ("channel", part.midi.channel);
         p.set ("keyLow", part.midi.keyLow);
         p.set ("keyHigh", part.midi.keyHigh);
@@ -1587,6 +1592,8 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
         part.pluginVendor = text (p, "pluginVendor");
         part.stateBlobBase64 = text (p, "stateBlob");
         part.stateBlobHash = text (p, "stateBlobHash");
+        part.pluginMidiOutputId = text (p, "pluginMidiOutputId");
+        part.pluginMidiOutputName = text (p, "pluginMidiOutputName");
 
         part.midi.channel = integer (p, "channel", 0, 0, 16);
         part.midi.keyLow = integer (p, "keyLow", 0, 0, 127);

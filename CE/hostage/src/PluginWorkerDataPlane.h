@@ -80,7 +80,10 @@ enum class BlockStatus : std::uint32_t
     processed,
     processedMidiOverflow,
     processorException,
-    invalidBlock
+    invalidBlock,
+    // Processed, but not by the plug-in: it was busy (an editor opening, a state load) and the
+    // worker handed back the input. Its MIDI is the host's own, never the plug-in's output.
+    processedPassThrough
 };
 
 enum TransportFlags : std::uint32_t

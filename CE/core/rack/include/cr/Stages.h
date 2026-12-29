@@ -12,7 +12,9 @@
 #include "Taps.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <bitset>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -226,23 +228,45 @@ private:
 /** The end of a hardware part's MIDI path: the part's filtered MIDI, rechannelled to the synth's
     channel, handed to a sink (the opened MIDI output, or a capture in a test). The sink is
     swapped under a flag the audio thread only tries; a release the audio thread could not
-    deliver is made good by resetting that channel on the next delivery. */
+    deliver is made good by resetting that channel on the next delivery.
+
+    A software part's plug-in MIDI output is the same sender in its other mode (`asSent`): the
+    plug-in's channels are kept as it sent them, and the notes and pedals it left on are
+    remembered, so a sink that is swapped or taken away is sent their releases first, and so is
+    the sink itself when the list says some of the plug-in's MIDI was lost (its releases may have
+    been in it). */
 class MidiSend
 {
 public:
     using Sink = std::function<void (const MidiEvents&)>;
+    enum class Mode { rechannel, asSent };
+    /** What a new sink does with what the old one holds (asSent): the old one is sent its
+        releases; or the same device under a new handle carries on holding them; or the old
+        handle names nothing that held them any more, and they are forgotten. */
+    enum class Handover { release, carry, forget };
 
-    MidiSend()
+    explicit MidiSend (Mode modeToUse = Mode::rechannel) : mode (modeToUse)
     {
-        releases.reserve (16 * 5, 16 * 5 * 3);
+        releases.reserve (16 * 128 + 16 * 5, (16 * 128 + 16 * 5) * 3);
         rechannelled.reserve (4096, 4096 * 3);
     }
 
-    void setSink (Sink newSink)
+    void setSink (Sink newSink, Handover handover = Handover::release)
     {
         lock();
         flushReleases (missedReleases.exchange (0));
+        if (handover == Handover::release) releaseHeldLocked();
+        else if (handover == Handover::forget) forgetHeldLocked();
         sink = std::move (newSink);
+        unlock();
+    }
+
+    /** Main thread: releases what the sink was left holding (asSent only), as when the part's
+        instrument goes or changes under held notes. */
+    void releaseHeld()
+    {
+        lock();
+        releaseHeldLocked();
         unlock();
     }
 
@@ -265,10 +289,15 @@ public:
     void process (const MidiEvents& midi) noexcept
     {
         const auto channel = outChannel.load();
+        const bool keep = mode == Mode::asSent;
+        const bool lost = keep && midi.lostBefore();
+        if (keep && midi.empty() && ! lost && missedReleases.load (std::memory_order_relaxed) == 0
+            && ! releasePending.load (std::memory_order_relaxed))
+            return;
         rechannelled.clear();
         for (const auto event : midi)
         {
-            if (event.channel() > 0 && event.size <= 3)
+            if (! keep && event.channel() > 0 && event.size <= 3)
             {
                 std::uint8_t bytes[3] { (std::uint8_t) ((event.status() & 0xf0) | (channel - 1)),
                                         (std::uint8_t) event.byte1(), (std::uint8_t) event.byte2() };
@@ -281,13 +310,20 @@ public:
         if (busy.test_and_set (std::memory_order_acquire))
         {
             for (const auto event : rechannelled)
-                if (isRelease (event)) { missedReleases.fetch_or (1u << (channel - 1)); break; }
+                if (isRelease (event)) missedReleases.fetch_or (1u << ((keep ? event.channel() : channel) - 1));
+            if (lost) releasePending.store (true);
             return;
         }
         if (sink)
         {
             flushReleases (missedReleases.exchange (0));
-            if (! rechannelled.empty()) sink (rechannelled);
+            // Before anything new: what the lost MIDI might have let go of is let go of here.
+            if (releasePending.exchange (false) || lost) releaseHeldLocked();
+            if (! rechannelled.empty())
+            {
+                sink (rechannelled);
+                if (keep) remember (rechannelled);
+            }
         }
         busy.clear (std::memory_order_release);
     }
@@ -304,6 +340,50 @@ private:
     void lock() noexcept   { while (busy.test_and_set (std::memory_order_acquire)) {} }
     void unlock() noexcept { busy.clear (std::memory_order_release); }
 
+    /** What the sink was sent that it still holds: the notes on, and the pedals down. */
+    void remember (const MidiEvents& sent) noexcept
+    {
+        for (const auto e : sent)
+        {
+            const int c = e.channel() - 1;
+            if (c < 0) continue;
+            if (e.isNoteOn()) held[(size_t) c][(size_t) e.note()] = true;
+            else if (e.isNoteOff()) held[(size_t) c][(size_t) e.note()] = false;
+            else if (e.isController (64) || e.isController (66) || e.isController (69))
+            {
+                const unsigned bit = e.controllerNumber() == 64 ? 1u : e.controllerNumber() == 66 ? 2u : 4u;
+                pedals[(size_t) c] = e.controllerValue() >= 64 ? (pedals[(size_t) c] | bit) : (pedals[(size_t) c] & ~bit);
+            }
+            else if (e.isController (120) || e.isController (123)) held[(size_t) c] = {};
+        }
+    }
+
+    void forgetHeldLocked() noexcept
+    {
+        for (auto& notes : held) notes.reset();
+        pedals.fill (0);
+        releasePending.store (false);
+    }
+
+    /** Under the flag, on either thread: bounded (16 x 128 notes at most, into a list reserved
+        for them), and it allocates nothing. */
+    void releaseHeldLocked()
+    {
+        if (mode != Mode::asSent) return;
+        releases.clear();
+        for (int c = 0; c < 16; ++c)
+        {
+            if (held[(size_t) c].none() && pedals[(size_t) c] == 0) continue;
+            for (int note = 0; note < 128; ++note)
+                if (held[(size_t) c][(size_t) note]) releases.noteOff (0, c + 1, note);
+            for (const auto& [bit, number] : { std::pair { 1u, 64 }, std::pair { 2u, 66 }, std::pair { 4u, 69 } })
+                if ((pedals[(size_t) c] & bit) != 0) releases.controller (0, c + 1, number, 0);
+            held[(size_t) c] = {};
+            pedals[(size_t) c] = 0;
+        }
+        if (sink && ! releases.empty()) sink (releases);
+    }
+
     void flushReleases (unsigned channels)
     {
         if (! sink || channels == 0) return;
@@ -315,10 +395,14 @@ private:
         sink (releases);
     }
 
+    const Mode mode;
     std::atomic_flag busy = ATOMIC_FLAG_INIT;
     Sink sink;
+    std::array<std::bitset<128>, 16> held {};
+    std::array<unsigned, 16> pedals {};
     std::atomic<int> outChannel { 1 };
     std::atomic<unsigned> missedReleases { 0 };
+    std::atomic<bool> releasePending { false };
     MidiEvents rechannelled, releases;
 };
 

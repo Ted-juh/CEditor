@@ -3906,6 +3906,17 @@ cv::Value InstrumentHostService::buildStatePayload()
             obj.set ("channelStrip", part.channelStrip.toVar());
         }
         obj.set ("hardware", part.hardware);
+        if (! part.hardware && ! part.liveInput)
+        {
+            // The plug-in's own MIDI output: the port named, the port open, and why not.
+            obj.set ("producesMidi", rack->instrumentProducesMidi (part.partId));
+            obj.set ("pluginMidiOutputId", part.pluginMidiOutputId);
+            obj.set ("pluginMidiOutputName", part.pluginMidiOutputName);
+            const auto open = resolvedPluginOutputs.find (part.partId);
+            obj.set ("activePluginMidiOutputId", open == resolvedPluginOutputs.end() ? std::string{} : open->second);
+            const auto error = pluginMidiErrors.find (part.partId);
+            obj.set ("pluginMidiOutError", error == pluginMidiErrors.end() ? std::string{} : error->second);
+        }
         if (part.hardware)
         {
             const auto mapped = resolvedHardwareOutputs.find (part.partId);

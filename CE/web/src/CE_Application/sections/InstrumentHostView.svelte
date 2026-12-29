@@ -65,7 +65,7 @@
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
     addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel, showSurfaceStagePage,
-    setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram,
+    setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram, setPluginMidiOutput,
     setPartMidiSource, hostKeyboardMode, showPartRange, showKeyboardPlay, partColor, midiSourceWouldLoop,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
     clearHardwarePatch, sendHardwarePatch, setHardwareRestorePolicy, setHardwareHandshake,
@@ -529,9 +529,11 @@
       paramTargetId = (focusedPart?.liveInput && focusedPart.effects.find(e => e.hasProcessor)?.effectId) || focusedTarget;
     }
   });
-  // The hardware config needs the MIDI-output list; enumeration stays on demand.
+  // The hardware config needs the MIDI-output list, and so does a plug-in that sends MIDI;
+  // enumeration stays on demand.
   $effect(() => {
-    if (focusedPart?.hardware || focusedPart?.liveInput) requestAudioDevices();
+    if (focusedPart?.hardware || focusedPart?.liveInput || focusedPart?.producesMidi || focusedPart?.pluginMidiOutputId)
+      requestAudioDevices();
   });
   // Re-request on target change AND when the returns roster changes — each return adds a
   // send address to every part's registry, and a stale list would hide it until a refocus.
@@ -2791,6 +2793,36 @@
           <div class="hw-config" data-testid="host-hardware-offer">
             <button type="button" title="Use this part for an external synth: MIDI out, optional audio return"
                     onclick={() => setHardwareConfig(focusedPart.partId, {})}>Use external hardware…</button>
+          </div>
+        {:else if focusedPart && focusedPart.hasInstrument && (focusedPart.producesMidi || focusedPart.pluginMidiOutputId)}
+          <!-- The plug-in's own MIDI out (an editor panel that talks to a synth, say): off until
+               a port is chosen; what the part feeds the plug-in never comes back out here. -->
+          <div class="hw-config" data-testid="host-plugin-midi-out">
+            {#if focusedPart.pluginMidiOutError}
+              <div class="hw-error" role="alert">{focusedPart.pluginMidiOutError}</div>
+            {/if}
+            <div class="zone-grid">
+              <label title="Where the MIDI this plug-in sends goes, as it sends it">Plug-in MIDI output
+                <select value={focusedPart.activePluginMidiOutputId || focusedPart.pluginMidiOutputId}
+                        onchange={(e) => {
+                          const id = e.currentTarget.value;
+                          const name = $hostAudioDevices.midiOutputs.find((m) => m.id === id)?.name ?? '';
+                          setPluginMidiOutput(focusedPart.partId, id, name);
+                        }}>
+                  <option value="">(off)</option>
+                  {#if !focusedPart.activePluginMidiOutputId && focusedPart.pluginMidiOutputId
+                       && !$hostAudioDevices.midiOutputs.some((m) => m.id === focusedPart.pluginMidiOutputId)}
+                    <option value={focusedPart.pluginMidiOutputId}>{focusedPart.pluginMidiOutputName || focusedPart.pluginMidiOutputId} (gone)</option>
+                  {/if}
+                  {#each $hostAudioDevices.midiOutputs as out (out.id)}
+                    <option value={out.id}>{out.name}</option>
+                  {/each}
+                </select>
+              </label>
+              {#if !focusedPart.producesMidi}
+                <span class="dim">This plug-in sends no MIDI.</span>
+              {/if}
+            </div>
           </div>
         {/if}
         {#if focusedPart && $hostState.rack.returns.length > 0}

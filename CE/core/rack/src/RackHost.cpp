@@ -77,6 +77,10 @@ struct RackHost::Runtime
         std::array<std::shared_ptr<GainUnit>, 2> laneOutputs;
         std::shared_ptr<InstrumentUnit> instrument;
         std::shared_ptr<MidiSendUnit> midiSend;
+        // The plug-in's own MIDI out, to the port the part names. Kept while the part lives, so
+        // its sink outlasts a reload; wired only while the instrument says it sends MIDI.
+        std::shared_ptr<MidiSendUnit> pluginMidiSend = std::make_shared<MidiSendUnit> (MidiSend::Mode::asSent);
+        const Unit* pluginMidiFrom = nullptr;
         std::map<std::string, std::shared_ptr<GainUnit>> sendNodes;
         std::map<int, std::shared_ptr<GainUnit>> extraOutNodes, extraSendNodes;
         const Unit* generator = nullptr;
@@ -389,6 +393,7 @@ bool RackHost::removePart (const std::string& partId)
 
     // The destinations are being destroyed, so forget rather than panic.
     lp->midi->filter.requestClear();
+    lp->pluginMidiSend->send.setSink ({});   // but the port is not: what it holds is released
     if (lp->instrument != nullptr && onInstrumentWillBeRemoved)
         onInstrumentWillBeRemoved (partId, *lp->instrument->processor);
 
@@ -1094,6 +1099,31 @@ bool RackHost::setHardwareMidiSink (const std::string& partId, MidiSend::Sink si
     if (lp == nullptr || lp->midiSend == nullptr) return false;
     lp->midiSend->send.setSink (std::move (sink));
     return true;
+}
+
+bool RackHost::setPluginMidiOutput (const std::string& partId, const std::string& portId, const std::string& portName)
+{
+    auto* part = model.findPart (partId);
+    if (part == nullptr || part->hardware || part->liveInput) return false;
+    if (part->pluginMidiOutputId == portId && part->pluginMidiOutputName == portName) return true;
+    part->pluginMidiOutputId = portId;
+    part->pluginMidiOutputName = portName;
+    rewireAudio();
+    return true;
+}
+
+bool RackHost::setPluginMidiSink (const std::string& partId, MidiSend::Sink sink, MidiSend::Handover handover)
+{
+    auto* lp = runtime->find (partId);
+    if (lp == nullptr) return false;
+    lp->pluginMidiSend->send.setSink (std::move (sink), handover);
+    return true;
+}
+
+bool RackHost::instrumentProducesMidi (const std::string& partId) const
+{
+    const auto* lp = runtime->find (partId);
+    return lp != nullptr && lp->instrument != nullptr && lp->instrument->available() != nullptr && lp->instrument->emitsMidi;
 }
 
 bool RackHost::sendHardwareProgram (const std::string& partId)
@@ -2181,6 +2211,21 @@ void RackHost::rewireAudio()
         {
             instrument = add (lp.instrument);
             b.midi (midi, instrument);
+        }
+
+        // The plug-in's own MIDI out, when the part names a port and the plug-in sends MIDI. A
+        // different source (another plug-in, none) first releases what the old one left held.
+        const Unit* pluginMidiFrom = nullptr;
+        if (instrument >= 0 && ! part->liveInput && lp.instrument->available() != nullptr && lp.instrument->emitsMidi
+            && (! part->pluginMidiOutputId.empty() || ! part->pluginMidiOutputName.empty()))
+        {
+            pluginMidiFrom = lp.instrument.get();
+            b.midi (instrument, add (lp.pluginMidiSend));
+        }
+        if (lp.pluginMidiFrom != pluginMidiFrom)
+        {
+            if (lp.pluginMidiFrom != nullptr) lp.pluginMidiSend->send.releaseHeld();
+            lp.pluginMidiFrom = pluginMidiFrom;
         }
 
         std::array<std::vector<int>, 2> inserts;

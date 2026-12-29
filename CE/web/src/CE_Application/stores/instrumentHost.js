@@ -5483,6 +5483,12 @@ export function normalizeHostState(payload) {
         programBank: Number(part?.programBank ?? -1),
         programNumber: Number(part?.programNumber ?? -1),
         midiOutError: String(part?.midiOutError ?? ''),
+        // A software part's plug-in MIDI output: off until a port is named.
+        producesMidi: part?.producesMidi === true,
+        pluginMidiOutputId: String(part?.pluginMidiOutputId ?? ''),
+        pluginMidiOutputName: String(part?.pluginMidiOutputName ?? ''),
+        activePluginMidiOutputId: String(part?.activePluginMidiOutputId ?? ''),
+        pluginMidiOutError: String(part?.pluginMidiOutError ?? ''),
         microtuningEnabled: part?.microtuningEnabled === true,
         microtuningError: String(part?.microtuningError ?? ''),
         // Where the part's MIDI comes from: '' is the keyboard, else another part's chain.
@@ -6932,6 +6938,16 @@ function applyMockEdit(state, payload) {
     target.midiOutError = target.midiOutputId
       && !['mock-out-1', 'mock-out-2'].includes(target.midiOutputId)
       ? 'No such MIDI output.' : '';
+    return next;
+  }
+  if (cmd === 'setPluginMidiOutput') {
+    const target = part(payload.partId);
+    if (!target || target.hardware || target.liveInput) return next;
+    target.pluginMidiOutputId = String(payload.midiOutputId ?? '');
+    target.pluginMidiOutputName = target.pluginMidiOutputId ? String(payload.midiOutputName ?? '') : '';
+    const known = ['mock-out-1', 'mock-out-2'].includes(target.pluginMidiOutputId);
+    target.activePluginMidiOutputId = known ? target.pluginMidiOutputId : '';
+    target.pluginMidiOutError = target.pluginMidiOutputId && !known ? 'No such MIDI output.' : '';
     return next;
   }
   if (cmd === 'clearHardware') {
@@ -10903,6 +10919,8 @@ export const setExtraOut = (partId, pairIndex, gain,fields={}) =>
 export const removeExtraOut = (partId, pairIndex) => send({ cmd: 'removeExtraOut', partId, pairIndex });
 export const setHardwareConfig = (partId, fields) => send({ cmd: 'setHardwareConfig', partId, ...fields });
 export const clearHardware = (partId) => send({ cmd: 'clearHardware', partId });
+export const setPluginMidiOutput = (partId, midiOutputId, midiOutputName) =>
+  send({ cmd: 'setPluginMidiOutput', partId, midiOutputId, midiOutputName });
 export const importHardwarePanel = partId => send({cmd:"importHardwarePanel",partId});
 export const hardwareOffer = (output,action) => send({cmd:"hardwareOffer",output,action});
 export const movePartLayerGroup = (partId,layerGroupId) => send({cmd:'movePartLayerGroup',partId,layerGroupId});

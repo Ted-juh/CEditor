@@ -203,6 +203,9 @@
 //   setHardwareConfig {partId, midiOutputId?,midiOutputName?,midiOutChannel?,
 //     audioReturnChannel?,audioReturnStereo?,programBank?,programNumber?,deviceProfileId?}
 //   clearHardware {partId} | sendHardwareProgram {partId}
+//   setPluginMidiOutput {partId, midiOutputId, midiOutputName}
+//     (a software part's plug-in MIDI output, off until a port is named: what the plug-in
+//      itself sends goes there as it sent it; the notes it fed the plug-in never echo back.)
 //     (hardware-instrument parts, §18.7.6: the part reaches an external synth over the named
 //      MIDI output — opened through Options::openMidiOutput, port failures reported per part
 //      in state — and can return audio through the interface's inputs, where it runs the
@@ -1704,6 +1707,10 @@ private:
     std::atomic<bool> panelListening { false };
     unsigned panelEpoch = 0, panelWindowGeneration = 0;
     void openHardwareMidi (const std::string& partId);
+    /** Opens the software part's plug-in MIDI output port into its sender (none = off); a port
+        already open stays as it is unless `reopen`. Failures land in `pluginMidiErrors`. */
+    void openPluginMidi (const std::string& partId, bool reopen = false);
+    void forgetPluginMidi (const std::string& partId) { pluginMidiErrors.erase (partId); resolvedPluginOutputs.erase (partId); }
     /** Builds and sends the Performance-global MIDI Tuning Standard table to one opted-in
         hardware device or software instrument. Compatibility is the destination's concern;
         delivery failures are exposed per part instead of silently pretending it was tuned. */
@@ -2180,6 +2187,7 @@ private:
     // Per-part MIDI-output failures ("port is gone"), reported in state until the next
     // successful open — the §18.7.7 missing-device diagnostic.
     std::map<std::string, std::string> hardwareMidiErrors, resolvedHardwareOutputs;
+    std::map<std::string, std::string> pluginMidiErrors, resolvedPluginOutputs;
     std::map<std::string, std::set<std::tuple<std::string,int,int>>> deliveredTunings;
     std::map<std::string, std::string> microtuningErrors;
 

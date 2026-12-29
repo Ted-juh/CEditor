@@ -2475,6 +2475,11 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
         openHardwareMidi (partId);
         if (! restoringEditHistory) rack->sendHardwareProgram (partId); // edit undo never transmits a hardware patch
     }
+    // Plug-in MIDI outputs open afresh: the loaded parts' senders hold no port yet.
+    pluginMidiErrors.clear();
+    resolvedPluginOutputs.clear();
+    for (const auto& part : model.parts)
+        if (! part.hardware && ! part.liveInput) openPluginMidi (part.partId, true);
 
     // Total recall: a captured patch goes home, but never silently and never by default.
     // "always" is a decision the owner of that synth already made for that part; "ask" puts

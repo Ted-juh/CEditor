@@ -109,6 +109,9 @@ public:
             // A decoded event is at least nine bytes on the wire (eight of header, one of data).
             decodeScratch.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1),
                                    static_cast<int> (config.maxMidiBytes));
+            // At most what is queued, all of it the plug-in's.
+            ownMidi.reserve (static_cast<int> (config.maxMidiBytes / 9 + 1) * 2,
+                             static_cast<int> (config.maxMidiBytes) * 2);
             deferredParameters.reserve (config.maxParameterEvents);
             deferredReleases.reserve (static_cast<int> (config.maxMidiBytes / 11),
                                       static_cast<int> (config.maxMidiBytes));
@@ -134,6 +137,12 @@ public:
         skipped = false;
         deferredReleases.clear();
         deferredParameters.clear();
+        // The plug-in's queued MIDI goes with the queue: say so on the first block after it.
+        const bool dropsOwnMidi = lossPosition >= 0
+            || std::any_of (queuedMidi.begin(), queuedMidi.end(),
+                            [] (const QueuedMidiEvent& event) { return event.fromPlugin; });
+        lossPosition = dropsOwnMidi ? 0 : -1;
+        laterLossPosition = -1;
         queuedMidi.clear();
         queuedMidiBytes.clear();
         fifoReadFrame = 0;
@@ -151,6 +160,30 @@ public:
     void notifyWorkerExit() noexcept { exited.store (true, std::memory_order_release); }
 
     bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
+
+    /** After process(): the part of the block's MIDI the plug-in itself sent. What a late or
+        failed worker's block passed through (the input, handed back) is in the block's list and
+        never here. */
+    const cr::MidiEvents& producedMidi() const noexcept { return ownMidi; }
+    /** After process(): true when some of what the plug-in sent never comes out. A worker block
+        is dropped, never played late, when it did not come back in time (the `! rendered`
+        fallback), or when the bridge skipped a publication because both slots were still the
+        worker's (#229's `skipped` path: the block outstanding gets its fallback then, and its
+        output is thrown away even if it comes back, as the silence after a skip does); a
+        reset of the queue throws away what the plug-in had queued. Whatever the plug-in sent
+        in it, a note-off or a pedal up, is gone, so a caller that holds notes for the plug-in
+        lets them all go.
+
+        The flag rises in the callback that plays the dropped block's place in the queue. With
+        steady host blocks that is the callback that finds it missing; when the host's blocks
+        shrink, the queue still holds the end of the block before it, and a note-on there whose
+        note-off was in the dropped block goes out first, and is let go with the rest rather
+        than left on.
+
+        Nothing the plug-in sent is replayed late, so its releases are never sent twice by the
+        bridge: `deferredReleases` are the host's input to the plug-in, carried to its next
+        block, and `deliverLate` carries parameter values only. */
+    bool producedMidiLost() const noexcept { return ownMidiLost; }
 
     bool takeFailure() noexcept
     {
@@ -178,6 +211,8 @@ public:
                     Late deliverLate = [] (const Result&) {}) noexcept
     {
         Result result;
+        ownMidi.clear();
+        ownMidiLost = false;
         if (! plane)
         {
             trip (FailureReason::unavailableDataPlane);
@@ -241,8 +276,14 @@ public:
             {
                 // Leave both slots intact. Advance the audio timeline, but retry
                 // this publication sequence once the worker has made progress.
-                if (! skipped) queueDelayedFallback (nextSequence, config);
-                else          queueSilence (skippedFrames);
+                if (! skipped)
+                {
+                    // The block outstanding is dropped here for good (below, a skip throws
+                    // its output away even if it comes back), and with it its MIDI.
+                    markLoss();
+                    queueDelayedFallback (nextSequence, config);
+                }
+                else queueSilence (skippedFrames);
                 // The proxy already marked these writes sent. Keep them and
                 // note/pedal releases for frame zero of the next publication.
                 for (auto event : parameterEvents)
@@ -356,9 +397,12 @@ public:
                 const auto status = static_cast<BlockStatus> (
                     header->status.load (std::memory_order_acquire));
                 if (status == BlockStatus::processed
-                    || status == BlockStatus::processedMidiOverflow)
+                    || status == BlockStatus::processedMidiOverflow
+                    || status == BlockStatus::processedPassThrough)
                 {
-                    rendered = ! skipped && queueWorkerOutput (previous, config);
+                    rendered = ! skipped
+                            && queueWorkerOutput (previous, config,
+                                                  status != BlockStatus::processedPassThrough);
                     if (rendered)
                     {
                         lastParameters = result.renderedSequence = expected;
@@ -374,13 +418,16 @@ public:
         if (skipped)
         {
             // The last submitted block already got its fallback. Never replay
-            // late audio, MIDI or parameter changes in a later callback.
+            // late audio, MIDI or parameter changes in a later callback. Its MIDI
+            // was reported lost when that fallback was queued.
             queueSilence (skippedFrames);
             result.fallbackUsed = true;
             skipped = false;
         }
         else if (! rendered)
         {
+            if (expected != 0)
+                markLoss();
             queueDelayedFallback (expected, config);
             lastParameters = result.renderedSequence = expected;
             result.fallbackUsed = true;
@@ -412,7 +459,8 @@ private:
         }
     }
 
-    bool queueWorkerOutput (const BlockView& block, const DataPlaneConfig& config) noexcept
+    bool queueWorkerOutput (const BlockView& block, const DataPlaneConfig& config,
+                            bool fromPlugin) noexcept
     {
         const auto* header = block.getHeader();
         if (header == nullptr || header->numFrames > config.maxFrames
@@ -430,7 +478,7 @@ private:
                             [&] (std::uint32_t channel, std::uint32_t frame)
                             {
                                 return block.outputChannel (channel)[frame];
-                            }, decoded);
+                            }, decoded, fromPlugin);
     }
 
     void queueDelayedFallback (std::uint64_t expected,
@@ -462,13 +510,14 @@ private:
                            [&] (std::uint32_t channel, std::uint32_t frame)
                            {
                                return previous.inputChannel (channel)[frame];
-                           }, decoded))
+                           }, decoded, false))
             queueSilence (header->numFrames);
     }
 
     template <typename ReadSample>
     bool queueFrames (std::uint32_t frames, std::uint32_t channels,
-                      ReadSample&& readSample, const cr::MidiEvents& midi) noexcept
+                      ReadSample&& readSample, const cr::MidiEvents& midi,
+                      bool fromPlugin) noexcept
     {
         if (frames > fifoCapacity || fifoFrames + frames > fifoCapacity)
             return false;
@@ -488,7 +537,7 @@ private:
                 break;  // never grow on the audio thread; a full queue drops the rest of this block's MIDI
             queuedMidi.push_back ({ fifoWritePosition + metadata.time,
                                     static_cast<std::uint32_t> (queuedMidiBytes.size()),
-                                    static_cast<std::uint32_t> (metadata.size) });
+                                    static_cast<std::uint32_t> (metadata.size), fromPlugin });
             queuedMidiBytes.insert (queuedMidiBytes.end(), metadata.data, metadata.data + metadata.size);
         }
         fifoWritePosition += frames;
@@ -499,13 +548,28 @@ private:
     void queueSilence (std::uint32_t frames) noexcept
     {
         static const cr::MidiEvents noMidi;
-        queueFrames (frames, 0, [] (std::uint32_t, std::uint32_t) { return 0.0; }, noMidi);
+        queueFrames (frames, 0, [] (std::uint32_t, std::uint32_t) { return 0.0; }, noMidi, false);
+    }
+
+    /** A dropped block's place in the queue: where its fallback starts. The first one waiting
+        is kept, and the latest after it, which letting go also covers any between. */
+    void markLoss() noexcept
+    {
+        (lossPosition < 0 ? lossPosition : laterLossPosition) = fifoWritePosition;
     }
 
     void popQueuedOutput (const cr::AudioBlock& audio, cr::MidiEvents& midi) noexcept
     {
         const auto frames = static_cast<std::uint32_t> (audio.frames());
         midi.clear();
+        // Every event queued before the dropped block has gone out in an earlier callback.
+        if (lossPosition >= 0 && fifoReadPosition >= lossPosition)
+        {
+            ownMidiLost = true;
+            lossPosition = laterLossPosition >= 0 && fifoReadPosition < laterLossPosition
+                         ? laterLossPosition : -1;
+            laterLossPosition = -1;
+        }
         for (std::uint32_t frame = 0; frame < frames; ++frame)
         {
             const bool available = fifoFrames > 0;
@@ -530,8 +594,12 @@ private:
         {
             const auto& event = queuedMidi[consumedMidi++];
             if (event.position >= fifoReadPosition)
-                midi.add (static_cast<int> (event.position - fifoReadPosition),
-                          queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+            {
+                const auto time = static_cast<int> (event.position - fifoReadPosition);
+                midi.add (time, queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+                if (event.fromPlugin)
+                    ownMidi.add (time, queuedMidiBytes.data() + event.offset, static_cast<int> (event.size));
+            }
         }
         if (consumedMidi != 0)
         {
@@ -599,11 +667,16 @@ private:
         std::int64_t position = 0;
         std::uint32_t offset = 0;   // into queuedMidiBytes
         std::uint32_t size = 0;
+        bool fromPlugin = false;    // the plug-in's own output, not input handed back
     };
     std::vector<double> audioFifo;
     std::vector<QueuedMidiEvent> queuedMidi;
     std::vector<std::uint8_t> queuedMidiBytes;
     cr::MidiEvents decodeScratch;
+    cr::MidiEvents ownMidi;
+    bool ownMidiLost = false;
+    // Queue positions of dropped blocks not yet reported: the first, and the latest after it.
+    std::int64_t lossPosition = -1, laterLossPosition = -1;
     std::uint32_t fifoCapacity = 0;
     std::uint32_t fifoChannels = 0;
     std::uint32_t fifoReadFrame = 0;

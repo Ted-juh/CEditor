@@ -517,6 +517,7 @@ void InstrumentHostService::refreshHardwarePorts()
     refreshClockOutput();
     for (const auto& part : rack->getPerformance().parts)
         if (part.hardware) openHardwareMidi(part.partId);
+        else openPluginMidi (part.partId);
 }
 
 HardwarePageProfile* InstrumentHostService::pageProfile (const std::string& partId) const
@@ -1148,6 +1149,63 @@ void InstrumentHostService::openHardwareMidi (const std::string& partId)
     rack->setHardwareMidiSink (partId, toRackSink (std::move (sink)));
     if (part->microtuningEnabled && rack->getPerformance().microtuning.enabled)
         sendMicrotuningToPart (partId, false);
+}
+
+void InstrumentHostService::openPluginMidi (const std::string& partId, bool reopen)
+{
+    const auto* part = rack->getPerformance().findPart (partId);
+    if (part == nullptr) { forgetPluginMidi (partId); return; }
+    if (part->hardware || part->liveInput || offlineRender
+        || (part->pluginMidiOutputId.empty() && part->pluginMidiOutputName.empty()))
+    {
+        rack->setPluginMidiSink (partId, {});
+        forgetPluginMidi (partId);
+        return;
+    }
+
+    // The port the part means. An id alone is not enough: a system can hand a port's id to
+    // another device once the first is gone, and this port carries a synth's SysEx. So the saved
+    // id counts only while it still has the saved name; otherwise the one port with that name
+    // does, and with none or several the part stays disconnected and says why.
+    const auto outputs = listMidiOutputsNow();
+    const auto& savedId = part->pluginMidiOutputId;
+    const auto& savedName = part->pluginMidiOutputName;
+    std::string wanted, error;
+    if (const auto at = outputs.find (savedId); at != outputs.end() && (savedName.empty() || at->second == savedName))
+        wanted = savedId;
+    else if (! savedName.empty())
+    {
+        std::vector<std::string> matches;
+        for (const auto& [id, portName] : outputs)
+            if (portName == savedName) matches.push_back (id);
+        if (matches.size() == 1) wanted = matches[0];
+        else if (matches.size() > 1) error = "Several MIDI outputs have this name. Choose the port again.";
+        else error = "MIDI output not found.";
+    }
+    else
+        error = "MIDI output not found.";
+
+    // The same port stays open: reopening it would release the notes the plug-in holds. A
+    // refresh that finds the port under another id carries them over to it; one that finds the
+    // old id gone or someone else's forgets them, so nothing reaches another device.
+    auto handover = cr::MidiSend::Handover::release;
+    if (const auto open = resolvedPluginOutputs.find (partId); ! reopen && open != resolvedPluginOutputs.end())
+    {
+        if (open->second == wanted) return;
+        handover = wanted.empty() ? cr::MidiSend::Handover::forget : cr::MidiSend::Handover::carry;
+    }
+
+    forgetPluginMidi (partId);
+    auto sink = wanted.empty() ? MidiSink{} : openMidiOutputNow (wanted, error);
+    if (sink == nullptr)
+    {
+        rack->setPluginMidiSink (partId, {}, handover == cr::MidiSend::Handover::carry ? cr::MidiSend::Handover::forget : handover);
+        pluginMidiErrors[partId] = (! error.empty() ? error : std::string ("Cannot open MIDI output."))
+                                     + (! savedName.empty() ? " (" + savedName + ")" : std::string());
+        return;
+    }
+    resolvedPluginOutputs[partId] = wanted;
+    rack->setPluginMidiSink (partId, toRackSink (std::move (sink)), handover);
 }
 
 bool InstrumentHostService::sendMicrotuningToPart (const std::string& partId, bool reportError, const perf::Microtuning* reset)

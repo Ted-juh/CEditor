@@ -1,7 +1,9 @@
 // Drive the real two-slot bridge without a process, timers or scheduler assumptions.
 #include "PluginWorkerBlockBridge.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 using namespace conspire::host::plugin_worker;
 
@@ -122,4 +124,62 @@ int main()
     const auto hung = tick();
     check (hung.workerFailed && hung.failureReason == PluginWorkerBlockBridge::FailureReason::missedDeadline,
            "two seconds of audio without a completion trips the worker");
+
+    // The plug-in's own MIDI, and when some of it is lost. A dropped block is reported in the
+    // callback that plays its place in the queue, after what was queued before it has gone out,
+    // so a note-on ahead of it is let go with the rest. A late block is never played.
+    std::vector<int> notesOut;
+    auto send = [&] (DataPlaneView& onPlane, std::uint64_t sequence, bool on, int note, int time = 0) {
+        cr::MidiEvents sent (1, 3);
+        if (on) sent.noteOn (time, 1, note, 100); else sent.noteOff (time, 1, note);
+        auto block = onPlane.slotForSequence (sequence);
+        const auto encoded = encodeMidi (sent, block.outputMidiCapacity());
+        check (block.finishOutput (sequence, encoded.bytes), "plug-in block");
+        onPlane.getHeader()->latestOutputSequence.store (sequence);
+    };
+    auto play = [&] (PluginWorkerBlockBridge& bridgeToUse, bool signalled, int frames = 4) {
+        midi.clear();
+        bridgeToUse.process ({ &channel, 1, frames }, midi, [=] { return signalled; }, [] { return true; });
+        for (const auto event : bridgeToUse.producedMidi())
+            notesOut.push_back (event.isNoteOn() ? event.note() : -event.note());
+        return bridgeToUse.producedMidiLost();
+    };
+    auto heard = [&] (int note) { return std::find (notesOut.begin(), notesOut.end(), note) != notesOut.end(); };
+
+    alignas (DataPlaneHeader) std::byte ownMemory[4096];
+    auto ownPlane = DataPlaneView::initialise (ownMemory, sizeof ownMemory, { 4, 1, 1, 4, 64 }, 1);
+    PluginWorkerBlockBridge own (ownPlane, false);
+    own.setPipelineLatency (4);
+    check (! play (own, false), "publish 1");
+    send (ownPlane, 1, true, 60);
+    check (! play (own, true) && notesOut == std::vector<int> { 60 }, "the plug-in's note-on");
+    check (play (own, false), "block 2 not back: lost");
+    send (ownPlane, 2, false, 60);  // the note-off, too late
+    send (ownPlane, 3, true, 62);
+    check (! play (own, true) && ! heard (-60) && heard (62), "a late note-off is never played");
+    // Block 4 is not back, and the next publication finds both slots the worker's: the skip
+    // drops block 5 too, and throws its output away when it does come back.
+    check (play (own, false), "block 4 not back: lost");
+    check (play (own, false), "skipped: block 5 lost");
+    send (ownPlane, 4, false, 62);
+    send (ownPlane, 5, true, 64);
+    check (! play (own, true), "the silence after a skip loses nothing more");
+    send (ownPlane, 6, true, 66);
+    check (! play (own, true) && heard (66) && ! heard (64) && ! heard (-62),
+           "nothing from a dropped block is replayed");
+
+    // Smaller host blocks leave part of a block in the queue. A note-on at its end goes out
+    // before the loss behind it is reported.
+    notesOut.clear();
+    alignas (DataPlaneHeader) std::byte shiftMemory[4096];
+    auto shiftPlane = DataPlaneView::initialise (shiftMemory, sizeof shiftMemory, { 4, 1, 1, 4, 64 }, 1);
+    PluginWorkerBlockBridge shift (shiftPlane, false);
+    shift.setPipelineLatency (4);
+    play (shift, false);
+    send (shiftPlane, 1, true, 70, 3);
+    check (! play (shift, true, 2) && notesOut.empty(), "half of block 1");
+    check (! play (shift, false, 2) && notesOut == std::vector<int> { 70 },
+           "block 2 not back: the note-on queued ahead of it goes out first");
+    send (shiftPlane, 2, false, 70);
+    check (play (shift, false, 2) && notesOut == std::vector<int> { 70 }, "then the loss");
 }
