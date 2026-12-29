@@ -68,7 +68,7 @@ working, ready for review, merged.
 | - | HoSTage Windows VST3 and preset paths | codex | Claude approved. Linux and Wine (Russian locale) Extras and Library passed | `codex/hostage-windows-paths`, ready #240 at 19df2c96 | After #235. Native MSVC preset load pending |
 | - | Linux GAIA export checks | codex | Claude approved. Both exports passed, open editor normal-rate CC tests passed in all three plug-in formats | `codex/player-midi-feedback`, merged #245 at 0e88ec19 | physical MIDI pending |
 | - | GAIA selector labels | codex | Claude approved. 36 tests passed, 24 selectors gained labels | `codex/gaia-choice-labels`, merged #246 at 72e3f279 | LV2 with #242 |
-| - | MSVC warnings from Michael’s build | codex | Checking MinGW and Linux tests | `codex/msvc-warnings` | EditorDock stays with #253 |
+| - | MSVC warnings from Michael’s build | codex | Linux 19/19 and MinGW syntax passed | `codex/msvc-warnings`, draft #255 at b9715bda | Claude review, native MSVC pending. Extra GAIA snapshot empty on older worker too |
 | - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, merged #250 at 1bc0e342 | merged after #243, forget unnamed handles on refresh |
 | - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, draft #249 at ce434780 | CLAP bulk choice and single DT1 gestures passed. Claude retest, LV2 reports on open |
 | - | LV2 release ordering | codex | Linux Turtle tests passed | `codex/lv2-prerelease`, merged #251 at b5e31ed9 | Claude approved |
