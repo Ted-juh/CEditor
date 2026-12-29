@@ -10,9 +10,10 @@
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import MasterEq from './MasterEq.svelte';
-  import { hostNativeDock, setNativeDockVisible } from './hostNativeDock.js';
+  import { hostNativeDock, setNativeDockVisible, nativeDockHoverFlyOut, setNativeDockHoverFlyOut } from './hostNativeDock.js';
   const nativeDockSupported = !!hostInitialisationData()?.hostDockLayout?.[0];
   let nativeDockVisible = $state(true);
+  let nativeDockHover = $state(nativeDockHoverFlyOut());
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPickupIndicator from './HostPickupIndicator.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
@@ -1587,6 +1588,9 @@
           <button type="button" class="toggle" class:on={nativeDockVisible} aria-expanded={nativeDockVisible}
                   title="Show or hide all native plug-in editors without closing them"
                   data-testid="host-native-pane-toggle" onclick={() => setNativeDockVisible(!nativeDockVisible)}>VST3 pane</button>
+          <button type="button" class="toggle" class:on={nativeDockHover} aria-pressed={nativeDockHover}
+                  title="A plug-in editor wider than the pane slides out over the page while the pointer is on it"
+                  data-testid="host-native-pane-hover" onclick={() => { nativeDockHover = !nativeDockHover; setNativeDockHoverFlyOut(nativeDockHover); }}>Fly out on hover</button>
         {/if}
         <span class="view-switch">
           {#each [['list', 'List'], ['canvas', 'Canvas']] as [value, label] (value)}

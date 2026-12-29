@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostNativeDock, setNativeDockVisible } from '../src/CE_Application/sections/hostNativeDock.js';
+import { hostNativeDock, setNativeDockVisible, setNativeDockHoverFlyOut } from '../src/CE_Application/sections/hostNativeDock.js';
 
 test('native dock measures below global controls, reserves width and disconnects', () => {
   const original = Object.fromEntries(['window', 'ResizeObserver', 'MutationObserver',
@@ -30,11 +30,12 @@ test('native dock measures below global controls, reserves width and disconnects
       style: { setProperty: (...args) => styles.push(args) },
     }, layout => layouts.push(layout));
     frame();
-    assert.deepEqual(events, [['hostDockMetrics', { topFraction: 0.2 }]]);
+    assert.deepEqual(events, [['hostDockHoverFlyOut', false], ['hostDockMetrics', { topFraction: 0.2 }]],
+      'the host hears the stored hover option (off unless asked for) as the dock starts');
     callback({ widthFraction: 0.4 });
     assert.deepEqual(styles, [['--native-dock-width', '40%']]);
     observers[0](); frame();
-    assert.equal(events.length, 1, 'unchanged measurements must not cause layout loops');
+    assert.equal(events.length, 2, 'unchanged measurements must not cause layout loops');
     top = 270; observers[0](); frame();
     assert.equal(events.at(-1)[1].topFraction, 0.3);
     bodyPresent = false; observers[1](); frame();
@@ -45,6 +46,8 @@ test('native dock measures below global controls, reserves width and disconnects
     assert.deepEqual(layouts.at(-1), { widthFraction: 0, visible: false });
     setNativeDockVisible(true);
     assert.deepEqual(events.at(-1), ['hostDockVisibility', true]);
+    setNativeDockHoverFlyOut(true);
+    assert.deepEqual(events.at(-1), ['hostDockHoverFlyOut', true]);
     action.destroy();
     assert.equal(removed, 7);
     assert.equal(disconnected, 2);

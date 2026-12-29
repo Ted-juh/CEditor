@@ -354,6 +354,11 @@ public:
             if (dock != nullptr && visible.isBool())
                 dock->setHiddenByPage (! visible.asBool());
         });
+        bridge.on ("hostDockHoverFlyOut", [this] (const cv::Value& on)
+        {
+            if (dock != nullptr && on.isBool())
+                dock->setHoverFlyOut (on.asBool());
+        });
         bridge.on ("saveHostKeyboardView", [this] (const cv::Value& view)
         {
             cb::writeFileAtomically (keyboardViewFile, cv::write (view));

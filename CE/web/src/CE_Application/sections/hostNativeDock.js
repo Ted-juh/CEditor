@@ -1,12 +1,27 @@
 import { hostBackend, hostInitialisationData } from '../../shared/hostBridge.js';
+import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
+
+const hoverFlyOutKey = 'hostage.dockHoverFlyOut';
 // Reserve native space below global controls only in shells supporting this layout.
 export function setNativeDockVisible(visible) {
   hostBackend()?.emitEvent('hostDockVisibility', visible);
 }
 
+// "Fly out on hover": a wide editor slides all the way out over the page while the pointer is on
+// it, and back once it leaves. Off unless asked for; remembered here, and told to the host.
+export function nativeDockHoverFlyOut() {
+  return readStoredJson(hoverFlyOutKey, false) === true;
+}
+
+export function setNativeDockHoverFlyOut(on) {
+  writeStoredJson(hoverFlyOutKey, !!on);
+  hostBackend()?.emitEvent('hostDockHoverFlyOut', !!on);
+}
+
 export function hostNativeDock(node, onLayout = () => {}) {
   const backend = hostBackend();
   if (!hostInitialisationData().hostDockLayout?.[0] || !backend) return {};
+  backend.emitEvent('hostDockHoverFlyOut', nativeDockHoverFlyOut());
   let frame = 0;
   let previousTop = -1;
   const measure = () => {
