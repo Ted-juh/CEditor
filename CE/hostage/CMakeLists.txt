@@ -101,6 +101,11 @@ endif()
 if (HOSTAGE_TESTS)
     enable_testing()
 
+    add_executable (HoSTageWorkerBurstTests tests/WorkerBurst.cpp)
+    target_include_directories (HoSTageWorkerBurstTests PRIVATE src ../core/perf/include)
+    target_link_libraries (HoSTageWorkerBurstTests PRIVATE cr_rack)
+    add_test (NAME HoSTageWorkerBurst COMMAND HoSTageWorkerBurstTests)
+
     # The header compiles in a file of its own, with what is not ported yet only declared.
     add_executable (HoSTageHeaderTests tests/HeaderCompiles.cpp)
     target_link_libraries (HoSTageHeaderTests PRIVATE hostage_core)

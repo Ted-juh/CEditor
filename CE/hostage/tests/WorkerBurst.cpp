@@ -1,0 +1,80 @@
+// Drive the real two-slot bridge without a process, timers or scheduler assumptions.
+#include "PluginWorkerBlockBridge.h"
+#include <cstdio>
+#include <cstdlib>
+
+using namespace conspire::host::plugin_worker;
+
+static void check (bool ok, const char* what)
+{
+    if (! ok)
+    {
+        std::fprintf (stderr, "FAILED: %s\n", what);
+        std::exit (1);
+    }
+}
+
+int main()
+{
+    alignas (DataPlaneHeader) std::byte memory[4096];
+    auto plane = DataPlaneView::initialise (memory, sizeof memory, { 4, 1, 1, 4, 64 }, 1);
+    check (bool (plane), "mapping");
+    PluginWorkerBlockBridge bridge (plane, false);
+    bridge.setPipelineLatency (4);
+    float samples[4] {};
+    float* channel = samples;
+    cr::MidiEvents midi (8, 64);
+    std::span<const ParameterEvent> parameters;
+    int wakes = 0;
+    auto process = [&] (bool signalled = false) {
+        std::fill_n (samples, 4, float (wakes + 1));
+        return bridge.process ({ &channel, 1, 4 }, midi, parameters, {}, [=] { return signalled; },
+                               [&] { ++wakes; return true; });
+    };
+    auto complete = [&] (std::uint64_t sequence, BlockStatus status = BlockStatus::processed) {
+        auto block = plane.slotForSequence (sequence);
+        std::fill_n (block.outputChannel (0), 4, 100.0 + sequence);
+        check (block.finishOutput (sequence, 0, status), "worker completion");
+        plane.getHeader()->latestOutputSequence.store (sequence);
+    };
+
+    check (process().publishedSequence == 1, "prime");
+    check (process().fallbackUsed, "second callback arrives immediately");
+    for (int i = 0; i < 8; ++i)
+    {
+        const ParameterEvent change { 3, 2, 0.75f };
+        if (i == 0)
+        {
+            midi.add (1, 0x80, 60, 0);
+            parameters = { &change, 1 };
+        }
+        auto result = process();
+        parameters = {};
+        check (! result.workerFailed && result.fallbackUsed, "burst must not restart worker");
+        check (samples[0] == 0 && wakes == 2, "silence without publishing into a busy slot");
+        check (plane.slotForSequence (1).inputChannel (0)[0] == 1, "preserve input");
+    }
+
+    // Both notifications can collapse into one. The worker takes the latest input only.
+    complete (2);
+    auto resumed = process (true);
+    check (resumed.publishedSequence == 3 && ! resumed.workerOutputUsed && samples[0] == 0,
+           "recover without replaying a stale output");
+    auto next = plane.slotForSequence (3);
+    check (next.getHeader()->inputParameterEvents == 1 && next.inputParameterCapacity()[0].sampleOffset == 0
+           && next.inputParameterCapacity()[0].normalizedValue == 0.75f, "deferred parameter");
+    check (next.getHeader()->inputMidiBytes == 11, "deferred note off");
+    complete (3);
+    check (process (true).workerOutputUsed && samples[0] == 103, "next output on time");
+    // A worker can finish each block just after the poll, in time for
+    // slot reuse but too late for rendering. This used to trip missedDeadline.
+    for (unsigned i = 4; i < 12; ++i)
+    {
+        auto late = process();
+        check (! late.workerFailed && late.fallbackUsed && late.publishedSequence == i + 1,
+               "consecutive missed deadlines are recoverable");
+        complete (i);
+    }
+    complete (12, BlockStatus::processorException);
+    check (process (true).workerFailed, "processor exceptions still fail");
+}
