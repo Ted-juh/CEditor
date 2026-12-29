@@ -76,3 +76,9 @@ export function aboutText(buildInfo = {}) {
     `${THIRD_PARTY_NOTICE.title} — ${THIRD_PARTY_NOTICE.detail}`,
   ].join('\n');
 }
+
+// Read inert JSON from the built page. Dev and non-browser tests have no generated bundle.
+export function webNoticeText(id = 'web-notices') {
+  const data = globalThis.document?.getElementById(id)?.textContent;
+  return data ? JSON.parse(data) : '';
+}

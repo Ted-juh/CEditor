@@ -53,7 +53,7 @@
   import { activeRun, buildRunning, clearHistory, clearRun, exportHistory, exportIdentityPrompt }
     from '../stores/exportRuns.js';
   import { canRevealFiles, revealFile } from '../bridge/revealFile.js';
-  import { LICENCE_NOTICE, SIGNING_NOTICE } from '../utils/legalNotices.js';
+  import { LICENCE_NOTICE, SIGNING_NOTICE, webNoticeText } from '../utils/legalNotices.js';
   import { presetLibrary } from '../stores/presetLibrarian.js';
   import { bakeProgramBank, bakeReport, MAX_PROGRAMS } from '../utils/programBank.js';
   import { panelModules, allModules, isExtensionModule } from '../scripting/panelApiRuntime.js';
@@ -1242,6 +1242,13 @@
       <PropertyCell label={LICENCE_NOTICE.title} span={4} hint={LICENCE_NOTICE.detail}>
         <span class="export-build-note">{LICENCE_NOTICE.short}</span>
       </PropertyCell>
+      {#if webNoticeText('export-notices')}
+        <PropertyCell label="Player licences" span={4}>
+          <details><summary>Third-party software in the player</summary>
+            <pre style="white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto">{webNoticeText('export-notices')}</pre>
+          </details>
+        </PropertyCell>
+      {/if}
       <PropertyCell label={SIGNING_NOTICE.title} span={4} hint={SIGNING_NOTICE.detail}>
         <span class="export-build-note">{SIGNING_NOTICE.short}</span>
       </PropertyCell>

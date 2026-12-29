@@ -1,7 +1,11 @@
 <script>
   // The licences come from the vendored libraries themselves, read when the page is built
   // (vite.informant.config.js, the virtual:informant-licences module), so they cannot drift.
-  import licences from 'virtual:informant-licences';
+  import nativeLicences from 'virtual:informant-licences';
+
+  import { webNoticeText } from '../CE_Application/utils/legalNotices.js';
+  const text = webNoticeText();
+  const licences = text ? [...nativeLicences, { name: 'Web', what: 'Web software licences', url: '', text }] : nativeLicences;
 
   let { version = '', onclose } = $props();
   let open = $state(licences[0]?.name ?? '');
@@ -21,7 +25,7 @@
     </div>
     {#each licences as l (l.name)}
       {#if open === l.name}
-        <p class="what">{l.what} <a href={l.url} target="_blank" rel="noreferrer">{l.url}</a></p>
+        <p class="what">{l.what} {#if l.url}<a href={l.url} target="_blank" rel="noreferrer">{l.url}</a>{/if}</p>
         <pre>{l.text}</pre>
       {/if}
     {/each}

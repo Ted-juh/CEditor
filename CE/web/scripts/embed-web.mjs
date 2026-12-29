@@ -92,6 +92,8 @@ export function reachableFiles(distDir, { pages = EMBEDDED_PAGES, publicDir = nu
   for (const page of pages) {
     if (!all.has(page)) throw new Error(`${page} is not in ${distDir}; run vite build first`);
     queue.push(page);
+    const notices = page.replace(/\.html$/, '-notices.txt');
+    if (all.has(notices)) queue.push(notices);
   }
   for (const file of manifestClosure(distDir, pages)) if (all.has(file)) queue.push(file);
   while (queue.length) {
