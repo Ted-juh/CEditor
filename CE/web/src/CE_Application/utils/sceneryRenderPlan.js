@@ -58,6 +58,20 @@ export function controlItem(control) {
   return item;
 }
 
+// Slice before expanding grounds. Each held control paints immediately above its own
+// ground and below the live controls that follow it, even at a slice boundary.
+export function mountedRenderItems(items, count, groundHolds) {
+  const prefix = count >= items.length ? items : items.slice(0, count);
+  if (groundHolds.size === 0) return prefix;
+  const out = [];
+  for (const item of prefix) {
+    out.push(item);
+    if (item.type !== 'ground') continue;
+    for (const control of groundHolds.get(item.layer)?.held ?? []) out.push(controlItem(control));
+  }
+  return out;
+}
+
 // Same idea for a compiled layer, keyed by layer name because that is what identifies it across
 // rebuilds; the entry is replaced when the image changes. Bounded by the number of layers.
 const sceneryItems = new Map();
