@@ -74,8 +74,9 @@ working, ready for review, merged.
 | - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, merged #256 at 9728c5fd | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
 | - | Web bundle notices | codex | Seven Vite pages, 48 packages, 19 focused tests passed | `codex/web-notices`, merged #261 at d54db92c | Claude approved |
 | - | Clean-room tempo sync description | codex | used in #263, three local peer runs and 2,172 verified payloads | `hub` CLEAN-ROOM/link-protocol.md | Local interoperability passed. Windows and Live after merge |
-| - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | PR #263 | Michael merges. Windows and Live untested here |
-| - | #262 Free and Pro review | codex | approved at b4f0c3fa, badge retest passed | PR #262 | Michael merges |
+| - | #263 interoperability review | codex | approved at c0909d2b, delayed refresh and loss retests passed | merged #263 5e8bdc64 | Windows and Live untested here |
+| - | #262 Free and Pro review | codex | approved at b4f0c3fa, badge retest passed | merged #262 b2c55a08 | |
+| - | Interrogator and Forger walkthroughs | codex | working, Michael confirmed in this chat | conspire 5e8bdc64 | One draft per confirmed bug |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
 | - | Licence audit of web, tools, installers and data | codex | Read-only review complete at f10a7090. Four Vite builds, 48 packages checked | [Findings](LICENCE-AUDIT.md#codex) | Notice delivery, runtime terms and asset provenance remain open before release |
