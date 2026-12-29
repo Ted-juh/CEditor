@@ -50,7 +50,13 @@ if(CE_VST_PANEL_PATH OR CONSPIRE_TEMPLATE_PLAYER)
         endif()
         target_link_libraries(probe-core PRIVATE conspire_scripting conspire_device_profile)
         target_include_directories(probe-core PRIVATE "${PANEL_CORE_DIR}")
-        target_sources(probe-core PRIVATE src/PanelEngines.cpp)
+        set(feedback "${CMAKE_CURRENT_BINARY_DIR}/Feedback.cpp")
+        add_custom_command(OUTPUT "${feedback}"
+            COMMAND "${NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/feedback.mjs" "${feedback}"
+            DEPENDS cmake/feedback.mjs
+            DEPFILE "${feedback}.d" VERBATIM)
+        target_sources(probe-core PRIVATE src/PanelEngines.cpp "${feedback}")
+        target_link_libraries(probe-core PRIVATE conspire_quickjs)
         target_compile_definitions(probe-core PRIVATE PANEL_ENGINES=1)
     else()
         if(PANEL_REQUIRE_ENGINES OR CONSPIRE_TEMPLATE_PLAYER)

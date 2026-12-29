@@ -1,4 +1,5 @@
 #include "Edits.h"
+#include "vst3/ControllerReturns.h"
 #include <clap/clap.h>
 #include <array>
 #include <cstdlib>
@@ -149,6 +150,38 @@ int main()
     edits.cancel();
     CHECK (edits.emit (&record, 1) == -1 && !edits.needsFlush());
     CHECK (types == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_END }));
+
+    // Device origin survives a full queue and does not leak to the next UI edit.
+    queue = {};
+    edits.publish (15, true);
+    bool feedback = false;
+    CHECK (!edits.emitValue (&limited, 1, &feedback));
+    edits.publish (27);
+    queue.full = false;
+    CHECK (edits.emitValue (&limited, 1, &feedback) == 15 && feedback);
+    queue.full = false;
+    CHECK (!edits.emitValue (&limited, 1, &feedback));
+    CHECK (edits.emitValue (&record, 1, &feedback) == 27 && !feedback);
+    CHECK (!edits.needsFlush());
+
+    types.clear();
+    for (int value : { 100, 20, 0 })
+    {
+        edits.follow (value);
+        CHECK (edits.emitValue (&record, 1, &feedback) == value && feedback);
+    }
+    CHECK (edits.following() && edits.finish());
+    CHECK (!edits.emitValue (&record, 1));
+    CHECK (types == std::vector<int> ({ CLAP_EVENT_PARAM_GESTURE_BEGIN, CLAP_EVENT_PARAM_VALUE,
+        CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_PARAM_VALUE, CLAP_EVENT_PARAM_GESTURE_END }));
+
+    probe::ControllerReturns returns;
+    for (int i = 1; i <= 32; ++i) returns.sent (i / 127.0, i);
+    CHECK (!returns.consume (15.001 / 127.0, 33));
+    CHECK (returns.consume (float (15.0 / 127.0), 34));
+    CHECK (!returns.consume (15.0 / 127.0, 35));
+    CHECK (returns.consume (1.0 / 127.0, 36));
+    CHECK (!returns.consume (32.0 / 127.0, 283));
 
     clap_host_t host {};
     host.clap_version = CLAP_VERSION;

@@ -26,10 +26,18 @@ struct Edits
 
     void begin() noexcept { dragging.store (next()); }
     bool finish() noexcept { return dragging.exchange (0) != 0; }
-    void publish (double value) noexcept
+    // Bit 25 travels with the value through coalescing and host queue retries.
+    static constexpr uint32_t fromDevice = 1u << 25;
+    bool following() const noexcept { return (dragging.load() & fromDevice) != 0; }
+    void follow (double value) noexcept
+    {
+        if (!following()) dragging.store (next() | fromDevice);
+        publish (value);
+    }
+    void publish (double value, bool feedback = false) noexcept
     {
         const auto id = dragging.load();
-        latest.store ((uint64_t (id ? id : next()) << 32) | std::bit_cast<uint32_t> (float (value)));
+        latest.store ((uint64_t (feedback ? next() | fromDevice : (id ? id : next())) << 32) | std::bit_cast<uint32_t> (float (value)));
     }
 
     void cancel() noexcept
@@ -49,7 +57,7 @@ struct Edits
         return int (emitValue (out, id).value_or (-1));
     }
 
-    std::optional<double> emitValue (const clap_output_events_t* out, clap_id id) noexcept
+    std::optional<double> emitValue (const clap_output_events_t* out, clap_id id, bool* feedback = nullptr) noexcept
     {
         if (!out) return {};
         const auto version = revision.load();
@@ -84,6 +92,7 @@ struct Edits
         const auto value = std::bit_cast<float> (uint32_t (held));
         change.value = value;
         if (!out->try_push (out, &change.header)) return {};
+        if (feedback) *feedback = (group & fromDevice) != 0;
         held = 0;
         if (dragging.load() != active && (latest.load() >> 32) != active) close();
         return value;

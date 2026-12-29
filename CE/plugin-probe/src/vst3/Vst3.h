@@ -3,6 +3,7 @@
 // (a single-component effect): the CLAP plug-in is one object whose editor, parameters and state all
 // live together, so a split controller would only copy its values across a message connection.
 #pragma once
+#include "ControllerReturns.h"
 #include <clap/clap.h>
 #include <pluginterfaces/base/ipluginbase.h>
 #include <pluginterfaces/base/ibstream.h>
@@ -164,7 +165,7 @@ private:
     {
         clap_param_info_t info {};
         double normalized = 0;
-        std::atomic<double> echoNormalized { -1 }, echoPlain { 0 };
+        probe::ControllerReturns returns;
     };
     struct Bus
     {

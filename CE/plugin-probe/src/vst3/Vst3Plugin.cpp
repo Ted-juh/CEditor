@@ -409,12 +409,11 @@ void Plugin::send (const Edit& edit)
     {
         const double normalized = toNormalized (*p, edit.value);
         p->normalized = normalized;
-        p->echoPlain.store (edit.value);
-        p->echoNormalized.store (normalized);
         if (!handler) return;
         // VST3 takes a value only inside an edit; an edit the plug-in made without a gesture is one.
         const bool open = editing.contains (id);
         if (!open) handler->beginEdit (id);
+        p->returns.sent (normalized, milliseconds());
         handler->performEdit (id, normalized);
         if (!open) handler->endEdit (id);
     }
@@ -844,6 +843,8 @@ void Plugin::collect (Vst::ProcessData& data, uint32_t frames)
                     addMidi (at (offset), 0, m, 3);
                     continue;
                 }
+                // A delayed controller return must not undo a newer device edit.
+                if (p->returns.consume (value, milliseconds())) continue;
                 if (inputs.size() == inputs.capacity()) break;
                 Input& e = inputs.emplace_back();
                 e.order = uint32_t (inputs.size());
@@ -852,11 +853,7 @@ void Plugin::collect (Vst::ProcessData& data, uint32_t frames)
                 e.param.param_id = id;
                 e.param.cookie = p->info.cookie;
                 e.param.note_id = e.param.port_index = e.param.channel = e.param.key = -1;
-                // Carla stores normalized edits as floats. Accept only the exact
-                // echo or its float round trip, keeping nearby automation distinct.
-                const double echo = p->echoNormalized.load();
-                e.param.value = echo >= 0 && (value == echo || value == double (float (echo)))
-                              ? p->echoPlain.load() : toPlain (*p, value);
+                e.param.value = toPlain (*p, value);
             }
         }
     if (auto* events = data.inputEvents)
