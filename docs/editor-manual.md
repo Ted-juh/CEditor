@@ -3743,9 +3743,9 @@ CONspire is a beta. Things to know before you rely on it:
 - **Untested on real hardware.** The MIDI has been checked in software, not yet against real synths.
 - **Unsigned.** There is no code-signing certificate yet, so Windows SmartScreen warns about the
   installer and about every plugin you export. Choose **More info → Run anyway**.
-- **Licence.** CONspire is AGPL-3.0, and exported plugins are built on its player, so they carry the AGPL too: if
-  you give an exported plugin to others, you must offer its source. Your `.conspire` designs are your
-  own.
+- **Licence.** Your `.conspire` designs are your own. A plugin you export from CONspire Pro is yours to
+  give away or sell, and opens with no notice. One exported from the Free edition may be given away but
+  not sold, and shows "Made with CONspire" each time it opens. Help → Licence… shows your edition.
 - **Interrogator (device profiles) is partly built.** It edits the profiles it was built with, new ones
   and ones found over MIDI-CI, not other imported profiles. See
   [chapter 6](#6-describing-a-synth-device-profiles).

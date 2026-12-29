@@ -11,16 +11,18 @@
 
 import { PRODUCT_NAME } from '../product.js';
 
-/** The AGPL obligation, which follows an exported plugin because the program's player is built into it. */
+/** The licence, and what it means for a plug-in you export: the program's player is built into it,
+    so the export terms follow the edition it was exported from (docs/legal/EXPORT-TERMS.md;
+    Michael, 2026-12-29). The wording is a draft until a lawyer has read docs/legal. */
 export const LICENCE_NOTICE = {
-  title: 'AGPL-3.0',
-  short: `${PRODUCT_NAME} is AGPL-3.0. Exported plugins carry its player and inherit the obligation.`,
+  title: 'Terms',
+  short: 'Pro exports may be sold and show no notice; Free exports say "Made with CONspire" and are non-commercial.',
   detail:
-    `${PRODUCT_NAME} is licensed under the GNU Affero General Public License v3.0. A plugin you export `
-    + 'is built on this program\'s player, so it carries the same licence: if you '
-    + 'distribute the plugin, you must make its corresponding source available to whoever receives '
-    + 'it. Panels you design are your own work — the obligation is on the built plugin, not on the '
-    + '.conspire document.',
+    `${PRODUCT_NAME} is proprietary software: you may use it, not copy or share it (docs/legal/EULA.md). `
+    + 'Panels you design are yours. A plug-in you export is your panel plus this program\'s player, '
+    + 'which you may pass on inside that plug-in. Exported from Pro, you may give it away or sell it, '
+    + 'royalty-free, and it opens with no notice. Exported from Free, you may give it away but not '
+    + 'sell it, and it shows "Made with CONspire" each time it opens.',
 };
 
 /** No Authenticode certificate yet. The user's decision was: unsigned now, certificate before 1.0. */

@@ -31,9 +31,9 @@
 // NOTHING IS BUNDLED AND NOTHING IS FETCHED HERE. This converts files the user already has.
 // Redistributing other people's panels is their decision, not the program's.
 //
-// LICENSING, since it always comes up: Ctrlr is GPLv3 and CONspire is AGPL-3.0 — compatible, and in
-// the permissive direction. File formats are not copyrightable and this reimplements a reader
-// rather than lifting code. A user-run converter distributes nothing.
+// LICENSING, since it always comes up: Ctrlr is GPLv3 and CONspire is proprietary. No Ctrlr code is
+// in here: file formats are not copyrightable and this reimplements a reader rather than lifting
+// code. A user-run converter distributes nothing; a converted panel is still its author's.
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';

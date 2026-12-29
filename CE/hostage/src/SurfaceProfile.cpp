@@ -226,7 +226,7 @@ namespace
 // can point at the right knob, not a mechanical drawing.
 //
 // The picture is authored as numbers rather than shipped as an image on purpose: a product
-// photograph belongs to its maker, and this repository is AGPLv3. Coordinates are ours.
+// photograph belongs to its maker; coordinates measured by hand are ours.
 //
 // Note what is drawn but NOT addressable (index -1): the buttons outside the pads and the
 // Mackie strip, the dial, the wheels, the keybed. The faders and B1-B8 are addressable through

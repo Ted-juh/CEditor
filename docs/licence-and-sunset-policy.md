@@ -145,13 +145,12 @@ See [the reliability record](design/instrument-host-reliability.md) for the whol
 ## One thing this policy cannot decide on its own
 
 The price table and edition ladder above are proposals. The owner decides
-whether to offer them. The repository remains under [AGPLv3](../LICENSE).
-The [original licence decision](license-decision.md) records the reasons
-for that choice. Removing a dependency does not change the repository licence.
-
-Review the applicable source distribution and notice obligations for each
-release, including the player and bundled dependencies. Product activation
-and the sunset mechanism do not alter recipients' licence rights.
+whether to offer them. The programs are proprietary (2026-12-29): the terms are
+[the EULA](legal/EULA.md) and, for plug-ins exported with CONspire,
+[the export terms](legal/EXPORT-TERMS.md): Pro exports may be sold and show no
+notice, Free exports say "Made with CONspire" and are non-commercial. Both are
+drafts until a lawyer has read them. Third-party parts keep their own licences,
+and their notices ship with every program and export.
 
 ## Where this comes from
 

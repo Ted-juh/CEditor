@@ -72,7 +72,7 @@ ${plugin} a lv2:UtilityPlugin ; doap:name ${quote(name)} ;
   doap:maintainer [ foaf:name ${quote(vendor)} ] ;
   doap:release [ doap:revision ${quote(version)} ] ;
   ${release ? `lv2:minorVersion ${Number(release[1])} ; lv2:microVersion ${Number(release[2])} ;` : ''}
-  doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+  doap:license <urn:conspire:export-terms> ;
   lv2:requiredFeature urid:map ;
   lv2:extensionData state:interface ;
   ui:ui ${gtk ? gtk + ', ' : ''}${ui} ;
