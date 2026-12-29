@@ -140,7 +140,9 @@ struct Player final : Engines
                             ++index;
                         }
                     }
-                    if (field (def, "type") == "integer" && std::round (p.info.min_value) == p.info.min_value
+                    const auto type = field (def, "type");
+                    if ((type == "integer" || type == "bipolar")
+                        && std::round (p.info.min_value) == p.info.min_value
                         && std::round (p.info.max_value) == p.info.max_value)
                     {
                         p.info.flags |= CLAP_PARAM_IS_STEPPED;

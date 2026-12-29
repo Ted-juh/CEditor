@@ -288,7 +288,7 @@ test('the staged Windows exporter works away from the checkout with bundled Node
   }
 });
 
-test('baked LV2 metadata uses the supplied GAIA profile for whole-step cutoff', () => {
+test('baked LV2 metadata uses the supplied GAIA profile for whole-step cutoff and bipolar controls', () => {
   const bundle = mkdtempSync(path.join(tmpdir(), 'conspire-gaia-lv2-'));
   const local = file => fileURLToPath(new URL(file, import.meta.url));
   try {
@@ -298,6 +298,8 @@ test('baked LV2 metadata uses the supplied GAIA profile for whole-step cutoff', 
     ]);
     const dsp = readFileSync(path.join(bundle, 'dsp.ttl'), 'utf8');
     assert.match(dsp, /lv2:name "tone1_filter_cutoff" .*lv2:portProperty lv2:integer/);
+    assert.match(dsp, /lv2:name "tone1_lfo_pitchDepth" .*lv2:portProperty lv2:integer/);
+    assert.match(dsp, /lv2:name "tone1_filter_cutoffKeyfollow" .*lv2:portProperty lv2:integer/);
   } finally {
     rmSync(bundle, { recursive: true, force: true });
   }

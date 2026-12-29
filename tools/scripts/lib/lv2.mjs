@@ -38,8 +38,8 @@ export function writeLv2(bundle, binary, id, name, panel, vendor, version, profi
     port('lv2:' + dir + 'Port, atom:AtomPort', 'midi_' + dir.toLowerCase(), 'MIDI ' + dir,
       ' ; atom:bufferType atom:Sequence ; atom:supports midi:MidiEvent' + (dir === 'Input' ? ', time:Position' : ''));
   // Match PanelHost and PanelEngines. Integer endpoints alone do not make a float stepped.
-  const integerIds = new Map(Object.entries(profiles).map(([role, profile]) => [
-    role, new Set((profile.parameters ?? []).filter(p => p.type === 'integer').map(p => p.id)),
+  const wholeStepIds = new Map(Object.entries(profiles).map(([role, profile]) => [
+    role, new Set((profile.parameters ?? []).filter(p => p.type === 'integer' || p.type === 'bipolar').map(p => p.id)),
   ]));
   for (const param of playerDocument(panel).exportParameters ?? []) {
     const min = Number(param.min ?? 0), max = Number(param.max ?? 1);
@@ -48,7 +48,7 @@ export function writeLv2(bundle, binary, id, name, panel, vendor, version, profi
       throw new Error('Invalid LV2 control ' + param.id);
     const stepped = Number.isInteger(min) && Number.isInteger(max)
       && (param.valueKind === 'bool' || param.valueKind === 'choice'
-        || (param.deviceParameterId && integerIds.get(param.deviceRole || 'mainSynth')?.has(param.deviceParameterId)));
+        || (param.deviceParameterId && wholeStepIds.get(param.deviceRole || 'mainSynth')?.has(param.deviceParameterId)));
     // std::round in Parameter::constrain rounds ties away from zero.
     const initial = stepped ? Math.sign(value) * Math.round(Math.abs(value)) : value;
     const symbol = 'p_' + Buffer.from(param.id, 'utf8').toString('hex');
