@@ -27,6 +27,9 @@ void near (double got, double want, const char* what) { check (std::abs (got - w
 /** One sine at 0.5 for whichever note is held; the last note-on wins. */
 struct SineInstrument final : cr::Processor
 {
+    bool broken = false;
+    int consumed = 0;
+    bool processFailed() const noexcept override { return broken; }
     void prepare (double sampleRate, int) override { rate = sampleRate; }
     int inputChannels() const override { return 0; }
     std::string name() const override { return "Sine"; }
@@ -209,6 +212,19 @@ int main()
            && read.parts.front().midiChain.size() == 3 && ! read.grooves.empty(),
            "patterns, clips, scenes, LFOs, routes and the MIDI chain read back typed");
 
+    {
+        cr::RackHost failing;
+        const auto id = failing.addPart();
+        failing.prepare (48000, blockSize, 0);
+        load (failing, id);
+        auto& synth = static_cast<SineInstrument&> (*failing.getInstrument (id));
+        synth.broken = true;
+        play (failing, notes ({ { 60, true } }));
+        auto reap = [] (cr::Processor& p) noexcept { ++static_cast<SineInstrument&> (p).consumed; };
+        check (failing.getInstrument (id) == nullptr && failing.takeProcessorFailures (reap).size() == 1
+               && failing.takeProcessorFailures (reap).empty() && synth.consumed == 1,
+               "failure drain reaches the disabled processor once");
+    }
     std::printf (failures == 0 ? "rack: all passed\n" : "rack: %d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

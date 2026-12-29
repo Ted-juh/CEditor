@@ -33,13 +33,15 @@ public:
         inputSignalFailed,
         processorException,
         invalidWorkerBlock,
-        missedDeadline
+        missedDeadline,
+        workerExited
     };
 
     static std::string failureReasonText (FailureReason reason)
     {
         switch (reason)
         {
+            case FailureReason::workerExited:         return "worker_exited";
             case FailureReason::none:                 return "none";
             case FailureReason::unavailableDataPlane: return "unavailable_data_plane";
             case FailureReason::slotStillOwned:       return "slot_still_owned";
@@ -144,6 +146,10 @@ public:
     // Sized once before processing. A late value must not undo a newer host write.
     void prepareParameterHistory (size_t count) { hostWrites.resize (count); }
 
+    // Control threads report confirmed process death. Only the audio thread
+    // trips the bridge, so the reason and the failure edge have one writer.
+    void notifyWorkerExit() noexcept { exited.store (true, std::memory_order_release); }
+
     bool hasFailed() const noexcept { return failed.load (std::memory_order_acquire); }
 
     bool takeFailure() noexcept
@@ -182,6 +188,8 @@ public:
             return result;
         }
 
+        if (exited.load (std::memory_order_acquire))
+            trip (FailureReason::workerExited);
         if (failed.load (std::memory_order_acquire))
         {
             applyImmediateFailure (audio, midi);
@@ -614,6 +622,7 @@ private:
     std::uint32_t skippedFrames = 0;
     std::atomic<bool> failed { false };
     std::atomic<int> failureReason { static_cast<int> (FailureReason::none) };
+    std::atomic<bool> exited { false };
     std::atomic<bool> failurePending { false };
 };
 

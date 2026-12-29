@@ -305,7 +305,7 @@ public:
     };
     /** Processors that threw, each delivered once; they stay silent (or dry) until replaced
         through the normal load transaction. */
-    std::vector<ProcessorFailure> takeProcessorFailures();
+    std::vector<ProcessorFailure> takeProcessorFailures (void (*onFailure) (Processor&) noexcept = nullptr);
 
     // -- returns ----------------------------------------------------------------------------------
     std::string addReturn (const std::string& name);

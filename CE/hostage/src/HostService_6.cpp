@@ -2911,7 +2911,13 @@ void InstrumentHostService::tickPendingSetlistRecall()
 
 void InstrumentHostService::drainProcessorFailures()
 {
-    const auto failures = rack->takeProcessorFailures();
+    // Disabled nodes are no longer available through getInstrument/getEffect.
+    // Reap the child now, keeping the node alive for readers of the old graph.
+    const auto failures = rack->takeProcessorFailures ([] (cr::Processor& processor) noexcept
+    {
+        if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (&processor))
+            worker->terminateWorker();
+    });
     if (failures.empty())
         return;
 

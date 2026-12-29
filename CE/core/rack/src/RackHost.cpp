@@ -716,19 +716,21 @@ bool RackHost::effectHasProcessor (const std::string& effectId) const
     return getEffect (effectId) != nullptr;
 }
 
-std::vector<RackHost::ProcessorFailure> RackHost::takeProcessorFailures()
+std::vector<RackHost::ProcessorFailure> RackHost::takeProcessorFailures (void (*onFailure) (Processor&) noexcept)
 {
     std::vector<ProcessorFailure> failures;
     bool generatorFailed = false;
     for (auto& [partId, lp] : runtime->live)
         if (lp.instrument != nullptr && lp.instrument->takeFailure())
         {
+            if (onFailure) onFailure (*lp.instrument->processor);
             const auto* part = model.findPart (partId);
             failures.push_back ({ partId, part != nullptr ? part->pluginName : std::string(), false });
         }
     for (auto& [effectId, effect] : runtime->liveEffects)
         if (effect.node != nullptr && effect.node->takeFailure())
         {
+            if (onFailure) onFailure (*effect.node->processor);
             for (const auto& [partId, lp] : runtime->live)
                 generatorFailed = generatorFailed || lp.generator == effect.node.get();
             const auto* slot = model.findEffect (effectId);
