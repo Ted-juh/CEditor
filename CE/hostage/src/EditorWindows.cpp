@@ -5,6 +5,7 @@
 // worker's frame is made to fill it, and the worker passes the size on to the plug-in.
 
 #include "EditorWindows.h"
+#include "EditorDock.h"
 #include "IsolatedPluginProxy.h"
 
 #include "cw/MessageLoop.h"
@@ -22,6 +23,7 @@
 #include <thread>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 namespace conspire::host
 {
@@ -185,7 +187,10 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     // One editor per processor: showing an open one again brings it forward.
     if (const auto found = windows.find (partId); found != windows.end())
     {
-        found->second->window->toFront();
+        if (dock != nullptr)
+            dock->reveal();
+        else
+            found->second->window->toFront();
         return;
     }
 
@@ -196,6 +201,23 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     auto w = std::make_unique<Window>();
     w->partId = partId;
     w->proxy = proxy;
+
+    if (dock != nullptr)
+    {
+        // The dock holds one editor: the one there goes, and the service hears it closed.
+        std::vector<std::string> before;
+        for (const auto& entry : windows)
+            before.push_back (entry.first);
+        for (const auto& id : before)
+        {
+            close (id);
+            userClosed (id);
+        }
+        dock->reveal();
+        openEditor (std::move (w), dock->embeddingHandle());
+        return;
+    }
+
     const auto place = remembered.count (partId) != 0 ? remembered[partId]
                                                        : Place { 120, 120, defaultWidth, defaultHeight };
     w->window = std::make_unique<cw::AppWindow> (cw::Bounds { place.x, place.y, place.width, place.height });
@@ -211,13 +233,20 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
    #endif
 
     const auto parent = w->window->embeddingHandle();
+    openEditor (std::move (w), parent);
+}
+
+bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
+{
+    const auto partId = w->partId;
+    auto* proxy = w->proxy;
     if (parent == 0 || ! proxy->sendEditorOpen (parent))
     {
         log ("editor window: the worker could not open the editor of " + partId
              + (proxy->editorNote().empty() ? std::string() : ": " + proxy->editorNote()));
         windows[partId] = std::move (w);
         userClosed (partId);
-        return;
+        return false;
     }
 
     auto* raw = w.get();
@@ -251,10 +280,18 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
                 raw->width = status.width;
                 raw->height = status.height;
                 raw->resizable = status.resizable;
-                fitWindowToEditor (*raw->window, status.handle, status.width, status.height, status.resizable);
-                // A new window is made hidden (cw::AppWindow on Windows); it is shown once it holds
-                // the editor at the editor's size, so it never flashes up empty.
-                raw->window->setVisible (true);
+                if (raw->window == nullptr)
+                {
+                    if (dock != nullptr)
+                        dock->showEditor (status.handle, status.width, status.height);
+                }
+                else
+                {
+                    fitWindowToEditor (*raw->window, status.handle, status.width, status.height, status.resizable);
+                    // A new window is made hidden (cw::AppWindow on Windows); it is shown once it
+                    // holds the editor at the editor's size, so it never flashes up empty.
+                    raw->window->setVisible (true);
+                }
             }
             raw->ask();
             return true;
@@ -270,6 +307,7 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     });
 
     windows[partId] = std::move (w);
+    return true;
 }
 
 void EditorWindows::userClosed (const std::string& partId)
@@ -317,7 +355,11 @@ void EditorWindows::destroy (std::unique_ptr<Window> w)
     // The worker takes its editor out of our window before the window goes.
     w->proxy->sendEditorClose();
     if (w->window == nullptr)
+    {
+        if (dock != nullptr)
+            dock->clear();
         return;
+    }
     w->window->onCloseRequested = nullptr;
     w->window->onResized = nullptr;
     w->window.reset();
