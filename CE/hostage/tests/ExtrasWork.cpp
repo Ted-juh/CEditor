@@ -93,6 +93,35 @@ int main()
         std::set<int> changed; std::vector<PartParameterSync::Gesture> gestures;
         check (sync.drain (changed, gestures) && changed == std::set<int> { 1 } && gestures.size() == 1 && gestures[0].begin,
                "a change and a gesture reach the controlling thread");
+        const auto drain = [&]
+        {
+            changed.clear();
+            gestures.clear();
+            return sync.drain (changed, gestures);
+        };
+        const auto batch = [&]
+        {
+            for (int i : { 0, 1 })
+                synth.listener->processorParameterChanged (&synth, i, 0.75f);
+        };
+        batch();
+        check (drain() && sync.countsAsTouch (0) && ! sync.countsAsTouch (1),
+               "a held gesture singles out one change in a batch");
+        synth.listener->processorParameterChangeGestureEnd (&synth, 0);
+        batch();
+        check (drain() && sync.countsAsTouch (0), "include the final gesture value");
+        batch();
+        check (drain() && changed.size() == 2 && ! sync.countsAsTouch (0) && ! sync.countsAsTouch (1),
+               "a preset updates both values without touching either");
+        for (int i = 0; i < 2048; ++i)
+            synth.listener->processorParameterPlayback (&synth, 1);
+        check (drain() && changed == std::set<int> { 1 } && sync.edits().empty() && ! sync.countsAsTouch (1),
+               "dense playback coalesces to one display refresh without an edit");
+        check (! drain(), "playback drains once");
+        synth.listener->processorParameterPlayback (&synth, 0);
+        synth.listener->processorParameterChanged (&synth, 1, 0.5f);
+        check (drain() && changed.size() == 2 && sync.edits() == std::set<int> { 1 } && sync.countsAsTouch (1),
+               "one manual change remains learnable alongside playback");
     }
 
     const auto folder = fs::temp_directory_path() / ("hostage-extras-" + cb::uuidHex());

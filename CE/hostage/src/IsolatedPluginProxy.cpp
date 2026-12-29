@@ -124,8 +124,12 @@ public:
         } while (! hostEdit.compare_exchange_weak (previous, next));
         value->store (normal, std::memory_order_release);
     }
+    // Published with the dirty bit. The last writer determines whether this
+    // tick should refresh just the display or also report an edit.
+    std::atomic<bool> playback { false };
+
     /** The page, a hardware control, a macro: a write the listeners hear of, as the old
-        parameter's did. setValue alone (automation as it plays) tells nobody. */
+        parameter's did. Plain setValue updates the mirror without notifying listeners. */
     void setValueNotifyingHost (float newValue) override
     {
         setValue (newValue);
@@ -875,7 +879,10 @@ std::span<const ParameterEvent> IsolatedPluginProxy::collectParameterEvents() no
     for (const auto& point : timedParameters->finish())
     {
         auto& parameter = *remoteParameters[static_cast<size_t> (point.parameter)];
+        const auto before = parameter.getValue();
         parameter.setValue (point.value);
+        if (before != parameter.getValue())
+            markParameterChanged (point.parameter, true);
         // If even the worker's wire limit is exhausted, the ordinary revision
         // scan delivers the final value on a later block.
         if (count == pendingParameterEvents.size())
@@ -943,10 +950,11 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
     }
 }
 
-void IsolatedPluginProxy::markParameterChanged (int index) noexcept
+void IsolatedPluginProxy::markParameterChanged (int index, bool playback) noexcept
 {
     if (index < 0 || static_cast<size_t> (index) >= remoteParameters.size())
         return;
+    remoteParameters[static_cast<size_t> (index)]->playback.store (playback, std::memory_order_release);
     changedParameterWords[static_cast<size_t> (index) / 64].fetch_or (
         std::uint64_t { 1 } << (index % 64), std::memory_order_release);   // the value stored before it travels with the bit
     parametersChanged.store (true, std::memory_order_release);
@@ -1009,9 +1017,14 @@ void IsolatedPluginProxy::deliverPendingChanges()
              bits &= bits - 1)
         {
             const auto index = static_cast<int> (word * 64 + static_cast<size_t> (std::countr_zero (bits)));
-            const auto value = remoteParameters[static_cast<size_t> (index)]->getValue();
+            const auto& parameter = *remoteParameters[static_cast<size_t> (index)];
+            const auto playback = parameter.playback.load (std::memory_order_acquire);
+            const auto value = parameter.getValue();
             for (auto* listener : listeners)
-                listener->processorParameterChanged (this, index, value);
+            {
+                if (playback) listener->processorParameterPlayback (this, index);
+                else          listener->processorParameterChanged (this, index, value);
+            }
         }
 }
 

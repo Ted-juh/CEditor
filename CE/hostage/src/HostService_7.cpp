@@ -3194,7 +3194,7 @@ void InstrumentHostService::drainParameterEvents()
         if (processor == nullptr)
             continue;
 
-        if (partId != heldSoundPart && changed.size() > 1 && txt::equalsIgnoreCase (processor->name(), "TyrellN6")
+        if (partId != heldSoundPart && part.sync->edits().size() > 1 && txt::equalsIgnoreCase (processor->name(), "TyrellN6")
             && (txt::contains (editorTargetIds, partId) || txt::contains (floatingEditorIds, partId))
             && part.presetNameCheckDue == 0)
             part.presetNameCheckDue = cb::counterMs() + 250;
@@ -3242,7 +3242,7 @@ void InstrumentHostService::drainParameterEvents()
         // What the user reached for in the plug-in's OWN window, newest first. Our own writes
         // are excluded — they arrive as the same event and answer a different question.
         auto& touched = touchedParametersByTarget[partId];
-        for (const auto index : changed)
+        for (const auto index : part.sync->edits())
         {
             const auto id = idFor (index);
             if (partId == heldSoundPart || id.empty())
@@ -3268,6 +3268,8 @@ void InstrumentHostService::drainParameterEvents()
                 }
             }
 
+            if (! part.sync->countsAsTouch (index))
+                continue;
             txt::removeString (touched, id);
             touched.insert (touched.begin(), id);
 

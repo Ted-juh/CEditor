@@ -221,7 +221,7 @@ private:
     void waitAnsweringWindowMessages (int milliseconds);
     void refreshStateCache() noexcept;
     /** Any thread, the audio thread included: no lock, no allocation. */
-    void markParameterChanged (int index) noexcept;
+    void markParameterChanged (int index, bool playback = false) noexcept;
     void queueGesture (int index, bool begin);
     [[noreturn]] static void throwFailure (const std::string&);
 

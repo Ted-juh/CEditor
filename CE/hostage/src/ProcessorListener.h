@@ -22,6 +22,8 @@ public:
     };
 
     virtual void processorParameterChanged (cr::Processor*, int index, float newValue) = 0;
+    // Display refresh only, delivered on the controlling thread by deliverPendingChanges.
+    virtual void processorParameterPlayback (cr::Processor*, int) {}
     virtual void processorParameterChangeGestureBegin (cr::Processor*, int) {}
     virtual void processorParameterChangeGestureEnd (cr::Processor*, int) {}
     virtual void processorChanged (cr::Processor*, const ChangeDetails&) {}

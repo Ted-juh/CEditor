@@ -182,6 +182,21 @@ int main (int argc, char* argv[])
             sync.drain (changed, gestures);
             check (changed.count (first->getParameterIndex()) == 1,
                    "a parameter set again reaches the parameter sync (" + std::to_string (changed.size()) + " changed)");
+
+            // Two points in one block should refresh the page once, without
+            // sending either point back into recording or parameter learn.
+            const auto index = first->getParameterIndex();
+            proxy->automationBlock()->append (index, 0, before);
+            proxy->automationBlock()->append (index, 128, target);
+            midi.clear();
+            cr::AudioBlock block (pointers.data(), channels, 256);
+            processor->process (block, midi);
+            changed.clear();
+            gestures.clear();
+            check (sync.drain (changed, gestures) && changed.contains (index)
+                   && ! sync.edits().contains (index) && ! sync.countsAsTouch (index)
+                   && std::abs (first->getValue() - target) < 0.0001f,
+                   "automation refreshes the last value without reporting a touch or edit");
         }
         // Programs (an LV2 plug-in's presets): the second one chosen, where there is one.
         if (const auto programs = proxy->getNumPrograms(); programs > 1)
