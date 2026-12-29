@@ -1,3 +1,4 @@
+import { isGridOutput } from './arpeggiatorChannels.js';
 import { choiceIndexOf } from './exportParameters.js';
 import { sectionValueOf, sectionValuePatch } from './sectionValueOverrides.js';
 
@@ -22,11 +23,12 @@ export function choiceParameterForControl(param, control) {
  * no GAIA control, and a GAIA control moved never reached its host parameter, so none of it was
  * recorded or saved with the project.
  */
-export function hostParameterLeaf(param) {
+export function hostParameterLeaf(param, control) {
   const path = String(param?.path ?? '');
   const name = String(param?.controlName ?? '');
-  if (name && path.startsWith(`${name}.`)) return path.slice(name.length + 1) || 'value';
-  return path.split('.').slice(1).join('.') || 'value';
+  const leaf = (name && path.startsWith(`${name}.`) ? path.slice(name.length + 1) : path.split('.').slice(1).join('.')) || 'value';
+  // Keep existing host IDs, but never send grid initialization as an edit or overwrite its outputs.
+  return isGridOutput(control, leaf) ? null : leaf;
 }
 
 /**

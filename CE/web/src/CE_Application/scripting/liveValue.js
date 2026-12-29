@@ -24,6 +24,7 @@
 // that the path leads nowhere and points at ce.panel.info(). Silently accepting a write that moves
 // nothing is what this module is fixing, so it must not introduce a second one.
 
+import { isGridOutput } from '../utils/arpeggiatorChannels.js';
 import { getRangeActiveHandle, getRangeHandleValue, clampRangeHandleValue } from '../utils/rangeBehavior.js';
 
 import { resolveInteractionContext } from '../utils/interactionRuntime.js';
@@ -86,17 +87,9 @@ export function readsLiveValue(control, modelPath) {
   return customChannelOfPath(control, modelPath) != null;
 }
 
-// Channels syncCustomArpeggiatorValues republishes from the grid on every edit. A script cannot be
-// their source: the value would sit in the session until the next grid edit recomputed it, so the
-// pattern the synth received and the pattern on screen would disagree with nothing saying so. The
-// component's own note calls this out — "a channel write racing a grid edit has no clean
-// precedence" — so a write here is refused by name rather than half-performed.
-const ARP_DERIVED = new Set(['arpPattern', 'arpCurrentStep', 'arpStepCount', 'arpGate', 'arpNote', 'arpVelocity']);
-
 /** Why this channel cannot be written, or null. */
 export function whyChannelNotWritable(control, channelName) {
-  if (!ARP_DERIVED.has(channelName)) return null;
-  if (control?._children?.Designer?.arpeggiator?.enabled !== true) return null;
+  if (!isGridOutput(control, channelName)) return null;
   return `"${channelName}" is published by the arpeggiator grid, which is its only source — `
     + 'draw on the grid, or turn the arpeggiator off to drive the channel directly';
 }

@@ -112,7 +112,11 @@ test('LV2 export writes metadata without loading the binary', async () => {
     const panelFile = path.join(root, 'panel.conspire');
     writeFileSync(panelFile, JSON.stringify(scripted('lua', {
       exportSettings: { exportClap: false, exportLv2: true },
-      exportParameters: [{ id: 'gain', label: 'Gain', min: 0, max: 10, defaultValue: 3 }],
+      exportParameters: [
+        { id: 'gain', label: 'Gain', min: 0, max: 10, defaultValue: 3 },
+        { id: 'enabled', valueKind: 'bool' },
+        { id: 'mode', min: 1, max: 2, valueKind: 'choice', choiceLabels: ['Slow', 'Fast'] },
+      ],
     })));
     const outDir = path.join(root, 'output');
     const result = await exportFromTemplate({ panelFile, templatesDir, outDir, log: () => {} });
@@ -124,6 +128,12 @@ test('LV2 export writes metadata without loading the binary', async () => {
     assert.ok(read('manifest.ttl').includes('<urn:conspire:' + identity.clapId + '> a lv2:Plugin'));
     assert.match(read('manifest.ttl'), /lv2:binary <player.so>/);
     assert.match(read('ui.ttl'), /ui:idleInterface/);
+    const dsp = read('dsp.ttl');
+    assert.ok(dsp.includes('doap:maintainer [ foaf:name "Modus Operandi" ]'));
+    assert.ok(dsp.includes('doap:revision "1.0.0"'));
+    assert.ok(dsp.includes('lv2:minorVersion 0 ; lv2:microVersion 0'));
+    assert.match(dsp, /lv2:enumeration .*rdf:value 0 ; rdfs:label "Off".*rdf:value 1 ; rdfs:label "On"/);
+    assert.match(dsp, /lv2:enumeration .*rdf:value 1 ; rdfs:label "Slow".*rdf:value 2 ; rdfs:label "Fast"/);
     assert.match(read('dsp.ttl'), /lv2:index 6 .*lv2:symbol "p_6761696e".*lv2:default 3/);
     assert.ok(existsSync(path.join(bundle, 'profiles.json')));
   } finally {

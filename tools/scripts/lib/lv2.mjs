@@ -13,16 +13,20 @@ const prefixes = `@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
 @prefix time: <http://lv2plug.in/ns/ext/time#> .
 @prefix state: <http://lv2plug.in/ns/ext/state#> .
 @prefix urid: <http://lv2plug.in/ns/ext/urid#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix doap: <http://usefulinc.com/ns/doap#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 `;
 
-export function writeLv2(bundle, binary, id, name, panel) {
+export function writeLv2(bundle, binary, id, name, panel, vendor, version) {
   if (!/^[a-zA-Z0-9._-]+$/.test(id) || !/^player\.(so|dll)$/.test(binary))
     throw new Error('Invalid LV2 identity or module name');
   const plugin = '<urn:conspire:' + id + '>';
   const ui = '<urn:conspire:' + id + '#ui>';
   const gtk = binary.endsWith('.so') ? '<urn:conspire:' + id + '#gtk>' : null;
+  // LV2 exposes a minor/micro pair. Preserve the complete product release in DOAP.
+  const release = /^(?:\d+\.)?(\d{1,9})\.(\d{1,9})(?:[-+].*)?$/.exec(version);
   const ports = [];
   function port(type, symbol, label, properties = '') {
     ports.push(`[ a ${type} ; lv2:index ${ports.length} ; lv2:symbol ${quote(symbol)} ; lv2:name ${quote(label)}${properties} ]`);
@@ -39,8 +43,14 @@ export function writeLv2(bundle, binary, id, name, panel) {
     if (!param.id || ![min, max, value].every(Number.isFinite) || max <= min)
       throw new Error('Invalid LV2 control ' + param.id);
     const symbol = 'p_' + Buffer.from(param.id, 'utf8').toString('hex');
+    const labels = param.valueKind === 'bool' ? ['Off', 'On']
+      : param.valueKind === 'choice' ? param.choiceLabels : null;
+    const enumeration = Array.isArray(labels) && labels.length > 1 && labels.length === max - min + 1
+      ? ' ; lv2:portProperty lv2:integer, lv2:enumeration ; lv2:scalePoint '
+        + labels.map((label, i) => `[ rdf:value ${min + i} ; rdfs:label ${quote(label)} ]`).join(', ')
+      : '';
     port('lv2:InputPort, lv2:ControlPort', symbol, param.label || param.id,
-      ` ; lv2:minimum ${min} ; lv2:maximum ${max} ; lv2:default ${value}`);
+      ` ; lv2:minimum ${min} ; lv2:maximum ${max} ; lv2:default ${value}${enumeration}`);
   }
   writeFileSync(join(bundle, 'manifest.ttl'), prefixes + `
 ${plugin} a lv2:Plugin ; lv2:binary <${binary}> ; rdfs:seeAlso <dsp.ttl> .
@@ -50,6 +60,9 @@ ${gtk ? gtk + ' a ui:Gtk3UI ; ui:binary <player.so> ; rdfs:seeAlso <ui.ttl> .' :
 `);
   writeFileSync(join(bundle, 'dsp.ttl'), prefixes + `
 ${plugin} a lv2:UtilityPlugin ; doap:name ${quote(name)} ;
+  doap:maintainer [ foaf:name ${quote(vendor)} ] ;
+  doap:release [ doap:revision ${quote(version)} ] ;
+  ${release ? `lv2:minorVersion ${Number(release[1])} ; lv2:microVersion ${Number(release[2])} ;` : ''}
   doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
   lv2:requiredFeature urid:map ;
   lv2:extensionData state:interface ;
@@ -65,6 +78,6 @@ ${ui} lv2:requiredFeature ui:parent, ui:idleInterface, <http://lv2plug.in/ns/ext
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [bundle, binary, id, name, file] = process.argv.slice(2);
-  writeLv2(bundle, binary, id, name, JSON.parse(readFileSync(file, 'utf8')));
+  const [bundle, binary, id, name, file, vendor, version] = process.argv.slice(2);
+  writeLv2(bundle, binary, id, name, JSON.parse(readFileSync(file, 'utf8')), vendor, version);
 }

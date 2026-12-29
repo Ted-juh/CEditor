@@ -1,4 +1,8 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { flatControls } from '../src/CE_Application/utils/containment.js';
+import { syncCustomArpeggiatorValues } from '../src/CE_Application/utils/customComponentArpeggiator.js';
+import { paramEvents } from '../src/CE_Application/utils/playerParamEvents.js';
 import assert from 'node:assert/strict';
 import { choiceValueAt } from '../src/CE_Application/utils/exportParameters.js';
 import { choiceParameterForControl, controlParamValue, hostValuePatch, hostParameterLeaf, isValueChannel } from '../src/CE_Application/utils/playerParameterSession.js';
@@ -55,4 +59,33 @@ test('a custom component channel called "value" is read and written as that chan
   assert.equal(isValueChannel(knob, '_removed'), false);
   assert.deepEqual(hostValuePatch({ leaf, channel }, 127, 127, {}), { customValues: { value: 127 } });
   assert.equal(controlParamValue({ customValues: { value: 64 } }, leaf, null, null, channel), 64);
+});
+
+test('opening an arpeggiator never binds derived grid outputs for two-way host sync', () => {
+  const grid = { _children: { Designer: { arpeggiator: { enabled: true } } } };
+  for (const leaf of ['arpGate', 'arpNote', 'arpVelocity', 'arpCurrentStep', 'arpStepCount', 'arpPattern']) {
+    const param = { controlName: 'arp_pattern_grid', path: 'arp_pattern_grid.' + leaf };
+    assert.equal(hostParameterLeaf(param, grid), null);
+    assert.equal(hostParameterLeaf(param, {}), leaf);
+  }
+  assert.equal(hostParameterLeaf({ path: 'grid.arpEndStep' }, grid), 'arpEndStep');
+});
+
+test('the saved GAIA grid can publish its first step without editing the project', () => {
+  const file = new URL('../../panels/Roland GAIA SH-01.conspire', import.meta.url);
+  const panel = JSON.parse(readFileSync(file, 'utf8'));
+  const grid = flatControls(panel.controls).find(c => c._children.Core.name === 'arp_pattern_grid');
+  const customValues = syncCustomArpeggiatorValues(grid, {});
+  assert.deepEqual([customValues.arpGate, customValues.arpNote, customValues.arpVelocity], [true, 60, 112]);
+  const map = {}, lastParamValue = {};
+  for (const param of panel.exportParameters.filter(p => p.controlName === 'arp_pattern_grid')) {
+    lastParamValue[param.id] = param.defaultValue;
+    const leaf = hostParameterLeaf(param, grid);
+    if (leaf !== null) map[param.id] = { controlId: 'grid', leaf };
+  }
+  assert.equal(lastParamValue['arp_pattern_grid.arpNote'], 0);
+  assert.deepEqual(paramEvents({ grid: { customValues } }, map, {
+    ready: true, lastParamValue, openGestures: new Set(),
+    valueOf: (session, entry) => controlParamValue(session, entry.leaf),
+  }), []);
 });

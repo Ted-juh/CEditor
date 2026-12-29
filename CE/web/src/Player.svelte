@@ -201,7 +201,8 @@
     for (const param of p?.exportParameters ?? []) {
       const controlId = idByName[param.controlName] ?? idByName[String(param.id).split('.')[0]];
       if (!controlId) continue;
-      const leaf = hostParameterLeaf(param);
+      const leaf = hostParameterLeaf(param, controlsById[controlId]);
+      if (leaf === null) continue;
       // A parameter that drives a field on the component's OWN section (an Arp's rate, a joystick's
       // x) says so, and goes through sectionValues rather than customValues. Without this it
       // reached the host, automated, saved with the session — and moved nothing.
