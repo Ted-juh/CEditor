@@ -196,7 +196,8 @@ void bundle()
 <urn:test:synth> a lv2:Plugin , lv2:InstrumentPlugin ;
     doap:name "Test Synth" ; doap:maintainer [ foaf:name "Someone" ] ;
     lv2:minorVersion 2 ; lv2:microVersion 4 ;
-    doap:release [ doap:revision "1.9.2" ] , [ doap:revision "1.10.0" ] , [ doap:revision "1.2" ] ;
+    doap:release [ doap:revision "1.9.2" ] , [ doap:revision "1.10.0-rc1" ] ,
+                 [ doap:revision "1.10.0" ] , [ doap:revision "1.10.0-beta12" ] , [ doap:revision "1.2" ] ;
     lv2:requiredFeature urid:map ; lv2:optionalFeature lv2:hardRTCapable ;
     ui:ui <urn:test:synth#ui> ;
     lv2:port [ a lv2:InputPort , atom:AtomPort ; lv2:index 0 ; lv2:symbol "midi_in" ; lv2:name "MIDI" ;
