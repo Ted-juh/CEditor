@@ -1360,6 +1360,7 @@ private:
                 item.steps = p.stepCount > 0 ? p.stepCount + 1 : 0x7fffffff;
                 item.automatable = (p.flags & Vst::ParameterInfo::kCanAutomate) != 0;
                 item.midiController = mapped.count (p.id) != 0;
+                item.hidden = (p.flags & Vst::ParameterInfo::kIsHidden) != 0;
                 if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0 && programParameter < 0)
                 {
                     programParameter = static_cast<int> (list.size());

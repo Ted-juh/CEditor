@@ -149,6 +149,7 @@ cv::Value parameterMetadata (HostedPlugin& processor)
         object.set ("steps", parameter.steps);
         object.set ("discrete", parameter.discrete);
         object.set ("automatable", parameter.automatable);
+        if (parameter.hidden) object.set ("hidden", true);
         result.push_back (cv::Value (std::move (object)));
     }
     return cv::Value (std::move (result));

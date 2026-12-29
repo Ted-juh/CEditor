@@ -1,4 +1,5 @@
 #include "IsolatedPluginProxy.h"
+#include "HostedParameterGroups.h"
 #include "ChildProcess.h"
 #include "AutomationTouch.h"
 #include "LiveWorkerDiagnostics.h"
@@ -97,7 +98,7 @@ struct IsolatedPluginProxy::Connection
     PostAfter postAfter;
 };
 
-class IsolatedPluginProxy::RemoteParameter final : public cr::Parameter
+class IsolatedPluginProxy::RemoteParameter final : public cr::Parameter, public HiddenParameter
 {
 public:
     RemoteParameter (IsolatedPluginProxy& ownerToUse, ParameterMetadata metadataToUse)
@@ -159,6 +160,7 @@ public:
     bool isDiscrete() const override { return metadata.discrete; }
     bool isBoolean() const override { return metadata.discrete && metadata.steps == 2; }
     bool isAutomatable() const { return metadata.automatable; }
+    bool isHidden() const override { return metadata.hidden; }
     float getValueForText (const std::string& text) const override
     {
         return owner.parameterValueFromText (metadata.index, text);
@@ -263,6 +265,7 @@ IsolatedPluginProxy::Metadata IsolatedPluginProxy::parseMetadata (const cv::Valu
             parameter.steps = std::max (2, intOf (propOr (item, "steps", defaultNumParameterSteps)));
             parameter.discrete = boolOf (propOr (item, "discrete", false));
             parameter.automatable = boolOf (propOr (item, "automatable", true));
+            parameter.hidden = boolOf (propOr (item, "hidden", false));
             result.parameters.push_back (std::move (parameter));
         }
 

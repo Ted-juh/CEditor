@@ -61,6 +61,11 @@ struct HostedParameterInfo
     /** Writing it IS sending a MIDI controller (a VST3 plug-in's controller mapping), whether
         or not the value is new. */
     bool midiController = false;
+    /** The plug-in asks hosts not to show it (VST3 kIsHidden, CLAP_PARAM_IS_HIDDEN, LV2
+        pprops:notOnGUI): an exported panel's 2,080 "CC n channel m" MIDI-mapping parameters.
+        It stays in this list, so the worker's indices and a VST3 plug-in's controller mapping
+        still reach it; the host leaves it out of what it shows and offers (describeParameters). */
+    bool hidden = false;
 };
 
 /** One host edit, at a sample of the block. */

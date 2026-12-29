@@ -171,6 +171,7 @@ private:
         int steps = defaultNumParameterSteps;
         bool discrete = false;
         bool automatable = true;
+        bool hidden = false;     // the plug-in asks hosts not to show it (HostedPlugin.h)
     };
 
     struct Metadata

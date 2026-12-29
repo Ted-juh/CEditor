@@ -107,6 +107,13 @@ ParameterInventory describeParameters (cr::Processor& processor)
     std::set<std::string> seen;
     for (auto* parameter : owner->getParameters())
     {
+        // One the plug-in asks hosts not to show is left out of the inventory, and with it out of
+        // every list the page shows and every choice it offers (an exported panel marks its
+        // 2,080 "CC n channel m" MIDI-mapping parameters so). It stays on the processor.
+        if (const auto* hidden = dynamic_cast<const HiddenParameter*> (parameter);
+            hidden != nullptr && hidden->isHidden())
+            continue;
+
         ParameterDescriptor d;
         d.index = parameter->getParameterIndex();
 

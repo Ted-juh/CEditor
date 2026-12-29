@@ -229,6 +229,25 @@ void AppWindow::setVisible (bool visible)
 
 bool AppWindow::isVisible() const { return IsWindowVisible (impl->window) != FALSE; }
 
+Bounds AppWindow::workArea() const
+{
+    MONITORINFO monitor {};
+    monitor.cbSize = sizeof (monitor);
+    if (! GetMonitorInfoW (MonitorFromWindow (impl->window, MONITOR_DEFAULTTONEAREST), &monitor))
+        return {};
+    const auto s = impl->scale();
+    const auto& area = monitor.rcWork;
+    return { win32::toLogical (area.left, s), win32::toLogical (area.top, s),
+             win32::toLogical (area.right - area.left, s), win32::toLogical (area.bottom - area.top, s) };
+}
+
+AppWindow::FrameSize AppWindow::frameSize() const
+{
+    const auto s = impl->scale();
+    const auto empty = impl->outerSize (0, 0);
+    return { win32::toLogical (empty.cx, s), win32::toLogical (empty.cy, s) };
+}
+
 void AppWindow::centre()
 {
     MONITORINFO monitor {};

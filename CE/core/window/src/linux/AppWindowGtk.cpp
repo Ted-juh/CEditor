@@ -121,7 +121,7 @@ void AppWindow::setVisible (bool visible)
 
 bool AppWindow::isVisible() const { return gtk_widget_get_visible (impl->window) != FALSE; }
 
-void AppWindow::centre()
+Bounds AppWindow::workArea() const
 {
     auto* display = gtk_widget_get_display (impl->window);
     GdkMonitor* monitor = nullptr;
@@ -132,9 +132,29 @@ void AppWindow::centre()
     if (monitor == nullptr)
         monitor = gdk_display_get_monitor (display, 0);
     if (monitor == nullptr)
-        return;
+        return {};
     GdkRectangle area {};
     gdk_monitor_get_workarea (monitor, &area);
+    return { area.x, area.y, area.width, area.height };
+}
+
+AppWindow::FrameSize AppWindow::frameSize() const
+{
+    auto* gdkWindow = gtk_widget_get_window (impl->window);
+    if (gdkWindow == nullptr || ! gtk_widget_get_mapped (impl->window))
+        return {};
+    GdkRectangle frame {};
+    gdk_window_get_frame_extents (gdkWindow, &frame);
+    int width = 0, height = 0;
+    gtk_window_get_size (GTK_WINDOW (impl->window), &width, &height);
+    return { std::max (0, frame.width - width), std::max (0, frame.height - height) };
+}
+
+void AppWindow::centre()
+{
+    const auto area = workArea();
+    if (area.width <= 0 || area.height <= 0)
+        return;
     const auto b = getBounds();
     gtk_window_move (GTK_WINDOW (impl->window), area.x + (area.width - b.width) / 2, area.y + (area.height - b.height) / 2);
 }

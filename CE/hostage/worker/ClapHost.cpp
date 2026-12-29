@@ -319,6 +319,7 @@ public:
                 item.discrete = (p.flags & CLAP_PARAM_IS_STEPPED) != 0;
                 item.steps = item.discrete ? (int) std::clamp (1.0 + p.max_value - p.min_value, 1.0, (double) INT_MAX) : 0x7fffffff;
                 item.automatable = (p.flags & CLAP_PARAM_IS_AUTOMATABLE) != 0;
+                item.hidden = (p.flags & CLAP_PARAM_IS_HIDDEN) != 0;
                 list.push_back (std::move (item));
             }
         setParameterInfo (std::move (list));

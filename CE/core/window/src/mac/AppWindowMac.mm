@@ -136,6 +136,22 @@ bool AppWindow::isVisible() const { return impl->window.visible; }
 
 void AppWindow::centre() { [impl->window center]; }
 
+Bounds AppWindow::workArea() const
+{
+    NSScreen* screen = impl->window.screen != nil ? impl->window.screen : [NSScreen mainScreen];
+    if (screen == nil)
+        return {};
+    const NSRect area = screen.visibleFrame;
+    return { static_cast<int> (area.origin.x), static_cast<int> (mainScreenHeight() - area.origin.y - area.size.height),
+             static_cast<int> (area.size.width), static_cast<int> (area.size.height) };
+}
+
+AppWindow::FrameSize AppWindow::frameSize() const
+{
+    const NSRect frame = [impl->window frameRectForContentRect: NSMakeRect (0, 0, 0, 0)];
+    return { static_cast<int> (frame.size.width), static_cast<int> (frame.size.height) };
+}
+
 void AppWindow::toFront()
 {
     [NSApp activateIgnoringOtherApps: YES];

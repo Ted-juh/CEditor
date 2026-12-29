@@ -20,8 +20,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <thread>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -32,6 +34,48 @@ namespace
 {
 constexpr std::uint32_t pollIntervalMs = 100;
 constexpr int defaultWidth = 640, defaultHeight = 480;
+constexpr int screenMargin = 40;     // logical units kept free round a new editor window
+
+/** The worker's pixels in one of the window's logical units (cw::AppWindow's). */
+double pixelsPerUnit ([[maybe_unused]] cw::AppWindow& window)
+{
+   #if defined (_WIN32)
+    const auto dpi = GetDpiForWindow (static_cast<HWND> (window.nativeHandle()));
+    return dpi > 0 ? dpi / 96.0 : 1.0;
+   #elif defined (__linux__)
+    return std::max (1, gtk_widget_get_scale_factor (static_cast<GtkWidget*> (window.nativeHandle())));
+   #else
+    return 1.0;
+   #endif
+}
+
+/** A new window's first size and place: a plug-in that asks for more than the screen (an exported
+    panel asks 1920 by 1000) gets the work area of the screen the window opens on, less its frame
+    and a margin, when its view can take another size; one that cannot keeps its size. Either way
+    the window is moved so its title bar is on that screen. Sizes in the worker's pixels; returns
+    the editor's size. */
+std::pair<int, int> placeOnScreen (cw::AppWindow& window, int width, int height, bool resizable)
+{
+    const auto area = window.workArea();
+    if (width <= 0 || height <= 0 || area.width <= 0 || area.height <= 0)
+        return { width, height };
+    const auto scale = pixelsPerUnit (window);
+    const auto frame = window.frameSize();
+    if (resizable)
+    {
+        width = std::min (width, static_cast<int> (std::max (1, area.width - frame.width - 2 * screenMargin) * scale));
+        height = std::min (height, static_cast<int> (std::max (1, area.height - frame.height - 2 * screenMargin) * scale));
+    }
+    auto b = window.getBounds();
+    b.width = std::max (1, static_cast<int> (std::ceil (width / scale)));
+    b.height = std::max (1, static_cast<int> (std::ceil (height / scale)));
+    // Off the right and the bottom only as far as it must be: the top left corner, title bar with
+    // it, stays on the screen whatever the size.
+    b.x = std::max (area.x, std::min (b.x, area.x + area.width - b.width - frame.width - screenMargin));
+    b.y = std::max (area.y, std::min (b.y, area.y + area.height - b.height - frame.height - screenMargin));
+    window.setBounds (b);
+    return { width, height };
+}
 
 /** Places the worker's editor at the window's top left and makes the window's inside its size;
     a window around a view that cannot follow another size is not one the user can size. */
@@ -92,16 +136,21 @@ struct EditorWindows::Window
         had before are not the user's. */
     void fillWith (int width, int height)
     {
-        auto* widget = static_cast<GtkWidget*> (window->nativeHandle());
-        if (! fillWithEditor || editorHandle == 0 || width <= 0 || height <= 0)
+        if (! fillWithEditor || width <= 0 || height <= 0)
             return;
-        auto* display = gtk_widget_get_display (widget);
-        if (! GDK_IS_X11_DISPLAY (display))
+        const auto scale = std::max (1, gtk_widget_get_scale_factor (static_cast<GtkWidget*> (window->nativeHandle())));
+        resizeEditor (width * scale, height * scale);
+    }
+
+    /** The worker's frame to this many pixels; the worker passes the size on to the plug-in. */
+    void resizeEditor (int pixelWidth, int pixelHeight)
+    {
+        auto* display = gtk_widget_get_display (static_cast<GtkWidget*> (window->nativeHandle()));
+        if (editorHandle == 0 || pixelWidth <= 0 || pixelHeight <= 0 || ! GDK_IS_X11_DISPLAY (display))
             return;
-        const auto scale = std::max (1, gtk_widget_get_scale_factor (widget));
         gdk_x11_display_error_trap_push (display);   // the worker's window may be gone
         XResizeWindow (GDK_DISPLAY_XDISPLAY (display), static_cast<::Window> (editorHandle),
-                       static_cast<unsigned> (width * scale), static_cast<unsigned> (height * scale));
+                       static_cast<unsigned> (pixelWidth), static_cast<unsigned> (pixelHeight));
         XFlush (GDK_DISPLAY_XDISPLAY (display));
         gdk_x11_display_error_trap_pop_ignored (display);
     }
@@ -292,7 +341,18 @@ bool EditorWindows::openEditor (std::unique_ptr<Window> w, std::int64_t parent)
                 }
                 else
                 {
-                    fitWindowToEditor (*raw->window, status.handle, status.width, status.height, status.resizable);
+                    auto width = status.width, height = status.height;
+                    if (! raw->window->isVisible())
+                    {
+                        // Its first size: on the screen. The size the plug-in asked is kept as
+                        // what it has, so it is not asked again until it changes its own.
+                        std::tie (width, height) = placeOnScreen (*raw->window, width, height, status.resizable);
+                       #if defined (__linux__)
+                        if (width != status.width || height != status.height)
+                            raw->resizeEditor (width, height);   // Windows: fitWindowToEditor sizes the child
+                       #endif
+                    }
+                    fitWindowToEditor (*raw->window, status.handle, width, height, status.resizable);
                     // A new window is made hidden (cw::AppWindow on Windows); it is shown once it
                     // holds the editor at the editor's size, so it never flashes up empty.
                     raw->window->setVisible (true);

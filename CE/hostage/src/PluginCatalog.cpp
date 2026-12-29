@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <fstream>
 #include <mutex>
+#include <set>
 
 namespace conspire::host
 {
@@ -647,14 +648,17 @@ ModuleRecord* PluginCatalog::find (const std::string& modulePath)
 std::vector<PluginClassRecord> PluginCatalog::instrumentClasses() const
 {
     std::vector<PluginClassRecord> out;
+    std::set<std::string> seen;
 
+    // One entry per ceId: the same class reached through two modules (an LV2 bundle found in two
+    // scan folders has one URI, so one ceId) is one plug-in to the browser, which keys on it.
     for (const auto& rec : modules)
     {
         if (! rec.unavailableReason().empty())
             continue;
 
         for (const auto& c : rec.classes)
-            if (c.isInstrument)
+            if (c.isInstrument && seen.insert (c.ceId).second)
                 out.push_back (c);
     }
 
@@ -664,6 +668,7 @@ std::vector<PluginClassRecord> PluginCatalog::instrumentClasses() const
 std::vector<PluginClassRecord> PluginCatalog::effectClasses() const
 {
     std::vector<PluginClassRecord> out;
+    std::set<std::string> seen;
 
     for (const auto& rec : modules)
     {
@@ -671,7 +676,7 @@ std::vector<PluginClassRecord> PluginCatalog::effectClasses() const
             continue;
 
         for (const auto& c : rec.classes)
-            if (! c.isInstrument)
+            if (! c.isInstrument && seen.insert (c.ceId).second)
                 out.push_back (c);
     }
 
