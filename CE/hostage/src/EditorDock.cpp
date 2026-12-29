@@ -1,12 +1,16 @@
 // EditorDock — see EditorDock.h. Ported in behaviour from the old program's docked editor pane:
 // the dock is as wide as the editor, never narrower than 280 or wider than half the window, starts
 // where the page's rack body starts, and the page is told its width as a fraction of the window's
-// so the rack leaves room for it. An editor wider than the pane sits in the pane, scrolled; while
-// the pointer is over it, it flies out to the left over the page at its own width (up to the
-// window less a strip of the page), and flies back in once the pointer has left it. Scroll bars
-// appear only where the editor does not fit, and the area makes room for them, so a bar never
-// hides part of an editor that would fit. (Windows; on Linux the editor stays in the pane and
-// what does not fit is cut off for now.)
+// so the rack leaves room for it.
+//
+// An editor wider than the pane (Windows): its left part shows in the pane and a scroll bar at the
+// pane's foot runs over the rest. Scrolling it moves the editor's area (the holder) out to the left
+// over the page by as much, up to the window less a strip of the page; past that, the editor slides
+// inside the holder. So at the start the pane shows the editor's left part, and at the end the
+// editor's right edge is at the window's right edge, its left part out over the page. An editor
+// taller than the holder gets a vertical bar on the holder. Which bars show is worked out from the
+// sizes, never from a client area (a bar shrinks it, and deciding from that kept bars once shown),
+// and the holder leaves room for the pane's bar only while that bar shows.
 
 #include "EditorDock.h"
 
@@ -22,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace conspire::host
@@ -30,40 +35,22 @@ namespace conspire::host
 namespace
 {
 constexpr int minimumWidth = 280;   // in the desktop's logical units
-constexpr int pageStrip = 64;       // how much of the page a flown-out editor leaves at the left
+constexpr int pageStrip = 64;       // how much of the page a flown-out editor always leaves at the left
+constexpr int pollMilliseconds = 80;
+constexpr int ticksBeforeFlyingIn = 4;   // about a third of a second outside
 
-struct Area { int x = 0, y = 0, width = 0, height = 0; };
+using Rect = EditorDock::Rect;
 
 /** The dock in a window `width` by `height` (in the units the platform places children in);
-    `editorWidth` is in the same units, `minimum` too. */
-Area dockArea (int width, int height, int editorWidth, int minimum, double topFraction)
+    `contentWidth` is in the same units, `minimum` too. */
+Rect dockArea (int width, int height, int contentWidth, int minimum, double topFraction)
 {
-    Area a;
-    a.width = std::clamp (editorWidth, minimum, std::max (minimum, width / 2));
+    Rect a;
+    a.width = std::clamp (contentWidth, minimum, std::max (minimum, width / 2));
     a.width = std::min (a.width, width);
     a.x = width - a.width;
     a.y = (int) std::lround (height * std::clamp (topFraction, 0.0, 1.0));
     a.height = std::max (0, height - a.y);
-    return a;
-}
-
-/** Where the editor goes. In the pane, unless `flownOut`: then out of it to the left, at the pane's
-    top and right edge, as wide as the editor (up to the window less a strip of the page, never
-    narrower than the pane) and as tall as it (up to the pane's height), with room for a scroll bar
-    in a direction the editor still does not fit. */
-Area editorArea (const Area& pane, int width, int editorWidth, int editorHeight, int bar, bool flownOut)
-{
-    if (! flownOut || editorWidth <= pane.width)
-        return pane;
-    const int widest = std::max (pane.width, width - pageStrip);
-    bool across = editorWidth > widest;
-    const bool down = editorHeight + (across ? bar : 0) > pane.height;
-    across = across || (down && editorWidth + bar > widest);
-    Area a;
-    a.width = std::clamp (editorWidth + (down ? bar : 0), pane.width, widest);
-    a.height = std::clamp (editorHeight + (across ? bar : 0), 1, std::max (1, pane.height));
-    a.x = pane.x + pane.width - a.width;
-    a.y = pane.y;
     return a;
 }
 } // namespace
@@ -72,112 +59,22 @@ Area editorArea (const Area& pane, int width, int editorWidth, int editorHeight,
 
 namespace
 {
-/** The editor's size and how far the dock has scrolled it, kept on the dock's window. */
-struct DockScroll { int contentWidth = 0, contentHeight = 0, x = 0, y = 0; bool updating = false; };
-
-int scrollBarSize (HWND window) { return GetSystemMetricsForDpi (SM_CXVSCROLL, GetDpiForWindow (window)); }
-
-HWND editorIn (HWND dock) { return GetWindow (dock, GW_CHILD); }
-
-void scrollTo (HWND dock, DockScroll& s, int bar, int position)
-{
-    RECT r {};
-    GetClientRect (dock, &r);
-    const int page = bar == SB_VERT ? r.bottom : r.right;
-    const int content = bar == SB_VERT ? s.contentHeight : s.contentWidth;
-    position = std::clamp (position, 0, std::max (0, content - page));
-    (bar == SB_VERT ? s.y : s.x) = position;
-    SCROLLINFO info { sizeof (info), SIF_POS };
-    info.nPos = position;
-    SetScrollInfo (dock, bar, &info, TRUE);
-    if (auto editor = editorIn (dock); editor != nullptr)
-        SetWindowPos (editor, nullptr, -s.x, -s.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+LRESULT CALLBACK dockProc (HWND, UINT, WPARAM, LPARAM);
 }
-
-/** Scroll bars where the editor is bigger than the dock, none where it fits. Decided from the
-    dock's whole size, not its client area: a bar already shown makes the client smaller, and
-    deciding from that would keep both bars once either had appeared. */
-void updateScrollBars (HWND dock, DockScroll& s)
-{
-    if (s.updating)
-        return;     // ShowScrollBar sends WM_SIZE back here
-    s.updating = true;
-    RECT r {};
-    GetWindowRect (dock, &r);
-    const int width = r.right - r.left, height = r.bottom - r.top, bar = scrollBarSize (dock);
-    bool across = s.contentWidth > width;
-    const bool down = s.contentHeight > height - (across ? bar : 0);
-    across = across || (down && s.contentWidth > width - bar);
-    ShowScrollBar (dock, SB_HORZ, across ? TRUE : FALSE);
-    ShowScrollBar (dock, SB_VERT, down ? TRUE : FALSE);
-    for (const int which : { SB_HORZ, SB_VERT })
-    {
-        const bool shown = which == SB_HORZ ? across : down;
-        SCROLLINFO info { sizeof (info), SIF_RANGE | SIF_PAGE };
-        info.nMin = 0;
-        info.nMax = shown ? (which == SB_VERT ? s.contentHeight : s.contentWidth) - 1 : 0;
-        info.nPage = shown ? (UINT) std::max (1, which == SB_VERT ? height - (across ? bar : 0) : width - (down ? bar : 0)) : 1;
-        SetScrollInfo (dock, which, &info, TRUE);
-    }
-    s.updating = false;
-    scrollTo (dock, s, SB_HORZ, s.x);
-    scrollTo (dock, s, SB_VERT, s.y);
-}
-
-LRESULT CALLBACK dockProc (HWND dock, UINT message, WPARAM w, LPARAM l)
-{
-    auto* s = reinterpret_cast<DockScroll*> (GetWindowLongPtrW (dock, GWLP_USERDATA));
-    if (s != nullptr)
-    {
-        switch (message)
-        {
-            case WM_SIZE:
-                updateScrollBars (dock, *s);
-                break;
-            case WM_HSCROLL:
-            case WM_VSCROLL:
-            {
-                const int bar = message == WM_VSCROLL ? SB_VERT : SB_HORZ;
-                SCROLLINFO info { sizeof (info), SIF_ALL };
-                GetScrollInfo (dock, bar, &info);
-                int position = info.nPos;
-                switch (LOWORD (w))
-                {
-                    case SB_LINEUP:        position -= 40; break;
-                    case SB_LINEDOWN:      position += 40; break;
-                    case SB_PAGEUP:        position -= (int) info.nPage; break;
-                    case SB_PAGEDOWN:      position += (int) info.nPage; break;
-                    case SB_THUMBTRACK:
-                    case SB_THUMBPOSITION: position = info.nTrackPos; break;
-                    case SB_TOP:           position = 0; break;
-                    case SB_BOTTOM:        position = info.nMax; break;
-                    default: break;
-                }
-                scrollTo (dock, *s, bar, position);
-                return 0;
-            }
-            case WM_MOUSEWHEEL:
-            case WM_MOUSEHWHEEL:
-            {
-                const int bar = message == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM (w) & MK_SHIFT) == 0 ? SB_VERT : SB_HORZ;
-                const int step = GET_WHEEL_DELTA_WPARAM (w) * 60 / WHEEL_DELTA;
-                scrollTo (dock, *s, bar, (bar == SB_VERT ? s->y : s->x) + (message == WM_MOUSEHWHEEL ? step : -step));
-                return 0;
-            }
-            default:
-                break;
-        }
-    }
-    return DefWindowProcW (dock, message, w, l);
-}
-} // namespace
 
 struct EditorDock::Native
 {
-    HWND main = nullptr, web = nullptr, dock = nullptr, pane = nullptr;   // dock: the editor's parent
-    DockScroll scroll;
+    EditorDock& owner;
+    HWND main = nullptr, web = nullptr, holder = nullptr, pane = nullptr;   // holder: the editor's parent
+    int editorHeight = 0;
+    int down = 0;           // how far the holder has scrolled its editor up
+    int childX = 0;
+    bool updating = false;  // placing: ShowScrollBar and SetWindowPos send messages back
 
-    Native (cw::AppWindow& window, cw::WebView& view)
+    struct Bar { bool shown = false; int content = -1, page = -1; };
+    Bar paneBar, holderBar;
+
+    Native (EditorDock& o, cw::AppWindow& window, cw::WebView& view) : owner (o)
     {
         window.setContent (view);
         main = static_cast<HWND> (window.nativeHandle());
@@ -199,42 +96,30 @@ struct EditorDock::Native
             return;
         // The web view's window is clipped where the dock is, by its siblings and by a region.
         SetWindowLongPtrW (web, GWL_STYLE, GetWindowLongPtrW (web, GWL_STYLE) | WS_CLIPSIBLINGS);
-        dock = CreateWindowExW (0, className, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 1, 1,
-                                main, nullptr, GetModuleHandleW (nullptr), nullptr);
-        if (dock != nullptr)
-            SetWindowLongPtrW (dock, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (&scroll));
-        // The pane behind it, at the page's width for it; the editor may stick out of it.
-        static const wchar_t* const paneClass = L"hostage.dockpane";
-        static const bool paneRegistered = []
+        // The pane stays where the page left room for it, its bar at the foot; the holder (the
+        // editor's parent) lies over it, out to the left as far as the editor has flown.
+        for (auto* made : { &pane, &holder })
         {
-            WNDCLASSEXW c {};
-            c.cbSize = sizeof (c);
-            c.lpfnWndProc = DefWindowProcW;
-            c.hInstance = GetModuleHandleW (nullptr);
-            c.hCursor = LoadCursorW (nullptr, reinterpret_cast<LPCWSTR> (IDC_ARROW));
-            c.hbrBackground = CreateSolidBrush (RGB (24, 24, 27));
-            c.lpszClassName = paneClass;
-            return RegisterClassExW (&c) != 0;
-        }();
-        (void) paneRegistered;
-        pane = CreateWindowExW (0, paneClass, L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
-                                main, nullptr, GetModuleHandleW (nullptr), nullptr);
+            *made = CreateWindowExW (0, className, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 1, 1,
+                                     main, nullptr, GetModuleHandleW (nullptr), nullptr);
+            if (*made != nullptr)
+                SetWindowLongPtrW (*made, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (this));
+        }
     }
 
     ~Native()
     {
         if (web != nullptr && IsWindow (web))
             SetWindowRgn (web, nullptr, TRUE);
-        if (dock != nullptr)
-        {
-            SetWindowLongPtrW (dock, GWLP_USERDATA, 0);
-            DestroyWindow (dock);
-        }
-        if (pane != nullptr)
-            DestroyWindow (pane);
+        for (auto* gone : { holder, pane })
+            if (gone != nullptr)
+            {
+                SetWindowLongPtrW (gone, GWLP_USERDATA, 0);
+                DestroyWindow (gone);
+            }
     }
 
-    bool ok() const { return dock != nullptr && pane != nullptr; }
+    bool ok() const { return holder != nullptr && pane != nullptr; }
 
     void size (int& width, int& height) const
     {
@@ -246,12 +131,16 @@ struct EditorDock::Native
 
     // Window pixels; the editor's pixels are ours too (both processes are per-monitor DPI aware).
     double editorPixelsPerUnit() const { return 1.0; }
-    int minimum() const { return MulDiv (minimumWidth, (int) GetDpiForWindow (main), 96); }
-    int scrollBar() const { return scrollBarSize (main); }
+    int scaled (int logical) const { return MulDiv (logical, (int) GetDpiForWindow (main), 96); }
+    int minimum() const { return scaled (minimumWidth); }
+    int strip() const { return scaled (pageStrip); }
+    bool scrolls() const { return true; }
+    int verticalBar() const { return GetSystemMetricsForDpi (SM_CXVSCROLL, GetDpiForWindow (main)); }
+    int horizontalBar() const { return GetSystemMetricsForDpi (SM_CYHSCROLL, GetDpiForWindow (main)); }
 
     /** Whether the pointer is over `a` (in the main window's client pixels), whichever process's
         window it is over: the editor belongs to the worker. */
-    bool pointerIn (const Area& a) const
+    bool pointerIn (const Rect& a) const
     {
         POINT p {};
         if (! GetCursorPos (&p) || ! ScreenToClient (main, &p))
@@ -265,47 +154,161 @@ struct EditorDock::Native
         return ((GetAsyncKeyState (VK_LBUTTON) | GetAsyncKeyState (VK_RBUTTON) | GetAsyncKeyState (VK_MBUTTON)) & 0x8000) != 0;
     }
 
-    void place (const Area& a, const Area& e, bool visible)
+    HWND editorIn() const { return GetWindow (holder, GW_CHILD); }
+
+    void setBar (HWND window, int which, Bar& state, bool shown, int content, int page, int position)
     {
-        if (visible)
+        if (shown)
         {
-            SetWindowPos (pane, HWND_TOP, a.x, a.y, a.width, a.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            SetWindowPos (dock, HWND_TOP, e.x, e.y, e.width, e.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            int width = 0, height = 0;
-            size (width, height);
-            HRGN rest = CreateRectRgn (0, 0, std::max (width, 1), std::max (height, 1));
-            for (const auto& hole : { a, e })
+            SCROLLINFO info { sizeof (info), SIF_POS };
+            if (state.content != content || state.page != page || ! state.shown)
             {
-                HRGN cut = CreateRectRgn (hole.x, hole.y, hole.x + hole.width, hole.y + hole.height);
-                CombineRgn (rest, rest, cut, RGN_DIFF);
-                DeleteObject (cut);
+                info.fMask |= SIF_RANGE | SIF_PAGE;
+                info.nMin = 0;
+                info.nMax = std::max (0, content - 1);
+                info.nPage = (UINT) std::max (1, page);
             }
-            SetWindowRgn (web, rest, TRUE);   // the window owns the region from here
+            info.nPos = position;
+            SetScrollInfo (window, which, &info, TRUE);
         }
-        else
+        if (shown != state.shown)
+            ShowScrollBar (window, which, shown ? TRUE : FALSE);
+        state = { shown, shown ? content : -1, shown ? page : -1 };
+    }
+
+    void moveEditor()
+    {
+        if (auto editor = editorIn(); editor != nullptr)
+            SetWindowPos (editor, nullptr, childX, -down, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    void place (const Placed& p)
+    {
+        if (! p.visible)
         {
             // Focus in the dock (the editor, or the dock itself) would stay on a hidden window and
             // swallow the keys: it goes to the page. Focus anywhere else is left alone.
-            if (const auto focused = GetFocus(); focused != nullptr && (focused == dock || IsChild (dock, focused)))
+            if (const auto focused = GetFocus(); focused != nullptr
+                && (focused == holder || focused == pane || IsChild (holder, focused)))
                 SetFocus (web);
-            ShowWindow (dock, SW_HIDE);
+            ShowWindow (holder, SW_HIDE);
             ShowWindow (pane, SW_HIDE);
             SetWindowRgn (web, nullptr, TRUE);
+            return;
         }
+        updating = true;
+        SetWindowPos (pane, HWND_TOP, p.pane.x, p.pane.y, p.pane.width, p.pane.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos (holder, HWND_TOP, p.holder.x, p.holder.y, p.holder.width, p.holder.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        setBar (pane, SB_HORZ, paneBar, p.across, p.content, p.page, p.position);
+        down = p.down ? std::clamp (down, 0, std::max (0, editorHeight - p.holder.height)) : 0;
+        setBar (holder, SB_VERT, holderBar, p.down, editorHeight, p.holder.height, down);
+        childX = p.childX;
+        moveEditor();
+        int width = 0, height = 0;
+        size (width, height);
+        HRGN rest = CreateRectRgn (0, 0, std::max (width, 1), std::max (height, 1));
+        for (const auto& hole : { p.pane, p.holder })
+        {
+            HRGN cut = CreateRectRgn (hole.x, hole.y, hole.x + hole.width, hole.y + hole.height);
+            CombineRgn (rest, rest, cut, RGN_DIFF);
+            DeleteObject (cut);
+        }
+        SetWindowRgn (web, rest, TRUE);   // the window owns the region from here
+        updating = false;
     }
 
-    std::int64_t handle() const { return static_cast<std::int64_t> (reinterpret_cast<std::intptr_t> (dock)); }
+    std::int64_t handle() const { return static_cast<std::int64_t> (reinterpret_cast<std::intptr_t> (holder)); }
 
-    void fitEditor (std::int64_t editor, int width, int height)
+    void fitEditor (std::int64_t editor, int width, int height, bool another)
     {
         // The worker leaves its window off screen until we place it.
         if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
             SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        if (scroll.contentWidth != width || scroll.contentHeight != height)
-            scroll = DockScroll { width, height, 0, 0 };
-        updateScrollBars (dock, scroll);
+        editorHeight = height;
+        if (another)
+            down = 0;
+    }
+
+    /** Where a scroll bar message asks the bar to go; nothing for the end of a drag. */
+    static std::optional<int> requested (HWND window, int which, int code)
+    {
+        SCROLLINFO info { sizeof (info), SIF_ALL };
+        GetScrollInfo (window, which, &info);
+        switch (code)
+        {
+            case SB_LINEUP:        return info.nPos - 40;
+            case SB_LINEDOWN:      return info.nPos + 40;
+            case SB_PAGEUP:        return info.nPos - (int) info.nPage;
+            case SB_PAGEDOWN:      return info.nPos + (int) info.nPage;
+            case SB_THUMBTRACK:
+            case SB_THUMBPOSITION: return info.nTrackPos;
+            case SB_TOP:           return 0;
+            case SB_BOTTOM:        return info.nMax;
+            default:               return std::nullopt;
+        }
+    }
+
+    void scrollDown (int position)
+    {
+        RECT r {};
+        GetClientRect (holder, &r);
+        down = std::clamp (position, 0, std::max (0, editorHeight - (int) r.bottom));
+        SCROLLINFO info { sizeof (info), SIF_POS };
+        info.nPos = down;
+        SetScrollInfo (holder, SB_VERT, &info, TRUE);
+        moveEditor();
+    }
+
+    bool onMessage (HWND window, UINT message, WPARAM w, LRESULT& result)
+    {
+        if (updating)
+            return false;
+        switch (message)
+        {
+            case WM_HSCROLL:
+                if (window != pane)
+                    return false;
+                if (const auto to = requested (pane, SB_HORZ, LOWORD (w)))
+                    owner.scrollTo (*to);
+                result = 0;
+                return true;
+            case WM_VSCROLL:
+                if (window != holder)
+                    return false;
+                if (const auto to = requested (holder, SB_VERT, LOWORD (w)))
+                    scrollDown (*to);
+                result = 0;
+                return true;
+            case WM_MOUSEWHEEL:
+            case WM_MOUSEHWHEEL:
+            {
+                // Shift+wheel, a sideways wheel, or any wheel over the pane's bar: across.
+                const int step = GET_WHEEL_DELTA_WPARAM (w) * 60 / WHEEL_DELTA;
+                if (message == WM_MOUSEHWHEEL)
+                    owner.scrollTo (owner.shownPosition + step);
+                else if (window == pane || (GET_KEYSTATE_WPARAM (w) & MK_SHIFT) != 0)
+                    owner.scrollTo (owner.shownPosition - step);
+                else
+                    scrollDown (down - step);
+                result = 0;
+                return true;
+            }
+            default:
+                return false;
+        }
     }
 };
+
+namespace
+{
+LRESULT CALLBACK dockProc (HWND window, UINT message, WPARAM w, LPARAM l)
+{
+    if (auto* native = reinterpret_cast<EditorDock::Native*> (GetWindowLongPtrW (window, GWLP_USERDATA)))
+        if (LRESULT result = 0; native->onMessage (window, message, w, result))
+            return result;
+    return DefWindowProcW (window, message, w, l);
+}
+} // namespace
 
 #elif defined (__linux__)
 
@@ -364,7 +367,7 @@ struct EditorDock::Native
             return FALSE;
         int width = 0, height = 0;
         self.size (width, height);
-        const auto a = self.owner.place (width, height);
+        const auto a = self.owner.place (width, height).pane;
         allocation->x = a.x;
         allocation->y = a.y;
         allocation->width = std::max (1, a.width);
@@ -382,14 +385,17 @@ struct EditorDock::Native
 
     double editorPixelsPerUnit() const { return std::max (1, gtk_widget_get_scale_factor (overlay)); }
     int minimum() const { return minimumWidth; }
-    int scrollBar() const { return 0; }
-    bool pointerIn (const Area&) const { return false; }   // no fly-out on Linux yet
+    int strip() const { return pageStrip; }
+    bool scrolls() const { return false; }   // no bars and no flying out on Linux yet: what does not fit is cut off
+    int verticalBar() const { return 0; }
+    int horizontalBar() const { return 0; }
+    bool pointerIn (const Rect&) const { return false; }
     bool buttonHeld() const { return false; }
 
-    void place (const Area&, const Area&, bool visible)
+    void place (const Placed& p)
     {
-        gtk_widget_set_visible (area, visible ? TRUE : FALSE);
-        if (visible)
+        gtk_widget_set_visible (area, p.visible ? TRUE : FALSE);
+        if (p.visible)
             gtk_widget_queue_resize (area);
     }
 
@@ -405,24 +411,27 @@ struct EditorDock::Native
     }
 
     // The worker made its window at the dock's top left, at the editor's size.
-    void fitEditor (std::int64_t, int, int) {}
+    void fitEditor (std::int64_t, int, int, bool) {}
 };
 
 #else
 
 struct EditorDock::Native
 {
-    explicit Native (cw::AppWindow& window, cw::WebView& view) { window.setContent (view); }
+    Native (EditorDock&, cw::AppWindow& window, cw::WebView& view) { window.setContent (view); }
     bool ok() const { return false; }
     void size (int& width, int& height) const { width = height = 0; }
     double editorPixelsPerUnit() const { return 1.0; }
     int minimum() const { return minimumWidth; }
-    int scrollBar() const { return 0; }
-    bool pointerIn (const Area&) const { return false; }
+    int strip() const { return pageStrip; }
+    bool scrolls() const { return false; }
+    int verticalBar() const { return 0; }
+    int horizontalBar() const { return 0; }
+    bool pointerIn (const Rect&) const { return false; }
     bool buttonHeld() const { return false; }
-    void place (const Area&, const Area&, bool) {}
+    void place (const Placed&) {}
     std::int64_t handle() const { return 0; }
-    void fitEditor (std::int64_t, int, int) {}
+    void fitEditor (std::int64_t, int, int, bool) {}
 };
 
 #endif
@@ -431,11 +440,7 @@ EditorDock::EditorDock (cw::AppWindow& windowToUse, cw::WebView& view,
                         std::function<void (const char*, const cv::Value&)> emitToUse)
     : window (windowToUse), emit (std::move (emitToUse))
 {
-   #if defined (__linux__)
     native = std::make_unique<Native> (*this, window, view);
-   #else
-    native = std::make_unique<Native> (window, view);
-   #endif
     if (available())
         window.onResized = [this] (int, int) { layout(); };
 }
@@ -451,47 +456,20 @@ std::int64_t EditorDock::embeddingHandle() { return available() ? native->handle
 
 void EditorDock::showEditor (std::int64_t editorHandle, int width, int height)
 {
+    const bool another = editorHandle != editor;
     editor = editorHandle;
     editorWidth = width;
     editorHeight = height;
     showing = true;
-    flownOut = false;
+    if (another)
+    {
+        scrollPosition = 0;
+        hoverOut = hoverSuppressed = false;
+    }
     if (available())
-    {
-        native->fitEditor (editor, width, height);
-        // The pointer is watched while an editor is docked: over the pane, a wide editor flies
-        // out; once the pointer has left it for a moment (and no button is held), it flies in.
-        hover = cw::Timer (80, [this] { watchPointer(); return true; });
-    }
+        native->fitEditor (editor, width, height, another);
+    watchHover();
     layout();
-}
-
-void EditorDock::watchPointer()
-{
-    int width = 0, height = 0;
-    native->size (width, height);
-    const auto p = place (width, height);
-    const bool wider = p.visible && (int) std::ceil (editorWidth / native->editorPixelsPerUnit()) > p.width;
-    if (! flownOut)
-    {
-        if (wider && native->pointerIn ({ p.x, p.y, p.width, p.height }))
-        {
-            flownOut = true;
-            outsideTicks = 0;
-            layout();
-        }
-        return;
-    }
-    if (wider && (native->pointerIn ({ p.editorX, p.editorY, p.editorWidth, p.editorHeight }) || native->buttonHeld()))
-    {
-        outsideTicks = 0;
-        return;
-    }
-    if (! wider || ++outsideTicks >= 4)     // about a third of a second outside
-    {
-        flownOut = false;
-        layout();
-    }
 }
 
 void EditorDock::clear()
@@ -499,8 +477,9 @@ void EditorDock::clear()
     editor = 0;
     editorWidth = editorHeight = 0;
     showing = false;
-    flownOut = false;
-    hover.clear();
+    scrollPosition = 0;
+    hoverOut = hoverSuppressed = false;
+    watchHover();
     layout();
 }
 
@@ -522,14 +501,109 @@ void EditorDock::setHiddenByPage (bool hidden)
     layout();
 }
 
+void EditorDock::setHoverFlyOut (bool on)
+{
+    hoverFlyOut = on;
+    if (! on)
+        hoverOut = hoverSuppressed = false;
+    watchHover();
+    layout();
+}
+
+void EditorDock::scrollTo (int position)
+{
+    // The bar used while flown out on hover: it is the user's from here, until the pointer leaves.
+    if (hoverOut)
+    {
+        hoverOut = false;
+        hoverSuppressed = true;
+    }
+    scrollPosition = std::max (0, position);
+    layout();
+}
+
+/** The pointer is watched (polled: the editor is another process's window) only while an editor
+    is docked and the page asked for flying out on hover. */
+void EditorDock::watchHover()
+{
+    if (available() && showing && hoverFlyOut && native->scrolls())
+    {
+        if (! hover.isRunning())
+            hover = cw::Timer (pollMilliseconds, [this] { watchPointer(); return true; });
+    }
+    else
+    {
+        hover.clear();
+    }
+}
+
+void EditorDock::watchPointer()
+{
+    int width = 0, height = 0;
+    native->size (width, height);
+    const auto p = place (width, height);
+    if (! p.visible || p.range <= 0)
+    {
+        hoverSuppressed = false;
+        if (hoverOut)
+        {
+            hoverOut = false;
+            layout();
+        }
+        return;
+    }
+    const bool in = native->pointerIn (p.pane) || native->pointerIn (p.holder);
+    if (! hoverOut)
+    {
+        if (! in)
+            hoverSuppressed = false;
+        else if (! hoverSuppressed)
+        {
+            hoverOut = true;
+            outsideTicks = 0;
+            layout();
+        }
+        return;
+    }
+    // Out: it stays while the pointer is on it, or a button is held (a knob dragged past its edge).
+    if (in || native->buttonHeld())
+    {
+        outsideTicks = 0;
+        return;
+    }
+    if (++outsideTicks >= ticksBeforeFlyingIn)
+    {
+        hoverOut = false;
+        layout();
+    }
+}
+
 EditorDock::Placed EditorDock::place (int width, int height)
 {
-    const auto editorUnits = (int) std::ceil (editorWidth / native->editorPixelsPerUnit());
-    const auto a = dockArea (width, height, editorUnits, native->minimum(), topFraction);
-    const bool visible = showing && ! hiddenByPage && a.height > 0 && width > 0;
+    const double perUnit = native->editorPixelsPerUnit();
+    const int wide = (int) std::ceil (editorWidth / perUnit), tall = (int) std::ceil (editorHeight / perUnit);
+    const bool scrolls = native->scrolls();
+    const int barWidth = native->verticalBar(), barHeight = native->horizontalBar();
+
+    // Which bars: the pane's across when the editor (and its own bar down, if it has one) is wider
+    // than the pane; the holder's down when the editor is taller than the pane less the bar across.
+    // Each can bring the other, so settle them (a few rounds at most: each only ever turns on).
+    Placed p;
+    for (int round = 0; round < 3; ++round)
+    {
+        p.content = wide + (p.down ? barWidth : 0);
+        p.pane = dockArea (width, height, p.content, native->minimum(), topFraction);
+        const bool across = scrolls && p.content > p.pane.width;
+        const bool down = scrolls && tall > p.pane.height - (across ? barHeight : 0);
+        if (across == p.across && down == p.down)
+            break;
+        p.across = across;
+        p.down = down;
+    }
+    p.visible = showing && ! hiddenByPage && p.pane.height > 0 && width > 0;
 
     // The page leaves room for the dock under its rack, and shows its "VST3 pane" button lit.
-    const double fraction = visible ? (double) a.width / width : 0.0;
+    const double fraction = p.visible ? (double) p.pane.width / width : 0.0;
     const int shown = hiddenByPage ? 0 : 1;
     if (std::abs (fraction - sentWidth) > 1.0e-4 || shown != sentVisible)
     {
@@ -538,9 +612,16 @@ EditorDock::Placed EditorDock::place (int width, int height)
         if (emit != nullptr)
             emit ("hostDockLayout", cv::Value (cv::Object { { "widthFraction", fraction }, { "visible", ! hiddenByPage } }));
     }
-    const auto e = editorArea (a, width, editorUnits, (int) std::ceil (editorHeight / native->editorPixelsPerUnit()),
-                               native->scrollBar(), flownOut);
-    return { a.x, a.y, a.width, a.height, visible, e.x, e.y, e.width, e.height };
+
+    // The bar's position slides the holder out over the page, as far as the strip allows; what is
+    // left slides the editor inside it.
+    p.page = p.pane.width;
+    p.range = p.across ? p.content - p.pane.width : 0;
+    p.position = hoverOut ? p.range : std::clamp (scrollPosition, 0, p.range);
+    const int fly = std::min (p.position, std::max (0, p.pane.x - native->strip()));
+    p.holder = { p.pane.x - fly, p.pane.y, p.pane.width + fly, std::max (0, p.pane.height - (p.across ? barHeight : 0)) };
+    p.childX = -(p.position - fly);
+    return p;
 }
 
 void EditorDock::layout()
@@ -550,7 +631,10 @@ void EditorDock::layout()
     int width = 0, height = 0;
     native->size (width, height);
     const auto p = place (width, height);
-    native->place ({ p.x, p.y, p.width, p.height }, { p.editorX, p.editorY, p.editorWidth, p.editorHeight }, p.visible);
+    if (! hoverOut && p.visible)
+        scrollPosition = p.position;   // kept inside the range as it is now
+    shownPosition = p.position;
+    native->place (p);
 }
 
 } // namespace conspire::host
