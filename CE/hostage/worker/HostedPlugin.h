@@ -151,6 +151,7 @@ public:
     virtual std::optional<std::string> noteName (int pitch, int channel) { (void) pitch; (void) channel; return std::nullopt; }
 
     const std::vector<HostedParameterInfo>& parameters() const noexcept { return parameterInfo; }
+    bool editorTouch (std::size_t index) const noexcept { return gestures.heldOrPending (index); }
     ParameterGestures::Edge takeGesture (std::size_t index) noexcept { return gestures.take (index); }
     /** Any thread: the parameter's normalised value as the worker last knew it. */
     float getValue (std::size_t index) const noexcept

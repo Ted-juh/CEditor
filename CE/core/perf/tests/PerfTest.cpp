@@ -57,6 +57,43 @@ std::unique_ptr<CompiledSong> oneLaneSong()
 
 int main()
 {
+    for (const bool glide : { false, true })
+    {
+        auto song = oneLaneSong();
+        auto& lane = song->patterns.front().lanes.front();
+        lane.type = LaneType::parameter;
+        lane.glide = glide;
+        lane.targetIndex = 0;
+        for (auto& event : lane.events)
+        {
+            event.type = CompiledEventType::parameter;
+            event.value = 0.375f;
+        }
+        auto block = std::make_shared<TimedParameterBlock>();
+        block->prepare (1);
+        auto& target = song->parameterTargets.emplace_back();
+        target.timed = block;
+        target.parameter = 0;
+        auto engine = std::make_shared<PerformanceEngine>();
+        EngineHook hook (engine);
+        hook.prepare (rate, blockSize);
+        engine->setSong (std::move (song), 1);
+        engine->getTransport().start();
+        engine->launchClip (0);
+        cr::MidiEvents keyboard;
+        hook.process (blockSize, keyboard);
+        check (! block->finish().empty(), "lane emits its first point");
+        hook.process (blockSize, keyboard);
+        check (block->finish().empty(), "unchanged lane normally remains quiet");
+        block->requestRefresh (0);
+        hook.process (blockSize, keyboard);
+        const auto points = block->finish();
+        check (points.size() == 1 && points.front().value == 0.375f,
+               glide ? "flat glide resumes immediately" : "step resumes before its next event");
+        hook.process (blockSize, keyboard);
+        check (block->finish().empty(), "resuming a stationary lane only writes once");
+    }
+
     // -- a pattern through the engine --------------------------------------------------------------
     {
         auto engine = std::make_shared<PerformanceEngine>();

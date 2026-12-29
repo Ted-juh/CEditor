@@ -1,5 +1,6 @@
 #pragma once
 #include "ParameterGestures.h"
+#include "PlaybackLabels.h"
 #include "TimedParameterBlock.h"
 
 #include "PluginWorkerBlockBridge.h"
@@ -222,13 +223,18 @@ private:
     std::span<const plugin_worker::ParameterEvent> collectParameterEvents() noexcept;
     void applyWorkerParameterEvents (const plugin_worker::PluginWorkerBlockBridge::Result&) noexcept;
     std::string parameterText (int index, float value, int maximumLength);
+    std::string fetchParameterText (int index, float value, int maximumLength, bool background = false);
+    PlaybackLabels labels { [this] (int index, float value, int length)
+    {
+        return fetchParameterText (index, value, length, true);
+    } };
     float parameterValueFromText (int index, const std::string& text);
     plugin_worker::DecodeResult
         receiveWhileAnsweringWindowMessages (int timeoutMs);
     void waitAnsweringWindowMessages (int milliseconds);
     void refreshStateCache() noexcept;
     /** Any thread, the audio thread included: no lock, no allocation. */
-    void markParameterChanged (int index) noexcept;
+    void markParameterChanged (int index, bool playback = false) noexcept;
     void queueGesture (int index, bool begin);
     [[noreturn]] static void throwFailure (const std::string&);
 
@@ -261,6 +267,7 @@ private:
     std::atomic<std::int64_t> lastControlActivityMs { cb::nowMs() };
     std::atomic<bool> editorOpening { false };
     std::atomic<double> parameterTextRetryAtMs { 0.0 };   // no label requests before this
+    std::atomic<double> bulkTextRetryAtMs { 0.0 }; // keep rack-wide scans cheap on a busy worker
     std::atomic<bool> controlFailed { false };
     // Audio thread only until workerFailed publishes the first failure to shutdown.
     struct BlockTiming { double sentMs = 0, periodMs = 0; };

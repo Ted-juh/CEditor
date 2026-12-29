@@ -188,12 +188,46 @@ int main (int argc, char* argv[])
 
             // Listeners hear of a change: the service's parameter sync, as it drains.
             PartParameterSync sync ("part", *processor);
+            (void) first->getCurrentValueAsText(); // prime the label for target
             first->setValueNotifyingHost (before);
             std::set<int> changed;
             std::vector<PartParameterSync::Gesture> gestures;
             sync.drain (changed, gestures);
             check (changed.count (first->getParameterIndex()) == 1,
                    "a parameter set again reaches the parameter sync (" + std::to_string (changed.size()) + " changed)");
+
+            // Two points in one block should refresh the page once, without
+            // sending either point back into recording or parameter learn.
+            const auto index = first->getParameterIndex();
+            first->beginChangeGesture();
+            proxy->automationBlock()->append (index, 0, target);
+            midi.clear();
+            cr::AudioBlock block (pointers.data(), channels, 256);
+            processor->process (block, midi);
+            check (first->getValue() == before, "host touch holds its own parameter against playback");
+            // Leave the async answer for the previous hand position in the
+            // proxy until the next edit. Both notifications drain together.
+            const auto cached = first->getCurrentValueAsText();
+            for (int tries = 0; tries < 100 && first->getCurrentValueAsText() == cached; ++tries)
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            first->setValueNotifyingHost (target);
+            changed.clear();
+            gestures.clear();
+            check (sync.drain (changed, gestures) && changed.contains (index)
+                   && sync.edits().contains (index) && sync.countsAsTouch (index),
+                   "a pending label does not mask the next hand edit");
+            first->endChangeGesture();
+            std::this_thread::sleep_for (std::chrono::milliseconds (300));
+            proxy->automationBlock()->append (index, 0, before);
+            proxy->automationBlock()->append (index, 128, target);
+            midi.clear();
+            processor->process (block, midi);
+            changed.clear();
+            gestures.clear();
+            check (sync.drain (changed, gestures) && changed.contains (index)
+                   && ! sync.edits().contains (index) && ! sync.countsAsTouch (index)
+                   && std::abs (first->getValue() - target) < 0.0001f,
+                   "automation refreshes the last value without reporting a touch or edit");
         }
         // Programs (an LV2 plug-in's presets): the second one chosen, where there is one.
         if (const auto programs = proxy->getNumPrograms(); programs > 1)

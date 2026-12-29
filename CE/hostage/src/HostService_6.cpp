@@ -7,6 +7,7 @@
 // recording, through cancelGestureRecording.
 
 #include "HostServiceAll.h"
+#include "HeldGesture.h"
 
 namespace conspire::host
 {
@@ -4917,7 +4918,7 @@ void InstrumentHostService::touchedPageCommand(const std::string& command,const 
 }
 
 void InstrumentHostService::recordGestureValue (const std::string& targetId,
-                                                const std::string& parameterId, float value, bool moved)
+                                                const std::string& parameterId, float value, bool moved, std::optional<bool> hold)
 {
     if (moved && !stageLocked && !isPlayer() && ! targetId.empty() && ! parameterId.empty())
     {
@@ -4929,7 +4930,7 @@ void InstrumentHostService::recordGestureValue (const std::string& targetId,
             touch.last = ++touchSequence;
         }
     }
-    if (macroLearning)
+    if (! hold && macroLearning)
     {
         const ParameterAddress address{targetId,parameterId};
         if (auto it = macroLearnValues.find(address); it != macroLearnValues.end())
@@ -4959,6 +4960,7 @@ void InstrumentHostService::recordGestureValue (const std::string& targetId,
         return;
 
     const auto normalized = clampTo (0.0f, 1.0f, value);
+    bool held = hold.value_or (false);
     for (auto point = gesturePoints.rbegin(); point != gesturePoints.rend(); ++point)
     {
         if (point->targetId != targetId || point->parameterId != parameterId)
@@ -4967,12 +4969,14 @@ void InstrumentHostService::recordGestureValue (const std::string& targetId,
         // Several UI/controller values can arrive inside one audio block. Only the last one
         // can own that musical instant; replacing it also keeps a stationary noisy encoder
         // from consuming the bounded take buffer.
+        held = hold.value_or (point->held);
         if (point->samplePosition == samplePosition)
         {
             point->value = normalized;
+            point->held = held;
             return;
         }
-        if (std::abs (point->value - normalized) < 0.001f)
+        if (point->held == held && std::abs (point->value - normalized) < 0.001f)
             return;
         break;
     }
@@ -4997,7 +5001,7 @@ void InstrumentHostService::recordGestureValue (const std::string& targetId,
         name = parameterId;
 
     gesturePoints.push_back ({ samplePosition, targetId, parameterId,
-                               targetClassCeId (targetId), name, normalized });
+                               targetClassCeId (targetId), name, normalized, held });
 }
 
 void InstrumentHostService::startGestureRecording (const std::string& clipId, bool replace)
@@ -5108,7 +5112,7 @@ void InstrumentHostService::finishGestureRecording()
         found->points.push_back (&point);
     }
 
-    const auto writeTake = [startSample, startPhasePpq, ppqPerSample, replace]
+    const auto writeTake = [startSample, startPhasePpq, ppqPerSample, replace, endSample]
                            (perf::Pattern& pattern, const CaptureGrid& grid,
                             const GestureTake& take)
     {
@@ -5148,10 +5152,25 @@ void InstrumentHostService::finishGestureRecording()
         }
 
         const auto laneLengthPpq = std::max (1.0 / 16.0, lane->lengthPpq());
-        for (const auto* point : take.points)
+        for (size_t i = 0; i < take.points.size(); ++i)
         {
+            const auto* point = take.points[i];
             auto eventPpq = startPhasePpq
                           + (double) (point->samplePosition - startSample) * ppqPerSample;
+            if (point->held && ! replace)
+            {
+                const auto until = i + 1 < take.points.size() ? take.points[i + 1]->samplePosition : endSample;
+                const auto endPpq = startPhasePpq + (double) (until - startSample) * ppqPerSample;
+                fillHeldSteps (eventPpq * lane->stepsPerBeat, endPpq * lane->stepsPerBeat,
+                               lane->stepCount, [&] (int index)
+                {
+                    auto& heldStep = lane->steps[index];
+                    heldStep.active = true;
+                    heldStep.value = point->value;
+                    heldStep.microtiming = 0;
+                    heldStep.probability = 100;
+                });
+            }
             eventPpq = std::fmod (eventPpq, laneLengthPpq);
             if (eventPpq < 0.0)
                 eventPpq += laneLengthPpq;

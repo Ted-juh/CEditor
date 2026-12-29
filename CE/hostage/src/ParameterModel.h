@@ -123,6 +123,14 @@ public:
 
     struct Gesture { int index; bool begin; };
 
+    // The page follows every change. Only edits go to modulation, recording
+    // and learn. A batch without individual gestures is usually a preset.
+    const std::set<int>& edits() const noexcept { return edited; }
+    bool countsAsTouch (int index) const
+    {
+        return edited.contains (index) && (edited.size() == 1 || bracketed.contains (index));
+    }
+
     /** Controlling thread only. Collects the coalesced changed indices and the gesture
         boundaries since the last drain; returns true when anything arrived. On overflow
         every parameter index counts as changed. */
@@ -158,6 +166,29 @@ public:
             any = true;
         }
 
+        bracketed = held;
+        for (const auto& gesture : gestures)
+        {
+            if (gesture.begin)
+            {
+                held.insert (gesture.index);
+                bracketed.insert (gesture.index);
+            }
+            else held.erase (gesture.index);
+        }
+        edited = changedIndices;
+        for (const auto index : playback)
+        {
+            edited.erase (index);
+            changedIndices.insert (index);
+        }
+        any = any || ! playback.empty();
+        playback.clear();
+        // Merge text refreshes only after edits and touches have been classified.
+        // A late answer can arrive with the next hand edit of the same knob.
+        changedIndices.insert (labels.begin(), labels.end());
+        any = any || ! labels.empty();
+        labels.clear();
         return any;
     }
 
@@ -187,6 +218,19 @@ private:
         writeIndex.store (next, std::memory_order_release);
     }
 
+    // Only called during deliverPendingChanges. Bypass the fixed listener
+    // FIFO so a dense playback pass cannot overflow it into a bank of edits.
+    void processorParameterPlayback (cr::Processor*, int index) override
+    {
+        playback.insert (index);
+    }
+
+    void processorParameterLabelChanged (cr::Processor*, int index) override
+    {
+        labels.insert (index);
+    }
+
+    std::set<int> labels, playback, edited, held, bracketed;
     void processorParameterChanged (cr::Processor*, int index, float) override
     {
         push (index, valueChanged);

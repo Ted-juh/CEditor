@@ -2,6 +2,11 @@
 // declarations they define), and each group does its one main thing.
 #include "HostService.h"
 #include "ParameterModel.h"
+#include "AutomationTouch.h"
+#include "HeldGesture.h"
+#include "TimedParameterBlock.h"
+#include "PlaybackLabels.h"
+#include <future>
 #include "HostedParameterGroups.h"
 #include "SetlistSoundcheck.h"
 #include "StandaloneAudioContinuity.h"
@@ -75,6 +80,75 @@ int main()
 
     // -- the parameter model -------------------------------------------------------------------
     {
+        EditorOverride edit;
+        check (edit.suppress (10, true) && edit.suppress (11, false), "a delayed editor report keeps priority");
+        edit.reported (11);
+        check (edit.suppress (12, false) && edit.suppress (12, false) && ! edit.suppress (13, false),
+               "all lane points already in flight are ignored without extending the hold");
+        std::vector<int> filled;
+        fillHeldSteps (14.2, 18.2, 16, [&] (int step) { filled.push_back (step); });
+        check (filled == std::vector<int> { 15, 0, 1 }, "held overdub crosses the loop without overwriting its endpoints");
+        filled.clear();
+        fillHeldSteps (0, 40, 64, [&] (int step) { filled.push_back (step); });
+        check (filled.size() == 39 && filled.front() == 1 && filled.back() == 39, "a stationary hand fills every passed step");
+        conspire::perf::TimedParameterBlock lane;
+        lane.prepare (2);
+        lane.requestRefresh (1);
+        check (! lane.takeRefresh (0) && lane.takeRefresh (1) && ! lane.takeRefresh (1),
+               "a touch requests one fresh lane value for only its own parameter");
+        AutomationTouch touch, other;
+        touch.editorGesture (true, 0);
+        touch.hostGesture (true, 10);
+        touch.hostGesture (false, 12);
+        check (touch.suspended (500) && ! other.suspended (500), "independent editor hold survives host release");
+        touch.editorGesture (false, 500);
+        check (touch.suspended (749) && ! touch.suspended (750), "release resumes at 250 ms");
+        touch.editorEdit (800);
+        touch.editorEdit (1000);
+        check (touch.suspended (1200) && ! touch.suspended (1250), "each unbracketed edit renews the pause");
+        std::promise<void> started, release;
+        auto gate = release.get_future();
+        PlaybackLabels labels ([&] (int, float v, int)
+        {
+            if (v == 0.25f)
+            {
+                started.set_value();
+                gate.wait();
+                return std::string();
+            }
+            return std::to_string (v);
+        });
+        labels.remember (0, "1.5 s");
+        check (labels.request (0, 0.25f, 32) == "1.5 s", "playback immediately returns the last good label");
+        started.get_future().wait();
+        check (labels.request (0, 0.5f, 32) == "1.5 s", "a blocked lookup leaves the UI cache readable");
+        labels.request (0, 0.75f, 32);
+        release.set_value();
+        bool refreshed = false;
+        for (int i = 0; i < 500 && ! refreshed; ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            refreshed = labels.takeReady().contains (0);
+        }
+        check (refreshed && labels.request (0, 0.75f, 32) == std::to_string (0.75f),
+               "a missed reply cannot displace the latest queued label");
+        labels.stop();
+
+        int attempts = 0;
+        PlaybackLabels retry ([&] (int, float, int)
+        {
+            return ++attempts < 3 ? std::string() : std::string ("3.46 s");
+        });
+        retry.request (17, 0.35f, 32, true);
+        bool recovered = false;
+        for (int i = 0; i < 500 && ! recovered; ++i)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            recovered = retry.takeReady().contains (17);
+        }
+        check (recovered && retry.request (17, 0.35f, 32) == "3.46 s",
+               "the final label recovers from two busy replies without another edit");
+        retry.stop();
         FakeSynth synth;
         const auto inventory = describeParameters (synth);
         check (inventory.descriptors.size() == 3 && inventory.descriptors[0].definitionId == "cutoff"
@@ -93,6 +167,48 @@ int main()
         std::set<int> changed; std::vector<PartParameterSync::Gesture> gestures;
         check (sync.drain (changed, gestures) && changed == std::set<int> { 1 } && gestures.size() == 1 && gestures[0].begin,
                "a change and a gesture reach the controlling thread");
+        const auto drain = [&]
+        {
+            changed.clear();
+            gestures.clear();
+            return sync.drain (changed, gestures);
+        };
+        const auto batch = [&]
+        {
+            for (int i : { 0, 1 })
+                synth.listener->processorParameterChanged (&synth, i, 0.75f);
+        };
+        batch();
+        check (drain() && sync.countsAsTouch (0) && ! sync.countsAsTouch (1),
+               "a held gesture singles out one change in a batch");
+        synth.listener->processorParameterChangeGestureEnd (&synth, 0);
+        batch();
+        check (drain() && sync.countsAsTouch (0), "include the final gesture value");
+        batch();
+        check (drain() && changed.size() == 2 && ! sync.countsAsTouch (0) && ! sync.countsAsTouch (1),
+               "a preset updates both values without touching either");
+        for (int i = 0; i < 2048; ++i)
+            synth.listener->processorParameterPlayback (&synth, 1);
+        check (drain() && changed == std::set<int> { 1 } && sync.edits().empty() && ! sync.countsAsTouch (1),
+               "dense playback coalesces to one display refresh without an edit");
+        check (! drain(), "playback drains once");
+        synth.listener->processorParameterLabelChanged (&synth, 1);
+        check (drain() && changed == std::set<int> { 1 } && sync.edits().empty() && ! sync.countsAsTouch (1),
+               "a label alone refreshes the display without a touch");
+        check (! drain(), "a label drains once");
+        for (bool labelFirst : { true, false })
+        {
+            if (labelFirst) synth.listener->processorParameterLabelChanged (&synth, 1);
+            synth.listener->processorParameterChanged (&synth, 1, 0.3f);
+            if (! labelFirst) synth.listener->processorParameterLabelChanged (&synth, 1);
+            synth.listener->processorParameterLabelChanged (&synth, 0);
+            check (drain() && changed == std::set<int> { 0, 1 } && sync.edits() == std::set<int> { 1 }
+                   && sync.countsAsTouch (1), "label refresh and hand edit in one drain preserve the edit");
+        }
+        synth.listener->processorParameterPlayback (&synth, 0);
+        synth.listener->processorParameterChanged (&synth, 1, 0.5f);
+        check (drain() && changed.size() == 2 && sync.edits() == std::set<int> { 1 } && sync.countsAsTouch (1),
+               "one manual change remains learnable alongside playback");
     }
 
     const auto folder = fs::temp_directory_path() / ("hostage-extras-" + cb::uuidHex());
