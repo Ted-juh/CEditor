@@ -212,9 +212,26 @@ function midiControlDescriptor(binding) {
   };
 }
 
-function paramFromChannel(controlName, channelName, channel, single) {
+// A custom selector can carry its device choices in the LCD readout. Host choices
+// use zero-based indices, so a partial or sparse mapping must stay numeric.
+function channelChoiceLabels(channelName, channel, readout, min, max) {
+  const rows = readout?.choices;
+  if (readout?.channel !== channelName || channel?.type !== 'int' || channel.step !== 1
+      || min !== 0 || !Array.isArray(rows) || rows.length < 2 || rows.length !== max + 1) return null;
+  const labels = [];
+  for (const row of rows) {
+    const value = row?.value;
+    if (!Number.isInteger(value) || value < 0 || value > max || labels[value] !== undefined
+        || typeof row.label !== 'string' || !row.label.trim()) return null;
+    labels[value] = row.label;
+  }
+  return labels;
+}
+
+function paramFromChannel(controlName, channelName, channel, single, readout) {
   const min = num(channel?.min, 0);
   const max = num(channel?.max, 1);
+  const choiceLabels = channelChoiceLabels(channelName, channel, readout, min, max);
   return {
     id: `${controlName}.${channelName}`,
     label: single ? controlName : `${controlName} ${channel?.label ?? channelName}`,
@@ -225,8 +242,7 @@ function paramFromChannel(controlName, channelName, channel, single) {
     defaultValue: num(channel?.defaultValue ?? channel?.currentValue, min),
     unit: String(channel?.format?.suffix ?? channel?.format?.unit ?? '').trim(),
     midiCC: null,
-    // A value channel is a scalar by construction — there is no enum shape on this path.
-    valueKind: 'float',
+    ...(choiceLabels ? { valueKind: 'choice', choiceLabels } : { valueKind: 'float' }),
     // The channel's curve, so the host's automation lane maps travel to value as the control does
     // (utils/channelCurves.js; read by CE/src/Player/PanelParameters.h). Absent when linear.
     ...curveField(curveExportSpec(channel)),
@@ -347,7 +363,7 @@ export function deriveExportParameters(panel) {
         // made two lanes bound to two synth parameters both drive the first, window-closed only
         // (exportParametersChannelBindings.test.js). A lone channel keeps "any binding drives it".
         const channelWire = single ? wire : deviceWireFor(control, channelName);
-        const param = { ...paramFromChannel(name, channelName, channel, single), ...channelWire };
+        const param = { ...paramFromChannel(name, channelName, channel, single, kids.Designer?.lcdReadout), ...channelWire };
         const keep = core?.hostParameters?.[channelName];
         if (keep?.id) kept.push({ param, keep });
         out.push(param);

@@ -74,3 +74,23 @@ test('normalizeExportParameter preserves author-provided choice metadata', () =>
   const idx = normalizeExportParameter({ id: 'y.value', path: 'y.value' });
   assert.equal(idx.choiceMode, undefined);
 });
+
+test('integer channel choices need one label per value on the same channel', () => {
+  const channel = { type: 'int', min: 0, max: 2, step: 1 };
+  const choices = [{ value: 2, label: 'Saw' }, { value: 0, label: 'Tri' }, { value: 1, label: 'Sin' }];
+  function parameter(rows, name = 'wave', type = 'int') {
+    const [p] = deriveExportParameters({ controls: [{ _children: {
+      Core: { name: 'Osc', controlType: 'CustomComponent' },
+      ValueChannels: { _children: { wave: { ...channel, type } } },
+      Designer: { lcdReadout: { channel: name, choices: rows } },
+    } }] });
+    return p;
+  }
+  const wave = parameter(choices);
+  assert.equal(wave.valueKind, 'choice');
+  assert.deepEqual(wave.choiceLabels, ['Tri', 'Sin', 'Saw']);
+  assert.equal(parameter(choices, 'other').valueKind, 'float');
+  assert.equal(parameter(choices, 'wave', 'float').valueKind, 'float');
+  assert.equal(parameter(choices.slice(1)).valueKind, 'float');
+  assert.equal(parameter([choices[0], choices[0], choices[2]]).valueKind, 'float');
+});
