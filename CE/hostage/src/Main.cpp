@@ -32,6 +32,7 @@
  #include <windows.h>
  #include <dwmapi.h>
 #endif
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -50,6 +51,28 @@ namespace fs = std::filesystem;
 using namespace conspire::host;
 
 const char* const nativeFunctionName = "conspire_native";
+
+// A quit asked by signal (SIGTERM from a logout, a service manager or `kill`; SIGINT; SIGHUP).
+// The handler only notes it; the main loop's tick does the quit, saving the rack as it is.
+volatile std::sig_atomic_t quitSignal = 0;
+
+#if ! defined (_WIN32)
+extern "C" void noteQuitSignal (int signalNumber)
+{
+    quitSignal = signalNumber;
+}
+
+void catchQuitSignals()
+{
+    struct sigaction action {};
+    action.sa_handler = noteQuitSignal;
+    sigemptyset (&action.sa_mask);
+    for (int signalNumber : { SIGTERM, SIGINT, SIGHUP })
+        sigaction (signalNumber, &action, nullptr);
+}
+#else
+void catchQuitSignals() {}
+#endif
 
 // The log goes to stderr and, once the data folder is known, to hostage.log there: on Windows
 // HoSTage is a GUI program, and its stderr reaches nothing. The lines before the file opens are
@@ -362,6 +385,11 @@ public:
         // 30 Hz, as before: parameter changes go to the page in batches.
         tick = cw::Timer (33, [this]
         {
+            if (quitSignal != 0)
+            {
+                quitForSignal();
+                return false;
+            }
             if (service) service->drainParameterEvents();
             return true;
         });
@@ -500,6 +528,22 @@ private:
                                     "Save rack", "Discard"));
     }
 
+    // Nobody is there to answer the window's question, and a quit that throws away the moves
+    // since the last save is the worse answer: the rack is saved as it stands, its plug-ins'
+    // states read from their workers now.
+    void quitForSignal()
+    {
+        log ("quit by signal " + std::to_string (int (quitSignal)) + ": saving the rack");
+        if (! closeAsked && service)
+        {
+            closeAsked = true;
+            const auto result = service->finishRackClose (true);
+            if (! result.wasOk())
+                log ("rack not saved on quit: " + result.getErrorMessage());
+        }
+        cw::stop();
+    }
+
     cv::Value initialisationData()
     {
        #if defined(_WIN32)
@@ -523,6 +567,7 @@ private:
 
 int main()
 {
+    catchQuitSignals();
     EditorWindows::preferPluginWindowSystem();
     if (! cw::initialise())
     {

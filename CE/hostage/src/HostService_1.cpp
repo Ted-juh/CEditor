@@ -2652,6 +2652,10 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         const auto id=textOf (prop (payload, "partId"));
         if(id.empty()){ for(const auto& docked:editorTargetIds) finishEditorVisit(docked); }
         else finishEditorVisit(id);
+        // Closed while its plug-in was coming back: it stays closed.
+        if (const auto retry = failovers.find (id); retry != failovers.end())
+            retry->second.editor = EditorPlace::none;
+        std::erase_if (performanceReplay.editors, [&] (const auto& open) { return open.first == id; });
         hideEditor(id);
         emitState();
         return true;
@@ -2660,41 +2664,9 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
     if (cmd == "floatEditor")
     {
         // Any editor in its own window, beside however many docked or floating editors. The
-        // target is a part's instrument OR an insert effect. A processor carries one live
-        // editor, so floating a docked target removes only its matching card first.
-        const auto targetId = textOf (prop (payload, "partId"));
-
-        cr::Processor* processor = rack->getInstrument (targetId);
-        std::string title;
-        if (processor != nullptr)
-        {
-            const auto* part = rack->getPerformance().findPart (targetId);
-            title = part != nullptr && ! part->pluginName.empty() ? part->pluginName
-                                                                     : std::string ("Instrument");
-        }
-        else if (auto* effect = rack->getEffect (targetId))
-        {
-            processor = effect;
-            const auto* slot = rack->getPerformance().findEffect (targetId);
-            title = slot != nullptr && ! slot->pluginName.empty() ? slot->pluginName
-                                                                     : std::string ("Effect");
-        }
-
-        if (processor == nullptr)
-        {
+        // target is a part's instrument OR an insert effect.
+        if (! floatEditorFor (textOf (prop (payload, "partId"))))
             emitError ("Nothing is loaded there to show.");
-            return true;
-        }
-        if (editorCannotBeShown (*processor))
-            return true;
-
-        if (txt::contains (editorTargetIds, targetId))
-            hideEditor (targetId);
-
-        beginEditorVisit(targetId);
-        txt::addIfNotAlreadyThere (floatingEditorIds, targetId);
-        if (options.editorWindows.show != nullptr)
-            options.editorWindows.show (targetId, *processor, title);
         emitState();
         return true;
     }
@@ -2702,6 +2674,9 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
     if (cmd == "closeEditorWindow")
     {
         const auto partId = textOf (prop (payload, "partId"));
+        if (const auto retry = failovers.find (partId); retry != failovers.end())
+            retry->second.editor = EditorPlace::none;
+        std::erase_if (performanceReplay.editors, [&] (const auto& open) { return open.first == partId; });
         if (! txt::contains (floatingEditorIds, partId))
             return true;
         finishEditorVisit(partId);

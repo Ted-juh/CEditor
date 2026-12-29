@@ -345,10 +345,15 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     const auto take = *found;
     const auto retainedTakes = current.performanceTakes;
     stopPerformanceReplay (false);
+    // The restore below relaunches every plug-in, and their editors close with them.
+    std::vector<std::pair<std::string, EditorPlace>> openEditors;
+    for (const auto& targetId : editorTargetIds)   openEditors.emplace_back (targetId, EditorPlace::docked);
+    for (const auto& targetId : floatingEditorIds) openEditors.emplace_back (targetId, EditorPlace::floating);
     initial.performanceTakes = retainedTakes;
     applyPerformance (std::move (initial));
 
     performanceReplay = {};
+    performanceReplay.editors = std::move (openEditors);
     performanceReplay.state = PerformanceReplayRuntime::State::restoring;
     *performanceReplay.take = take;
     performanceReplay.midi = decodePerformanceMidi (take);
@@ -416,6 +421,13 @@ void InstrumentHostService::tickPerformanceReplay()
         performanceReplay.startSample = engine.midiHistorySamplePosition()
                                       + std::max (1, options.blockSize);
         performanceReplay.state = PerformanceReplayRuntime::State::playing;
+        // The rack is back: so are the editors that were open when the replay began.
+        if (const auto editors = std::exchange (performanceReplay.editors, {}); ! editors.empty())
+        {
+            for (const auto& [targetId, place] : editors)
+                reopenEditor (targetId, place);
+            emitState();
+        }
     }
 
     const auto currentSample = engine.midiHistorySamplePosition();

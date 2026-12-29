@@ -3083,12 +3083,77 @@ void InstrumentHostService::hideEditor (const std::string& targetId)
         return;
     }
 
+    forgetDockedEditorReopens();
     if (editorTargetIds.empty())
         return;
 
     editorTargetIds.clear();
     if (options.editorPane.closeAll != nullptr)
         options.editorPane.closeAll();
+}
+
+void InstrumentHostService::forgetDockedEditorReopens()
+{
+    for (auto& [targetId, retry] : failovers)
+        if (retry.editor == EditorPlace::docked)
+            retry.editor = EditorPlace::none;
+    std::erase_if (performanceReplay.editors, [] (const auto& open) { return open.second == EditorPlace::docked; });
+}
+
+InstrumentHostService::EditorPlace InstrumentHostService::openEditorPlace (const std::string& targetId) const
+{
+    if (txt::contains (floatingEditorIds, targetId)) return EditorPlace::floating;
+    if (txt::contains (editorTargetIds, targetId))   return EditorPlace::docked;
+    return EditorPlace::none;
+}
+
+bool InstrumentHostService::floatEditorFor (const std::string& targetId)
+{
+    cr::Processor* processor = rack->getInstrument (targetId);
+    std::string title;
+    if (processor != nullptr)
+    {
+        const auto* part = rack->getPerformance().findPart (targetId);
+        title = part != nullptr && ! part->pluginName.empty() ? part->pluginName
+                                                                 : std::string ("Instrument");
+    }
+    else if (auto* effect = rack->getEffect (targetId))
+    {
+        processor = effect;
+        const auto* slot = rack->getPerformance().findEffect (targetId);
+        title = slot != nullptr && ! slot->pluginName.empty() ? slot->pluginName
+                                                                 : std::string ("Effect");
+    }
+
+    if (processor == nullptr)
+        return false;
+    if (editorCannotBeShown (*processor))
+        return true;
+
+    // A processor carries one live editor, so floating a docked target removes its card first.
+    if (txt::contains (editorTargetIds, targetId))
+        hideEditor (targetId);
+
+    beginEditorVisit (targetId);
+    txt::addIfNotAlreadyThere (floatingEditorIds, targetId);
+    if (options.editorWindows.show != nullptr)
+        options.editorWindows.show (targetId, *processor, title);
+    return true;
+}
+
+void InstrumentHostService::reopenEditor (const std::string& targetId, EditorPlace place)
+{
+    // Open again already, in either place, is the user's doing: leave it where it is. Stage Lock
+    // keeps the dock shut, so a docked editor stays closed there.
+    if (place == EditorPlace::none || openEditorPlace (targetId) != EditorPlace::none
+        || (place == EditorPlace::docked && stageLocked))
+        return;
+    if (place == EditorPlace::floating)
+        floatEditorFor (targetId);
+    else if (rack->getInstrument (targetId) != nullptr)
+        showEditorFor (targetId);
+    else if (rack->getEffect (targetId) != nullptr)
+        showEditorForEffect (targetId);
 }
 
 // -- the device's callbacks, the player, and the device and MIDI helpers (range 4 additions) ----

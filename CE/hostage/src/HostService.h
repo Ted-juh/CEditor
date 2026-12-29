@@ -1543,6 +1543,17 @@ private:
     void emitHostProject();
     void showEditorFor (const std::string& partId);
     void hideEditor (const std::string& targetId = {});
+    /** Where a target's editor is open now: docked in the pane, in a window of its own, or not. */
+    enum class EditorPlace { none, docked, floating };
+    EditorPlace openEditorPlace (const std::string& targetId) const;
+    /** The floatEditor command: the target's editor in a window of its own, leaving the dock.
+        False when nothing is loaded there; true when it is shown or refused with a reason. */
+    bool floatEditorFor (const std::string& targetId);
+    /** Brings back an editor that went with its plug-in's worker (a failover, the relaunch a
+        take's replay restores through), in the place it had. Nothing when it is open already. */
+    void reopenEditor (const std::string& targetId, EditorPlace place);
+    /** The user closed every docked editor (or Stage Lock did): none comes back by itself. */
+    void forgetDockedEditorReopens();
     /** True, and the reason said (emitError), when `processor` has a window of its own that
         HoSTage cannot show: an LV2 plug-in whose UI needs Gtk or Qt, say. */
     bool editorCannotBeShown (cr::Processor& processor);
@@ -2237,6 +2248,9 @@ private:
         // authoritative, but many plug-ins do not serialize every automatable value promptly;
         // replaying this stable-ID overlay avoids jumping back to an older captured sound.
         std::map<std::string, float> parameterValues;
+        // The editor that closed with the failed worker, reopened where it was once the
+        // replacement loads; cleared when the user closes it in the meantime.
+        EditorPlace editor = EditorPlace::none;
     };
     std::map<std::string, FailoverRuntime> failovers;
     struct SceneMorphTarget
@@ -2319,6 +2333,9 @@ private:
         double restoreStartedMs = 0.0;
         float progress = 0.0f;
         bool degraded = false;
+        // The editors open when the replay began: restoring the take's start relaunches every
+        // worker, and they come back once the rack has loaded again.
+        std::vector<std::pair<std::string, EditorPlace>> editors;
     } performanceReplay;
     bool performanceReplayDispatching = false;
     bool handlingCommand = false;
