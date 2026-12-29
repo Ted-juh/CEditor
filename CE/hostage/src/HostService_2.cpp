@@ -202,6 +202,7 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
     if (cmd == "getParameters")
     {
         const auto partId = textOf (prop (payload, "partId"));
+        parametersShownFor = partId;
         const auto it = partParameters.find (partId);
         const auto* part = rack->getPerformance().findPart (partId);
         if (it == partParameters.end() && part == nullptr)
