@@ -277,12 +277,12 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
             static_cast<std::uint32_t> (metadata.inputs),
             static_cast<std::uint32_t> (metadata.outputs) });
     blockBridge->setPipelineLatency (static_cast<std::uint32_t> (initialBlockSize));
-    workerGestures.prepare (metadata.parameters.size());
     remoteParameters.reserve (metadata.parameters.size());
     sentParameterRevisions.resize (metadata.parameters.size());
     sentParameterBlocks.resize (metadata.parameters.size());
     pendingParameterEvents.resize (maxParameterEventsPerBlock);
     timedParameters->prepare (metadata.parameters.size());
+    workerGestures.prepare (metadata.parameters.size());
     changedParameterWordCount = (metadata.parameters.size() + 63) / 64;
     changedParameterWords = std::make_unique<std::atomic<std::uint64_t>[]> (changedParameterWordCount);
     for (const auto& parameter : metadata.parameters)
