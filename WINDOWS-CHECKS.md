@@ -94,3 +94,11 @@ Expect the same rack and knob value.
 ## What to report
 
 If anything failed, send the step number, commit ID, plug-in name, expected and actual result, and any failed test name. A screenshot helps for scaling.
+
+## 8. Optional, with the CTRL49 connected · no PR yet · 3 min
+
+Only if your CTRL49 is plugged in. On Linux HoSTage reopens the keyboard's playing inputs after an unplug; on Windows that code does not run yet.
+
+1. Start HoSTage, play a few keys on the CTRL49 and hear the part.
+2. Unplug the CTRL49's USB cable, wait 5 seconds, plug it back in.
+3. Play again. Expect sound within a few seconds without restarting HoSTage. Report if it stays silent.

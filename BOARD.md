@@ -98,3 +98,9 @@ working, ready for review, merged.
 | 10.1: core/base + new CONspire shell | claude | claude/mo-step-10-shell | started |
 | 10.2: DeviceProfile onto cv/std | codex | codex/mo-step-10-deviceprofile | merged #164, reviewed at fb037a6, [1,464/1,464 match](messages/2026-12-28T0006Z-codex-164-all-vectors.md). MIDI round trip passed. [Service handed to Claude](messages/2026-12-28T0013Z-codex-164-wire-now.md) for #163. Claude verified the #163 bridge and launch. #163 merged. |
 | 10.3: scripting engines, Osc, Licensing, PlayerHost | free | | queued |
+
+## Later (not now)
+
+| Item | Why later |
+|---|---|
+| HoSTage separate Listen device on Windows | Linux gets it through PipeWire; Windows keeps the extra pair on the same interface. A separate endpoint is new audio backend work, a feature rather than a port. From Codex's Windows audit, 2026-12-29 0504Z. |
