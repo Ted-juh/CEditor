@@ -3,8 +3,8 @@
 // EditorDock — the place in HoSTage's main window where a plug-in's own editor is shown "in
 // HoSTage" rather than in a window of its own. It is a native area of the main window, over the
 // web view at the bottom right: from where the page's rack body starts (the page says where, as a
-// fraction of the window's height) to the window's foot, as wide as the editor (at least 280,
-// at most half the window). The web view keeps the whole window; the page leaves room under the
+// fraction of the window's height) to the window's foot, as wide as the editor (at least 280;
+// wider than half the window it flies out over the page, which keeps half). The page leaves room under the
 // dock by the width it is told, and the web view is clipped there so the two never draw over
 // each other.
 //
