@@ -12509,7 +12509,7 @@ function sessionControlsById() {
   if (!Array.isArray(controls)) return new Map();
   let index = sessionControlIndexes.get(controls);
   if (!index) {
-    index = new Map(flatControls(controls).map(c => [c._children.Core.id, c]));
+    index = new Map(flatControls(controls).map(c => [c?._children?.Core?.id, c]));
     sessionControlIndexes.set(controls, index);
   }
   return index;
