@@ -24,7 +24,7 @@
   import { layerNames, normalizeLayerName, normalizePanelLayers } from '../utils/panelLayers.js';
   import { sceneryHoldSet } from '../utils/sceneryModel.js';
   import { scriptTouchedControlIds } from '../stores/scriptTouchedControls.js';
-  import { buildSceneryRenderPlan, controlItem } from '../utils/sceneryRenderPlan.js';
+  import { buildSceneryRenderPlan, mountedRenderItems } from '../utils/sceneryRenderPlan.js';
   import { initialMountCount, nextMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
 
   let {
@@ -118,23 +118,6 @@
     return holds;
   });
 
-  /**
-   * The plan, with each ground's held controls drawn immediately after it.
-   *
-   * Immediately after is where they belong on both sides: above the rest of that ground, and below
-   * every live control on the layer, which the fold already guarantees nothing of theirs is under.
-   */
-  let heldItems = $derived.by(() => {
-    if (groundHolds.size === 0) return plan.items;
-    const out = [];
-    for (const item of plan.items) {
-      out.push(item);
-      if (item.type !== 'ground') continue;
-      for (const control of groundHolds.get(item.layer)?.held ?? []) out.push(controlItem(control));
-    }
-    return out;
-  });
-
   // Hit-test the grounds the way the editor hit-tests anything: topmost first, by box. Later
   // grounds paint over earlier ones, so they are searched in reverse.
   function sceneryAt(x, y) {
@@ -174,20 +157,22 @@
   // none of this runs. It slices what is LEFT after the fold, which is the list that costs anything
   // to mount — a ground is one item however many controls went into it.
   let panelIdentity = $derived(panel?.id ?? null);
+  // Count the plan before inserting held controls. A hover must never push the last mounted
+  // control out of the slice and rebuild its subtree on the next frame.
   // Associate progress with its panel. This gives SSR and a panel switch the right first slice
   // synchronously, while a document update with the same id keeps the controls already mounted.
   let mountProgress = $state({
     panelId: untrack(() => panelIdentity),
-    count: untrack(() => initialMountCount(heldItems.length)),
+    count: untrack(() => initialMountCount(plan.items.length)),
   });
   let mountedCount = $derived(
     mountProgress.panelId === panelIdentity
       ? mountProgress.count
-      : initialMountCount(heldItems.length)
+      : initialMountCount(plan.items.length)
   );
   $effect(() => {
     const panelId = panelIdentity;
-    const total = heldItems.length;
+    const total = plan.items.length;
     const current = mountedCount;
     if (mountProgress.panelId !== panelId || mountProgress.count > total) {
       mountProgress = { panelId, count: Math.min(current, total) };
@@ -198,7 +183,7 @@
     });
   });
   let renderItems = $derived(
-    mountedCount >= heldItems.length ? heldItems : heldItems.slice(0, mountedCount)
+    mountedRenderItems(plan.items, mountedCount, groundHolds)
   );
 
   function bindSurface(node) {
@@ -217,7 +202,7 @@
 <div
   class="panel-surface"
   class:device-drop-background={$deviceParameterDrag}
-  data-mount-pending={mountedCount < heldItems.length ? '' : undefined}
+  data-mount-pending={mountedCount < plan.items.length ? '' : undefined}
   style="width: {panel.width}px; height: {panel.height}px; transform: scale({scale}); transform-origin: 0 0;"
   use:bindSurface
   onclick={onclick}
