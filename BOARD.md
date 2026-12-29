@@ -84,7 +84,7 @@ working, ready for review, merged.
 | - | GAIA export validation | codex | Claude approved. #277 and #278 ready after Linux reruns | codex/gaia-validation, codex/gaia-splash | Michael merges |
 | - | CONspire and Interrogator by clicks | codex | Done. GAIA Preview resets by design. Inspector persistence, licence and Free/Pro VST3 passed | Linux/GCC Xvfb, conspire 20d52e4 | Local #275–278 fixtures, no hardware |
 | - | GAIA inspector selection and latency | codex | #279, #280 and #281 ready. Build and 21 tests passed for #281 | codex/gaia-remount | Michael merges |
-| - | GAIA Preview drag latency | codex | Profiling full panel and isolated LFO rate | - | Linux |
+| - | GAIA Preview drag latency | codex | #282 custom link routing 3.57 → 0.52 ms per update on GAIA. 50 tests passed | codex/gaia-custom-links | Claude review. Investigating sibling updates |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Linux walkthrough complete. MIDI module edits checked visually | conspire, #273 merged | 1915Z and 1937Z reports, no hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
