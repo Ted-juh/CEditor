@@ -7,9 +7,11 @@
 
 #include <cv/Json.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <thread>
 
 namespace
@@ -58,6 +60,27 @@ struct SineInstrument final : cr::Processor
 
     double rate = 48000, phase = 0;
     int note = -1;
+};
+
+/** Holds its state as bytes, and refuses a state when told to (as a plug-in may). */
+struct StateProcessor final : cr::Processor
+{
+    explicit StateProcessor (int ins) : inputs (ins) {}
+    void prepare (double, int) override {}
+    void process (cr::AudioBlock&, cr::MidiEvents&) override {}
+    int inputChannels() const override { return inputs; }
+    std::vector<std::uint8_t> getState() override { return state; }
+    void setState (const std::uint8_t* data, std::size_t size) override { trySetState (data, size); }
+    bool trySetState (const std::uint8_t* data, std::size_t size) override
+    {
+        ++setCalls;
+        if (refuse) return false;
+        state.assign (data, data + size);
+        return true;
+    }
+    int inputs = 0, setCalls = 0;
+    bool refuse = false;
+    std::vector<std::uint8_t> state;
 };
 
 constexpr int blockSize = 256;
@@ -211,6 +234,94 @@ int main()
            && read.midiLfos.size() == 1 && read.modulationRoutes.size() == 1
            && read.parts.front().midiChain.size() == 3 && ! read.grooves.empty(),
            "patterns, clips, scenes, LFOs, routes and the MIDI chain read back typed");
+
+    // A document that keeps a plug-in where it is, as the same class, restores it in place
+    // (loadModel's keepLive); one with no state for it, or one it refuses, reloads it.
+    {
+        const auto bytes = [] (const char* text) { return std::vector<std::uint8_t> (text, text + std::strlen (text)); };
+        struct Loaded { std::string a, b, fxA, fxB; StateProcessor *instA, *instB, *effA, *effB; };
+        const auto build = [&] (cr::RackHost& r)
+        {
+            Loaded l;
+            l.a = r.addPart();
+            l.b = r.addPart();
+            r.prepare (48000, blockSize, 0);
+            const auto instrument = [&] (const std::string& id)
+            {
+                auto made = std::make_unique<StateProcessor> (0);
+                auto* raw = made.get();
+                r.commitLoad (id, r.beginLoad (id), std::move (made), { "test.state", "", "State", "Test" });
+                return raw;
+            };
+            const auto effect = [&] (const std::string& id)
+            {
+                auto made = std::make_unique<StateProcessor> (2);
+                auto* raw = made.get();
+                r.commitEffectLoad (id, r.beginEffectLoad (id), std::move (made), { "test.fx", "", "Fx", "Test" });
+                return raw;
+            };
+            l.instA = instrument (l.a);
+            l.instB = instrument (l.b);
+            l.fxA = r.addEffectSlot (l.a);
+            l.fxB = r.addEffectSlot (l.b);
+            l.effA = effect (l.fxA);
+            l.effB = effect (l.fxB);
+            l.instA->state = bytes ("a1"); l.instB->state = bytes ("b1");
+            l.effA->state = bytes ("e1");  l.effB->state = bytes ("f1");
+            return l;
+        };
+        int removed = 0;
+        const auto ids = [] (std::vector<cr::RackHost::UnresolvedPart> parts)
+        { std::vector<std::string> out; for (const auto& p : parts) out.push_back (p.partId); return out; };
+        const auto has = [] (const std::vector<std::string>& list, const std::string& id)
+        { return std::find (list.begin(), list.end(), id) != list.end(); };
+
+        cr::RackHost kept;
+        auto l = build (kept);
+        kept.onInstrumentWillBeRemoved = [&] (const std::string&, cr::Processor&) { ++removed; };
+        const auto start = kept.captureState();
+        l.instA->state = bytes ("a2"); l.effA->state = bytes ("e2");
+        std::vector<std::string> keep;
+        auto unresolved = ids (kept.loadModel (start, false, &keep));
+        check (keep.size() == 4 && unresolved.empty() && removed == 0
+               && kept.getInstrument (l.a) == l.instA && kept.getEffect (l.fxA) == l.effA
+               && l.instA->state == bytes ("a1") && l.effA->state == bytes ("e1"),
+               "the same rack restores in place: every plug-in kept, its starting state back", (double) keep.size(), 4);
+
+        cr::RackHost empty;
+        l = build (empty);
+        empty.onInstrumentWillBeRemoved = [&] (const std::string&, cr::Processor&) { ++removed; };
+        auto noState = empty.captureState();
+        noState.findPart (l.a)->stateBlobBase64.clear();
+        noState.findEffect (l.fxA)->stateBlobBase64.clear();
+        keep.clear();
+        removed = 0;
+        unresolved = ids (empty.loadModel (noState, false, &keep));
+        check (keep.size() == 2 && has (keep, l.b) && has (keep, l.fxB) && unresolved == std::vector<std::string> { l.a }
+               && empty.getInstrument (l.a) == nullptr && empty.getEffect (l.fxA) == nullptr && removed == 2,
+               "an instrument and an effect with an empty state are reloaded, not kept as they sound", (double) keep.size(), 2);
+
+        cr::RackHost refusing;
+        l = build (refusing);
+        refusing.onInstrumentWillBeRemoved = [&] (const std::string&, cr::Processor&) { ++removed; };
+        const auto refusedStart = refusing.captureState();
+        l.instB->refuse = true;
+        l.effB->refuse = true;
+        keep.clear();
+        removed = 0;
+        unresolved = ids (refusing.loadModel (refusedStart, false, &keep));
+        check (keep.size() == 2 && has (keep, l.a) && has (keep, l.fxA) && unresolved == std::vector<std::string> { l.b }
+               && refusing.getInstrument (l.b) == nullptr && refusing.getEffect (l.fxB) == nullptr && removed == 2,
+               "an instrument and an effect that refuse their state are reloaded", (double) keep.size(), 2);
+
+        cr::RackHost rebuilt;
+        l = build (rebuilt);
+        rebuilt.onInstrumentWillBeRemoved = [&] (const std::string&, cr::Processor&) { ++removed; };
+        removed = 0;
+        unresolved = ids (rebuilt.loadModel (rebuilt.captureState()));
+        check (unresolved.size() == 2 && removed == 4 && rebuilt.getEffect (l.fxA) == nullptr,
+               "without keepLive every plug-in is replaced, as before", (double) removed, 4);
+    }
 
     {
         cr::RackHost failing;

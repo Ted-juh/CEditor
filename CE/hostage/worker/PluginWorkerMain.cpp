@@ -1207,17 +1207,21 @@ private:
             // during save, and that copy was one more place it did so. A
             // state saved with the copy still loads; the copy is ignored.
             Bytes beforeState;
-            bool deferredState = false;
+            bool deferredState = false, taken = false;
             invokeExclusiveProcessor ([&]
             {
                 deferredState = processor.name() == "Massive X" || processor.name() == "Vanguard";
                 if (deferredState) processor.getState (beforeState);
-                processor.setState (message.payload.data(), message.payload.size());
+                taken = processor.setState (message.payload.data(), message.payload.size());
             });
-            if (deferredState) waitForDeferredState (beforeState);
+            if (deferredState && taken) waitForDeferredState (beforeState);
             invokeExclusiveProcessor ([&]
             {
-                reply = makeJsonMessage (MessageType::setState, generation, requestId, processorSnapshot (processor));
+                // A refusal is the plug-in's answer, not a failure: the snapshot still goes back
+                // (its parameters are as they were), marked so the host knows.
+                auto snapshot = processorSnapshot (processor);
+                if (! taken) snapshot.asObject().set ("stateRefused", true);
+                reply = makeJsonMessage (MessageType::setState, generation, requestId, snapshot);
             });
         }
         else if (message.type == MessageType::reset)

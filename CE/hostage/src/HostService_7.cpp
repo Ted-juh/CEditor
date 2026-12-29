@@ -345,14 +345,27 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     const auto take = *found;
     const auto retainedTakes = current.performanceTakes;
     stopPerformanceReplay (false);
-    // The restore below relaunches every plug-in, and their editors close with them.
+    // The take started on the rack that is loaded now: its starting states go into the running
+    // plug-ins, and nothing is relaunched. Otherwise the restore rebuilds the rack, relaunching
+    // every plug-in, and their editors close with them.
+    const bool matches = liveRackMatches (initial);
+    int pluginCount = 0;
+    for (const auto& [id, ceId] : pluginPlaces (initial))
+        pluginCount += ceId.empty() ? 0 : 1;
+    std::vector<std::string> kept;
     std::vector<std::pair<std::string, EditorPlace>> openEditors;
     for (const auto& targetId : editorTargetIds)   openEditors.emplace_back (targetId, EditorPlace::docked);
     for (const auto& targetId : floatingEditorIds) openEditors.emplace_back (targetId, EditorPlace::floating);
     initial.performanceTakes = retainedTakes;
-    applyPerformance (std::move (initial));
+    applyPerformance (std::move (initial), matches ? &kept : nullptr);
 
     performanceReplay = {};
+    // What happened, not what was hoped: a plug-in with no starting state, or one that refused
+    // it, was reloaded.
+    performanceReplay.reusedPlugins = (int) kept.size();
+    performanceReplay.reloadedPlugins = pluginCount - (int) kept.size();
+    performanceReplay.inPlace = matches && performanceReplay.reloadedPlugins == 0;
+    // Kept in place too: a plug-in that refused its state was reloaded, and its editor with it.
     performanceReplay.editors = std::move (openEditors);
     performanceReplay.state = PerformanceReplayRuntime::State::restoring;
     *performanceReplay.take = take;
@@ -361,6 +374,41 @@ bool InstrumentHostService::startPerformanceReplay (const std::string& takeId)
     rack->getEngine().clearReplayMidi();
     emitState();
     return true;
+}
+
+bool InstrumentHostService::liveRackMatches (const Performance& start) const
+{
+    // Same parts, and the same plug-in class in every part and insert slot, each one running.
+    if (! instrumentLoadsInFlight.empty())
+        return false;
+    const auto live = pluginPlaces (rack->getPerformance());
+    if (live != pluginPlaces (start))
+        return false;
+    const auto& model = rack->getPerformance();
+    for (const auto& [id, ceId] : live)
+        if (! ceId.empty() && (model.findPart (id) != nullptr ? rack->getInstrument (id) : rack->getEffect (id)) == nullptr)
+            return false;
+    return true;
+}
+
+std::map<std::string, std::string> InstrumentHostService::pluginPlaces (const Performance& performance)
+{
+    std::map<std::string, std::string> places;
+    const auto addEffects = [&] (const auto& slots)
+    {
+        for (const auto& slot : slots)
+            if (! slot.pluginCeId.empty())
+                places[slot.effectId] = slot.pluginCeId;
+    };
+    for (const auto& part : performance.parts)
+    {
+        places[part.partId] = part.hardware || part.liveInput ? std::string() : part.pluginCeId;
+        addEffects (part.effects);
+    }
+    addEffects (performance.masterEffects);
+    for (const auto& chain : performance.returns) addEffects (chain.effects);
+    for (const auto& chain : performance.buses)   addEffects (chain.effects);
+    return places;
 }
 
 void InstrumentHostService::stopPerformanceReplay (bool announce)
@@ -421,7 +469,8 @@ void InstrumentHostService::tickPerformanceReplay()
         performanceReplay.startSample = engine.midiHistorySamplePosition()
                                       + std::max (1, options.blockSize);
         performanceReplay.state = PerformanceReplayRuntime::State::playing;
-        // The rack is back: so are the editors that were open when the replay began.
+        // The rack is back: so are the editors that were open when the replay began (after a
+        // restore in place they never closed, and this leaves them as they are).
         if (const auto editors = std::exchange (performanceReplay.editors, {}); ! editors.empty())
         {
             for (const auto& [targetId, place] : editors)

@@ -78,6 +78,7 @@ public:
     std::string name() const override { return getName(); }
     std::vector<std::uint8_t> getState() override;
     void setState (const std::uint8_t* data, std::size_t size) override;
+    bool trySetState (const std::uint8_t* data, std::size_t size) override;
     bool outOfProcess() const override { return true; }
 
     // cr::ParameterOwner
@@ -115,6 +116,8 @@ public:
     void getStateInformation (std::vector<std::uint8_t>&);
     bool lastStateReadUsedCache() const noexcept override { return lastStateFromCache.load(); }
     void setStateInformation (const void*, int);
+    /** False when the plug-in refused the state and kept its own; throws as setState does. */
+    bool applyStateInformation (const void*, int);
 
     /** Used by the vendor-preset loader without exposing worker details to the service. */
     bool applyVstPreset (const fs::path& presetFile);
@@ -210,7 +213,8 @@ private:
     bool flushParameterValues (int timeoutMs, std::string& error);
     bool requestAndSyncParameters (plugin_worker::MessageType type,
                                    const plugin_worker::Bytes& payload,
-                                   int timeoutMs, std::string& error);
+                                   int timeoutMs, std::string& error,
+                                   plugin_worker::Bytes* replyOut = nullptr);
     void requestOrThrow (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
                          plugin_worker::MessageType expectedReply, int timeoutMs);
 

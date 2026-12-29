@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <set>
+#include <tuple>
 
 namespace cr
 {
@@ -50,13 +51,15 @@ namespace
         blob = cb::toBase64 (std::string_view (reinterpret_cast<const char*> (state.data()), state.size()));
     }
 
-    /** Hands a saved state to a processor; false when it cannot be decoded or the processor threw. */
+    /** Hands a saved state to a processor; false when it cannot be decoded, the processor refused
+        it, or the processor threw. */
     bool restoreBlob (ProcessorUnit& unit, const std::string& base64)
     {
         const auto decoded = cb::fromBase64 (base64);
         if (! decoded) return false;
-        unit.guarded ([&] { unit.processor->setState (reinterpret_cast<const std::uint8_t*> (decoded->data()), decoded->size()); });
-        return ! unit.isDisabled();
+        bool taken = false;
+        unit.guarded ([&] { taken = unit.processor->trySetState (reinterpret_cast<const std::uint8_t*> (decoded->data()), decoded->size()); });
+        return taken && ! unit.isDisabled();
     }
 }
 
@@ -104,6 +107,9 @@ struct RackHost::Runtime
     std::array<int, 8> physicalOutputs;
     int graphLatency = 0;
     bool standby = false;
+    // Only while loadModel runs: the instruments it keeps, which createLiveNodes puts straight
+    // back into their parts (with their load tickets), so no plan is ever built without them.
+    std::map<std::string, std::pair<std::shared_ptr<InstrumentUnit>, int>> carried;
     unsigned prepareGeneration = 0;
 
     // Plans: the main thread publishes into `next`; the audio thread takes it, and hands the
@@ -1798,13 +1804,54 @@ Performance RackHost::captureState (std::string* freshCaptureError, bool* incomp
     return model;
 }
 
-std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performance, bool keepSongTail)
+std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performance, bool keepSongTail,
+                                                          std::vector<std::string>* keepLive)
 {
     (void) keepSongTail;   // the previous song stops; see RackHost.h
     listenIds.clear();
     talkReturn.clear();
+
+    // The processors that stay: same place, same class, still running, and taking the new
+    // document's state. The state goes in now, while the old routing still plays them. One with
+    // no state to take (an empty blob) is reloaded, so it starts from its defaults as a load
+    // does, rather than keeping the sound it has now.
+    std::map<std::string, Runtime::LiveEffect> keptEffects;
+    if (keepLive != nullptr)
+    {
+        for (auto& [partId, lp] : runtime->live)
+        {
+            const auto* now = model.findPart (partId);
+            const auto* next = performance.findPart (partId);
+            if (lp.instrument == nullptr || lp.instrument->available() == nullptr || now == nullptr
+                || next == nullptr || next->hardware || next->liveInput || next->pluginCeId.empty()
+                || next->pluginCeId != now->pluginCeId || next->stateBlobBase64.empty()
+                || ! restoreBlob (*lp.instrument, next->stateBlobBase64))
+                continue;
+            runtime->carried[partId] = { lp.instrument, lp.loadGeneration };
+            keepLive->push_back (partId);
+        }
+        for (auto it = runtime->liveEffects.begin(); it != runtime->liveEffects.end();)
+        {
+            const auto* now = model.findEffect (it->first);
+            const auto* next = performance.findEffect (it->first);
+            auto& node = it->second.node;
+            if (node == nullptr || node->available() == nullptr || now == nullptr || next == nullptr
+                || next->pluginCeId.empty() || next->pluginCeId != now->pluginCeId
+                || next->stateBlobBase64.empty() || ! restoreBlob (*node, next->stateBlobBase64))
+            {
+                ++it;
+                continue;
+            }
+            node->setFailSilent (next->failSilent);
+            node->setWet (next->mix);
+            node->setBypass (next->bypassed);
+            keepLive->push_back (it->first);
+            keptEffects.insert (runtime->liveEffects.extract (it++));
+        }
+    }
+
     for (auto& [partId, lp] : runtime->live)
-        if (lp.instrument != nullptr && onInstrumentWillBeRemoved)
+        if (lp.instrument != nullptr && onInstrumentWillBeRemoved && ! runtime->carried.contains (partId))
             onInstrumentWillBeRemoved (partId, *lp.instrument->processor);
     runtime->live.clear();
     runtime->returnLevelNodes.clear();
@@ -1812,17 +1859,20 @@ std::vector<RackHost::UnresolvedPart> RackHost::loadModel (Performance performan
     runtime->missingSilentInserts.clear();
     while (! runtime->liveEffects.empty())
         destroyEffectNode (runtime->liveEffects.begin()->first);
+    runtime->liveEffects = std::move (keptEffects);
     runtime->physicalOutputs.fill (-1);
     model = std::move (performance);
 
     std::vector<UnresolvedPart> unresolved;
     for (const auto& part : model.parts)
     {
+        const bool kept = runtime->carried.contains (part.partId);
         createLiveNodes (part);
         // A hardware part's plug-in identity is dormant, not missing.
-        if (! part.pluginCeId.empty() && ! part.hardware && ! part.liveInput)
+        if (! kept && ! part.pluginCeId.empty() && ! part.hardware && ! part.liveInput)
             unresolved.push_back ({ part.partId, part.pluginCeId, part.pluginModulePath });
     }
+    runtime->carried.clear();
     runtime->masterGain->stage.setVolumePan (model.masterLevel, 0.0f, true);
     runtime->masterGain->stage.setMasterEq (model.masterEq);
     for (size_t pair = 0; pair < 8; ++pair)
@@ -1868,6 +1918,8 @@ void RackHost::createLiveNodes (const RackPart& part)
     }
     if (stageFactory && ! part.liveInput)
         if ((lp.stage = stageFactory (part)) != nullptr) lp.midi->stage = lp.stage;
+    if (const auto carried = runtime->carried.find (part.partId); carried != runtime->carried.end())
+        std::tie (lp.instrument, lp.loadGeneration) = carried->second;
     runtime->live[part.partId] = std::move (lp);
     applyPartToLive (part);
     if (auto* stage = partMidiStage (part.partId))

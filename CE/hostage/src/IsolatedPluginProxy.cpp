@@ -791,13 +791,17 @@ bool IsolatedPluginProxy::flushParameterValues (int timeoutMs, std::string& erro
 
 bool IsolatedPluginProxy::requestAndSyncParameters (MessageType type,
                                                      const Bytes& payload,
-                                                     int timeoutMs, std::string& error)
+                                                     int timeoutMs, std::string& error,
+                                                     Bytes* replyOut)
 {
     Bytes reply;
     if (! flushParameterValues (timeoutMs, error)
         || ! request (type, payload, type, reply, timeoutMs, error))
         return false;
-    return applyParameterValues (reply, error);
+    if (! applyParameterValues (reply, error))
+        return false;
+    if (replyOut != nullptr) *replyOut = std::move (reply);
+    return true;
 }
 
 void IsolatedPluginProxy::requestOrThrow (MessageType type, const Bytes& payload,
@@ -1393,6 +1397,11 @@ void IsolatedPluginProxy::setState (const std::uint8_t* data, std::size_t size)
     setStateInformation (data, static_cast<int> (size));
 }
 
+bool IsolatedPluginProxy::trySetState (const std::uint8_t* data, std::size_t size)
+{
+    return applyStateInformation (data, static_cast<int> (size));
+}
+
 void IsolatedPluginProxy::getStateInformation (std::vector<std::uint8_t>& state)
 {
     const std::scoped_lock stateGuard (requestLock);
@@ -1430,16 +1439,28 @@ void IsolatedPluginProxy::getStateInformation (std::vector<std::uint8_t>& state)
 
 void IsolatedPluginProxy::setStateInformation (const void* data, int size)
 {
+    applyStateInformation (data, size);
+}
+
+bool IsolatedPluginProxy::applyStateInformation (const void* data, int size)
+{
     const std::scoped_lock stateGuard (requestLock);
     Bytes payload;
     if (data != nullptr && size > 0)
         payload.assign (static_cast<const std::uint8_t*> (data),
                         static_cast<const std::uint8_t*> (data) + size);
     std::string error;
-    if (! requestAndSyncParameters (MessageType::setState, payload, 3000, error))
+    Bytes reply;
+    if (! requestAndSyncParameters (MessageType::setState, payload, 3000, error, &reply))
         throwFailure (error);
+    Message message;
+    message.payload = reply;
+    std::string jsonError;
+    if (boolOf (propOr (decodeJsonPayload (message, jsonError), "stateRefused", false)))
+        return false;   // the plug-in kept its own state, so the cached one still stands
     lastKnownState = payload;
     hasLastKnownState = true;
+    return true;
 }
 
 void IsolatedPluginProxy::refreshStateCache() noexcept

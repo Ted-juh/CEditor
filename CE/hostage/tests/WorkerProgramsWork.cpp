@@ -157,6 +157,18 @@ int main (int argc, char* argv[])
     processor->setState (state.data(), state.size());
     const auto again = processor->getState();
     check (! again.empty(), "and takes it back (" + std::to_string (again.size()) + " bytes after)");
+    check (processor->trySetState (state.data(), state.size()), "a state the plug-in takes is reported taken");
+    {
+        // Bytes no plug-in reads as its state: the worker passes the refusal back, nothing fails,
+        // and the plug-in keeps the state it had.
+        std::vector<std::uint8_t> junk (64, 0xEE);
+        bool taken = true;
+        try { taken = processor->trySetState (junk.data(), junk.size()); }
+        catch (const std::exception& e) { check (false, std::string ("a refused state throws: ") + e.what()); }
+        check (! taken, "a state the plug-in refuses is reported refused, not taken");
+        const auto kept = processor->getState();
+        check (kept == again, "and the worker answers with the state it had (" + std::to_string (kept.size()) + " bytes)");
+    }
     if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
     {
         const auto parameters = proxy->getParameters();
