@@ -72,6 +72,8 @@ struct Player final : Engines
     std::deque<Parameter>& params;
     cv::Value devices = cv::parse (profiles());
     std::unique_ptr<ClosedFeedback> feedback;
+    std::string inputRole = "mainSynth";
+    std::map<size_t, double> touchUntil;
     // Native device state is per instance and role, independent of control
     // defaults and DAW recall. Reads never send a query to the instrument.
     std::map<std::string, cv::Object> deviceState;
@@ -107,6 +109,33 @@ struct Player final : Engines
             if (auto* settings = scripting->find ("settings"); settings && settings->isObject())
                 panelSettings = settings->asObject();
         loadDeviceOverrides (panel);
+        // Saved sessions can also contain an unrelated preview mapping.
+        if (auto* required = panel.find ("requiredProfiles"); required && required->isArray())
+            for (const auto& entry : required->asArray())
+                if (auto role = field (entry, "role"); !role.empty())
+                {
+                    inputRole = role;
+                    break;
+                }
+        for (auto& p : params)
+        {
+            if (p.deviceKey.empty()) continue;
+            auto* profile = devices.find (p.role);
+            auto* defs = profile ? profile->find ("parameters") : nullptr;
+            if (!defs || !defs->isArray()) continue;
+            for (const auto& def : defs->asArray())
+                if (field (def, "id") == p.deviceKey)
+                {
+                    if (field (def, "type") == "integer" && std::round (p.info.min_value) == p.info.min_value
+                        && std::round (p.info.max_value) == p.info.max_value)
+                    {
+                        p.info.flags |= CLAP_PARAM_IS_STEPPED;
+                        p.info.default_value = p.constrain (p.info.default_value);
+                        p.value.store (p.constrain (p.value.load()));
+                    }
+                    break;
+                }
+        }
         feedback = std::make_unique<ClosedFeedback> (panel, devices);
         bridge.attachRuntime (&runtime);
         runtime.setEnabledModules (ScriptRuntime::modulesFromPanel (panel));
@@ -462,13 +491,13 @@ struct Player final : Engines
         return p.constrain (v);
     }
 
-    void fillControls (const cv::Object& values)
+    void fillControls (const cv::Object& values, const std::string& role = "mainSynth")
     {
         // Make the whole dump visible to get() before handlers run. Only
         // request a host rescan. Marking a host edit would echo the dump.
         for (auto& p : params)
         {
-            if (p.role != "mainSynth" || p.deviceKey.empty()) continue;
+            if (p.role != role || p.deviceKey.empty()) continue;
             auto* value = values.find (p.deviceKey);
             if (!value || !(value->isNumber() || value->isBool() || value->isString())) continue;
             auto next = controlValue (p, *value, {});
@@ -480,10 +509,10 @@ struct Player final : Engines
         }
     }
 
-    bool receiveDump (const Bytes& packet)
+    bool receiveDump (const Bytes& packet, const std::string& role = "mainSynth")
     {
         if (packet.size() < 2 || packet.front() != 0xf0 || packet.back() != 0xf7) return false;
-        auto* profile = devices.find ("mainSynth");
+        auto* profile = devices.find (role);
         if (!profile || !profile->find ("dumpDefinitions")) return false;
         std::string kind;
         cv::Object values;
@@ -496,12 +525,12 @@ struct Player final : Engines
             // Unrelated SysEx and failed checksums still reach onSysexIn.
             return false;
         }
-        auto& state = deviceState["mainSynth"];
+        auto& state = deviceState[role];
         for (auto& [key, value] : values) state.set (key, value);
-        fillControls (values);
+        fillControls (values, role);
         InboundScope inbound (runtime);
         cv::Object info;
-        info.set ("role", "mainSynth");
+        info.set ("role", role);
         info.set ("kind", kind);
         info.set ("values", values);
         runtime.dispatchEvent ("onDumpReceived", "", info);
@@ -577,11 +606,24 @@ struct Player final : Engines
     {
         decoder.reset();
         feedback->receive ("");
+        endTouches (true);
+    }
+
+    void endTouches (bool all)
+    {
+        const auto now = seconds();
+        for (auto it = touchUntil.begin(); it != touchUntil.end();)
+        {
+            if (!all && now < it->second) { ++it; continue; }
+            auto& edits = params[it->first].edits;
+            if (edits.following() && edits.finish()) outputReady = true;
+            it = touchUntil.erase (it);
+        }
     }
 
     int timerPeriod() const override
     {
-        return timers.isTicking() || decoder.nextDue() ? TimerManager::tickMs : 0;
+        return !touchUntil.empty() || timers.isTicking() || decoder.nextDue() ? TimerManager::tickMs : 0;
     }
 
     static double seconds()
@@ -644,9 +686,10 @@ struct Player final : Engines
             auto& p = params[i];
             const auto next = p.constrain (value.asNumber());
             auto previous = p.value.load();
-            if (previous == next || p.changed.load() || p.edits.dragging.load()) continue;
+            if (previous == next || p.changed.load() || (p.edits.dragging.load() && !p.edits.following())) continue;
             if (!p.value.compare_exchange_strong (previous, next)) continue;
-            p.edits.publish (next, true);
+            p.edits.follow (next);
+            touchUntil[i] = seconds() + 0.250;
             outputReady = true;
         }
     }
@@ -778,7 +821,7 @@ struct Player final : Engines
             runtime.dispatchEvent ("onSysexIn", "", bytes);
             // An identified dump fills controls without recording automation.
             const Bytes packet (raw.begin(), raw.end());
-            if (!receiveDump (packet) && fromHost) followDevice (packet);
+            if (!receiveDump (packet, fromHost ? inputRole : "mainSynth") && fromHost) followDevice (packet);
         }
     }
 
@@ -800,6 +843,7 @@ struct Player final : Engines
 
     void dispatch (bool closed, Position next) override
     {
+        endTouches (!closed);
         auto prior = std::exchange (position, next);
         if (closed && (prior.playing != next.playing || std::abs (prior.bpm - next.bpm) > 0.001))
             runtime.dispatchEvent ("onTransport", "panel", transportInfo());

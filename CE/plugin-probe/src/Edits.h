@@ -28,6 +28,12 @@ struct Edits
     bool finish() noexcept { return dragging.exchange (0) != 0; }
     // Bit 25 travels with the value through coalescing and host queue retries.
     static constexpr uint32_t fromDevice = 1u << 25;
+    bool following() const noexcept { return (dragging.load() & fromDevice) != 0; }
+    void follow (double value) noexcept
+    {
+        if (!following()) dragging.store (next() | fromDevice);
+        publish (value);
+    }
     void publish (double value, bool feedback = false) noexcept
     {
         const auto id = dragging.load();
