@@ -73,8 +73,17 @@
   // is CONspire's (exportEdition, src/Licence.h); a panel without one is not an export of a licensed
   // CONspire (a checkout, a test) and shows nothing either.
   const MADE_WITH_SECONDS = 4;
+  let freeExport = $state(false);
   let madeWithShown = false;
   let madeWith = $state(false);
+  // GAIA can take longer to load than the whole splash. Start the four seconds
+  // once the player reveals its controls, and only once per page.
+  $effect(() => {
+    if (!freeExport || settling || madeWithShown) return;
+    madeWithShown = true;
+    madeWith = true;
+    setTimeout(() => { madeWith = false; }, MADE_WITH_SECONDS * 1000);
+  });
   // The instance storage for the current processor session (see loadPanel).
   let instanceStorage = null;
   let instanceStorageSession = null;
@@ -652,11 +661,7 @@
     try {
       const raw = typeof input === 'string' ? JSON.parse(input) : input;
       loadBakedRenderedLooks(raw?.renderedLookImages);
-      if (raw?.exportEdition?.edition === 'free' && !madeWithShown) {
-        madeWithShown = true;
-        madeWith = true;
-        setTimeout(() => { madeWith = false; }, MADE_WITH_SECONDS * 1000);
-      }
+      freeExport = raw?.exportEdition?.edition === 'free';
     } catch { /* not JSON: deserializePanel reports it */ }
     let next = null;
     if (typeof input === 'string') {
