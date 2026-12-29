@@ -15,6 +15,15 @@ endif()
 
 add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
 target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_tempo_sync)
+# A release names the public key HoSTage's licence keys are checked against: the short key
+# ("ED1. ...") from LicenceTool keypair --short, and any RSA key, with a ';' between them
+# (docs/selling.md). Without it, HoSTage reads the key and product id from its Host Project.
+set (HOSTAGE_LICENCE_PUBLIC_KEY "" CACHE STRING "The public key HoSTage's licence keys are checked against")
+if (HOSTAGE_LICENCE_PUBLIC_KEY)
+    string (REPLACE "\n" "\\n" _hostage_key "${HOSTAGE_LICENCE_PUBLIC_KEY}")
+    string (REPLACE "\"" "\\\"" _hostage_key "${_hostage_key}")
+    target_compile_definitions (hostage_shell PRIVATE "HOSTAGE_LICENCE_PUBLIC_KEY=\"${_hostage_key}\"")
+endif()
 if (MSVC)
     # main(), not WinMain(), in a program without a console window: MinGW accepts that, MSVC's
     # linker needs to be told where to start (as CONspire, INFOrmant and the rest do).
@@ -65,3 +74,10 @@ endforeach()
 include ("${HOSTAGE_CE_ROOT}/cmake/ThirdPartyNotices.cmake")
 conspire_third_party_notices (NAME HoSTage TARGETS HoSTage ALSO HoSTagePluginWorker HoSTagePluginScanner
                               DESTINATIONS "${hostage_resources}")
+
+# The sold HoSTage's licence: a fixed product id and a built-in key, the same on every install.
+if (HOSTAGE_TESTS)
+    add_executable (HoSTageLicenceTests "${CMAKE_CURRENT_LIST_DIR}/../tests/LicenceWorks.cpp")
+    target_link_libraries (HoSTageLicenceTests PRIVATE hostage_service)
+    add_test (NAME HoSTageLicence COMMAND HoSTageLicenceTests)
+endif()
