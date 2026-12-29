@@ -2703,13 +2703,18 @@ export function emptyLicence() {
   };
 }
 
+// Pro and Founder (Pro at an early price) have the same features; there is no other paid edition.
+export function hasPro(edition) {
+  return edition === 'pro' || edition === 'founder';
+}
+
 export function normalizeLicence(payload) {
   const p = payload && typeof payload === 'object' ? payload : {};
 
   // An edition or state this build does not recognise reads as the safe one, exactly as the
   // native side reads it: a licence from a future build must leave the product usable rather
   // than showing a word the panel cannot explain.
-  const editions = ['free', 'founder', 'core', 'pro'];
+  const editions = ['free', 'founder', 'pro'];
   const states = ['unlicensed', 'licensed', 'updatesExpired', 'sunsetUnlocked',
                   'wrongProduct', 'tampered'];
 

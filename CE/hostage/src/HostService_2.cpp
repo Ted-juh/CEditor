@@ -258,7 +258,7 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
         if (part != nullptr)
         {
             StringList ids { "@gain", "@pan" };
-            if (entitlements().edition==cl::Edition::pro)
+            if (cl::hasPro (entitlements().edition))
             {
                 ids.push_back("@mute");ids.push_back("@solo");ids.push_back("@listen");
                 if(part->liveInput) ids.push_back("@trim");

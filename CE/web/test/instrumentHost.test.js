@@ -162,6 +162,7 @@ import {
   assignedParameterIds,
   emptyLicence,
   normalizeLicence,
+  hasPro,
 } from '../src/CE_Application/stores/instrumentHost.js';
 import {
   applyResponseCurve7, normalizeResponseCurvePoints, responseCurveDisplayPoints,
@@ -4620,9 +4621,11 @@ test('normalizeLicence: an unknown edition never locks the product, and it alway
 
 test('normalizeHostState carries the licence block', () => {
   const state = normalizeHostState({
-    licence: { edition: 'core', editionLabel: 'Core', state: 'licensed', seatsAllowed: 3 },
+    licence: { edition: 'founder', editionLabel: 'Founder', state: 'licensed', seatsAllowed: 3 },
   });
-  assert.equal(state.licence.edition, 'core');
+  assert.equal(state.licence.edition, 'founder');
+  assert.equal(normalizeLicence({ edition: 'core' }).edition, 'free', 'there is no Core edition');
+  assert.ok(hasPro('founder') && hasPro('pro') && !hasPro('free'), 'Founder has what Pro has');
   assert.equal(state.licence.seatsAllowed, 3);
   assert.deepEqual(emptyHostState().licence, emptyLicence(),
     'the empty state is the same shape, so the panel renders before the first push');

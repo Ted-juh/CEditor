@@ -65,7 +65,6 @@ std::string editionName (Edition edition)
     switch (edition)
     {
         case Edition::founder: return "founder";
-        case Edition::core:    return "core";
         case Edition::pro:     return "pro";
         case Edition::free:    break;
     }
@@ -75,7 +74,6 @@ std::string editionName (Edition edition)
 Edition editionFromName (std::string_view name)
 {
     if (name == "founder") return Edition::founder;
-    if (name == "core")    return Edition::core;
     if (name == "pro")     return Edition::pro;
     return Edition::free; // an edition this build does not know is a working product, not a lockout
 }
@@ -85,9 +83,8 @@ int editionRank (Edition edition)
     switch (edition)
     {
         case Edition::free:    return 0;
-        case Edition::founder: return 1; // core at a founder's price
-        case Edition::core:    return 1;
-        case Edition::pro:     return 2;
+        case Edition::founder: return 1; // Pro at a founder's price
+        case Edition::pro:     return 1;
     }
     return 0;
 }

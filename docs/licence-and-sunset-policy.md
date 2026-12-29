@@ -16,9 +16,10 @@ entitlement, and you keep them.
 | Edition | Price | What it is |
 |---|---:|---|
 | Free | — | The whole keyboard: hardware detection, control testing, the display, control pages, mappings, MIDI routing, preset browsing and diagnostics. One plug-in loaded at a time. |
-| Founder | €39 | Core, at the early-access price. The same entitlements. |
-| Core | €59 | Everything above, with no limit on how many plug-ins you load. |
-| Pro | €89 | Core plus the pattern engine and clips, scenes and setlists, return buses and extra outputs, and script actions. |
+| Founder | €39 | Pro, at the early-access price. The same entitlements. |
+| Pro | €89 | Everything above with no limit on how many plug-ins you load, plus the pattern engine and clips, scenes and setlists, return buses and extra outputs, and script actions. |
+
+There is no middle edition: Core was dropped on 2026-12-29, in CONspire and in HoSTage.
 
 **Basic hardware integration is never a paid feature.** The display, the control pages, the
 mappings, the splits and layers, VST3 hosting, preset browsing and saving and recalling your

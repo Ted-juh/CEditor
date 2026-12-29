@@ -2354,7 +2354,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         }
 
         if (knobsFollow && boolOf (prop (payload, "followKnobs")) && !stageLocked && !isPlayer()
-            && entitlements().edition==cl::Edition::pro)
+            && cl::hasPro (entitlements().edition))
         {
             const auto* selected = rack->getPerformance().findPart(partId);
             followingSelection = true;
