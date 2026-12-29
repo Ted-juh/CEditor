@@ -65,6 +65,7 @@ system, lived in `CE/web/src/CE_Application/docs/` and were deleted with the res
 - [Beta differentiation](beta-differentiation.md) — what actually sets CONspire apart, and the
   three bets that would define the product.
 - [License decision](license-decision.md)
+- [Selling HoSTage and CONspire](selling.md) — Payhip, the prices, and how the shop's licence keys are made.
 - [Licence, updates and the sunset promise](licence-and-sunset-policy.md) — what a
   purchase includes, why an expired update entitlement never disables anything, and the
   signed sunset key that unlocks every install if the software is ever discontinued.

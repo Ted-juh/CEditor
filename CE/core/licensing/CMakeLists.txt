@@ -29,6 +29,8 @@ endif()
 add_library (cl_licensing STATIC
     src/BigInt.cpp
     src/Sha256.cpp
+    src/Sha512.cpp
+    src/Ed25519.cpp
     src/Rsa.cpp
     src/Licence.cpp
     src/Entitlements.cpp

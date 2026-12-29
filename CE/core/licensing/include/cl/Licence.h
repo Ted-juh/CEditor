@@ -16,6 +16,22 @@
 // v1.5) of the text "MO1.<document>", both in base64url without padding (RFC 4648, 5). The
 // signature covers the document's exact bytes, so nothing has to be put in a canonical form
 // first. "MO1" names the format; a later one gets a new name.
+//
+// THE SHORT CODE, for a shop that sends each buyer one key from a list made in advance (Payhip,
+// 2026-12-29), where a key may have at most 100 characters:
+//
+//   M2<base64url of 71 bytes>     (97 characters)
+//
+// The 71 bytes are 7 of licence and a 64-byte Ed25519 signature (cl/Ed25519.h). The 7: one byte
+// with the format (1) in its low four bits and the edition in its high four (0 free, 1 pro, 15 the
+// sunset code), the serial number in four bytes, and in two the last day of included updates,
+// counted from 2026-01-01 (0: no limit), all big-endian. The signature is of
+// "M2|<productId>|" and those 7 bytes, so the product is checked without being written in the
+// code; a code for another product does not verify. It carries no name: it reads as "Licence
+// #000123", and the shop knows which buyer had which number.
+//
+// A program's public key is the RSA key, the Ed25519 key ("ED1." and 43 characters), or both
+// with a ';' between them.
 
 #pragma once
 
@@ -101,6 +117,26 @@ struct LicenceStatus
 
 // The code for a document, signed with the vendor's private key. Empty when the key is not one.
 std::string issueCode (const LicenceDocument& document, std::string_view privateKey);
+
+// The short code. `privateKey` is an Ed25519 private key ("ED1S." ...). `updatesUntil` is
+// "YYYY-MM-DD" or empty. Empty when the key is not one or the date is outside 2026-01-02 to 2205.
+struct ShortLicence
+{
+    Edition edition = Edition::pro;
+    std::uint32_t serial = 0;
+    std::string updatesUntil;
+    bool sunset = false;
+};
+std::string issueShortCode (const ShortLicence& licence, std::string_view productId, std::string_view privateKey);
+
+// An Ed25519 key pair in the text forms above: publicKey "ED1.<43>", privateKey "ED1S.<43>".
+struct ShortKeyPair
+{
+    std::string publicKey;
+    std::string privateKey;
+};
+ShortKeyPair generateShortKeyPair();
+bool isShortPrivateKey (std::string_view key);
 
 // What a program concludes from a code, at the moment `now`. An empty expectedProductId accepts
 // a code for any product.

@@ -1,5 +1,6 @@
 #include "cl/Licence.h"
 #include "cl/Rsa.h"
+#include "cl/Ed25519.h"
 
 #include <cb/Files.h>
 #include <cv/Json.h>
@@ -15,6 +16,11 @@ namespace cl
 namespace
 {
     constexpr std::string_view codePrefix = "MO1.";
+    constexpr std::string_view shortPrefix = "M2";
+    constexpr std::string_view shortPublicPrefix = "ED1.";
+    constexpr std::string_view shortPrivatePrefix = "ED1S.";
+    constexpr int shortSunsetEdition = 15;
+    constexpr std::int64_t dayMillis = 86'400'000;
 
     std::string toBase64Url (std::string_view bytes)
     {
@@ -38,6 +44,50 @@ namespace
         while (standard.size() % 4 != 0)
             standard += '=';
         return cb::fromBase64 (standard);
+    }
+
+    // The parts of a program's public key: the RSA key and the Ed25519 key, either may be absent.
+    struct KeyParts
+    {
+        std::string rsa;
+        std::string shortKey; // 32 raw bytes, or empty
+    };
+
+    KeyParts splitKey (std::string_view publicKey)
+    {
+        KeyParts parts;
+        std::size_t start = 0;
+        while (start <= publicKey.size())
+        {
+            auto end = publicKey.find (';', start);
+            if (end == std::string_view::npos)
+                end = publicKey.size();
+            std::string part;
+            for (char c : publicKey.substr (start, end - start))
+                if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
+                    part += c;
+            if (part.rfind (shortPublicPrefix, 0) == 0)
+            {
+                if (const auto bytes = fromBase64Url (std::string_view (part).substr (shortPublicPrefix.size()));
+                    bytes && bytes->size() == 32)
+                    parts.shortKey = *bytes;
+            }
+            else if (! part.empty())
+                parts.rsa = part;
+            start = end + 1;
+        }
+        return parts;
+    }
+
+    std::int64_t shortEpoch()
+    {
+        static const auto value = *parseIsoTime ("2026-01-01");
+        return value;
+    }
+
+    std::string shortSignedText (std::string_view productId, std::string_view payload)
+    {
+        return std::string (shortPrefix) + "|" + std::string (productId) + "|" + std::string (payload);
     }
 
     std::string stringField (const cv::Value& object, std::string_view key)
@@ -229,7 +279,131 @@ std::string issueCode (const LicenceDocument& document, std::string_view private
     return signedText + "." + toBase64Url (*signature);
 }
 
-LicenceStatus verifyCode (std::string_view codeText, std::string_view publicKey,
+std::string issueShortCode (const ShortLicence& licence, std::string_view productId, std::string_view privateKey)
+{
+    std::string key;
+    for (char c : privateKey)
+        if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
+            key += c;
+    if (key.rfind (shortPrivatePrefix, 0) != 0)
+        return {};
+    const auto seed = fromBase64Url (std::string_view (key).substr (shortPrivatePrefix.size()));
+    if (! seed || seed->size() != 32)
+        return {};
+
+    std::int64_t days = 0;
+    if (! licence.updatesUntil.empty())
+    {
+        const auto until = parseIsoTime (licence.updatesUntil);
+        if (! until)
+            return {};
+        days = (*until - shortEpoch()) / dayMillis;
+        if (days < 1 || days > 0xffff)
+            return {};
+    }
+
+    const int edition = licence.sunset ? shortSunsetEdition : (licence.edition == Edition::pro ? 1 : 0);
+    std::string payload (7, '\0');
+    payload[0] = static_cast<char> ((edition << 4) | 1);
+    for (int i = 0; i < 4; ++i)
+        payload[static_cast<std::size_t> (1 + i)] = static_cast<char> ((licence.serial >> (24 - 8 * i)) & 0xff);
+    payload[5] = static_cast<char> ((days >> 8) & 0xff);
+    payload[6] = static_cast<char> (days & 0xff);
+
+    const auto signature = ed25519::sign (shortSignedText (licence.sunset ? std::string_view ("*") : productId, payload), *seed);
+    if (! signature)
+        return {};
+    return std::string (shortPrefix) + toBase64Url (payload + *signature);
+}
+
+ShortKeyPair generateShortKeyPair()
+{
+    std::string seed (32, '\0');
+    randomBytes (seed.data(), seed.size());
+    return { std::string (shortPublicPrefix) + toBase64Url (ed25519::publicKeyFor (seed)),
+             std::string (shortPrivatePrefix) + toBase64Url (seed) };
+}
+
+bool isShortPrivateKey (std::string_view key)
+{
+    std::string text;
+    for (char c : key)
+        if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
+            text += c;
+    if (text.rfind (shortPrivatePrefix, 0) != 0)
+        return false;
+    const auto seed = fromBase64Url (std::string_view (text).substr (shortPrivatePrefix.size()));
+    return seed && seed->size() == 32;
+}
+
+namespace
+{
+    LicenceStatus verifyShortCode (const std::string& code, const KeyParts& keys,
+                                   std::string_view expectedProductId, std::int64_t now)
+    {
+        LicenceStatus status;
+        const auto bytes = fromBase64Url (std::string_view (code).substr (shortPrefix.size()));
+        if (! bytes || bytes->size() != 71 || (static_cast<unsigned char> ((*bytes)[0]) & 0x0f) != 1)
+        {
+            status.detail = "This is not a licence code.";
+            return status;
+        }
+        const auto payload = bytes->substr (0, 7);
+        const auto signature = bytes->substr (7);
+        const int edition = static_cast<unsigned char> (payload[0]) >> 4;
+        std::uint32_t serial = 0;
+        for (int i = 1; i <= 4; ++i)
+            serial = (serial << 8) | static_cast<unsigned char> (payload[static_cast<std::size_t> (i)]);
+        const int days = (static_cast<unsigned char> (payload[5]) << 8) | static_cast<unsigned char> (payload[6]);
+
+        if (keys.shortKey.empty())
+        {
+            status.detail = "This build carries no key for short licence codes, so this one cannot be verified.";
+            return status;
+        }
+
+        const bool sunset = edition == shortSunsetEdition;
+        const std::string productId (sunset ? std::string_view ("*") : expectedProductId);
+        if (productId.empty() || ! ed25519::verify (shortSignedText (productId, payload), signature, keys.shortKey))
+        {
+            status.state = LicenceStatus::State::tampered;
+            status.detail = "This licence does not match its signature: it has been edited, or it "
+                            "was not issued for this product.";
+            return status;
+        }
+
+        char number[16];
+        std::snprintf (number, sizeof number, "#%06u", static_cast<unsigned> (serial));
+        auto& document = status.document;
+        document.productId = productId;
+        document.licensee = std::string ("Licence ") + number;
+        document.orderId = number;
+        document.edition = sunset || edition == 1 ? Edition::pro : Edition::free;
+        document.sunset = sunset;
+        if (days > 0)
+            document.updatesUntil = isoTime (shortEpoch() + days * dayMillis + dayMillis - 1000);
+
+        if (sunset)
+        {
+            status.state = LicenceStatus::State::sunsetUnlocked;
+            status.detail = "Unlocked by the published sunset key. This install is licensed "
+                            "permanently and needs nothing further.";
+            return status;
+        }
+        if (days > 0 && now > shortEpoch() + days * dayMillis + dayMillis - 1000)
+        {
+            status.state = LicenceStatus::State::updatesExpired;
+            status.detail = "Licensed. Updates released after " + longDate (shortEpoch() + days * dayMillis)
+                            + " are not included; this version keeps working for good.";
+            return status;
+        }
+        status.state = LicenceStatus::State::licensed;
+        status.detail = document.licensee + ".";
+        return status;
+    }
+} // namespace
+
+LicenceStatus verifyCode (std::string_view codeText, std::string_view publicKeyText,
                           std::string_view expectedProductId, std::int64_t now)
 {
     LicenceStatus status;
@@ -238,6 +412,11 @@ LicenceStatus verifyCode (std::string_view codeText, std::string_view publicKey,
     for (char c : codeText)
         if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
             code += c;
+
+    const auto keys = splitKey (publicKeyText);
+    if (code.rfind (shortPrefix, 0) == 0 && code.rfind (codePrefix, 0) != 0)
+        return verifyShortCode (code, keys, expectedProductId, now);
+    const std::string_view publicKey = keys.rsa;
 
     const auto lastDot = code.rfind ('.');
     if (code.rfind (codePrefix, 0) != 0 || lastDot < codePrefix.size())
