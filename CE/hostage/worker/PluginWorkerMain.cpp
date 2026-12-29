@@ -513,10 +513,13 @@ private:
             const auto index = parameterScanCursor;
             parameterScanCursor = (parameterScanCursor + 1) % count;
             ++inspected;
+            const auto gesture = processor.takeGesture (index);
             const auto value = processor.getValue (index);
-            if (index >= lastParameterValues.size() || value != lastParameterValues[index])
+            if (gesture != ParameterGestures::none || index >= lastParameterValues.size() || value != lastParameterValues[index])
             {
-                output[written++] = { static_cast<std::uint32_t> (index), 0, value, parameterValue };
+                const auto flags = gesture == ParameterGestures::began ? parameterGestureBegin
+                                 : gesture == ParameterGestures::ended ? parameterGestureEnd : parameterValue;
+                output[written++] = { static_cast<std::uint32_t> (index), 0, value, flags };
                 if (index < lastParameterValues.size())
                     lastParameterValues[index] = value;
             }

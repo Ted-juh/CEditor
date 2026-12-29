@@ -723,9 +723,9 @@ public:
     uint32 PLUGIN_API addRef() override { return 1; }
     uint32 PLUGIN_API release() override { return 1; }
 
-    tresult PLUGIN_API beginEdit (Vst::ParamID) override { return kResultOk; }
+    tresult PLUGIN_API beginEdit (Vst::ParamID) override;
     tresult PLUGIN_API performEdit (Vst::ParamID id, Vst::ParamValue value) override;
-    tresult PLUGIN_API endEdit (Vst::ParamID) override { return kResultOk; }
+    tresult PLUGIN_API endEdit (Vst::ParamID) override;
     tresult PLUGIN_API restartComponent (int32 flags) override;
 
 private:
@@ -1284,6 +1284,14 @@ public:
     }
 
     // From the component handler: an edit made in the plug-in's own editor.
+    bool gestureFromController (Vst::ParamID id, bool begin)
+    {
+        const auto found = indexOfId.find (id);
+        if (found == indexOfId.end()) return false;
+        storeGesture (found->second, begin);
+        return true;
+    }
+
     void editFromController (Vst::ParamID id, double value)
     {
         const auto found = indexOfId.find (id);
@@ -1587,6 +1595,16 @@ private:
     ParamChanges inputChanges, outputChanges;
     EventList inputEvents, outputEvents;
 };
+
+tresult PLUGIN_API ComponentHandler::beginEdit (Vst::ParamID id)
+{
+    return owner.gestureFromController (id, true) ? kResultOk : kResultFalse;
+}
+
+tresult PLUGIN_API ComponentHandler::endEdit (Vst::ParamID id)
+{
+    return owner.gestureFromController (id, false) ? kResultOk : kResultFalse;
+}
 
 tresult PLUGIN_API ComponentHandler::performEdit (Vst::ParamID id, Vst::ParamValue value)
 {
