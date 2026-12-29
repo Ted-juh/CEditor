@@ -1991,6 +1991,7 @@ private:
     cv::Value licencePayload();
 
     void savePerformance();
+    void savePerformance (bool markShowChanged);
     /** Coalesces continuous mixer gestures before capturing and writing the complete rack. */
     void schedulePerformanceSave();
     /** Persists Hostage-only metadata using the already-captured plug-in blobs. Use for
