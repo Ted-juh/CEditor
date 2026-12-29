@@ -241,7 +241,7 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
     if (const auto found = windows.find (partId); found != windows.end())
     {
         if (dock != nullptr)
-            dock->reveal();
+            dock->reveal (partId);
         else if (found->second->window)
             found->second->window->toFront();
         return;
@@ -262,17 +262,9 @@ void EditorWindows::show (const std::string& partId, cr::Processor& processor, c
 
     if (dock != nullptr)
     {
-        // The dock holds one editor: the one there goes, and the service hears it closed.
-        std::vector<std::string> before;
-        for (const auto& entry : windows)
-            before.push_back (entry.first);
-        for (const auto& id : before)
-        {
-            close (id);
-            userClosed (id);
-        }
-        dock->reveal();
-        openEditor (std::move (w), dock->embeddingHandle());
+        // A card of its own at the foot of the dock's stack, beside the editors docked already.
+        dock->reveal (partId);
+        openEditor (std::move (w), dock->embeddingHandle (partId, title));
         return;
     }
 
@@ -412,6 +404,16 @@ void EditorWindows::close (const std::string& partId)
     destroy (std::move (window));
 }
 
+void EditorWindows::useDock (EditorDock* dockToUse)
+{
+    if (dock != nullptr)
+        dock->onCloseRequested = nullptr;
+    dock = dockToUse;
+    // A card's "x" is the user closing that editor, as with a window's close box.
+    if (dock != nullptr)
+        dock->onCloseRequested = [this] (const std::string& partId) { userClosed (partId); };
+}
+
 void EditorWindows::closeAll()
 {
     auto all = std::move (windows);
@@ -435,7 +437,7 @@ void EditorWindows::destroy (std::unique_ptr<Window> w)
     if (w->window == nullptr)
     {
         if (dock != nullptr)
-            dock->clear();
+            dock->close (w->partId);
         return;
     }
     w->window->onCloseRequested = nullptr;

@@ -16,8 +16,9 @@
 // requestEditorSnapshotPng), and nothing shows it yet.
 //
 // Docked: given an EditorDock (useDock), the editors shown go into the dock in the main window
-// instead of windows of their own, one at a time: showing another reports the one before as closed.
-// Each part's editor keeps its own place in the dock's bars; paneHooks().forget drops it.
+// instead of windows of their own, each in a card of its own in the dock's stack. A card's "x" is
+// reported like a closed window. Each part's card keeps where its editor was slid to;
+// paneHooks().forget drops it.
 //
 // Message thread only.
 
@@ -56,7 +57,7 @@ public:
     static void preferPluginWindowSystem();
 
     /** Shows the editors in `dock` from now on (nullptr: in windows again). Call while none is open. */
-    void useDock (EditorDock* dockToUse) { dock = dockToUse; }
+    void useDock (EditorDock* dockToUse);
 
 private:
     struct Window;
