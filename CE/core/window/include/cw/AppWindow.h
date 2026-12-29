@@ -57,6 +57,15 @@ public:
 
     // Moves the window to the middle of the screen it is on.
     void centre();
+
+    // The part of the screen the window is on that windows may use: the screen less its task bar,
+    // dock or menu bar, in the units and from the corner getBounds uses. Empty when there is none.
+    Bounds workArea() const;
+
+    // How much wider and taller the window is than its inside: its frame and title bar, in logical
+    // units. Linux: { 0, 0 } until the window manager has framed the window (it is shown).
+    struct FrameSize { int width = 0, height = 0; };
+    FrameSize frameSize() const;
     void toFront();
 
     // Fills the window with a web view (or any native view: an HWND, a GtkWidget*, an NSView*).
