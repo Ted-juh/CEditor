@@ -5,7 +5,7 @@
 //   InterrogatorOpenProfile <file.mo-device.json>
 
 #include "DeviceService.h"
-#include <cm/TestMidiSystem.h>
+#include "../src/ProfileMidi.h"
 #include <cv/Json.h>
 #include <fstream>
 #include <iostream>
@@ -20,9 +20,13 @@ int main (int argc, char** argv)
     auto profile = cv::parse (std::string {std::istreambuf_iterator<char> (in), {}});
     const auto id = profile.find ("id")->asString();
 
-    auto world = cm::test::TestMidiWorld::make();
     std::string error;
-    auto midi = world->factory() (0, "Test", {}, error);
+    auto midi = interrogator::profileMidi ([] (int, const std::string&, cm::MidiSystem::Callbacks, std::string& problem)
+    {
+        problem = "No MIDI driver";
+        return std::unique_ptr<cm::MidiSystem> {};
+    }, error);
+    if (! midi || error != "No MIDI driver" || ! midi->inputs().empty() || ! midi->outputs().empty()) return 12;
     std::vector<std::pair<std::string, cv::Value>> heard;
     conspire::device::DeviceService service (*midi, [&] (auto& name, auto& value) { heard.emplace_back (name, value); });
 

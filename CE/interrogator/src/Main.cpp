@@ -17,7 +17,7 @@
 #include "DeviceService.h"
 
 #include "cb/Files.h"
-#include "cm/MidiSystem.h"
+#include "ProfileMidi.h"
 #include "cv/Json.h"
 
 #include "cw/MessageLoop.h"
@@ -206,6 +206,7 @@ private:
     conspire::Bridge bridge;
     fs::path webRoot, dataFolder, profilesFolder;
     cv::Object settings;
+    bool nativeMidiAvailable = false;
     std::unique_ptr<cm::MidiSystem> midi;
     std::unique_ptr<conspire::device::DeviceService> devices;
     cw::Timer pollTimer;
@@ -216,12 +217,9 @@ private:
     void startDevices()
     {
         std::string problem;
-        midi = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "Interrogator", {}, problem);
-        if (! midi)
-        {
-            log ("no MIDI: " + problem);
-            return;
-        }
+        midi = interrogator::profileMidi (cm::MidiSystem::native(), problem);
+        nativeMidiAvailable = problem.empty();
+        if (! nativeMidiAvailable) log ("no MIDI: " + problem);
         devices = std::make_unique<conspire::device::DeviceService> (*midi, [this] (const std::string& name, const cv::Value& value)
                                                                     { bridge.emit (name, value); });
         const auto bundled = findBundledProfiles (webRoot);
@@ -299,7 +297,7 @@ private:
        #endif
         return cv::Value (cv::Object { { "platform", platform }, { "program", "Interrogator" },
                                        { "profilesFolder", cb::utf8FromPath (profilesFolder) },
-                                       { "midi", devices != nullptr } });
+                                       { "midi", nativeMidiAvailable } });
     }
 
     std::optional<Resource> fetch (const std::string& requested)
