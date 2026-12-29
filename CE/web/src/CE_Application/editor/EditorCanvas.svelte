@@ -44,7 +44,7 @@
   import AppWindow from 'lucide-svelte/icons/app-window';
   import { documentationRequest, moveDocumentationToWindow, noteDocumentShown } from '../stores/documentation.js';
   import { canOpenDocumentationWindow } from '../bridge/documentationWindow.js';
-  import { isEditorShortcutFocus } from '../utils/editorShortcutFocus.js';
+  import { commitInspectorBeforeSelection, isEditorShortcutFocus } from '../utils/editorShortcutFocus.js';
   import { isTextEntryTarget } from '../utils/textEntry.js';
   // The Script and Animation Designers load when one is first opened, not with the editor. Between
   // them they are 0.9 MB of the editor's start-up chunk (the code editor, the script API with its
@@ -458,6 +458,7 @@
   function captureCanvasPress(e) {
     if ($previewModeEnabled || e.button !== 0 || pan.spaceHeld) return;
 
+    commitInspectorBeforeSelection(e.currentTarget.ownerDocument.activeElement);
     const onScopeBody = isDrilledScopeBody(e.target);
     const wasActive = marquee.isActive;
     marqueeCtrl.handleMouseDown(e);

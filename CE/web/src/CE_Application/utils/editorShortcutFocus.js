@@ -43,3 +43,9 @@ export function isSurfaceEditorShortcutAllowed(event) {
   }
   return true;
 }
+
+// A canvas control selects itself on mousedown, before the browser normally blurs
+// the inspector. Commit the field while its original selection is still current.
+export function commitInspectorBeforeSelection(active) {
+  if (isTextEntryTarget(active) && active.closest('.properties-panel')) active.blur();
+}
