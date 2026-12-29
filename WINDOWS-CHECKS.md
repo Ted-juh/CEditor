@@ -8,7 +8,7 @@ Only you merge. If you choose to take the ready PRs, use GitHub’s **Create a m
 
 - [#249](https://github.com/Ted-juh/CEditor/pull/249) → [#257](https://github.com/Ted-juh/CEditor/pull/257) → [#256](https://github.com/Ted-juh/CEditor/pull/256) → [#253](https://github.com/Ted-juh/CEditor/pull/253)
 
-Everything up to #255 is already merged into `conspire` (2026-12-29). Merge the four above, then start from the newest `conspire`.
+All four are merged into `conspire` (2026-12-29, tip `f10a7090`). Start from the newest `conspire`.
 
 Close the old apps. Open PowerShell at the CEditor checkout. Run each box separately. Stop if a command fails.
 

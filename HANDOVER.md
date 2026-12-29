@@ -59,10 +59,7 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 
 | What | Who | State |
 |---|---|---|
-| **#249** exported panels follow the synth while the editor is closed | codex | **ready**, approved at `ce434780`. Merge first. |
-| **#257** LV2 whole-step controls (integer and bipolar), on top of #249 | codex | **ready**, approved at `ae6d09a6`. Merge after #249. |
-| **#256** worker state probe: a plug-in may accept it (Surge XT) | codex | **ready**, approved at `44e018f3`. |
-| **#253** HoSTage dock: every docked editor a card in a stack (the old pane), each card its own fly-out bar | claude | **ready** at `82662d3c`. Live-checked under Xvfb; Windows code compiled only. Windows step 2b in WINDOWS-CHECKS. |
+| #249, #257, #256, #253 | codex, claude | **merged** into conspire 2026-12-29 11:51-11:53 (tip `f10a7090`); conspire builds on Linux after it |
 | Bug hunting: Interrogator, then Forger | codex (new chat) | assigned 2026-12-29 0915Z, not started |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
@@ -72,15 +69,10 @@ The pane keeps its own width; only the editor slides out over the page.
 
 ## Waiting on Michael
 
-1. Report the Windows build after #255 (`WINDOWS-CHECKS.md`, first boxes).
-2. Merge #249 into `conspire`.
-3. ~~Pane question for #253~~ answered (stack, as the old pane; and Michael's rule: the old code is the spec, don't ask). Was: with several plug-in editors open, (A) stack them in the pane, each
-   with its own horizontal scroll bar and one vertical bar for the stack, as the old program did
-   (`PluginEditorHost.cpp` at `3b65295`, lines 65-69, 178-185, 207-218), or (B) one at a time, each
-   remembering its own scroll position (what #253 does now). If A, build it on top of #253.
-4. Real GAIA test through an exported panel (hardware MIDI in and out).
-5. `tools/scripts/mac-checks.sh` on the Mac VM (AU hosting and the AU export; `au-mac-checklist.md`).
-6. Decisions: AAX (sign up with Avid or not?); step 15 (when to make the new clean repository,
+1. Build the newest `conspire` (`f10a7090`) on Windows and run `WINDOWS-CHECKS.md`, including 2b (stacked editors, #253).
+2. Real GAIA test through an exported panel (hardware MIDI in and out).
+3. `tools/scripts/mac-checks.sh` on the Mac VM (AU hosting and the AU export; `au-mac-checklist.md`).
+4. Decisions: AAX (sign up with Avid or not?); step 15 (when to make the new clean repository,
    `CLEAN-REPO.md`); step 16 (when to run `tools/scripts/mo-old-traces.mjs` on his PCs; it removes
    nothing without `--remove`, verified copies and a typed REMOVE).
 

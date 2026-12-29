@@ -70,9 +70,9 @@ working, ready for review, merged.
 | - | GAIA selector labels | codex | Claude approved. 36 tests passed, 24 selectors gained labels | `codex/gaia-choice-labels`, merged #246 at 72e3f279 | LV2 with #242 |
 | - | MSVC warnings from Michael’s build | codex | Linux 19/19 and MinGW syntax passed | `codex/msvc-warnings`, merged #255 at 6ec0bef5 | Claude approved, native MSVC /W4 pending |
 | - | Hardware MIDI port reassignment | codex | Extras passed, Linux and MinGW syntax passed | `codex/hardware-midi-ports`, merged #250 at 1bc0e342 | merged after #243, forget unnamed handles on refresh |
-| - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, ready #249 at ce434780 | Claude approved after VST3, CLAP and LV2 retest. Michael to merge |
-| - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, ready #256 at 44e018f3 | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
-| - | LV2 whole-step ports | codex | GAIA cutoff and bipolar ports stepped. Two LV2 tests and Linux HoSTage worker passed | `codex/lv2-steps`, ready #257 at ae6d09a6 | Claude approved. Merge after #249. DAW display pending |
+| - | Closed editor MIDI feedback | codex | CLAP rejected damaged DT1 and bulk, VST3 burst ended at 101, 9 web tests passed | `codex/closed-midi-feedback`, merged #249 at 59568bc5 | Claude approved after VST3, CLAP and LV2 retest. Michael to merge |
+| - | Worker state probe | codex | Surge XT accepted, GAIA and x42 refused. All three state checks passed | `codex/surge-state`, merged #256 at 9728c5fd | Claude approved. GAIA headless, known blank Xvfb picture unchanged |
+| - | LV2 whole-step ports | codex | GAIA cutoff and bipolar ports stepped. Two LV2 tests and Linux HoSTage worker passed | `codex/lv2-steps`, merged #257 at f10a7090 | Claude approved. Merge after #249. DAW display pending |
 | - | LV2 release ordering | codex | Linux Turtle tests passed | `codex/lv2-prerelease`, merged #251 at b5e31ed9 | Claude approved |
 | - | One command for Mac checks | codex | POSIX shell and simulated AU checks passed | `codex/mac-checks`, merged #252 at 3e9f176a | Claude approved, Mac VM pending |
 | - | Exported GAIA panel | codex | Claude approved after combined retest, no edits on reopen across all three formats | `codex/exported-panel`, #242 at d590a7cc | after #241 |
@@ -100,7 +100,7 @@ working, ready for review, merged.
 | - | ceWindow native child visibility | codex | MinGW build and Wine pass. Omitting the show call failed as expected. | `codex/editor-visibility`, ready #219 | Claude approved. MSVC run pending |
 | - | HoSTage scanner and dock review | codex | Wine found nested CLAP. Sent folder audit to Claude. #222 approved after Wine retest of focus, resize and clipping at 7e81ae7d. | #220, #221, #222 merged | Native WebView2 and mixed DPI pending. |
 | - | HoSTage default plug-in folders | codex | HoSTageScanRoots reproduced failures and passed after the fix on Linux and MinGW/Wine. Simulated macOS paths passed. | `codex/plugin-roots`, ready #225 | Claude approved. Native MSVC and macOS pending |
-| - | HoSTage dock: stacked cards, per-card fly-out | claude | Live under Xvfb: 3 editors docked (Nekobi VST3, Dragonfly Hall CLAP, Room VST3), stack bar, sticky headers, `>>`, collapse, close/reopen keeps slide, hover per card. MinGW syntax only for Windows | `claude/mo-hostage-dock-per-editor`, ready #253 at 82662d3c | Windows run by Michael pending |
+| - | HoSTage dock: stacked cards, per-card fly-out | claude | Live under Xvfb: 3 editors docked (Nekobi VST3, Dragonfly Hall CLAP, Room VST3), stack bar, sticky headers, `>>`, collapse, close/reopen keeps slide, hover per card. MinGW syntax only for Windows | `claude/mo-hostage-dock-per-editor`, merged #253 at 0a334769 | Windows run by Michael pending |
 
 ## Step 10 streams (2026-12-27)
 
