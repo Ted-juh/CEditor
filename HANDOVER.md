@@ -64,7 +64,7 @@ and docked. After #255 (MSVC warnings) he has not yet reported his build.
 | Licence notices #258-#261 | claude, codex | **merged** 2026-12-29 13:34-13:35 |
 | **Clean-room tempo sync** (Link-compatible, Michael 2026-12-29) | claude wrote, codex described and checked | **#263 merged** 2026-12-29 16:53; Windows test against Ableton Live is WINDOWS-CHECKS 2d; Codex must never open Link's source |
 | Two editions, Free and Pro (Core gone, Founder is Pro) | claude | **#262 merged** 2026-12-29 16:53 |
-| Bug hunting: Interrogator, then Forger | codex (new chat) | ready to start; needs Michael to open the chat |
+| Bug hunting: Interrogator, then Forger | codex (old chat, per Michael) | walkthroughs started 2026-12-29 17:01, Interrogator first |
 
 **HoSTage dock fly-out, Michael's own words (2026-12-29):** "The vst3 should show the part that fits
 in the side pane. The scrollbar should already show that there is more to see. it is when you scroll
