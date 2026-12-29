@@ -255,8 +255,14 @@ struct EditorDock::Native
         }
         const auto setCut = [&]
         {
-            if (rest != nullptr)
-                SetWindowRgn (web, rest, resized ? TRUE : FALSE);   // the window owns the region from here
+            // The window owns the region only once SetWindowRgn succeeds. If it fails the region is
+            // ours to delete, and the cut-out as remembered is not what the page has, so the next
+            // layout sets it again, whole.
+            if (rest != nullptr && SetWindowRgn (web, rest, resized ? TRUE : FALSE) == 0)
+            {
+                DeleteObject (rest);
+                cut = false;
+            }
             rest = nullptr;
         };
 
