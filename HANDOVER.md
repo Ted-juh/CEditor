@@ -73,7 +73,7 @@ The pane keeps its own width; only the editor slides out over the page.
 
 ## Waiting on Michael
 
-0. Merge into conspire, in order: #264 (Interrogator without MIDI, codex), #265 (CONspire licence, Free splash), #266 (closed licence drafts; the [bracketed] parts and a lawyer are his).
+0. Merge into conspire, in order: #264 (Interrogator without MIDI), #265 (CONspire licence, Free splash), #266 (closed licence drafts; the [bracketed] parts and a lawyer are his), #268 (CONspire profiles without MIDI), #267 (export keeps a same-named panel; codex refreshes it after #265).
 1. Build the newest `conspire` (`5e8bdc64`) on Windows and run `WINDOWS-CHECKS.md`: 2b (stacked editors, #253), 2c (LV2), 2d (tempo sync with Live, #263).
 2. Real GAIA test through an exported panel (hardware MIDI in and out).
 3. `tools/scripts/mac-checks.sh` on the Mac VM (AU hosting and the AU export; `au-mac-checklist.md`).
