@@ -1,8 +1,9 @@
 // EditorDock — see EditorDock.h. Ported in behaviour from the old program's docked editor pane:
 // the dock is as wide as the editor, never narrower than 280 or wider than half the window, starts
 // where the page's rack body starts, and the page is told its width as a fraction of the window's
-// so the rack leaves room for it. The editor sits at the dock's top left at its own size; what
-// does not fit is cut off.
+// so the rack leaves room for it. An editor wider than half the window flies out over the page, up
+// to the window's width less a strip of the page; the page keeps the room it had (at most half).
+// What is still bigger than the dock scrolls (Windows; Linux cuts it off for now).
 
 #include "EditorDock.h"
 
@@ -26,6 +27,7 @@ namespace conspire::host
 namespace
 {
 constexpr int minimumWidth = 280;   // in the desktop's logical units
+constexpr int pageStrip = 64;       // how much of the page a flown-out dock leaves at the left
 
 struct Area { int x = 0, y = 0, width = 0, height = 0; };
 
@@ -34,7 +36,7 @@ struct Area { int x = 0, y = 0, width = 0, height = 0; };
 Area dockArea (int width, int height, int editorWidth, int minimum, double topFraction)
 {
     Area a;
-    a.width = std::clamp (editorWidth, minimum, std::max (minimum, width / 2));
+    a.width = std::clamp (editorWidth, minimum, std::max (minimum, width - pageStrip));
     a.width = std::min (a.width, width);
     a.x = width - a.width;
     a.y = (int) std::lround (height * std::clamp (topFraction, 0.0, 1.0));
@@ -45,9 +47,100 @@ Area dockArea (int width, int height, int editorWidth, int minimum, double topFr
 
 #if defined (_WIN32)
 
+namespace
+{
+/** The editor's size and how far the dock has scrolled it, kept on the dock's window. */
+struct DockScroll { int contentWidth = 0, contentHeight = 0, x = 0, y = 0; };
+
+HWND editorIn (HWND dock) { return GetWindow (dock, GW_CHILD); }
+
+void scrollTo (HWND dock, DockScroll& s, int bar, int position)
+{
+    RECT r {};
+    GetClientRect (dock, &r);
+    const int page = bar == SB_VERT ? r.bottom : r.right;
+    const int content = bar == SB_VERT ? s.contentHeight : s.contentWidth;
+    position = std::clamp (position, 0, std::max (0, content - page));
+    (bar == SB_VERT ? s.y : s.x) = position;
+    SCROLLINFO info { sizeof (info), SIF_POS };
+    info.nPos = position;
+    SetScrollInfo (dock, bar, &info, TRUE);
+    if (auto editor = editorIn (dock); editor != nullptr)
+        SetWindowPos (editor, nullptr, -s.x, -s.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+/** Scroll bars where the editor is bigger than the dock, none where it fits. */
+void updateScrollBars (HWND dock, DockScroll& s)
+{
+    for (int pass = 0; pass < 2; ++pass)    // a bar shown takes room from the other direction
+    {
+        RECT r {};
+        GetClientRect (dock, &r);
+        for (const int bar : { SB_HORZ, SB_VERT })
+        {
+            SCROLLINFO info { sizeof (info), SIF_RANGE | SIF_PAGE };
+            info.nMin = 0;
+            info.nMax = std::max (0, (bar == SB_VERT ? s.contentHeight : s.contentWidth) - 1);
+            info.nPage = (UINT) std::max (0L, bar == SB_VERT ? r.bottom : r.right);
+            SetScrollInfo (dock, bar, &info, TRUE);
+        }
+    }
+    scrollTo (dock, s, SB_HORZ, s.x);
+    scrollTo (dock, s, SB_VERT, s.y);
+}
+
+LRESULT CALLBACK dockProc (HWND dock, UINT message, WPARAM w, LPARAM l)
+{
+    auto* s = reinterpret_cast<DockScroll*> (GetWindowLongPtrW (dock, GWLP_USERDATA));
+    if (s != nullptr)
+    {
+        switch (message)
+        {
+            case WM_SIZE:
+                updateScrollBars (dock, *s);
+                break;
+            case WM_HSCROLL:
+            case WM_VSCROLL:
+            {
+                const int bar = message == WM_VSCROLL ? SB_VERT : SB_HORZ;
+                SCROLLINFO info { sizeof (info), SIF_ALL };
+                GetScrollInfo (dock, bar, &info);
+                int position = info.nPos;
+                switch (LOWORD (w))
+                {
+                    case SB_LINEUP:        position -= 40; break;
+                    case SB_LINEDOWN:      position += 40; break;
+                    case SB_PAGEUP:        position -= (int) info.nPage; break;
+                    case SB_PAGEDOWN:      position += (int) info.nPage; break;
+                    case SB_THUMBTRACK:
+                    case SB_THUMBPOSITION: position = info.nTrackPos; break;
+                    case SB_TOP:           position = 0; break;
+                    case SB_BOTTOM:        position = info.nMax; break;
+                    default: break;
+                }
+                scrollTo (dock, *s, bar, position);
+                return 0;
+            }
+            case WM_MOUSEWHEEL:
+            case WM_MOUSEHWHEEL:
+            {
+                const int bar = message == WM_MOUSEWHEEL && (GET_KEYSTATE_WPARAM (w) & MK_SHIFT) == 0 ? SB_VERT : SB_HORZ;
+                const int step = GET_WHEEL_DELTA_WPARAM (w) * 60 / WHEEL_DELTA;
+                scrollTo (dock, *s, bar, (bar == SB_VERT ? s->y : s->x) + (message == WM_MOUSEHWHEEL ? step : -step));
+                return 0;
+            }
+            default:
+                break;
+        }
+    }
+    return DefWindowProcW (dock, message, w, l);
+}
+} // namespace
+
 struct EditorDock::Native
 {
     HWND main = nullptr, web = nullptr, dock = nullptr;
+    DockScroll scroll;
 
     Native (cw::AppWindow& window, cw::WebView& view)
     {
@@ -59,7 +152,7 @@ struct EditorDock::Native
         {
             WNDCLASSEXW c {};
             c.cbSize = sizeof (c);
-            c.lpfnWndProc = DefWindowProcW;
+            c.lpfnWndProc = dockProc;
             c.hInstance = GetModuleHandleW (nullptr);
             c.hCursor = LoadCursorW (nullptr, reinterpret_cast<LPCWSTR> (IDC_ARROW));
             c.hbrBackground = CreateSolidBrush (RGB (24, 24, 27));
@@ -73,6 +166,8 @@ struct EditorDock::Native
         SetWindowLongPtrW (web, GWL_STYLE, GetWindowLongPtrW (web, GWL_STYLE) | WS_CLIPSIBLINGS);
         dock = CreateWindowExW (0, className, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 1, 1,
                                 main, nullptr, GetModuleHandleW (nullptr), nullptr);
+        if (dock != nullptr)
+            SetWindowLongPtrW (dock, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (&scroll));
     }
 
     ~Native()
@@ -80,7 +175,10 @@ struct EditorDock::Native
         if (web != nullptr && IsWindow (web))
             SetWindowRgn (web, nullptr, TRUE);
         if (dock != nullptr)
+        {
+            SetWindowLongPtrW (dock, GWLP_USERDATA, 0);
             DestroyWindow (dock);
+        }
     }
 
     bool ok() const { return dock != nullptr; }
@@ -128,6 +226,9 @@ struct EditorDock::Native
         // The worker leaves its window off screen until we place it.
         if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
             SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (scroll.contentWidth != width || scroll.contentHeight != height)
+            scroll = DockScroll { width, height, 0, 0 };
+        updateScrollBars (dock, scroll);
     }
 };
 
@@ -311,7 +412,8 @@ EditorDock::Placed EditorDock::place (int width, int height)
     const bool visible = showing && ! hiddenByPage && a.height > 0 && width > 0;
 
     // The page leaves room for the dock under its rack, and shows its "VST3 pane" button lit.
-    const double fraction = visible ? (double) a.width / width : 0.0;
+    // A dock wider than half the window flies out over the page: the page keeps half.
+    const double fraction = visible ? std::min ((double) a.width, width / 2.0) / width : 0.0;
     const int shown = hiddenByPage ? 0 : 1;
     if (std::abs (fraction - sentWidth) > 1.0e-4 || shown != sentVisible)
     {
