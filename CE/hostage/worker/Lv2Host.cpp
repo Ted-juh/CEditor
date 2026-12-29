@@ -1354,13 +1354,13 @@ private:
         {
             // Paths are kept absolute (a preset's are made so when it is read); a relative one is
             // taken to be under this instance's scratch folder, where makePath puts files.
-            const fs::path path (abstract ? abstract : "");
+            const auto path = pathOfUtf8 (abstract ? abstract : "");
             if (path.is_absolute()) return copyText (utf8OfPath (path));
             return copyText (utf8OfPath (static_cast<Lv2Plugin*> (h)->scratchFolder() / path));
         } };
     LV2_State_Make_Path makePathFeature { this, [] (LV2_State_Make_Path_Handle h, const char* path) -> char*
     {
-        const auto full = static_cast<Lv2Plugin*> (h)->scratchFolder() / fs::path (path ? path : "").relative_path();
+        const auto full = static_cast<Lv2Plugin*> (h)->scratchFolder() / pathOfUtf8 (path ? path : "").relative_path();
         std::error_code error;
         fs::create_directories (full.parent_path(), error);
         return copyText (utf8OfPath (full));

@@ -116,3 +116,11 @@ if (HOSTAGE_TESTS)
                           -P "${CMAKE_CURRENT_LIST_DIR}/CheckNoJuce.cmake")
     endforeach()
 endif()
+
+if (MINGW)
+    foreach (program IN ITEMS HoSTagePluginScanner HoSTagePluginWorker HoSTageWorkerProgramsTests)
+        if (TARGET ${program})
+            target_link_options (${program} PRIVATE -municode)   # wmain
+        endif()
+    endforeach()
+endif()

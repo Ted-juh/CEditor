@@ -278,8 +278,10 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
 
             if (hasExtension (f, "vst3")
                 || (isDirectory && hasExtension (f, "lv2"))
-               #if defined (__linux__)
-                || (fs::is_regular_file (f, entryError) && hasExtension (f, "clap"))
+                // A .clap is one file on Linux and Windows, a bundle folder on macOS.
+                || (! isDirectory && hasExtension (f, "clap"))
+               #if defined (__APPLE__)
+                || (isDirectory && hasExtension (f, "clap"))
                #endif
                )
                 found.push_back (pathText (f));
@@ -357,6 +359,20 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     if (! localAppData.empty())
         addIfPresent (localAppData / "Programs" / "Common" / "VST3");
 
+    // CLAP's folders on Windows (the CLAP spec's list): everyone's under Common Files, the
+    // user's under %LOCALAPPDATA%, and CLAP_PATH, split on ';'.
+    addIfPresent (fs::path (L"C:\\Program Files\\Common Files\\CLAP"));
+    if (! localAppData.empty())
+        addIfPresent (localAppData / "Programs" / "Common" / "CLAP");
+    const std::wstring clapPath = cb::pathFromEnvironment ("CLAP_PATH").native();
+    for (std::size_t at = 0; at < clapPath.size();)
+    {
+        const auto end = std::min (clapPath.find (L';', at), clapPath.size());
+        if (const fs::path item (clapPath.substr (at, end - at)); item.is_absolute())
+            addIfPresent (item);
+        at = end + 1;
+    }
+
     // LV2's own folders on Windows: the user's under %APPDATA%, everyone's under Common Files.
     const auto appData = cb::pathFromEnvironment ("APPDATA");
     if (! appData.empty()) addIfPresent (appData / "LV2");
@@ -396,6 +412,8 @@ std::vector<fs::path> PluginScannerCoordinator::defaultVst3Roots()
     addIfPresent (fs::path ("/Library/Audio/Plug-Ins/VST3"));
     if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/LV2");
     addIfPresent (fs::path ("/Library/Audio/Plug-Ins/LV2"));
+    if (! home.empty()) addIfPresent (home / "Library/Audio/Plug-Ins/CLAP");
+    addIfPresent (fs::path ("/Library/Audio/Plug-Ins/CLAP"));
     if (const auto* value = std::getenv ("LV2_PATH"))
         for (const auto& path : txt::tokens (value, ":"))
             if (txt::startsWith (path, '/'))

@@ -21,6 +21,7 @@
 // (Description.cpp). Audio Units are components the system knows, not files, so they are one
 // "module" of their own, scanned by asking the system (AuHost.cpp).
 
+#include "WorkerArguments.h"
 #include "HostedPlugin.h"
 #include "MessageLoop.h"
 #include "WorkerCommon.h"
@@ -317,8 +318,14 @@ int runAudition (const fs::path& jobFile)
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain (int argc, wchar_t** wide)
+{
+    const auto argv = conspire::host::workerArguments (argc, wide);
+#else
 int main (int argc, char* argv[])
 {
+#endif
    #if defined (__linux__)
     if (auto* initThreads = reinterpret_cast<int (*)()> (::dlsym (RTLD_DEFAULT, "XInitThreads"))) initThreads();
    #endif

@@ -39,6 +39,10 @@ if (NOT TARGET cm_midi)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/midi" cm_midi)
 endif()
 
+if (NOT TARGET cb_base)
+    add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/base" cb_base)
+endif()
+
 # Our value type and JSON (CE/core/value).
 if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)
@@ -83,7 +87,7 @@ else()
 endif()
 
 add_executable (INFOrmant WIN32 MACOSX_BUNDLE src/Main.cpp "${INFORMANT_WEB_CPP}")
-target_link_libraries (INFOrmant PRIVATE informant_core)
+target_link_libraries (INFOrmant PRIVATE informant_core cb_base)
 target_compile_definitions (INFOrmant PRIVATE INFORMANT_VERSION="${PROJECT_VERSION}")
 if (MSVC)
     # main(), not WinMain(), in a program without a console window.
