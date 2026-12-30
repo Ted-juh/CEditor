@@ -24,7 +24,8 @@ std::optional<std::filesystem::path> fileUnderRoot (const std::filesystem::path&
 // Whether `url` is a page of the server `base` names: the same scheme, host and port. For
 // Options::allowNavigation, where a program lets its view go to its dev server and nowhere else.
 // "http://localhost:5173/x" is one of "http://localhost:5173"; "http://localhost:5173.example/"
-// is not. False when `base` is not an address with a host.
+// is not; a blob: address one of its pages made ("blob:http://localhost:5173/<id>", which a page
+// saves a file with) is. False when `base` is not an address with a host.
 bool sameOrigin (const std::string& base, const std::string& url);
 
 } // namespace cw

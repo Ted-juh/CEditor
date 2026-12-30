@@ -385,6 +385,8 @@ void pagePaths()
     check (! found ("/../secret.txt") && ! found ("/assets/../../secret.txt") && ! found ("/%2e%2e/secret.txt"),
            "a path with .. in it is refused");
     check (! found ("/assets%5C..%5C..%5Csecret.txt") && ! found ("/%zz") && ! found ("/a%00b"), "a backslash, a NUL and a broken escape are refused");
+    check (! found ("/a%FFb.js") && ! found ("/%C3") && ! found ("/%C0%AF") && ! found ("/%ED%A0%80") && found ("/caf%C3%A9.js"),
+           "a name that does not decode to UTF-8 is refused, one that does is named");
    #ifdef _WIN32
     check (! found ("/C:/Windows/win.ini") && ! found ("/C:secret.txt"), "a drive name is refused");
    #else
@@ -396,6 +398,9 @@ void pagePaths()
     check (cw::sameOrigin ("http://localhost:5173", "http://localhost:5173/editor.html")
            && ! cw::sameOrigin ("http://localhost:5173", "http://localhost:5173.example.com/")
            && ! cw::sameOrigin ("", "https://example.com/"), "only the dev server's own pages are its origin");
+    check (cw::sameOrigin ("http://localhost:5173", "blob:http://localhost:5173/0b1c")
+           && ! cw::sameOrigin ("http://localhost:5173", "blob:https://example.com/0b1c"),
+           "a file one of its pages made to save is the dev server's, another site's is not");
     fs::remove_all (top, error);
 }
 

@@ -68,4 +68,10 @@ std::string mimeTypeOrDefault (const std::string& mimeType);
 // this view. Anything else that asks for a window does nothing.
 bool opensInSystemBrowser (const std::string& home, const std::string& url);
 
+// An address the view may always go to, so Options::allowNavigation is not asked about it: one of
+// the program's own pages, an about: page, and what a page saves a file with (<a download>): a
+// data: address, or a blob: one made by the program's own page. The browser hands those to its
+// downloads; stopped here, nothing the page exports would ever be saved.
+bool alwaysAllowed (const std::string& home, const std::string& url);
+
 } // namespace cw

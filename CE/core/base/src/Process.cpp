@@ -57,6 +57,7 @@ ChildProcess::~ChildProcess()
 {
     if (readPipe) CloseHandle (readPipe);
     if (processHandle) CloseHandle (processHandle);
+    if (jobHandle) CloseHandle (jobHandle);   // the job has no kill-on-close: its programs go on
 }
 
 bool ChildProcess::start (const std::vector<std::string>& command, const fs::path& workingFolder)
@@ -85,7 +86,10 @@ bool ChildProcess::start (const std::vector<std::string>& command, const fs::pat
     si.hStdError = writeEnd;
     PROCESS_INFORMATION pi {};
     const auto folder = workingFolder.empty() ? std::wstring() : workingFolder.wstring();
-    const BOOL ok = CreateProcessW (nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+    // Started suspended, so it is in its job before it can start a program of its own: every
+    // program it starts is then in the job too, and kill() ends them all.
+    const BOOL ok = CreateProcessW (nullptr, line.data(), nullptr, nullptr, TRUE,
+                                    CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                                     nullptr, folder.empty() ? nullptr : folder.c_str(), &si, &pi);
     CloseHandle (writeEnd);
     if (! ok)
@@ -93,6 +97,15 @@ bool ChildProcess::start (const std::vector<std::string>& command, const fs::pat
         CloseHandle (readEnd);
         return false;
     }
+    if (HANDLE job = CreateJobObjectW (nullptr, nullptr))
+    {
+        // Where the job cannot be used, kill() ends the program alone, as it did before.
+        if (AssignProcessToJobObject (job, pi.hProcess))
+            jobHandle = job;
+        else
+            CloseHandle (job);
+    }
+    ResumeThread (pi.hThread);
     CloseHandle (pi.hThread);
     processHandle = pi.hProcess;
     readPipe = readEnd;
@@ -132,7 +145,9 @@ bool ChildProcess::isRunning()
 
 void ChildProcess::kill()
 {
-    if (isRunning())
+    if (! isRunning())
+        return;
+    if (jobHandle == nullptr || ! TerminateJobObject (jobHandle, 1))
         TerminateProcess (processHandle, 1);
 }
 
@@ -177,6 +192,8 @@ bool ChildProcess::start (const std::vector<std::string>& command, const fs::pat
     }
     if (child == 0)
     {
+        // A group of its own, which every program it starts joins: kill() ends the group.
+        ::setpgid (0, 0);
         ::dup2 (fds[1], STDOUT_FILENO);
         ::dup2 (fds[1], STDERR_FILENO);
         ::close (fds[0]); ::close (fds[1]);
@@ -185,6 +202,7 @@ bool ChildProcess::start (const std::vector<std::string>& command, const fs::pat
         ::execvp (argv[0], argv.data());
         ::_exit (127);
     }
+    ::setpgid (child, child);   // here as well, so the group is there whichever of the two runs first
     ::close (fds[1]);
     ::fcntl (fds[0], F_SETFL, ::fcntl (fds[0], F_GETFL) | O_NONBLOCK);
     ::fcntl (fds[0], F_SETFD, FD_CLOEXEC);
@@ -226,7 +244,10 @@ bool ChildProcess::isRunning()
 
 void ChildProcess::kill()
 {
-    if (isRunning())
+    if (! isRunning())
+        return;
+    // The whole group; the program alone where it has no group of its own.
+    if (::kill (-pid, SIGTERM) != 0)
         ::kill (pid, SIGTERM);
 }
 

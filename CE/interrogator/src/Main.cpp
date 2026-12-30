@@ -161,10 +161,16 @@ public:
         // would have the bridge, and the page it replaced would go without a word.
         options.allowNavigation = [devUrl] (const std::string& url) { return cw::sameOrigin (devUrl, url); };
 
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        options.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure ("Interrogator"); cw::stop(); }); };
+
         webview = std::make_unique<cw::WebView> (options);
-        if (! webview->loadedOK())
+        if (! webview->loadedOK() || ! cw::WebView::runtimeAvailable())
         {
-            std::fprintf (stderr, "Interrogator could not create its web view, so it cannot show its window.\n");
+            // A window with nothing in it would say nothing, so say why, and stop.
+            cw::WebView::reportStartFailure ("Interrogator");
             failedToStart = true;
             return;
         }

@@ -41,6 +41,8 @@ Licence::Licence (Bridge& b, std::filesystem::path folder, std::string publicKey
     {
         if (store == nullptr) return emitStatus ("This build of CONspire needs no licence.");
         auto error = store->install (textOf (payload, "code"));
+        // A genuine licence that does not include this version is kept, and the status says why.
+        if (store->status().state == cl::LicenceStatus::State::notIncluded) return emitStatus();
         if (error.empty() && ! store->activatedHere()) error = store->activateHere();
         emitStatus (error);
     });

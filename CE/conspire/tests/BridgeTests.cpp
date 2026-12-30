@@ -219,7 +219,9 @@ int run()
         check (! s.payload.find ("ok")->asBool() && ! fs::exists (other), "save to an ungranted path refused");
 
         f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p3" }, { "filePath", "relative.conspire" }, { "data", "x" } }));
-        check (f.sent.empty(), "a relative path is ignored");
+        s = f.take();
+        check (s.name == "panelSaved" && ! s.payload.find ("ok")->asBool() && f.sent.empty() && ! fs::exists ("relative.conspire"),
+               "a relative path is refused, and the page is told");
 
         f.send ("openPanelFile", cv::Value (cv::Object { { "filePath", cb::utf8FromPath (panel) } }));
         s = f.take();
@@ -444,7 +446,12 @@ int run()
         f.session->requestQuit();
         check (f.take().name == "quitRequested", "page asked");
         f.scheduled.front()();
-        check (f.quits == 1, "no answer quits");
+        check (f.quits == 0 && f.questions.size() == 1, "no answer: the person is asked, and waiting is not a quit");
+        f.session->requestQuit();
+        check (f.take().name == "quitRequested", "the close button asks the page afresh");
+        f.yesNo.push_back (true);
+        f.scheduled.back()();
+        check (f.quits == 1, "no answer again, and the person says quit");
 
         Fixture g (root / "quit2");
         g.session->requestQuit();

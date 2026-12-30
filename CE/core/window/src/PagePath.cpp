@@ -3,6 +3,7 @@
 #include "cw/PagePath.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <system_error>
 
@@ -19,9 +20,40 @@ int hexDigit (char c)
     return -1;
 }
 
-// The path with its %xx decoded, or nothing when an escape is broken or decodes to a character
+// Whether the bytes are well-formed UTF-8: no stray or missing continuation byte, no character
+// written longer than it need be, no half of a surrogate pair and nothing past U+10FFFF.
+bool validUtf8 (std::u8string_view text)
+{
+    for (std::size_t i = 0; i < text.size();)
+    {
+        const unsigned lead = static_cast<unsigned char> (text[i]);
+        std::size_t more = 0;
+        std::uint32_t c = lead, smallest = 0;
+        if (lead < 0x80) { ++i; continue; }
+        else if ((lead & 0xe0) == 0xc0) { more = 1; c = lead & 0x1f; smallest = 0x80; }
+        else if ((lead & 0xf0) == 0xe0) { more = 2; c = lead & 0x0f; smallest = 0x800; }
+        else if ((lead & 0xf8) == 0xf0) { more = 3; c = lead & 0x07; smallest = 0x10000; }
+        else return false;
+        if (text.size() - i <= more)
+            return false;
+        for (std::size_t k = 1; k <= more; ++k)
+        {
+            const unsigned next = static_cast<unsigned char> (text[i + k]);
+            if ((next & 0xc0) != 0x80)
+                return false;
+            c = (c << 6) | (next & 0x3f);
+        }
+        if (c < smallest || c > 0x10ffff || (c >= 0xd800 && c <= 0xdfff))
+            return false;
+        i += more + 1;
+    }
+    return true;
+}
+
+// The path with its %xx decoded, or nothing when an escape is broken, decodes to a character
 // no file name of ours holds (a NUL, a backslash; on Windows a colon, which names a drive or a
-// file's other stream).
+// file's other stream), or leaves text that is not UTF-8 ("%FF"): a path cannot be made from
+// that, and on Windows making one throws.
 std::optional<std::u8string> decoded (std::string_view text)
 {
     std::u8string out;
@@ -47,6 +79,8 @@ std::optional<std::u8string> decoded (std::string_view text)
        #endif
         out.push_back (static_cast<char8_t> (static_cast<unsigned char> (c)));
     }
+    if (! validUtf8 (out))
+        return {};
     return out;
 }
 } // namespace
@@ -118,7 +152,11 @@ std::string_view originOf (std::string_view url)
 bool sameOrigin (const std::string& base, const std::string& url)
 {
     const auto origin = originOf (base);
-    return ! origin.empty() && origin == originOf (url);
+    // "blob:http://localhost:5173/<id>" is a file the server's own page made, to save (<a download>).
+    std::string_view address (url);
+    if (address.rfind ("blob:", 0) == 0)
+        address.remove_prefix (5);
+    return ! origin.empty() && origin == originOf (address);
 }
 
 } // namespace cw

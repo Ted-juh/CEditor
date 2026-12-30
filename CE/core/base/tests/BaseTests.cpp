@@ -6,6 +6,7 @@
 #include <thread>
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace
@@ -90,6 +91,24 @@ int main()
         const bool started = missing.start ({ "/no/such/program-here" });
         for (int i = 0; i < 200 && started && missing.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (5));
         check (! started || missing.exitCode() != 0, "a missing program fails");
+
+       #if ! defined(_WIN32)
+        // kill() ends what the program started too: the shell's own child would otherwise go on
+        // for a minute after the shell had gone.
+        cb::ChildProcess tree;
+        check (tree.start ({ "/bin/sh", "-c", "sleep 60 & echo $!; wait" }), "a program with a child of its own started");
+        std::string said;
+        for (int i = 0; i < 500 && said.find ('\n') == std::string::npos; ++i) { said += tree.read(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        const int grandchild = std::atoi (said.c_str());
+        // Running, and not merely waiting to be collected ("Z").
+        const auto alive = "ps -o state= -p " + std::to_string (grandchild) + " | grep -qv Z";
+        check (grandchild > 0 && std::system (alive.c_str()) == 0, "its child runs");
+        tree.kill();
+        for (int i = 0; i < 500 && tree.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        bool gone = false;
+        for (int i = 0; i < 200 && ! gone; ++i) { gone = std::system (alive.c_str()) != 0; std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        check (! tree.isRunning() && gone, "kill ends the program and the child it started");
+       #endif
     }
 
     std::printf ("%d checks, %d failed\n", checks, failures);

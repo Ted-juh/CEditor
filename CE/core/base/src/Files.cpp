@@ -20,10 +20,12 @@
  #include <mach-o/dyld.h>
  #include <cerrno>
  #include <fcntl.h>
+ #include <sys/stat.h>
  #include <unistd.h>
 #else
  #include <cerrno>
  #include <fcntl.h>
+ #include <sys/stat.h>
  #include <unistd.h>
 #endif
 
@@ -217,12 +219,26 @@ bool writeFileAtomically (const fs::path& file, std::string_view contents)
 
 std::optional<std::string> modifiedTimeIso (const fs::path& file)
 {
+   #if defined(_WIN32)
     std::error_code error;
     const auto when = fs::last_write_time (file, error);
     if (error)
         return std::nullopt;
-
     const auto system = std::chrono::clock_cast<std::chrono::system_clock> (when);
+   #else
+    // Asked of the system itself: Apple's older libraries have no clock_cast to turn a
+    // file's time into the system clock's.
+    struct stat info {};
+    if (::stat (file.c_str(), &info) != 0)
+        return std::nullopt;
+    #if defined(__APPLE__)
+    const auto& changed = info.st_mtimespec;
+    #else
+    const auto& changed = info.st_mtim;
+    #endif
+    const std::chrono::system_clock::time_point system (std::chrono::duration_cast<std::chrono::system_clock::duration> (
+        std::chrono::seconds (changed.tv_sec) + std::chrono::nanoseconds (changed.tv_nsec)));
+   #endif
     const auto ms = std::chrono::floor<std::chrono::milliseconds> (system);
     const auto seconds = std::chrono::floor<std::chrono::seconds> (ms);
     const auto t = std::chrono::system_clock::to_time_t (seconds);

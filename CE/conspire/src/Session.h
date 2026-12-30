@@ -57,7 +57,8 @@ public:
     Session (Bridge& bridge, std::filesystem::path dataFolder, Host host);
 
     // The window's close button, or the system: the page is asked first, and has a few seconds
-    // to say it is asking the person. Without a page it quits at once.
+    // to say it is asking the person. A page that says nothing in that time is stuck, gone or
+    // busy: the person is asked whether to quit anyway (Host::askYesNo; unset, it quits).
     void requestQuit();
 
     FileAccess& fileAccess() { return access; }

@@ -129,6 +129,11 @@ no error, also send `system_profiler SPAudioDataType`.
 5. HoSTage, Interrogator and Forger use the same dialogs. In Forger, Open... and
    Save As... once each are enough. In Interrogator, **Show folder** should open
    the profiles folder in Finder.
+6. A file the page saves: in CONspire, export a component (or a control set) from its menu.
+   Expect a new file in your Downloads folder, under the name the page gave it; a second export
+   of the same thing gets " 2" in its name. This code was written off the Mac and never
+   compiled, so a compile error here belongs to `CE/core/window/src/mac/WebViewMac.mm`
+   (the `WKDownloadDelegate` methods).
 
 On failure send: which menu item, a screenshot of the panel (or of the window when no
 panel came up), and what CONspire printed in Terminal

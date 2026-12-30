@@ -144,6 +144,10 @@ Exports::Exports (Bridge& b) : bridge (b)
     bridge.on ("toolchainStatus", [this] (const cv::Value&) { toolchainStatus(); });
     bridge.on ("provisionToolchains", [this] (const cv::Value& payload) { runToolchains (payload, "ensure"); });
     bridge.on ("removeToolchains", [this] (const cv::Value& payload) { runToolchains (payload, "remove"); });
+    // Ending a job ends the build tools and compilers it started too (cb::ChildProcess::kill).
+    // The job's own last event (buildComplete, toolchainDone) follows from poll(), as for any end.
+    bridge.on ("cancelBuild", [this] (const cv::Value&) { if (build) build->process.kill(); });
+    bridge.on ("cancelToolchains", [this] (const cv::Value&) { if (toolchain) toolchain->process.kill(); });
 }
 
 void Exports::buildVst3 (const cv::Value& payload)
@@ -289,15 +293,19 @@ void Exports::toolchainStatus()
     statusOutput.clear();
     status = std::make_unique<Job>();
     status->filter = [this] (const std::string& line) { statusOutput += line + "\n"; return false; };
-    status->finished = [this] (int)
+    status->finished = [this] (int code)
     {
         try
         {
             auto parsed = cv::parse (statusOutput);
-            if (parsed.isObject()) bridge.emit ("toolchainStatus", parsed);
+            if (parsed.isObject()) return bridge.emit ("toolchainStatus", parsed);
         }
         catch (...) {}
+        if (bridge.log) bridge.log ("The toolchain status could not be read (exit code " + std::to_string (code) + ").");
     };
+    // It only looks at what is installed, and the page shows nothing while it waits. A status
+    // that never came back would also keep every later request from being asked at all.
+    status->deadline = std::chrono::steady_clock::now() + std::chrono::seconds (60);
     if (! status->process.start ({ cb::utf8FromPath (node), cb::utf8FromPath (script), "status" }))
         status.reset();
 }
@@ -306,7 +314,13 @@ bool Exports::pump (std::unique_ptr<Job>& job)
 {
     if (! job) return false;
     job->pending += job->process.read();
-    const bool running = job->process.isRunning();
+    bool running = job->process.isRunning();
+    if (running && job->deadline && std::chrono::steady_clock::now() > *job->deadline)
+    {
+        job->deadline.reset();
+        job->process.kill();
+        running = job->process.isRunning();
+    }
     if (! running) job->pending += job->process.read();
     for (std::size_t nl; (nl = job->pending.find ('\n')) != std::string::npos || (! running && ! job->pending.empty()); )
     {

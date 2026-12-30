@@ -86,10 +86,12 @@ namespace
     }
 }
 
-LicenceStore::LicenceStore (std::filesystem::path dataFolderToUse, std::string publicKeyToUse, std::string productIdToUse)
+LicenceStore::LicenceStore (std::filesystem::path dataFolderToUse, std::string publicKeyToUse, std::string productIdToUse,
+                            std::int64_t releasedToUse)
     : dataFolder (std::move (dataFolderToUse)),
       publicKey (std::move (publicKeyToUse)),
-      productId (std::move (productIdToUse))
+      productId (std::move (productIdToUse)),
+      released (releasedToUse)
 {
     loadActivations();
     refresh();
@@ -117,7 +119,7 @@ void LicenceStore::refresh (std::int64_t now)
                                "plug-in can be loaded at a time.";
         return;
     }
-    currentStatus = verifyCode (*code, publicKey, productId, now);
+    currentStatus = verifyCode (*code, publicKey, productId, now, released);
 }
 
 int LicenceStore::seatsAllowed() const
@@ -125,7 +127,10 @@ int LicenceStore::seatsAllowed() const
     // The sunset unlock covers every machine, so it has no seat count.
     if (currentStatus.state == LicenceStatus::State::sunsetUnlocked)
         return 0;
-    return currentStatus.verified() ? currentStatus.document.activations : 0;
+    // A licence this build is too new for is still the customer's, with the seats they bought:
+    // the machines an earlier version recorded are counted against those, not against none.
+    const bool genuine = currentStatus.verified() || currentStatus.state == LicenceStatus::State::notIncluded;
+    return genuine ? currentStatus.document.activations : 0;
 }
 
 bool LicenceStore::activatedHere() const
@@ -137,14 +142,33 @@ bool LicenceStore::activatedHere() const
 
 std::string LicenceStore::install (std::string_view code, std::int64_t now)
 {
-    const auto candidate = verifyCode (code, publicKey, productId, now);
-    if (! candidate.verified())
+    const auto candidate = verifyCode (code, publicKey, productId, now, released);
+    const bool notIncluded = candidate.state == LicenceStatus::State::notIncluded;
+    if (! candidate.verified() && ! notIncluded)
         return candidate.detail.empty() ? std::string ("This licence could not be verified.") : candidate.detail;
 
     std::string trimmed;
     for (char c : code)
         if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
             trimmed += c;
+
+    // A genuine code this build is too new for is kept all the same: it is the customer's, and
+    // a version it includes reads it from here. The machines that version recorded stay with
+    // it; only another licence starts the record again. This build takes no seat.
+    if (notIncluded)
+    {
+        const auto stored = cb::readFile (licenceFile());
+        const bool sameCode = stored && *stored == trimmed + "\n";
+        if (! sameCode && ! cb::writeFileAtomically (licenceFile(), trimmed + "\n"))
+            return "The licence could not be written to " + cb::utf8FromPath (licenceFile());
+        if (! sameCode)
+        {
+            activationList.clear();
+            saveActivations();
+        }
+        refresh (now);
+        return candidate.detail;
+    }
 
     if (! cb::writeFileAtomically (licenceFile(), trimmed + "\n"))
         return "The licence could not be written to " + cb::utf8FromPath (licenceFile());
@@ -169,6 +193,8 @@ void LicenceStore::remove()
 
 std::string LicenceStore::activateHere (std::int64_t now)
 {
+    if (currentStatus.state == LicenceStatus::State::notIncluded)
+        return currentStatus.detail;
     if (! currentStatus.verified())
         return "There is no licence to activate.";
     if (currentStatus.state == LicenceStatus::State::sunsetUnlocked)

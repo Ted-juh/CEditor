@@ -15,6 +15,7 @@
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
 
+#include <cstdio>
 #include <cstring>
 
 namespace cw
@@ -204,7 +205,7 @@ struct GtkView final : WebView::Impl
         auto* action = webkit_navigation_policy_decision_get_navigation_action (WEBKIT_NAVIGATION_POLICY_DECISION (decision));
         const char* uri = webkit_uri_request_get_uri (webkit_navigation_action_get_request (action));
         const std::string url (uri != nullptr ? uri : "");
-        if (url.rfind (self->home(), 0) == 0 || url.rfind ("about:", 0) == 0)
+        if (alwaysAllowed (self->home(), url))
             return FALSE;
         if (self->options.allowNavigation (url))
             return FALSE;
@@ -260,5 +261,10 @@ WebView::WebView (Options options) : impl (std::make_unique<GtkView> (*this, std
 }
 
 bool WebView::runtimeAvailable() { return true; }
+
+void WebView::reportStartFailure (const std::string& program)
+{
+    std::fprintf (stderr, "%s could not create its web view, so it cannot show its window.\n", program.c_str());
+}
 
 } // namespace cw

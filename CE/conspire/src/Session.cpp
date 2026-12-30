@@ -284,8 +284,24 @@ void Session::requestQuit()
     bridge.emit ("quitRequested", cv::Value (cv::Object {}));
     host.schedule (quitAnswerMilliseconds, [this, generation]
     {
-        if (quitPending && generation == quitGeneration)
-            host.quitNow(); // no answer: the page is stuck or gone, and the person wants out
+        if (! quitPending || generation != quitGeneration)
+            return;
+        // No answer: the page is stuck or gone, and the person wants out. Or it is only busy (a
+        // large panel being saved), and quitting now would lose their work without a word: so
+        // where there is somebody to ask, they decide.
+        if (! host.askYesNo)
+            return host.quitNow();
+        host.askYesNo ("CONspire", "The window is not answering. Quit anyway? Changes that are not saved would be lost.",
+                       "Quit", "Keep waiting", [this, generation] (bool quit)
+        {
+            if (! quitPending || generation != quitGeneration)
+                return;   // the page answered while the question was open
+            quitPending = false;
+            if (quit)
+                host.quitNow();
+            else
+                ++quitGeneration;   // the close button asks afresh
+        });
     });
 }
 
@@ -313,12 +329,11 @@ void Session::savePanel (const cv::Value& payload)
 {
     const auto filePath = text (payload, "filePath");
     const auto file = absolutePath (filePath);
-    if (file.empty())
-        return;
 
-    // A read-only file, a full disk or a folder that went away must not look like a save: the
-    // editor clears the panel's modified mark on ok.
-    const bool ok = access.canWrite (file) && cb::writeFileAtomically (file, text (payload, "data"));
+    // A read-only file, a full disk, a folder that went away or a path that names no file must
+    // not look like a save, and must not go unanswered either: the editor clears the panel's
+    // modified mark on ok.
+    const bool ok = ! file.empty() && access.canWrite (file) && cb::writeFileAtomically (file, text (payload, "data"));
     bridge.emit ("panelSaved", cv::Value (cv::Object { { "panelId", text (payload, "panelId") },
                                                        { "filePath", filePath },
                                                        { "ok", ok } }));
@@ -377,10 +392,8 @@ void Session::requestFileData (const cv::Value& payload)
 {
     const auto requestId = text (payload, "requestId");
     const auto file = absolutePath (text (payload, "filePath"));
-    if (file.empty())
-        return;
 
-    if (! access.canRead (file))
+    if (file.empty() || ! access.canRead (file))
     {
         bridge.emit ("fileData", cv::Value (cv::Object {
             { "requestId", requestId },
@@ -390,7 +403,13 @@ void Session::requestFileData (const cv::Value& payload)
 
     auto bytes = cb::readFile (file);
     if (! bytes)
+    {
+        // Gone, or not readable any more: answered, so the page does not wait on it.
+        bridge.emit ("fileData", cv::Value (cv::Object {
+            { "requestId", requestId },
+            { "error", "The file could not be read." } }));
         return;
+    }
 
     const auto mimeType = mimeTypeForData (file);
     bridge.emit ("fileData", cv::Value (cv::Object {
@@ -512,10 +531,9 @@ void Session::saveScriptWorkspace (const cv::Value& payload, bool askWhere)
     else
     {
         file = absolutePath (text (payload, "filePath"));
-        if (file.empty())
-            return;
     }
-    const bool ok = (askWhere || access.canWrite (file)) && cb::writeFileAtomically (file, text (payload, "data"));
+    // A path that names no file is a save that failed, and is answered as one.
+    const bool ok = ! file.empty() && (askWhere || access.canWrite (file)) && cb::writeFileAtomically (file, text (payload, "data"));
     bridge.emit ("scriptWorkspaceSaved", cv::Value (cv::Object {
         { "documentId", text (payload, "documentId") },
         { "filePath", askWhere ? cb::utf8FromPath (file) : text (payload, "filePath") },

@@ -5,15 +5,18 @@
 //   buildVst3 { data, guid, productName } -> buildProgress { line } ..., buildComplete { ok, code, message, path }
 //   toolchainStatus                       -> toolchainStatus { ...languages.mjs status, or nodeMissing }
 //   provisionToolchains / removeToolchains { languages } -> toolchainProgress { line } ..., toolchainDone { ok, code }
+//   cancelBuild / cancelToolchains        -> ends the running job and all it started; its usual last event follows
 
 #pragma once
 
 #include "Bridge.h"
 #include "cb/Process.h"
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace conspire
@@ -49,6 +52,9 @@ private:
         std::string progressEvent;
         std::function<void (int code)> finished;
         std::function<bool (const std::string& line)> filter; // false: keep the line from the page
+        // When set, the job is ended if it is still running then: a job the page waits on
+        // without showing it must not be able to wait for ever.
+        std::optional<std::chrono::steady_clock::time_point> deadline;
     };
 
     Bridge& bridge;
