@@ -161,6 +161,8 @@ struct Engines
     virtual void snapshotScripts() = 0;
     virtual void restoreScripts (const cv::Value&) = 0;
     virtual void resumeScripts() = 0;
+    /** The page is opening and animates by itself from here; resumeScripts carries on. */
+    virtual void holdAnimations() = 0;
     bool restored = false, notifyPage = false;
     virtual void receive (std::string_view, const cv::Value&) = 0;
     virtual void dispatch (bool closed, Position) = 0;

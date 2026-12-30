@@ -272,6 +272,7 @@ const clap_plugin_gui_t gui {
             self.stopClock();
             self.engines->resetInput();
             try { self.engines->snapshotScripts(); } catch (...) {}
+            try { self.engines->holdAnimations(); } catch (...) {}
         }
        #endif
         return self.editor != nullptr;

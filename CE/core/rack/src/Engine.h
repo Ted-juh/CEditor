@@ -109,18 +109,21 @@ struct PartMidiUnit final : Unit
         if (stage != nullptr) stage->prepare (rate, maxFrames);
     }
 
-    /** Main thread: MIDI for the next block (a tuning table, a program change). */
-    void queue (const MidiEvents& messages)
+    /** Main thread: MIDI for the next block (a tuning table, a program change). False when
+        some of it did not fit (a SysEx longer than the list holds): that part is not sent. */
+    bool queue (const MidiEvents& messages)
     {
         while (queueBusy.test_and_set (std::memory_order_acquire)) {}
-        queued.addAll (messages, 0);
+        const bool fitted = queued.addAll (messages, 0);
         queueBusy.clear (std::memory_order_release);
+        return fitted;
     }
 
     void run (const AudioBlock& audio, const MidiEvents* midiIn) noexcept override
     {
         const auto index = partIndex.load();
-        const MidiEvents& in = router != nullptr && router->routesPart (index) ? router->outputFor (index)
+        const auto* layers = router.load (std::memory_order_acquire);
+        const MidiEvents& in = layers != nullptr && layers->routesPart (index) ? layers->outputFor (index)
                              : midiIn != nullptr ? *midiIn : empty;
         if (stage != nullptr)
         {
@@ -147,7 +150,8 @@ struct PartMidiUnit final : Unit
         never changed after (a new stage is a new unit). */
     std::shared_ptr<PartMidiStage> stage;
     std::atomic<int> partIndex { -1 };
-    const LayerRouter* router = nullptr;
+    // Set by the main thread after the unit may already be in a plan the audio thread plays.
+    std::atomic<const LayerRouter*> router { nullptr };
 
 private:
     MidiEvents out, queued, input;

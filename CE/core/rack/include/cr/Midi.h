@@ -29,8 +29,11 @@ struct MidiEvent
     int kind() const noexcept             { return status() & 0xf0; }
     /** 1..16 for a channel message, 0 for a system message. */
     int channel() const noexcept          { const auto s = status(); return s >= 0x80 && s < 0xf0 ? (s & 0x0f) + 1 : 0; }
-    int byte1() const noexcept            { return size > 1 ? data[1] : 0; }
-    int byte2() const noexcept            { return size > 2 ? data[2] : 0; }
+    // A data byte is seven bits. One that arrives with its top bit set (a plug-in's own MIDI,
+    // a caller's unchecked note) is read without it, so that a note or a controller number is
+    // always 0..127: tables of 128 are indexed by them.
+    int byte1() const noexcept            { return size > 1 ? data[1] & 0x7f : 0; }
+    int byte2() const noexcept            { return size > 2 ? data[2] & 0x7f : 0; }
 
     bool isNoteOn() const noexcept        { return kind() == 0x90 && size >= 3 && data[2] != 0; }
     bool isNoteOff() const noexcept       { return size >= 3 && (kind() == 0x80 || (kind() == 0x90 && data[2] == 0)); }

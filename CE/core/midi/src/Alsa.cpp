@@ -1,5 +1,7 @@
 #include "QueuedOutput.h"
 #include "AlsaWrite.h"
+#include <chrono>
+#include <cstring>
 #include <map>
 #include <alsa/asoundlib.h>
 #include <poll.h>
@@ -24,6 +26,7 @@ struct Slot
 {
     std::recursive_mutex lock;
     std::function<void (snd_seq_event_t*)> receive;
+    std::function<void (const std::string&)> report;   // the reader's own trouble, in words
 };
 
 struct Client
@@ -43,10 +46,31 @@ struct Client
         check (snd_seq_poll_descriptors (s, fds.data(), fds.size(), POLLIN));
         reader = std::jthread ([this, fds = std::move (fds)] (std::stop_token stop) mutable
         {
+            // Every MIDI input in the process comes through this thread. An error it does not
+            // know used to end it, and with it all input, with nothing said: it tells each
+            // listener once, waits a moment and carries on.
+            bool told = false;
+            const auto failed = [&] (const std::string& why)
+            {
+                if (! std::exchange (told, true))
+                {
+                    std::vector<std::shared_ptr<Slot>> listeners;
+                    {
+                        std::lock_guard guard (lock);
+                        for (auto& entry : slots) listeners.push_back (entry.second);
+                    }
+                    for (auto& slot : listeners)
+                    {
+                        std::lock_guard delivery (slot->lock);
+                        if (slot->report) slot->report ("MIDI input: " + why);
+                    }
+                }
+                std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            };
             while (! stop.stop_requested())
             {
                 int ready = poll (fds.data(), fds.size(), 50);
-                if (ready < 0 && errno != EINTR) return;
+                if (ready < 0 && errno != EINTR) { failed (std::strerror (errno)); continue; }
                 if (ready <= 0) continue;
                 while (! stop.stop_requested())
                 {
@@ -55,7 +79,12 @@ struct Client
                     int rc = snd_seq_event_input (seq.get(), &event);
                     if (rc == -EAGAIN || rc == -EINTR) break;
                     if (rc == -ENOSPC) continue;
-                    if (rc < 0) return;
+                    if (rc < 0)
+                    {
+                        guard.unlock();
+                        failed (snd_strerror (rc));
+                        break;
+                    }
                     auto it = slots.find (event->dest.port);
                     if (it == slots.end()) continue;
                     auto slot = it->second;
@@ -86,9 +115,11 @@ struct Connection
     int local;
 
     Connection (std::shared_ptr<Client> owner, const std::string& name, Id id,
-                std::function<void (snd_seq_event_t*)> fn = {}) : client (std::move (owner))
+                std::function<void (snd_seq_event_t*)> fn = {},
+                std::function<void (const std::string&)> report = {}) : client (std::move (owner))
     {
         slot->receive = std::move (fn);
+        slot->report = std::move (report);
         std::lock_guard guard (client->lock);
         auto s = client->seq.get();
         auto caps = slot->receive ? SND_SEQ_PORT_CAP_WRITE : SND_SEQ_PORT_CAP_READ;
@@ -110,6 +141,7 @@ struct Connection
         }
         std::lock_guard delivery (slot->lock);
         slot->receive = {};
+        slot->report = {};
     }
 };
 
@@ -128,7 +160,7 @@ struct Listener final : Input
     Connection connection;
 
     Listener (std::shared_ptr<Client> owner, const std::string& name, Id id, Receive fn, Report said)
-        : stream (std::move (fn), std::move (said)),
+        : stream (std::move (fn), said),
           connection (std::move (owner), name, id, [this] (snd_seq_event_t* e)
         {
             if (e->type == SND_SEQ_EVENT_SYSEX)
@@ -139,7 +171,7 @@ struct Listener final : Input
                 auto n = snd_midi_event_decode (decoder.get(), bytes, sizeof bytes, e);
                 if (n > 0) stream.feed ({ bytes, size_t (n) });
             }
-        }) {}
+        }, said) {}
 };
 
 struct Sender final : Output

@@ -158,8 +158,15 @@ public:
     {
         if (! isPositiveAndBelow (pad, MidiFxSettings::maxPads))
             return false;
-        return pushTrigger ({ velocity > 0 ? Trigger::padOn : Trigger::padOff, pad,
-                              clampTo (0, 127, velocity) });
+        if (pushTrigger ({ velocity > 0 ? Trigger::padOn : Trigger::padOff, pad,
+                           clampTo (0, 127, velocity) }))
+            return true;
+        if (velocity > 0)
+            return false;
+        // A release must not be lost to a full queue: the pad would sound until it is hit
+        // again. It is left as a bit, taken after the queue has been played.
+        padsToRelease.fetch_or (1u << pad);
+        return true;
     }
 
     /** Message thread: move the progression by `delta` steps, or to `step` when absolute. */
@@ -365,6 +372,11 @@ public:
                 {
                     const auto noteVelocity = count > 1 && i == top
                         ? std::min (127, velocity + accent) : velocity;
+                    // A pitch another held key is already sounding is struck again: ended,
+                    // then started, so every note-on still has one note-off.
+                    if (isPositiveAndBelow (notes[i], 128)
+                        && holders[(size_t) (channel - 1)][(size_t) notes[i]] > 0)
+                        out.addEvent (MidiMessage::noteOff (channel, notes[i]), position);
                     out.addEvent (MidiMessage::noteOn (channel, notes[i],
                                                              (std::uint8_t) noteVelocity), position);
                     track (channel, sourceNote, i, notes[i]);
@@ -824,8 +836,13 @@ private:
     void drainTriggers (MidiBuffer& out, int accent) noexcept
     {
         const auto ready = triggerFifo.getNumReady();
+        // Releases that found the queue full (triggerPad). They came after everything in it.
+        const auto late = padsToRelease.exchange (0);
         if (ready == 0)
+        {
+            releasePads (late, out);
             return;
+        }
         const auto scope = triggerFifo.read (ready);
         const auto run = [&] (int start, int size)
         {
@@ -846,6 +863,14 @@ private:
         };
         run (scope.startIndex1, scope.blockSize1);
         run (scope.startIndex2, scope.blockSize2);
+        releasePads (late, out);
+    }
+
+    void releasePads (std::uint32_t pads, MidiBuffer& out) noexcept
+    {
+        for (int pad = 0; pads != 0 && pad < MidiFxSettings::maxPads; ++pad)
+            if ((pads & (1u << pad)) != 0)
+                releasePad (pad, out, 0);
     }
 
     void playPad (int pad, int velocity, int accent, MidiBuffer& out) noexcept
@@ -904,10 +929,13 @@ private:
     void track (int channel, int sourceNote, int voice, int emittedNote) noexcept
     {
         if (channel < 1 || channel > 16 || ! isPositiveAndBelow (sourceNote, 128)
-            || ! isPositiveAndBelow (voice, maxVoices))
+            || ! isPositiveAndBelow (voice, maxVoices) || ! isPositiveAndBelow (emittedNote, 128))
             return;
         emitted[(size_t) (channel - 1)][(size_t) sourceNote][(size_t) voice] =
             (std::uint8_t) (emittedNote + 1);
+        auto& held = holders[(size_t) (channel - 1)][(size_t) emittedNote];
+        if (held < 255)
+            ++held;
     }
 
     void releaseTracked (int channel, int sourceNote, MidiBuffer& out, int position)
@@ -920,11 +948,19 @@ private:
         {
             if (slot == 0)
                 continue;
-            out.addEvent (MidiMessage::noteOff (channel, (int) slot - 1), position);
+            // Two held keys can sound the same pitch (a chord tone shared, a transposed key
+            // meeting a plain one). It ends when the last of them lets go, not the first.
+            auto& held = holders[(size_t) (channel - 1)][(size_t) slot - 1];
+            if (held > 0)
+                --held;
+            if (held == 0)
+                out.addEvent (MidiMessage::noteOff (channel, (int) slot - 1), position);
             slot = 0;
         }
     }
 
+    // How many held keys are sounding each (channel, emitted pitch).
+    std::uint8_t holders[16][128] = {};
     // (channel, source note) -> up to maxVoices emitted notes + 1; 0 = not sounding.
     std::uint8_t emitted[16][128][maxVoices] = {};
     int previousVoicing[16][maxVoices] = {};
@@ -995,6 +1031,7 @@ private:
     std::atomic<int> liveStep { 0 };
     std::atomic<std::uint32_t> livePads { 0 };
 
+    std::atomic<std::uint32_t> padsToRelease { 0 };
     IndexFifo triggerFifo { 64 };
     std::array<Trigger, 64> triggers {};
 };

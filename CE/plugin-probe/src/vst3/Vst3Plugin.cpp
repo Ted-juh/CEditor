@@ -698,7 +698,10 @@ struct Reader
         int32 read = 0;
         auto* self = static_cast<Reader*> (s->ctx);
         auto n = int32 (std::min<uint64_t> (size, 1 << 30));
-        if (self->stream->read (buffer, n, &read) != kResultOk) return read > 0 ? read : -1;
+        // A host's stream may answer "not OK" with nothing read where another answers OK with
+        // nothing read: both are the end. Calling it an error failed the whole load there, and
+        // the project opened on defaults. A stream cut short still fails, when it is parsed.
+        if (self->stream->read (buffer, n, &read) != kResultOk) return read > 0 ? read : 0;
         return read;
     } };
 };

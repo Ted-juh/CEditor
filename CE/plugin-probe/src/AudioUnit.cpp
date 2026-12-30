@@ -82,20 +82,58 @@ struct Unit : AudioComponentPlugInInterface
     // The panel's MIDI, out to the host: a host that wants it sets a callback
     // (kAudioUnitProperty_MIDIOutputCallback), and each block's messages go to it as one packet
     // list, each stamped with its frame in the block. Set on the main thread and read on the
-    // render thread, so the two halves are atomics: the data first, then the function.
+    // render thread. The function and its data are one thing to the host, so they are read
+    // as a pair: the count is odd while the pair is being replaced, and a reader that saw it
+    // odd, or saw it move, has halves that may not belong together and reads again.
     std::atomic<AUMIDIOutputCallback> midiOut { nullptr };
     std::atomic<void*> midiOutData { nullptr };
+    std::atomic<unsigned> midiOutChanges { 0 };
     std::vector<Byte> midiList;                 // room for one block's packets, made in start()
     MIDIPacket* midiNext = nullptr;             // render thread: where the next packet goes
 
+    struct MidiOut { AUMIDIOutputCallback call = nullptr; void* data = nullptr; };
+
+    void setMidiOut (AUMIDIOutputCallback call, void* data)
+    {
+        midiOutChanges.fetch_add (1);
+        midiOutData.store (data);
+        midiOut.store (call);
+        midiOutChanges.fetch_add (1);
+    }
+
+    MidiOut midiOutNow() const
+    {
+        for (int tries = 0; tries < 8; ++tries)
+        {
+            const auto before = midiOutChanges.load();
+            const MidiOut pair { midiOut.load(), midiOutData.load() };
+            if ((before & 1u) == 0 && midiOutChanges.load() == before) return pair;
+        }
+        return {};      // being replaced this instant: nowhere certain for this block's MIDI
+    }
+
+    // Messages one block's list had no room for, each as its length then its bytes, in order.
+    // They go out at the start of the blocks that follow; a SysEx longer than a packet can
+    // hold (65535 bytes) or than the list has room for goes out in parts, packet after
+    // packet, which is how CoreMIDI carries a long SysEx. Made in start(); render thread.
+    std::vector<Byte> midiCarry;
+    size_t carryUsed = 0;                       // bytes of midiCarry in use
+    UInt32 carrySent = 0;                       // how much of the first message has gone out
+
     MIDIPacketList* midiPackets() { return reinterpret_cast<MIDIPacketList*> (midiList.data()); }
 
-    void addMidiOut (UInt32 frame, const Byte* bytes, UInt32 n)
+    // How many bytes the next packet can hold: after it there must be room for the header of
+    // the one after, which MIDIPacketNext points at.
+    UInt32 midiRoom() const
     {
-        if (midiNext == nullptr || n == 0 || n > 65535) return;
-        // The packet, and after it room for the header of the next, which MIDIPacketNext points at.
         const auto* end = midiList.data() + midiList.size();
-        if (reinterpret_cast<const Byte*> (midiNext) + offsetof (MIDIPacket, data) + n + sizeof (MIDIPacket) > end) return;
+        const auto* data = reinterpret_cast<const Byte*> (midiNext) + offsetof (MIDIPacket, data);
+        if (data + sizeof (MIDIPacket) >= end) return 0;
+        return UInt32 (std::min<size_t> (size_t (end - data) - sizeof (MIDIPacket), 65535));
+    }
+
+    void putPacket (UInt32 frame, const Byte* bytes, UInt32 n)
+    {
         midiNext->timeStamp = frame;
         midiNext->length = UInt16 (n);
         std::memcpy (midiNext->data, bytes, n);
@@ -103,9 +141,61 @@ struct Unit : AudioComponentPlugInInterface
         midiNext = MIDIPacketNext (midiNext);
     }
 
+    void addMidiOut (UInt32 frame, const Byte* bytes, UInt32 n)
+    {
+        if (midiNext == nullptr || n == 0) return;
+        // Straight into this block's list, unless something is already waiting: that goes first.
+        if (carryUsed == 0 && n <= midiRoom()) { putPacket (frame, bytes, n); return; }
+        // Kept for the next block. One too long even for that is lost: there is nowhere to
+        // say so from the render thread.
+        if (midiCarry.size() - carryUsed < sizeof (UInt32) + size_t (n)) return;
+        std::memcpy (midiCarry.data() + carryUsed, &n, sizeof (UInt32));
+        std::memcpy (midiCarry.data() + carryUsed + sizeof (UInt32), bytes, n);
+        carryUsed += sizeof (UInt32) + n;
+    }
+
+    // Start of a block: what the blocks before could not send, as far as this list has room.
+    void sendCarried()
+    {
+        size_t at = 0;
+        while (at < carryUsed)
+        {
+            UInt32 n = 0;
+            std::memcpy (&n, midiCarry.data() + at, sizeof (UInt32));
+            const auto* bytes = midiCarry.data() + at + sizeof (UInt32);
+            const auto left = n - carrySent;
+            const auto room = midiRoom();
+            if (left <= room)
+            {
+                putPacket (0, bytes + carrySent, left);
+                at += sizeof (UInt32) + n;
+                carrySent = 0;
+                continue;
+            }
+            // Only a SysEx may run on into another packet.
+            if (bytes[0] == 0xf0 && room > 0)
+            {
+                putPacket (0, bytes + carrySent, room);
+                carrySent += room;
+            }
+            break;
+        }
+        if (at > 0) std::memmove (midiCarry.data(), midiCarry.data() + at, carryUsed - at);
+        carryUsed -= at;
+    }
+
     Unit() : AudioComponentPlugInInterface { openUnit, closeUnit, lookup, nullptr } {}
 
+    // The system does not call Close for a unit whose Open failed: what Open made (the player,
+    // the unit itself) is taken down here.
     static OSStatus openUnit (void* ptr, AudioComponentInstance instance)
+    {
+        const auto status = openNow (ptr, instance);
+        if (status != noErr) closeUnit (ptr);
+        return status;
+    }
+
+    static OSStatus openNow (void* ptr, AudioComponentInstance instance)
     {
         auto& u = *static_cast<Unit*> (ptr);
         u.audioUnit = instance;
@@ -149,8 +239,14 @@ struct Unit : AudioComponentPlugInInterface
     static OSStatus start (Unit* u)
     {
         if (u->active) return noErr;
-        try { u->midiList.resize (65536 + 2 * sizeof (MIDIPacketList)); }
+        try
+        {
+            u->midiList.resize (65536 + 2 * sizeof (MIDIPacketList));
+            u->midiCarry.resize (262144);
+        }
         catch (...) { return memFullErr; }
+        u->carryUsed = 0;
+        u->carrySent = 0;
         try { u->silence.resize (2 * u->limit); }
         catch (...) { return memFullErr; }
         auto* p = u->player;
@@ -401,9 +497,7 @@ struct Unit : AudioComponentPlugInInterface
         {
             // At any time, initialized or not: hosts set it when they route the unit's MIDI.
             const auto& wanted = *static_cast<const AUMIDIOutputCallbackStruct*> (data);
-            u->midiOut.store (nullptr);
-            u->midiOutData.store (wanted.userData);
-            u->midiOut.store (wanted.midiOutputCallback);
+            u->setMidiOut (wanted.midiOutputCallback, wanted.userData);
             return noErr;
         }
         if (u->active) return kAudioUnitErr_Initialized;
@@ -455,9 +549,14 @@ struct Unit : AudioComponentPlugInInterface
         auto input = u->events.input (frames);
         // The panel's MIDI goes to the host's callback, if it set one; without one there is
         // nowhere for it to go.
-        const auto sendMidi = u->midiOut.load();
-        u->midiNext = sendMidi != nullptr && !u->midiList.empty() ? &u->midiPackets()->packet[0] : nullptr;
-        if (u->midiNext != nullptr) u->midiPackets()->numPackets = 0;
+        const auto sendMidi = u->midiOutNow();
+        u->midiNext = sendMidi.call != nullptr && !u->midiList.empty() ? &u->midiPackets()->packet[0] : nullptr;
+        if (u->midiNext != nullptr)
+        {
+            u->midiPackets()->numPackets = 0;
+            u->sendCarried();
+        }
+        else u->carryUsed = u->carrySent = 0;   // nobody is listening any more
         clap_output_events_t output { u,
             [] (const clap_output_events_t* list, const clap_event_header_t* h) {
                 auto& unit = *static_cast<Unit*> (list->ctx);
@@ -488,7 +587,7 @@ struct Unit : AudioComponentPlugInInterface
         auto result = u->player->process (u->player, &block);
         u->events.advance (frames);
         if (u->midiNext != nullptr && u->midiPackets()->numPackets > 0)
-            sendMidi (u->midiOutData.load(), when, 0, u->midiPackets());
+            sendMidi.call (sendMidi.data, when, 0, u->midiPackets());
         u->midiNext = nullptr;
         if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;
         return result == CLAP_PROCESS_ERROR ? kAudioUnitErr_CannotDoInCurrentContext : noErr;

@@ -249,6 +249,7 @@ public:
     {
         releases.reserve (16 * 128 + 16 * 5, (16 * 128 + 16 * 5) * 3);
         rechannelled.reserve (4096, 4096 * 3);
+        carried.reserve (4096, 4096 * 3);
     }
 
     void setSink (Sink newSink, Handover handover = Handover::release)
@@ -290,6 +291,7 @@ public:
     {
         const int events = std::max (4096, maxFrames * 16);
         rechannelled.reserve (events, events * 3);
+        carried.reserve (events, events * 3);
     }
 
     void process (const MidiEvents& midi) noexcept
@@ -297,7 +299,8 @@ public:
         const auto channel = outChannel.load();
         const bool keep = mode == Mode::asSent;
         const bool lost = keep && midi.lostBefore();
-        if (keep && midi.empty() && ! lost && missedReleases.load (std::memory_order_relaxed) == 0
+        if (keep && midi.empty() && ! lost && carried.empty()
+            && missedReleases.load (std::memory_order_relaxed) == 0
             && ! releasePending.load (std::memory_order_relaxed))
             return;
         rechannelled.clear();
@@ -315,13 +318,25 @@ public:
 
         if (busy.test_and_set (std::memory_order_acquire))
         {
+            // The main thread has the sink (it is sending, or swapping it). This block's
+            // messages wait for the next block rather than being dropped: a note-on lost here
+            // was a note that never played. Only what the waiting list has no room for is
+            // lost, and a release among that still resets its channel.
             for (const auto event : rechannelled)
-                if (isRelease (event)) missedReleases.fetch_or (1u << ((keep ? event.channel() : channel) - 1));
+                if (! carried.add (0, event.data, event.size) && isRelease (event) && event.channel() > 0)
+                    missedReleases.fetch_or (1u << (event.channel() - 1));
             if (lost) releasePending.store (true);
             return;
         }
         if (sink)
         {
+            // In the order it happened: what waited, the channels whose releases did not fit
+            // in the wait, then this block.
+            if (! carried.empty())
+            {
+                sink (carried);
+                remember (carried);
+            }
             flushReleases (missedReleases.exchange (0));
             // Before anything new: what the lost MIDI might have let go of is let go of here.
             if (releasePending.exchange (false) || lost) releaseHeldLocked();
@@ -331,6 +346,7 @@ public:
                 remember (rechannelled);
             }
         }
+        carried.clear();
         busy.clear (std::memory_order_release);
     }
 
@@ -409,6 +425,7 @@ private:
     std::atomic<unsigned> missedReleases { 0 };
     std::atomic<bool> releasePending { false };
     MidiEvents rechannelled, releases;
+    MidiEvents carried;   // audio thread only: blocks that found the flag taken, for the next
 };
 
 } // namespace cr

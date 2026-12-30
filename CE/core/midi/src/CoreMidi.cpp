@@ -1,6 +1,7 @@
 #include "Native.h"
 #include <CoreMIDI/CoreMIDI.h>
 #include <array>
+#include <mutex>
 
 namespace cm
 {
@@ -45,10 +46,13 @@ struct Listener final : Input
     Stream stream;
     Client client;
     MIDIPortRef input {};
+    MIDIEndpointRef source {};
+    std::mutex reading;      // held while a packet list is fed to the stream
 
     static void read (const MIDIPacketList* list, void* context, void*)
     {
         auto& self = *static_cast<Listener*> (context);
+        std::lock_guard guard (self.reading);
         auto packet = &list->packet[0];
         for (UInt32 i = 0; i < list->numPackets; ++i)
         {
@@ -57,10 +61,24 @@ struct Listener final : Input
         }
     }
 
-    Listener (const std::string& name, Id id, Receive fn, Report said) : stream (std::move (fn), std::move (said)), client (name)
+    Listener (const std::string& name, Id id, Receive fn, Report said)
+        : stream (std::move (fn), std::move (said)), client (name), source (id)
     {
         check (MIDIInputPortCreate (client.ref, CFSTR ("Input"), read, this, &input));
         check (MIDIPortConnectSource (input, id, nullptr));
+    }
+
+    // CoreMIDI calls read on a thread of its own, and nothing says that disposing the client
+    // waits for a call under way. So the port goes first, which ends new calls, and one
+    // still feeding the stream is waited for before the stream is destroyed.
+    ~Listener() override
+    {
+        if (input)
+        {
+            MIDIPortDisconnectSource (input, source);
+            MIDIPortDispose (input);
+        }
+        std::lock_guard guard (reading);
     }
 };
 

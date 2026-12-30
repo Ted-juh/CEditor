@@ -87,6 +87,10 @@ struct Loop::Impl
     ~Impl()
     {
         if (window) DestroyWindow (window);
+        // Windows keeps a module's classes after it unloads. Another module loaded at the same
+        // address would find this one registered, with a window procedure that is gone. It is
+        // refused while another instance's window still uses the class, and that is right.
+        UnregisterClassW (className(), module());
     }
 };
 

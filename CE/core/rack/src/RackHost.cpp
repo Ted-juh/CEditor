@@ -457,7 +457,7 @@ void RackHost::syncEngineBindings()
         if (auto* lp = runtime->find (model.parts[i].partId))
         {
             const int index = (int) i < LayerRouter::maxParts ? (int) i : -1;
-            lp->midi->router = &layerRouter;
+            lp->midi->router.store (&layerRouter, std::memory_order_release);
             lp->midi->partIndex.store (index);
             lp->gain->stage.setLayerRouter (&layerRouter, index);
             lp->gain->stage.setPartStage (lp->stage.get());
@@ -830,7 +830,7 @@ bool RackHost::setPreFaderSend (const std::string& partId, const std::string& id
 bool RackHost::setReturnLevel (const std::string& returnId, float level)
 {
     auto* chain = model.findReturn (returnId);
-    if (chain == nullptr) return false;
+    if (chain == nullptr || ! std::isfinite (level)) return false;
     chain->level = std::clamp (level, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -854,7 +854,9 @@ bool RackHost::setMonitorPan (const std::string& partId, const std::string& retu
 bool RackHost::setSendLevel (const std::string& partId, const std::string& returnId, float level)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || model.findReturn (returnId) == nullptr) return false;
+    // A level that is not a number passes std::clamp as it is, and would be audio and a saved
+    // session that are not numbers either: here and in the setters below it is refused.
+    if (part == nullptr || model.findReturn (returnId) == nullptr || ! std::isfinite (level)) return false;
     PartSend* send = nullptr;
     for (auto& existing : part->sends)
         if (existing.returnId == returnId) send = &existing;
@@ -916,7 +918,7 @@ bool RackHost::renameBus (const std::string& busId, const std::string& name)
 bool RackHost::setBusLevel (const std::string& busId, float level)
 {
     auto* bus = model.findBus (busId);
-    if (bus == nullptr) return false;
+    if (bus == nullptr || ! std::isfinite (level)) return false;
     bus->level = std::clamp (level, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -1000,7 +1002,7 @@ std::vector<std::pair<int, float>> RackHost::readKitOutputs (const std::string& 
 bool RackHost::setExtraOut (const std::string& partId, int pairIndex, float gain, const cv::Value& fields)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || pairIndex < 1 || pairIndex > 15) return false;
+    if (part == nullptr || pairIndex < 1 || pairIndex > 15 || ! std::isfinite (gain)) return false;
     ExtraOut* extra = nullptr;
     for (auto& existing : part->extraOuts)
         if (existing.pairIndex == pairIndex) extra = &existing;
@@ -1210,14 +1212,15 @@ bool RackHost::sendPartMidi (const std::string& partId, const MidiEvents& messag
     if (part == nullptr || lp == nullptr || messages.empty()) return false;
     if (part->hardware) return sendHardwareMidi (partId, messages);
     if (lp->instrument == nullptr) return false;
-    lp->midi->queue (messages);
-    return true;
+    // False when the part's list had no room for all of it (a SysEx longer than it holds).
+    return lp->midi->queue (messages);
 }
 
 // -- master and outputs ----------------------------------------------------------------------------
 
 bool RackHost::setMasterLevel (float level)
 {
+    if (! std::isfinite (level)) return false;
     model.masterLevel = std::clamp (level, 0.0f, 2.0f);
     runtime->masterGain->stage.setVolumePan (model.masterLevel, 0.0f, true);
     return true;
@@ -1280,6 +1283,10 @@ bool RackHost::setOutputLevel (int pair, float level)
 bool RackHost::setOutputPairs (int pairs)
 {
     model.outputPairs = std::clamp (pairs, 1, 8);
+    // A part on a pair that is no longer there would be wired to nothing, and silent with
+    // nothing to say why: it goes to the main pair.
+    for (auto& part : model.parts)
+        if (part.outputPair >= model.outputPairs) part.outputPair = 0;
     rewireAudio();
     return true;
 }
@@ -1490,7 +1497,7 @@ bool RackHost::setPartMorph (const std::string& partId, const std::string& recor
 bool RackHost::setPartMorphAmount (const std::string& partId, float amount)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || ! part->hasMorph()) return false;
+    if (part == nullptr || ! part->hasMorph() || ! std::isfinite (amount)) return false;
     part->morphAmount = std::clamp (amount, 0.0f, 1.0f);
     return true;
 }
@@ -1701,7 +1708,7 @@ bool RackHost::setSolo (const std::string& partId, bool solo)
 bool RackHost::setVolume (const std::string& partId, float volume)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr) return false;
+    if (part == nullptr || ! std::isfinite (volume)) return false;
     part->volume = std::clamp (volume, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -1710,7 +1717,7 @@ bool RackHost::setVolume (const std::string& partId, float volume)
 bool RackHost::setPan (const std::string& partId, float pan)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr) return false;
+    if (part == nullptr || ! std::isfinite (pan)) return false;
     part->pan = std::clamp (pan, -1.0f, 1.0f);
     applyMixerState();
     return true;
