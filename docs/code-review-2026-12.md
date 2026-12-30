@@ -146,3 +146,66 @@ Found and not fixed (each is also in [Known issues](known-issues.md)):
 
 Not read in the review: most HoSTage command bodies, `NoteModules.h`, `MidiFxChain.h`, most of
 `DeviceService.cpp`, `SonicProbe.cpp`, `SurfaceProfile.cpp`, and the CTRL49 page logic.
+
+## Second round, 2026-12-30: the fixes themselves, and the C++ the first round did not read
+
+Eight read-only reviews: three of the fixes above (HoSTage and its worker; the core libraries and
+the editor programs; scripting and the exported plug-in), four of `HostService_1.cpp` to
+`HostService_8.cpp` read in full, and one of `NoteModules.h`, `MidiFxChain.h`, `DeviceService.cpp`,
+`SonicProbe.cpp`, `SurfaceProfile.cpp` and the CTRL49 pages. **Nothing below is fixed yet.**
+"Checked" means the line was read again after the reviewer; the rest is the reviewer's reading.
+Nothing was compiled for MSVC or macOS.
+
+Not done: one reviewer was asked to try to get out of the Python guard and did not. The guard has
+been read for correctness, not attacked.
+
+### R1. Wrong in the fixes above
+
+| # | Where | What |
+| --- | --- | --- |
+| R1.1 | `conspire/src/Main.cpp:316`, Forger, Interrogator; `WebViewGtk.cpp:207`, `WebViewMac.mm:216` | **The navigation block stops the page's downloads** (`blob:` and `data:` links): component export, control sets, DPD presets, the behaviour designer, the package library, custom assets. Reproduced in WebKitGTK; Windows not verified. (checked) |
+| R1.2 | `hostage/src/HostService_1.cpp:2417` | **The chosen MIDI clock output is not remembered**: `asObject()` on a null value throws, so `midi-clock.json` is never written and the port listener is not refreshed. The clock runs for the session. (checked) |
+| R1.3 | `hostage/src/BackingFilePlayer.h:107` | Stems rewind only on a start from stop. Play while playing, a seek and a loop jump move the clock and not the stems. (checked) |
+| R1.4 | `BackingFilePlayer.h:135-255` | A rewind is served one stem at a time, so stems can start a block apart; a stem that under-runs stays behind. The last frame of a non-looping stem is not played. |
+| R1.5 | `HostService_5.cpp:476-494` | The clock's ticks are sent from the audio thread at the start of each block: an OS call on the audio thread, and jitter of a block's length (10.7 ms at 512 frames). The old output sent each at its time from a thread. Three reviewers. |
+| R1.6 | `worker/ClapHost.cpp:149, 549` | `latency.changed` asks for a restart; a plug-in that calls it during `activate()`, as CLAP says to, is restarted every 20 ms for ever. |
+| R1.7 | `PythonScriptEngine.cpp`, `guard::install`, `guard::begin`, `guard::end` | The guard fails open: a refused hook or a failed stand-in is ignored, and `end` after `Py_EndInterpreter` can remove a new interpreter that was given the same address. |
+| R1.8 | `guard::hook` | Refuses harmless reads: `mimetypes`, `zoneinfo` with a bundled Python, `platform`, all of `tempfile`, `sqlite3.connect("")`. On Windows probably `asyncio` (its socket pair binds and connects on localhost). Read roots are taken from the first interpreter's `sys.path`, which is all of `/usr`, or a host's own folders. |
+| R1.9 | `core/window/src/PagePath.cpp:74` | Percent-decoding can now hand MSVC's `fs::path` bytes that are not UTF-8, which throws inside a WebView2 callback. Not compiled. |
+| R1.10 | `cl/Licence.h:158`, `licensing/tools/LicenceTool.cpp`, `LicensingTests.cpp` | The tool and the older tests take the build's release day by default: a dated tool says a valid older code did not verify, and a packaging run with checks fails from 2028. `stateName` lacks `notIncluded`. |
+| R1.11 | `licensing/src/LicenceStore.cpp:124-142`, `HostService_8.cpp:3207` | A `notIncluded` code cannot be installed; seats read "1 of 0"; the panel cannot show whose licence it is. |
+| R1.12 | `plugin-probe/src/PanelEngines.cpp:194, 878` | Animations the native side held when the window opened are frozen, then tick on close: a one-shot writes its end value over what the user set meanwhile. |
+| R1.13 | `hostage/src/Library.cpp:189` | A record adopted over its own removal is journalled as new; removed again before a write, it leaves no tombstone and comes back. |
+| R1.14 | `worker/PluginWorkerMain.cpp:1285` | If the new LV2 instance fails after the view was closed, the frame keeps a null editor and the next resize dereferences it. |
+| R1.15 | `NamedPipe.cpp:339` (macOS) | SIGPIPE there goes to the process, not the writing thread, and nothing ignores it. |
+| R1.16 | `LuaScriptEngine.cpp:8604, 8892` | `safe_script` still accepts bytecode; only JSON's refusal of the header byte keeps it out. |
+| R1.17 | `plugin-probe/src/AudioUnit.cpp:400` | The MIDI callback and its user data are two atomics, read at different moments. |
+| R1.18 | tests | The two new worker checks run only with `HOSTAGE_TEST_PLUGIN` set. The stem test checks a peak, not a rewind. The NaN test passes if either of two fixes works. |
+| R1.19 | `RackHost::refreshLatency` | Still called by nothing (already under "still open"). |
+
+### R2. New, in code read for the first time
+
+| # | Where | What |
+| --- | --- | --- |
+| R2.1 | `hostage/src/HostService_3.cpp:723` (`kitPad`) | **Crash**: `drums[index]` with no upper bound. A CTRL49 Groove pad at or past the pattern's drum-lane count, or a pattern with none. The old list answered null there, which the next line still expects. Two reviewers. (checked) |
+| R2.2 | `core/perf/include/cp/NoteModules.h:147` | **Stuck notes**: Echo, Strum, Humanize and Length queue events by position and do not notice the clock jumping. Play, a seek or a loop while one is queued leaves a note-off minutes ahead. The arp already handles it. |
+| R2.3 | `NoteModules.h:1297, 1165` | Latch or Length changed while keys are held strands those notes. |
+| R2.4 | `NoteModules.h:1124, 56, 1375, 1243` | Chance keeps dropped notes as `note % 64` (a note 64 semitones away hangs); a full 192-event queue refuses a note-off silently; Latch and Length remember 32 notes and lose the 33rd. |
+| R2.5 | `HostService_7.cpp:3435` | A plug-in name cut at 40 bytes mid-character; on MSVC the path may throw in every state update. |
+| R2.6 | `HostService_3.cpp:2096` (`removeScene`) | The setlist's current song is not followed and a removed song's backing keeps playing. Same in the old code. |
+| R2.7 | `HostService_8.cpp:48, 2835` | A failed MIDI port listing reads as every input unplugged, and releases held keys every 2 s. Plausible. |
+| R2.8 | `HostService_3.cpp:2977` | Windows: the readiness check is not joined at shutdown and can post into destroyed options. |
+| R2.9 | `HostService_3.cpp:3029, 2931`, `_1.cpp:2221`, `_2.cpp:1110` | HoSTage's page can still name any path: the support bundle's destination, a licence file, plug-in artwork. |
+| R2.10 | `HostService_5.cpp:4644` | `findClass` without the catalogue lock, against the scan thread. |
+| R2.11 | `HostService_6.cpp:1299` | `1ULL << at` with `at` up to 127: erasing step 70 mutes step 6. |
+| R2.12 | `HostService_5.cpp:358` | The backing picker offers FLAC, OGG and MP3; only WAV and AIFF are read. |
+| R2.13 | `deviceprofile/DeviceService.cpp:717` | A NAK re-queues every past bulk send on the role, and the chunks interleave. |
+| R2.14 | `DeviceService.cpp:389` | A failed save leaves a `.tmp` that refuses every later save of that profile. |
+| R2.15 | `DeviceService.cpp:544, 1385` | The whole 500-entry monitor, full hex, is sent to the page for each incoming message. |
+| R2.16 | `hostage/src/Ctrl49Reducer.cpp:48` | Only 127 is read as −1; a fast turn back sending 126 would jump +126. Needs a capture. (line checked; the device behaviour is not) |
+| R2.17 | lower | `HostService_1.cpp:2473` (type and aux pair in one message leaves no device), `:2038` and `_4.cpp:3588` (a failed restart is silent), `_6.cpp:1285, 4796`, `_4.cpp:119, 776, 3237`, `_3.cpp:416, 1556`, `_7.cpp:1194, 1806, 3586`, `_8.cpp:1669`, `MidiFxChain.h:913, 157`, `MidiInsertRack.cpp:182` (allocates inside the audio lock), `DeviceService.cpp:1174, 1324`, `Ctrl49PrivateInput.cpp:246` (Windows), `SonicProbe.cpp:225`, `HostService_8.cpp:137` and `cb/Files.cpp:225` (`clock_cast`, may not exist on macOS). |
+
+Found sound, so nobody repeats it: the 91 `fileExists` replacements, `componentChunkOfState`, the
+load numbering, the shared-memory copies, the kept delay lines, all ~70 callers of the changed
+text functions, the JSON and JPEG changes, `PagePath`'s origin and drive checks, the AU MIDI-out
+structures (from memory of the headers), and the CTRL49 pages' index handling.
