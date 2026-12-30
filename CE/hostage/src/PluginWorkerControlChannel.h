@@ -24,6 +24,11 @@ namespace conspire::host::plugin_worker
 class PluginWorkerControlChannel
 {
 public:
+    PluginWorkerControlChannel() = default;
+    // Under close()'s locks, as any other close: the pipe is not freed under a transfer another
+    // thread is still in.
+    ~PluginWorkerControlChannel() { close(); }
+
     bool createHost (const std::string& pipeName, std::string& error)
     {
         close();

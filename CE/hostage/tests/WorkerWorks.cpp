@@ -7,7 +7,9 @@
 #include "PluginWorkerSharedMemory.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <memory>
 #include <thread>
 #include <string>
 
@@ -136,6 +138,28 @@ int main()
                    && textOf (prop (json, "name")) == "Stub Synth",
                "the worker's reply comes back whole");
         worker.join();
+
+        {
+            // A channel destroyed while another thread is still reading from it waits for that
+            // read, as close() does: the pipe is not freed under it.
+            const auto shortLived = SharedMemoryNames::createUnique();
+            auto channel = std::make_unique<PluginWorkerControlChannel>();
+            std::string ignored;
+            channel->createHost (shortLived.controlPipe, ignored);
+            std::atomic<bool> reading { false };
+            std::thread reader ([&, raw = channel.get()]
+            {
+                reading.store (true);
+                (void) raw->receive (400);   // nobody connects or writes: it waits its time out
+            });
+            while (! reading.load()) std::this_thread::yield();
+            std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            const auto began = std::chrono::steady_clock::now();
+            channel.reset();
+            const auto waited = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now() - began).count();
+            check (waited >= 200, "a channel destroyed under a read waits for the read to end");
+            reader.join();
+        }
 
         // -- the shared mapping's signals ---------------------------------------------------------
         DataPlaneConfig config;

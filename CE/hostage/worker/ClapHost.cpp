@@ -574,7 +574,7 @@ public:
     // Not done in idle(): that runs beside process(), and this takes the plug-in and its buffers
     // away from it.
     bool restartWanted() override { return session->restart.exchange (false) && active; }
-    void restart() override { prepare (currentRate, maxBlock, false); }
+    bool restart() override { return prepare (currentRate, maxBlock, false); }
     bool latencyMayHaveChanged() override { return session->latencyDirty.exchange (false); }
 
     void process (ProcessCall& call) override

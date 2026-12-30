@@ -537,13 +537,21 @@ void IsolatedPluginProxy::launchAsync (const fs::path& workerExecutable,
                                     bool workerGone = false;
                                     for (;;)
                                     {
-                                        hello = connection->control->receive (workerGone ? 50 : 200);
+                                        const int turnMs = workerGone ? 50 : 200;
+                                        const auto turnBegan = cb::counterMs();
+                                        hello = connection->control->receive (turnMs);
                                         // Only a wait that ran out is worth another turn; a
                                         // frame that is wrong is an answer.
                                         if (hello || workerGone || cb::counterMs() >= helloDeadline
                                             || (hello.error.find ("timed out") == std::string::npos
                                                 && hello.error.find ("incomplete") == std::string::npos))
                                             break;
+                                        // A pipe that refuses or has broken answers as a wait that
+                                        // ran out, and at once: with nothing waited between, the
+                                        // turns took a whole core until the worker was seen gone
+                                        // or the fifteen seconds were up.
+                                        if (cb::counterMs() - turnBegan < turnMs / 2)
+                                            std::this_thread::sleep_for (std::chrono::milliseconds (10));
                                         // Gone: one more short read, for the reason it may have
                                         // written on its way out.
                                         workerGone = ! connection->process->isRunning();
@@ -1140,7 +1148,7 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
     applyWorkerParameterEvents (result);
     // A plug-in whose latency changed while it plays (a look-ahead switched on): latency() answers
     // the new figure from here, and the controlling thread hears of it from takeLatencyChanged.
-    if (readWorkerLatency())
+    if (workerLatencySettled (audio.frames()))
     {
         latencySamples.store (pluginLatency.load (std::memory_order_acquire)
                                   + preparedBlockSize.load (std::memory_order_acquire), std::memory_order_release);
@@ -1170,11 +1178,46 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
 bool IsolatedPluginProxy::readWorkerLatency() noexcept
 {
     const auto word = connection->mapping->dataPlane().getHeader()->pluginLatency.load (std::memory_order_acquire);
+    // Whatever was being waited on is the prepare's to settle.
+    latencyCandidate.store (-1, std::memory_order_relaxed);
     if (word == 0)
         return false;   // the worker has not said
     // The plug-in can write this word too: held to the most a worker reports.
     const auto latency = static_cast<int> (std::min (word - 1, maxPluginLatencySamples));
     return pluginLatency.exchange (latency, std::memory_order_acq_rel) != latency;
+}
+
+/*  Audio thread. A figure the worker gives while the plug-in plays is taken only once it has
+    stood for about a tenth of a second of blocks. A plug-in whose latency keeps moving (an LV2
+    latency port written every block, a look-ahead being dragged) had every figure passed on, and
+    the rack lined its paths up afresh each time; now it hears of the one the plug-in comes to
+    rest on. Atomics only: nothing here waits or allocates. */
+bool IsolatedPluginProxy::workerLatencySettled (int frames) noexcept
+{
+    const auto word = connection->mapping->dataPlane().getHeader()->pluginLatency.load (std::memory_order_acquire);
+    if (word == 0)
+        return false;   // the worker has not said
+    const auto latency = static_cast<int> (std::min (word - 1, maxPluginLatencySamples));
+    if (latency == pluginLatency.load (std::memory_order_acquire))
+    {
+        latencyCandidate.store (-1, std::memory_order_relaxed);   // back where it was: nothing to tell
+        return false;
+    }
+    if (latencyCandidate.load (std::memory_order_relaxed) != latency)
+    {
+        latencyCandidate.store (latency, std::memory_order_relaxed);
+        latencyCandidateFrames.store (0, std::memory_order_relaxed);
+        return false;
+    }
+    const auto held = latencyCandidateFrames.load (std::memory_order_relaxed) + std::max (0, frames);
+    if (static_cast<double> (held) < latencySettleSeconds * streamRate)
+    {
+        latencyCandidateFrames.store (held, std::memory_order_relaxed);
+        return false;
+    }
+    latencyCandidate.store (-1, std::memory_order_relaxed);
+    pluginLatency.store (latency, std::memory_order_release);
+    return true;
 }
 
 bool IsolatedPluginProxy::processFailed() const noexcept

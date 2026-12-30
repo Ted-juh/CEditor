@@ -1677,9 +1677,12 @@ void InstrumentHostService::startProductBuild (product::Request request)
             return finish (false, {}, "Inno Setup could not be started. The product's folder is made, at "
                                       + pathText (folder) + "; the installer is not.");
 
-        // The destructor may end Inno Setup while this thread waits in a read. It does so under
-        // productLock, and this thread takes the handle back under it before it uses the
-        // process itself again, so the two never use it at once.
+        // The destructor may end Inno Setup while this thread waits in a read: that is what ends
+        // the read. It does so under productLock, through productKill, which refers to `iscc`
+        // here on this thread's stack. So this thread takes productKill back, under the lock,
+        // before it ends or waits for the process itself, and whichever way it leaves (the guard
+        // below, declared after `iscc` so that it runs first): the destructor then never finds a
+        // process that is being ended here or is gone.
         {
             const std::scoped_lock lock (productLock);
             productKill = [&iscc] { iscc.kill(); };
@@ -1689,6 +1692,11 @@ void InstrumentHostService::startProductBuild (product::Request request)
             const std::scoped_lock lock (productLock);
             productKill = nullptr;
         };
+        const struct TakenBackOnLeaving
+        {
+            const decltype (takeBack)& take;
+            ~TakenBackOnLeaving() { take(); }
+        } takenBackOnLeaving { takeBack };
 
         std::string pending;
         char buffer[4096];
@@ -3142,11 +3150,10 @@ cl::Entitlements InstrumentHostService::entitlements()
 std::string InstrumentHostService::installLicence (const std::string& licenceFileText)
 {
     ensureLicence();
-    auto answer = licence->install (licenceFileText);
+    const auto result = licence->install (licenceFileText);
     // A genuine licence that does not include this version is kept, and the state says why:
-    // that is news, not a failure.
-    if (licence->status().state == cl::LicenceStatus::State::notIncluded) answer.clear();
-    return answer;
+    // that is news, not a failure. A code that was refused is one, whatever is stored.
+    return result.kept ? std::string() : result.message;
 }
 
 void InstrumentHostService::removeLicence()

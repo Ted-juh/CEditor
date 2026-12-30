@@ -9,9 +9,11 @@
 // For a fixture known to reject the 64-byte probe, pass "" for the first class and
 // --expect-refusal to check that a refusal reaches the proxy.
 // With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it runs the plug-in the root build
-// makes beside it, the Panel Probe's CLAP (<build folder>/plugins), so that a plain ctest loads,
-// plays and saves a real plug-in; its window is left alone then. Built alone, with no such
-// plug-in near, it prints SKIPPED and passes, having checked the scanner's argument only.
+// makes, the Panel Probe's CLAP, so that a plain ctest loads, plays and saves a real plug-in; its
+// window is left alone then. The root build names it with --probe=<file>, anywhere after the
+// worker, and builds it before this test; run by hand without that, it is looked for from the
+// scanner's folder up (<build folder>/plugins). Built alone, with no such plug-in, it prints
+// SKIPPED and returns 77, which CTest shows as skipped, having checked the scanner's argument only.
 #include "WorkerArguments.h"
 #include "ChildProcess.h"
 #include "IsolatedPluginProxy.h"
@@ -60,11 +62,24 @@ static std::string scanModule (const std::string& scanner, const std::string& mo
 #ifdef _WIN32
 int wmain (int argc, wchar_t** wide)
 {
-    const auto argv = conspire::host::workerArguments (argc, wide);
+    auto argv = conspire::host::workerArguments (argc, wide);
 #else
-int main (int argc, char* argv[])
+int main (int argc, char* raw[])
 {
+    std::vector<std::string> argv (raw, raw + argc);
 #endif
+    // --probe=<file>: the Panel Probe this build makes (empty where it makes none). Taken out,
+    // so the other arguments keep their places.
+    std::string namedProbe;
+    for (size_t i = 3; i < argv.size();)
+        if (argv[i].rfind ("--probe=", 0) == 0)
+        {
+            namedProbe = argv[i].substr (8);
+            argv.erase (argv.begin() + static_cast<std::ptrdiff_t> (i));
+        }
+        else
+            ++i;
+    argc = static_cast<int> (argv.size());
     // Even without a plug-in the scanner echoes the requested module in its error report.
     if (argc >= 2)
     {
@@ -79,12 +94,12 @@ int main (int argc, char* argv[])
     std::string module = argc >= 4 ? std::string (argv[3]) : std::string();
     const bool ownProbe = module.empty() && argc >= 3;
     if (ownProbe)
-        module = builtProbePlugin (argv[1]);
+        module = ! namedProbe.empty() ? namedProbe : builtProbePlugin (argv[1]);
     if (argc < 3 || module.empty())
     {
         std::printf ("SKIPPED  no plug-in was loaded, played or saved: none was named and the Panel Probe's CLAP is not"
                      " built beside this test (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2, or AudioUnit:system)\n");
-        return 0;
+        return 77;   // CTest's SKIP_RETURN_CODE: a run that loaded nothing is not shown as passed
     }
     if (ownProbe)
         std::printf ("note  no plug-in named: running the Panel Probe this build made, %s\n", module.c_str());
@@ -297,10 +312,15 @@ int main (int argc, char* argv[])
     auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
     // The latency the rack lines paths up by: the plug-in's own and the one block the pipeline
     // adds. The worker says the plug-in's again after every prepare, and that is no change.
+    // Only the build's own probe is known to keep its latency: a plug-in that was named may
+    // have changed it while it played, and rightly says so.
     if (proxy != nullptr)
-        check (processor->latency() >= 256 && ! proxy->takeLatencyChanged(),
+    {
+        const bool changed = proxy->takeLatencyChanged();
+        check (processor->latency() >= 256 && ! (ownProbe && changed),
                "the latency is the plug-in's and one block (" + std::to_string (processor->latency())
-                   + " samples), and is not reported changed");
+                   + " samples)" + (ownProbe ? ", and is not reported changed" : changed ? ", reported changed" : ""));
+    }
     if (proxy != nullptr && proxy->hasEditor() && display && ownProbe)
         std::printf ("skip  the editor: not opened for the build's own Panel Probe (name a plug-in to check one)\n");
     else if (proxy != nullptr && proxy->hasEditor() && display)

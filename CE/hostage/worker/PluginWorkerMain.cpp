@@ -337,6 +337,9 @@ public:
     }
 
     bool processorFailed() const noexcept { return failed.load (std::memory_order_acquire); }
+    /** Message thread: the plug-in failed outside a block (it would not start again after a
+        restart it asked for). The worker ends as it does for a block that failed. */
+    void processorFailedOutsideBlock() noexcept { failed.store (true, std::memory_order_release); }
 
 protected:
     void run() override
@@ -1925,7 +1928,16 @@ int main (int argc, char* argv[])
         if (processor->restartWanted())
         {
             const ProcessorControl control (processorControlActive);
-            processor->restart();
+            // A plug-in that will not start again plays nothing from here on, and no request is
+            // open to answer with an error as a failed prepare is. The worker ends instead, with
+            // the exit code of a processor that failed: the host's next block finds it gone,
+            // bypasses the part and says so. (The answer was dropped, and the part stayed in
+            // the rack, silent.)
+            if (! processor->restart())
+            {
+                audio.processorFailedOutsideBlock();
+                break;
+            }
             readLatency = true;
         }
         if (readLatency) publishLatency (*processor, mapping);

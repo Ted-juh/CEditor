@@ -502,7 +502,7 @@ bool InstrumentHostService::openClockOutput (const std::string& id)
         // ported: the old output had a background thread that sent a block's messages at their
         // times. So has ours: the audio thread only queues them (MidiClockSender.h).
         next = std::make_shared<MidiClockSender> (std::move (sendMessage));
-        sink = [next] (const cr::MidiEvents& messages, double rate) { next->push (messages, rate); };
+        sink = [next] (const cr::MidiEvents& messages, double rate, int samples) { next->push (messages, rate, samples); };
     }
     rack->setClockOutput (std::move (sink));
     // The rack only keeps the sink; the hook that sends the clock has to be told it changed.

@@ -196,9 +196,11 @@ public:
     /** Message thread, every turn after idle(): true, once, when the plug-in has asked to be
         stopped and started again (CLAP's request_restart, VST3's kLatencyChanged). The worker
         then calls restart() with the audio thread held out of process(), as for prepare(): it
-        deactivates the plug-in and frees the buffers process() is using. */
+        deactivates the plug-in and frees the buffers process() is using. restart() answers
+        false when the plug-in would not start again: it is silent from then on, and the worker
+        ends as for a processor that failed, so the host hears of it. */
     virtual bool restartWanted() { return false; }
-    virtual void restart() {}
+    virtual bool restart() { return true; }
 
     /** Message thread, every turn after idle(): true, once, when latencySamples() may answer
         another figure than it last did (CLAP's latency changed, VST3's kLatencyChanged, an LV2

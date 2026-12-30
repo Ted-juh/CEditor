@@ -28,6 +28,7 @@
 #include "pluginterfaces/vst/ivstunits.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -1147,6 +1148,7 @@ public:
         active = true;
         processor->setProcessing (true);
         processing = true;
+        latencyAtStart = latencySamples();   // what a later kLatencyChanged is held against
         return true;
     }
 
@@ -1319,19 +1321,44 @@ public:
         if (flags & (Vst::kParamValuesChanged | Vst::kParamTitlesChanged))
             refreshValuesFromController();
         if (flags & Vst::kLatencyChanged)
-            latencyRestart = latencyReread = true;
+        {
+            latencyReread = true;
+            // Stopped and started for it, unless that was just done and showed nothing: the
+            // figure is the one the last start left, and the last restart for a latency left
+            // the figure it found, less than latencyAnswerMs ago. That notice is the plug-in
+            // answering the restart, not asking for another.
+            //
+            // Why a plug-in that says kLatencyChanged every time it is activated comes to rest
+            // (it was restarted every turn of the loop, for ever, as the CLAP one was): each
+            // notice it sends follows an activation, at once. The first restart may change the
+            // figure, and the notice after it is then given one more; that second restart finds
+            // and leaves the same figure, so the notice after it meets both conditions and is
+            // dropped. Nothing activates the plug-in after that, so it sends no more. A plug-in
+            // whose figure is another at every activation is not held by this, and should not
+            // be: its latency does change. The host takes a figure only once it stands still.
+            const bool sameFigure = latencySamples() == latencyAtStart;
+            const bool justAnswered = lastLatencyRestartShowedNothing
+                                   && std::chrono::steady_clock::now() - lastLatencyRestart
+                                          < std::chrono::milliseconds (latencyAnswerMs);
+            if (! (sameFigure && justAnswered))
+                latencyRestart = true;
+        }
     }
 
     // kLatencyChanged: the plug-in is stopped and started (many take their new latency only
     // then) and the latency is read again, which the worker passes to the host. It was
     // acknowledged and dropped, so a look-ahead switched on after the load was never lined up.
     bool restartWanted() override { return std::exchange (latencyRestart, false) && active; }
-    void restart() override
+    bool restart() override
     {
-        prepare (currentRate, maxFrames, processDouble);
+        const auto before = latencyAtStart;
+        const bool started = prepare (currentRate, maxFrames, processDouble);
         // A plug-in that says so again from inside setActive is answering this restart, not
         // asking for another one.
         restartFlags.fetch_and (~static_cast<int32> (Vst::kLatencyChanged));
+        lastLatencyRestartShowedNothing = started && latencyAtStart == before;
+        lastLatencyRestart = std::chrono::steady_clock::now();
+        return started;
     }
     bool latencyMayHaveChanged() override { return std::exchange (latencyReread, false); }
 
@@ -1423,10 +1450,14 @@ private:
                                 && (p.flags & Vst::ParameterInfo::kIsReadOnly) == 0;
                 item.midiController = mapped.count (p.id) != 0;
                 item.hidden = (p.flags & Vst::ParameterInfo::kIsHidden) != 0;
-                if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0 && programParameter < 0)
+                if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0)
                 {
-                    programParameter = static_cast<int> (list.size());
-                    programUnit = p.unitId;
+                    programChangeParameters.push_back ({ static_cast<int> (list.size()), p.unitId });
+                    if (programParameter < 0)
+                    {
+                        programParameter = static_cast<int> (list.size());
+                        programUnit = p.unitId;
+                    }
                 }
                 indexOfId[p.id] = list.size();
                 parameterIds.push_back (p.id);
@@ -1458,6 +1489,55 @@ private:
                 unitInfo->getProgramName (list.id, program, name);
                 programNames.push_back (utf8FromUtf16 (reinterpret_cast<const char16_t*> (name), 128));
             }
+        }
+        readChannelPrograms();
+    }
+
+    /*  Which program parameter a program change on each MIDI channel drives, worked out once at
+        the load: the one of the unit the plug-in gives that channel of its first event input
+        (a multi-timbral plug-in has a unit and a program list a part). Where the plug-in names
+        no unit for the channel, or that unit has no program parameter, the plug-in's only
+        program parameter is used; with several and none of them the channel's, the program
+        change is ignored. (Every channel drove the first program parameter, so a program change
+        for part 3 changed part 1's sound.) */
+    void readChannelPrograms()
+    {
+        const auto countOfUnit = [this] (Vst::UnitID wanted)
+        {
+            Vst::ProgramListID listId = Vst::kNoProgramListId;
+            for (int32 i = 0, n = unitInfo->getUnitCount(); i < n; ++i)
+            {
+                Vst::UnitInfo unit {};
+                if (unitInfo->getUnitInfo (i, unit) == kResultOk && unit.id == wanted)
+                    listId = unit.programListId;
+            }
+            if (listId == Vst::kNoProgramListId) return 0;
+            for (int32 i = 0, n = unitInfo->getProgramListCount(); i < n; ++i)
+            {
+                Vst::ProgramListInfo list {};
+                if (unitInfo->getProgramListInfo (i, list) == kResultOk && list.id == listId)
+                    return static_cast<int> (std::min<int32> (list.programCount, 100'000));
+            }
+            return 0;
+        };
+        for (int16 channel = 0; channel < 16; ++channel)
+        {
+            auto& target = channelPrograms[static_cast<size_t> (channel)];
+            target = {};
+            Vst::UnitID unit = Vst::kNoParentUnitId;
+            if (unitInfo != nullptr && eventInputs > 0
+                && unitInfo->getUnitByBus (Vst::kEvent, Vst::kInput, 0, channel, unit) == kResultOk)
+                for (const auto& [parameter, parameterUnit] : programChangeParameters)
+                    if (parameterUnit == unit)
+                    {
+                        // The first one's count is the list already read; it is what
+                        // setCurrentProgram divides by.
+                        target = { parameter, parameter == programParameter ? static_cast<int> (programNames.size())
+                                                                            : countOfUnit (unit) };
+                        break;
+                    }
+            if (target.parameter < 0 && programChangeParameters.size() == 1)
+                target = { programParameter, static_cast<int> (programNames.size()) };
         }
     }
 
@@ -1571,11 +1651,13 @@ private:
         else if (kind == 0xc0)
         {
             // A program change picks from the program list, through the list's own parameter,
-            // as setCurrentProgram does. (It was dropped.) The list is read once, at the load.
-            const auto count = static_cast<int> (programNames.size());
+            // as setCurrentProgram does. (It was dropped.) The list is read once, at the load,
+            // and so is which list is the channel's (readChannelPrograms).
+            const auto& target = channelPrograms[static_cast<size_t> (channel)];
+            const auto count = target.count;
             const auto program = static_cast<int> (m.byte1());
-            if (programParameter < 0 || count <= 1 || program >= count) return;
-            const auto index = static_cast<size_t> (programParameter);
+            if (target.parameter < 0 || count <= 1 || program >= count) return;
+            const auto index = static_cast<size_t> (target.parameter);
             const double value = static_cast<double> (program) / static_cast<double> (count - 1);
             inputChanges.add (parameterIds[index], offset, value);
             storeValue (index, static_cast<float> (value));
@@ -1660,11 +1742,23 @@ private:
     std::vector<std::pair<Vst::ParamID, double>> pendingToProcessor;
     std::atomic<int32> restartFlags { 0 };
     bool latencyRestart = false, latencyReread = false;   // message thread only
+    // Message thread only: the latency read as the plug-in was last started, whether the last
+    // restart for a latency left that figure as it was, and when that restart ended. A notice
+    // counts as its answer for two seconds; a real change later than that is restarted for.
+    static constexpr int latencyAnswerMs = 2000;
+    int latencyAtStart = 0;
+    bool lastLatencyRestartShowedNothing = false;
+    std::chrono::steady_clock::time_point lastLatencyRestart {};
 
     int programParameter = -1;
     Vst::UnitID programUnit = Vst::kRootUnitId;
     Vst::ProgramListID programListId = Vst::kNoProgramListId;
     std::vector<std::string> programNames;
+    // Every program parameter with its unit, and for each MIDI channel the one a program change
+    // drives with the number of programs in its list (parameter -1: none, the change is ignored).
+    struct ChannelProgram { int parameter = -1; int count = 0; };
+    std::vector<std::pair<int, Vst::UnitID>> programChangeParameters;
+    std::array<ChannelProgram, 16> channelPrograms {};
 
     std::vector<Vst::AudioBusBuffers> inputBufs, outputBufs;
     std::vector<std::vector<float>> inputF, outputF;

@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // BackingFilePlayer — a song's audio stems, played beside the rack (ported: the old
@@ -28,9 +29,18 @@
 // playhead jumps (a block that does not start where the one before ended), by the jump's length
 // at the tempo of the moment. Continue carries on where the stems stopped, as before.
 //
+// A jump is exact at one tempo only. The stems run at their own speed whatever the tempo, so
+// after a tempo change in the middle of a song a beat is no longer at the same moment of the
+// stems as it was. A jump does not know that: it moves the stems by the time the jump's beats
+// take at the tempo it happens at. In a song with one tempo that is the right place; after a
+// tempo change the stems land as far off as the two tempos differ over the part played before
+// the change. Play from the top always puts them right again.
+//
 // Threads. select(), prepare() and release() are the main thread's. process() is the audio
 // thread's: it takes `audible` only by trying, and plays nothing for a block it could not take
-// it in. The disk thread fills each stem's ring ahead of where the audio thread reads. A jump is
+// it in (the main thread is in one of those three). Such a block is still counted: its frames
+// are added to the position with the next block that gets `audible`, so the stems go on in
+// place with the transport and that block is not read as a jump. The disk thread fills each stem's ring ahead of where the audio thread reads. A jump is
 // one request for all the stems (`wanted`), met for all of them at once (`served`), so they come
 // back together; until then the block is silent, and the position goes on counting, so the stems
 // come back where the transport is by then and not where it was. A stem the disk could not keep
@@ -115,24 +125,37 @@ public:
     {
         audio.clear();
         const auto& time = engine.lastBlockTime();
-        const Audible guard (audible, false);
-        if (! guard.taken || stems.empty() || ! prepared) return;
-        if (! time.playing) return;
         const int offset = std::clamp (time.leadingSamples, 0, audio.frames());
         const int count = audio.frames() - offset;
+        const Audible guard (audible, false);
+        if (! guard.taken)
+        {
+            // The main thread has the stems for a moment. Nothing of theirs may be read here,
+            // the position included, so what this block would have done to it is kept in
+            // `owed` and done by the next block that gets them.
+            if (time.playing)
+            {
+                follow (time, owed);
+                owed.frames += count;
+            }
+            return;
+        }
+        if (stems.empty() || ! prepared) return;
+        if (! time.playing) return;
 
         if (! placed)
-            placed = true;                     // new stems play from their start, where select() left them
-        else if (const auto moved = time.startPpq - expectedPpq; std::abs (moved) > 1.0e-9)
         {
-            // The playhead is not where the last block left it. The top is the stems' start;
-            // anywhere else is as far from here as the playhead went.
-            const auto frames = time.ppqPerSample > 0.0 ? moved / time.ppqPerSample : 0.0;
-            if (time.startPpq <= 0.0) seek (0);
-            else if (std::abs (frames) >= (double) smallestJump)
-                seek (std::max<std::int64_t> (0, position + (std::int64_t) std::llround (frames)));
+            placed = true;                     // new stems play from their start, where select() left them
+            owed = {};                         // and what was owed was the stems' before them
+            expectedPpq = time.startPpq;
         }
-        expectedPpq = time.endPpq;
+        // Where this block starts: on from the last one, past the blocks that were not played,
+        // and as far as the playhead went if it is not where the last block left it.
+        auto move = std::exchange (owed, {});
+        follow (time, move);
+        const auto to = std::max<std::int64_t> (0, (move.fromTop ? 0 : position) + move.frames);
+        if (move.jumped) seek (to);
+        else position = to;
 
         // Asked once for the whole block and all the stems: a jump the disk thread meets
         // half-way through this block starts every stem with the next one.
@@ -295,6 +318,33 @@ private:
         served.store (wanted.load());
     }
 
+    /** What a block does to the position before it plays: go back to the stems' start or not,
+        then go on so many frames; `jumped` when the disk thread has to read somewhere else. */
+    struct Move
+    {
+        std::int64_t frames = 0;
+        bool fromTop = false, jumped = false;
+    };
+
+    /** Audio thread, with or without `audible`: adds to `move` what the playhead did between
+        the last playing block's end and this block's start, and notes where this block ends. */
+    void follow (const perf::Transport::BlockTime& time, Move& move) noexcept
+    {
+        if (const auto moved = time.startPpq - expectedPpq; std::abs (moved) > 1.0e-9)
+        {
+            // The playhead is not where the last block left it. The top is the stems' start;
+            // anywhere else is as far from here as the playhead went.
+            const auto frames = time.ppqPerSample > 0.0 ? moved / time.ppqPerSample : 0.0;
+            if (time.startPpq <= 0.0) move = { 0, true, true };
+            else if (std::abs (frames) >= (double) smallestJump)
+            {
+                move.frames += (std::int64_t) std::llround (frames);
+                move.jumped = true;
+            }
+        }
+        expectedPpq = time.endPpq;
+    }
+
     /** Audio thread: all the stems to one frame of the player's, together. */
     void seek (std::int64_t frame) noexcept
     {
@@ -356,11 +406,14 @@ private:
     // outside clock can land a little off where the last block ended, block after block.
     static constexpr std::int64_t smallestJump = 64;
     // Audio thread (the main thread too, holding `audible`): where the stems are, in output
-    // frames since their start; where the transport's last playing block ended; whether these
-    // stems have had a playing block; whether anything was played since the last jump.
+    // frames since their start; whether these stems have had a playing block; whether anything
+    // was played since the last jump.
     std::int64_t position = 0;
-    double expectedPpq = 0.0;
     bool placed = false, played = false;
+    // Audio thread only, never the main thread's: where the transport's last playing block
+    // ended, and what the blocks that could not take `audible` left to do to the position.
+    double expectedPpq = 0.0;
+    Move owed;
     // A jump: the frame to go to, how many were asked for and how many the disk thread has met.
     std::atomic<std::int64_t> target { 0 };
     std::atomic<std::uint32_t> wanted { 0 }, served { 0 };
