@@ -26,6 +26,22 @@ namespace
 
     constexpr int kReceiveCapacity = 1024;
 
+    // No message the keyboard sends comes near this; one that passes it has lost its end and is
+    // dropped. And the most messages kept for a reader that has stopped reading: the oldest go.
+    constexpr std::size_t kMaxMessageBytes  = 1024 * 1024;
+    constexpr std::size_t kMaxQueuedMessages = 4096;
+
+    // A REG_SZ as read: the registry does not promise the terminating zero, so the text is
+    // what the size says, up to a zero if there is one.
+    std::wstring registryText (const wchar_t* value, DWORD sizeInBytes)
+    {
+        std::size_t length = 0;
+        const std::size_t limit = sizeInBytes / sizeof (wchar_t);
+        while (length < limit && value[length] != L'\0')
+            ++length;
+        return std::wstring (value, length);
+    }
+
     // Vendor private property set {A0634132-2F7F-4FDA-93BA-EA6D7D1BDD0D}.
     const GUID kPropertySet = { 0xA0634132, 0x2F7F, 0x4FDA,
         { 0x93, 0xBA, 0xEA, 0x6D, 0x7D, 0x1B, 0xDD, 0x0D } };
@@ -123,7 +139,7 @@ namespace
                                   reinterpret_cast<LPBYTE> (value), &size) == ERROR_SUCCESS
                 && type == REG_SZ)
             {
-                out.assign (value);
+                out = registryText (value, size);
                 if (! out.empty())
                     return true;
             }
@@ -184,7 +200,7 @@ std::wstring Ctrl49PrivateInput::discoverDevicePath()
         if (RegQueryValueExW (driver.handle, L"DriverName", nullptr, &type,
                               reinterpret_cast<LPBYTE> (driverName), &size) != ERROR_SUCCESS
             || type != REG_SZ
-            || std::wstring (driverName) != L"CTRL49")
+            || registryText (driverName, size) != L"CTRL49")
             continue;
 
         std::wstring path;
@@ -202,22 +218,14 @@ Ctrl49PrivateInput::~Ctrl49PrivateInput()
 
 std::string Ctrl49PrivateInput::failure() const
 {
-    std::lock_guard<std::mutex> lock (failureMutex_);
-    return failure_;
+    std::lock_guard<std::mutex> lock (state_->failureMutex);
+    return state_->failure;
 }
 
-void Ctrl49PrivateInput::setFailure (const std::string& text)
+void Ctrl49PrivateInput::setFailure (State& state, const std::string& text)
 {
-    std::lock_guard<std::mutex> lock (failureMutex_);
-    failure_ = text;
-}
-
-namespace
-{
-    // Signals when the worker has either opened capture (running) or failed.
-    std::mutex g_startMutex;
-    std::condition_variable g_startSignal;
-    bool g_startResolved = false;
+    std::lock_guard<std::mutex> lock (state.failureMutex);
+    state.failure = text;
 }
 
 void Ctrl49PrivateInput::start (const std::wstring& devicePath)
@@ -227,47 +235,37 @@ void Ctrl49PrivateInput::start (const std::wstring& devicePath)
     if (devicePath.empty())
         throw std::invalid_argument ("a private topology-device path is required");
 
-    {
-        std::lock_guard<std::mutex> lock (queueMutex_);
-        messages_.clear();
-    }
-    setFailure ({});
-    stopRequested_.store (false);
-    running_.store (false);
+    // A state of its own for this run (the header says why).
+    state_ = std::make_shared<State>();
+    state_->observer = observer_;
 
-    {
-        std::lock_guard<std::mutex> lock (g_startMutex);
-        g_startResolved = false;
-    }
+    worker_ = std::thread (&Ctrl49PrivateInput::captureLoop, state_, devicePath);
 
-    worker_ = std::thread (&Ctrl49PrivateInput::captureLoop, this, devicePath);
-
-    std::unique_lock<std::mutex> lock (g_startMutex);
-    if (! g_startSignal.wait_for (lock, std::chrono::seconds (5),
-                                  [] { return g_startResolved; }))
+    std::unique_lock<std::mutex> lock (state_->startMutex);
+    if (! state_->startSignal.wait_for (lock, std::chrono::seconds (5),
+                                        [this] { return state_->startResolved; }))
     {
         lock.unlock();
-        stopRequested_.store (true);
-        if (worker_.joinable())
-            worker_.join();
+        // Not a plain join: the thread is stuck opening the device, and may stay so.
+        finishWorker (1000);
         throw std::runtime_error ("timed out opening private cable-2 capture");
     }
     lock.unlock();
 
-    if (! running_.load())
+    if (! state_->running.load())
     {
-        if (worker_.joinable())
-            worker_.join();
+        finishWorker (1000);
         const std::string why = failure();
         throw std::runtime_error ("private cable-2 capture could not start"
                                   + (why.empty() ? std::string() : ": " + why));
     }
 }
 
-void Ctrl49PrivateInput::captureLoop (std::wstring devicePath)
+void Ctrl49PrivateInput::captureLoop (std::shared_ptr<State> state, std::wstring devicePath)
 {
-    auto resolveStart = [] { std::lock_guard<std::mutex> lock (g_startMutex);
-                             g_startResolved = true; g_startSignal.notify_all(); };
+    state->threadId.store (GetCurrentThreadId());
+    auto resolveStart = [&state] { std::lock_guard<std::mutex> lock (state->startMutex);
+                                   state->startResolved = true; state->startSignal.notify_all(); };
 
     HANDLE device = CreateFileW (devicePath.c_str(),
                                  GENERIC_READ | GENERIC_WRITE,
@@ -275,24 +273,27 @@ void Ctrl49PrivateInput::captureLoop (std::wstring devicePath)
                                  nullptr, OPEN_EXISTING, 0, nullptr);
     if (device == INVALID_HANDLE_VALUE)
     {
-        setFailure ("opening the CTRL49 topology interface failed, GetLastError="
-                    + std::to_string (GetLastError()));
+        setFailure (*state, "opening the CTRL49 topology interface failed, GetLastError="
+                            + std::to_string (GetLastError()));
         resolveStart();
+        state->finished.store (true);
         return;
     }
 
     bool captureOpen = false;
-    std::vector<std::uint8_t> receiveBuffer (kReceiveCapacity);
-    Bytes message;
 
     try
     {
+        std::vector<std::uint8_t> receiveBuffer (kReceiveCapacity);
+        Bytes message;
+        bool tooLong = false;   // the message being put together passed the limit: skip to its end
+
         setUInt32 (device, kPropOpenCapture, 0);
         captureOpen = true;
-        running_.store (true);
+        state->running.store (true);
         resolveStart();
 
-        while (! stopRequested_.load())
+        while (! state->stopRequested.load())
         {
             const std::uint32_t ready = getUInt32 (device, kPropReadyInputs);
             if ((ready & 1) == 0)
@@ -302,8 +303,13 @@ void Ctrl49PrivateInput::captureLoop (std::wstring devicePath)
             }
 
             const ReceiveChunk chunk = receive (device, receiveBuffer.data());
-            if (! chunk.data.empty())
+            if (! chunk.data.empty() && ! tooLong)
                 message.insert (message.end(), chunk.data.begin(), chunk.data.end());
+            if (message.size() > kMaxMessageBytes)
+            {
+                tooLong = true;
+                message.clear();
+            }
 
             const bool complete = chunk.completeFlag != 0
                                   || chunk.data.empty()
@@ -311,19 +317,25 @@ void Ctrl49PrivateInput::captureLoop (std::wstring devicePath)
             if (! complete)
                 continue;
 
-            if (! message.empty())
+            if (! message.empty() && ! tooLong)
             {
-                if (observer_ != nullptr)
-                    observer_ (message);
-                std::lock_guard<std::mutex> lock (queueMutex_);
-                messages_.push_back (message);
+                {
+                    std::lock_guard<std::mutex> lock (state->observerMutex);
+                    if (state->observer != nullptr)
+                        state->observer (message);
+                }
+                std::lock_guard<std::mutex> lock (state->queueMutex);
+                if (state->messages.size() >= kMaxQueuedMessages)
+                    state->messages.pop_front();
+                state->messages.push_back (message);
             }
             message.clear();
+            tooLong = false;
         }
     }
     catch (const std::exception& error)
     {
-        setFailure (error.what());
+        setFailure (*state, error.what());
         resolveStart();  // no-op if already resolved
     }
 
@@ -333,38 +345,72 @@ void Ctrl49PrivateInput::captureLoop (std::wstring devicePath)
         catch (...) {}
     }
     CloseHandle (device);
-    running_.store (false);
+    state->running.store (false);
+    state->finished.store (true);
+}
+
+// Ends the worker within the time given: true when it finished and was joined. A thread that
+// does not finish is inside a driver call that has not come back (the keyboard unplugged at the
+// wrong moment). The call is cancelled, and if the thread still does not finish it is left to
+// itself with the state it shares, which nothing else then reads. It closes the device when the
+// driver lets it go.
+bool Ctrl49PrivateInput::finishWorker (int timeoutMilliseconds)
+{
+    if (! worker_.joinable())
+        return true;
+
+    state_->stopRequested.store (true);
+    const auto finishedBy = [this] (std::chrono::steady_clock::time_point deadline)
+    {
+        while (! state_->finished.load() && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        return state_->finished.load();
+    };
+
+    // The loop sees the flag within one 2 ms poll.
+    bool finished = finishedBy (std::chrono::steady_clock::now()
+                                + std::chrono::milliseconds (timeoutMilliseconds));
+    if (! finished)
+    {
+        if (const DWORD id = state_->threadId.load(); id != 0)
+        {
+            if (HANDLE thread = OpenThread (THREAD_TERMINATE, FALSE, id))
+            {
+                CancelSynchronousIo (thread);
+                CloseHandle (thread);
+            }
+        }
+        finished = finishedBy (std::chrono::steady_clock::now() + std::chrono::milliseconds (500));
+    }
+
+    if (finished)
+    {
+        worker_.join();
+        return true;
+    }
+
+    {
+        // Whoever was watching the messages may not outlive this object.
+        std::lock_guard<std::mutex> lock (state_->observerMutex);
+        state_->observer = nullptr;
+    }
+    worker_.detach();
+    return false;
 }
 
 void Ctrl49PrivateInput::stop (int timeoutMilliseconds)
 {
-    stopRequested_.store (true);
-    if (worker_.joinable())
-    {
-        // std::thread has no timed join; the loop exits within one 2 ms poll of the flag.
-        // The timeout argument documents intent and bounds pathological driver hangs by
-        // detaching rather than blocking forever.
-        const auto deadline = std::chrono::steady_clock::now()
-                              + std::chrono::milliseconds (timeoutMilliseconds);
-        while (running_.load() && std::chrono::steady_clock::now() < deadline)
-            std::this_thread::sleep_for (std::chrono::milliseconds (2));
-
-        if (running_.load())
-        {
-            worker_.detach();
-            throw std::runtime_error ("timed out closing private cable-2 capture");
-        }
-        worker_.join();
-    }
+    if (! finishWorker (timeoutMilliseconds))
+        throw std::runtime_error ("timed out closing private cable-2 capture");
 }
 
 std::optional<Bytes> Ctrl49PrivateInput::dequeue()
 {
-    std::lock_guard<std::mutex> lock (queueMutex_);
-    if (messages_.empty())
+    std::lock_guard<std::mutex> lock (state_->queueMutex);
+    if (state_->messages.empty())
         return std::nullopt;
-    Bytes front = std::move (messages_.front());
-    messages_.pop_front();
+    Bytes front = std::move (state_->messages.front());
+    state_->messages.pop_front();
     return front;
 }
 

@@ -129,21 +129,25 @@ bool analysisJobFromJson (const std::string& json, AnalysisJob& job)
     job = {};
     job.targetCeId = textOf (prop (parsed, "ceId"));
     job.descriptionXml = textOf (prop (parsed, "description"));
+    // A whole number from the job. One that no int holds (or that is no number at all) becomes
+    // -1, which no field accepts, in place of a conversion whose result nothing defines.
+    const auto whole = [&parsed] (const char* key, int fallback)
+    {
+        const auto value = numberOr (parsed, key, fallback);
+        return value >= 0.0 && value <= 1.0e9 ? (int) value : -1;
+    };
     job.spec.sampleRate = numberOr (parsed, "sampleRate", 44100.0);
-    job.spec.blockSize = (int) numberOr (parsed, "blockSize", 512);
-    job.spec.note = (int) numberOr (parsed, "note", 60);
-    job.spec.velocity = (int) numberOr (parsed, "velocity", 100);
-    job.spec.quietVelocity = (int) numberOr (parsed, "quietVelocity", 40);
+    job.spec.blockSize = whole ("blockSize", 512);
+    job.spec.note = whole ("note", 60);
+    job.spec.velocity = whole ("velocity", 100);
+    job.spec.quietVelocity = whole ("quietVelocity", 40);
     job.spec.holdSeconds = numberOr (parsed, "holdSeconds", 1.2);
     job.spec.tailSeconds = numberOr (parsed, "tailSeconds", 0.8);
 
     job.spec.settleWallMs = numberOr (parsed, "settleWallMs", job.spec.settleWallMs);
-    job.spec.settleMinBlocks = (int) numberOr (parsed, "settleMinBlocks", job.spec.settleMinBlocks);
-    const auto& spec = job.spec;
-    const auto frames = (spec.holdSeconds + spec.tailSeconds) * spec.sampleRate;
-    if (! (spec.sampleRate > 0 && spec.blockSize > 0 && spec.holdSeconds > 0 && spec.tailSeconds >= 0
-           && frames >= 1 && frames <= std::numeric_limits<int>::max()
-           && std::isfinite (spec.settleWallMs) && spec.settleWallMs >= 0 && spec.settleMinBlocks >= 0))
+    job.spec.settleMinBlocks = whole ("settleMinBlocks", job.spec.settleMinBlocks);
+    // The ranges are the probe's own (ProbeSpec::usable): a job it would refuse is no job.
+    if (! job.spec.usable())
         return false;
 
     if (const auto dir = textOf (prop (parsed, "snapshotDir")); ! dir.empty())

@@ -70,7 +70,9 @@ std::int64_t unpackNumber (const cv::Object& codec, View bytes)
         return result;
     }
     int bits = 0;
-    if (name == "u14" || name == "u14-msb-lsb" || name == "u14-lsb-msb" || name == "s14-lsb-msb") bits = 14;
+    // "14bit" is another name for u14 that encode takes (Wire.cpp): without it here a value written
+    // as two bytes was read back from the first alone.
+    if (name == "u14" || name == "14bit" || name == "u14-msb-lsb" || name == "u14-lsb-msb" || name == "s14-lsb-msb") bits = 14;
     else if (name == "s21-lsb-msb" || name == "s21-msb-lsb") bits = 21;
     else if (name == "s17-msb-lsb") bits = 17;
     else return bytes.front();

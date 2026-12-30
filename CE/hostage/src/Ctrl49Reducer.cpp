@@ -47,8 +47,10 @@ int Ctrl49Reducer::clamp (int value)
 
 int Ctrl49Reducer::delta (int value)
 {
-    // Proven relative encoding: 0x01 clockwise +1, 0x7F counter-clockwise -1.
-    return value == 127 ? -1 : value;
+    // Proven relative encoding: 0x01 clockwise +1, 0x7F counter-clockwise -1. It is a seven-bit
+    // two's complement number, so a fast turn back sends 0x7E for -2, 0x7D for -3: read as they
+    // stand, those threw the value up by 126 in the middle of a turn down.
+    return value < 64 ? value : value - 128;
 }
 
 std::optional<Ctrl49Action> Ctrl49Reducer::process (const std::uint8_t* data, std::size_t size)

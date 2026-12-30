@@ -246,7 +246,17 @@ std::string SupportBundle::writeTo (const fs::path& destination,
         if (! existsAsFile (file))
             return;
 
-        const auto parsed = fromJson (loadFileAsString (file));
+        // A file that does not read as JSON is the evidence itself (a crash half-way through
+        // writing it, say), so it goes in as it stands under a ".raw" name. It used to be parsed
+        // to nothing and go in as "null". Nothing can be redacted from it: the name says so.
+        const auto text = loadFileAsString (file);
+        cv::Value parsed;
+        try { parsed = cv::parse (text); }
+        catch (const std::exception&)
+        {
+            addText (name + ".raw", text);
+            return;
+        }
         addText (name, jsonText (options.includeStateBlobs
                                    ? parsed
                                    : SupportBundle::redactStateBlobs (parsed)));
@@ -293,8 +303,9 @@ std::string SupportBundle::writeTo (const fs::path& destination,
     std::error_code error;
     if (destination.has_parent_path())
         fs::create_directories (destination.parent_path(), error);
-    fs::remove (destination, error);
 
+    // The write replaces a bundle already there, and only once the new one is whole: removing
+    // the old one first left none at all when the write failed.
     if (! writeTextAtomically (destination, archive))
         return "Could not write the support bundle to " + pathText (destination);
 

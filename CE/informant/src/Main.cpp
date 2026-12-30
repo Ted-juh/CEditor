@@ -117,6 +117,10 @@ public:
         options.fetchResource = [this] (const std::string& path) { return fetch (path); };
         // The view shows INFOrmant's own page and nothing else: another page would have the bridge.
         options.allowNavigation = [] (const std::string&) { return false; };
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        options.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure ("INFOrmant"); cw::stop(); }); };
         webview = std::make_unique<cw::WebView> (options);
 
         const bool webViewWorks = webview->loadedOK() && cw::WebView::runtimeAvailable();

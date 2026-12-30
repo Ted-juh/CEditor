@@ -93,10 +93,14 @@ void fitWindowToEditor (cw::AppWindow& window, [[maybe_unused]] std::int64_t edi
     window.setResizable (resizable);
     auto parent = static_cast<HWND> (window.nativeHandle());
     if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (editor)); IsWindow (child))
-        SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        // The window is the worker's: posted, not sent, so a plug-in whose UI thread has stopped
+        // answering does not stop the host here.
+        SetWindowPos (child, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     RECT r { 0, 0, width, height };
-    AdjustWindowRectEx (&r, static_cast<DWORD> (GetWindowLongW (parent, GWL_STYLE)), FALSE,
-                        static_cast<DWORD> (GetWindowLongW (parent, GWL_EXSTYLE)));
+    // The frame's thickness at this window's own DPI: the plain call uses the system's, which is a
+    // few pixels off on a monitor scaled differently from the main one.
+    AdjustWindowRectExForDpi (&r, static_cast<DWORD> (GetWindowLongW (parent, GWL_STYLE)), FALSE,
+                              static_cast<DWORD> (GetWindowLongW (parent, GWL_EXSTYLE)), GetDpiForWindow (parent));
     SetWindowPos (parent, nullptr, 0, 0, r.right - r.left, r.bottom - r.top,
                   SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
    #elif defined (__linux__)

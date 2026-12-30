@@ -337,7 +337,10 @@ struct EditorDock::Native
     {
         // The worker leaves its window off screen until we place it.
         if (auto child = reinterpret_cast<HWND> (static_cast<std::intptr_t> (card.editor)); IsWindow (child))
-            SetWindowPos (child, nullptr, 0, 0, card.width, card.height, SWP_NOZORDER | SWP_NOACTIVATE);
+            // The window is the worker's. Asked the plain way, the call waits for the worker's UI
+            // thread to answer, so a plug-in that has stopped answering stops the host with it.
+            // ASYNCWINDOWPOS posts the request and returns.
+            SetWindowPos (child, nullptr, 0, 0, card.width, card.height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
 
     static void setBar (HWND control, BarState& state, int content, int page, int position)
@@ -533,7 +536,8 @@ struct EditorDock::Native
             inPane (ui.bar, slot.barShown, slot.bar, p.pane);
             if (slot.holderShown)
                 if (auto child = GetWindow (ui.holder, GW_CHILD); child != nullptr)
-                    SetWindowPos (child, nullptr, slot.childX, slot.childY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    SetWindowPos (child, nullptr, slot.childX, slot.childY, 0, 0,
+                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); // the worker's: see fitEditor
         }
 
         setCut();

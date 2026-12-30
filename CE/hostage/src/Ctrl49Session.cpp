@@ -255,7 +255,9 @@ void Ctrl49Session::keepaliveLoop()
             ready_.store (false);
             return;
         }
-        next += std::chrono::milliseconds (kKeepaliveIntervalMs);
+        // From now, not from when this one was due: after a send that blocked, or the computer
+        // asleep, the ones missed must not all go out back to back.
+        next = clock::now() + std::chrono::milliseconds (kKeepaliveIntervalMs);
     }
 }
 

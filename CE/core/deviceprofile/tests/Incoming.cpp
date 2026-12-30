@@ -1,3 +1,4 @@
+#include "Decode.h"
 #include "Dump.h"
 #include "Identity.h"
 #include <cv/Json.h>
@@ -38,6 +39,14 @@ void checkDump()
     rejects ([&] { read ({ 0xf0, 0x7d, 1, 42, 43 }); });
 }
 
+// What encode writes under the codec "14bit" (two bytes, the high seven bits first), decode reads back.
+void checkWideCodec()
+{
+    const auto parameter = cv::parse (R"({"id":"wide","type":"integer","encoding":{"type":"14bit"}})");
+    const Bytes field { 0x02, 0x05 };
+    if (wire::decode (parameter.asObject(), nullptr, field).asInt() != 261) throw std::runtime_error ("14bit codec read back");
+}
+
 void checkIdentity()
 {
     const auto profile = cv::parse (R"({"identity":{"manufacturerId":["00","21","12"],"familyCode":["01","02"]}})");
@@ -62,6 +71,7 @@ int main()
 try
 {
     checkDump();
+    checkWideCodec();
     checkIdentity();
 }
 catch (const std::exception& e)
