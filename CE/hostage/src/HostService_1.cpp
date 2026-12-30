@@ -2108,7 +2108,7 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
     }
     if (cmd == "addSamplePart")
     {
-        if (loadedPartCount() >= entitlements().maxLoadedParts) {emitError("The rack has reached its loaded instrument limit.");return true;}
+        if (refusedByPluginLimit()) return true;
         const auto id=rack->addPart();
         if(id.empty()){emitError("The rack has reached its part limit.");return true;}
         requestInstrument(id,OneShotSampler::classId);return true;
@@ -2732,8 +2732,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             if (historyPendingLoads > 0) { emitError ("Wait for plug-ins to finish loading before duplicating parts."); return true; }
             int extra = 0;
             for (const auto& id : selected) if (rack->partHasInstrument (id)) ++extra;
-            if (extra + loadedPartCount() > entitlements().maxLoadedParts)
-            { emitError ("The copies would exceed this edition's loaded plug-in limit."); return true; }
+            if (extra > 0 && refusedByPluginLimit (extra)) return true;
 
             std::string error;
             const auto captured = rack->captureState (&error);
@@ -3053,6 +3052,8 @@ bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, 
         { emitError ("The rack zones changed. Drop the instrument again."); return true; }
         if (newPart)
         {
+            // Asked before the part is made, so a refusal leaves no empty part behind.
+            if (refusedByPluginLimit()) return true;
             partId = rack->addPart();
             rack->focusPart (partId);
         }

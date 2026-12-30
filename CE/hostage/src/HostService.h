@@ -1207,6 +1207,10 @@ private:
     std::string historyBlockedReason(bool includePendingLoads = true);
     void restoreEditHistory (bool redo, int steps);
     void emitError (const std::string& message);
+    /** True when the edition holds no more loaded plug-ins. Asked by what a person does to add one:
+        it then also opens the page's popup that says Pro has no such limit. A player has no
+        licence to buy, so there it is an error line. */
+    bool refusedByPluginLimit (int adding = 1);
     /** Not const, and that is the licence block's doing: the licence store is built on first
         need because its public key lives in the Host Project, which is itself loaded lazily.
         Its one caller, emitState, is not const either. */

@@ -21,6 +21,7 @@ import {
   onInstrumentHostState, onInstrumentHostPageLayout,
   onInstrumentHostScanProgress,
   onInstrumentHostError,
+  onInstrumentHostPluginLimit,
   onInstrumentHostLineCheck, onInstrumentHostMidiPortLearn, onInstrumentHostInputLearn, onInstrumentHostPractice, onInstrumentHostAudioDevices,
   onInstrumentHostProject,
   onInstrumentHostBuildProgress,
@@ -91,6 +92,8 @@ export const MEASURED_AXES = ['brightness', 'attack', 'tail', 'width', 'cost'];
 export const hostState = writable();
 export const hostScanLog = writable([]);
 export const hostLastError = writable('');
+/** True while the popup that offers Pro is open: the Free edition was asked for another plug-in. */
+export const hostProOffer = writable(false);
 export const hostSaveNotice = writable('');
 let saveNoticeTimer;
 function clearSaveNotice() {
@@ -9457,6 +9460,7 @@ export function initInstrumentHostBridge() {
     clearSaveNotice();
     hostLastError.set(String(payload?.message ?? ''));
   });
+  onInstrumentHostPluginLimit(() => hostProOffer.set(true));
   onInstrumentHostLibrarySaved(showLibrarySaved);
   onInstrumentHostShowSaved(showShowSaved);
   onInstrumentHostPlayerCreated(showPlayerCreated);
