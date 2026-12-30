@@ -76,7 +76,7 @@ public:
             if (!outputs.contains(it->first)) {it=offers.erase(it); changed=true;} else ++it;
         StringList keys;
         for (const auto& [id, name] : outputs) keys.push_back(id);
-        if (started && fs::is_directory(catalog))
+        if (started && folderExists(catalog))
             for (const auto& id : keys)
             {
                 if (txt::contains(seen, id)) continue;

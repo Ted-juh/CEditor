@@ -3665,42 +3665,52 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
     // Only bytes that changed travel — the display link is slow and redraws flicker.
     if (toHardware && session != nullptr)
     {
-        const auto group = chooserGroup >= 0 ? chooserGroup : pageGroup (layout);
-        if (paintedGroup != group) { session->showNavigationGroup (group); paintedGroup = group; }
-        const auto skin = service.controlScreenSkin();
-        if (skin != lastSkin)
+        // A send to a keyboard that was just unplugged, or that stopped answering, throws. This
+        // runs on the interface timer, where nothing catches: the caches below still hold what
+        // last arrived, so what failed is sent again, and the tick that sees the session's
+        // failure disconnects.
+        try
         {
-            session->callLua ("set_skin", { static_cast<std::uint8_t> (skin) }, true);
-            lastSkin = skin;
-        }
-        if (! stage.empty())
-        {
-            if (stage != lastStage || stageCall != lastStageCall)
+            const auto group = chooserGroup >= 0 ? chooserGroup : pageGroup (layout);
+            if (paintedGroup != group) { session->showNavigationGroup (group); paintedGroup = group; }
+            const auto skin = service.controlScreenSkin();
+            if (skin != lastSkin)
             {
-                session->callLua (stageCall, stage, true);
-                lastStage = stage;
-                lastStageCall = stageCall;
-                lastLabels.clear();      // the knob page is sent whole when it comes back
-                lastState.clear();
+                session->callLua ("set_skin", { static_cast<std::uint8_t> (skin) }, true);
+                lastSkin = skin;
+            }
+            if (! stage.empty())
+            {
+                if (stage != lastStage || stageCall != lastStageCall)
+                {
+                    session->callLua (stageCall, stage, true);
+                    lastStage = stage;
+                    lastStageCall = stageCall;
+                    lastLabels.clear();      // the knob page is sent whole when it comes back
+                    lastState.clear();
+                }
+            }
+            else
+            {
+                if (! labels.empty() && labels != lastLabels)
+                {
+                    session->callLua ("set_labels", labels, false);
+                    lastLabels = labels;
+                    lastStage.clear();
+                    // The labels carry a laid-out page's widgets, and receiving them starts every
+                    // widget at nothing: the values follow, changed or not, and with them the redraw.
+                    lastState.clear();
+                }
+                if (! state.empty() && state != lastState)
+                {
+                    session->callLua ("set_values", state, true);
+                    lastState = state;
+                    lastStage.clear();
+                }
             }
         }
-        else
+        catch (const std::exception&)
         {
-            if (! labels.empty() && labels != lastLabels)
-            {
-                session->callLua ("set_labels", labels, false);
-                lastLabels = labels;
-                lastStage.clear();
-                // The labels carry a laid-out page's widgets, and receiving them starts every
-                // widget at nothing: the values follow, changed or not, and with them the redraw.
-                lastState.clear();
-            }
-            if (! state.empty() && state != lastState)
-            {
-                session->callLua ("set_values", state, true);
-                lastState = state;
-                lastStage.clear();
-            }
         }
     }
 

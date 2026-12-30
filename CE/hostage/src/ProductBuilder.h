@@ -179,9 +179,9 @@ inline StringList problemsWith (const player::Template& from, const Request& req
         problems.push_back ("The plug-in scanner (HoSTagePluginScanner) is missing, and every product needs it.");
     if ((project.standalone || project.vst3) && ! txt::contains (helpers, "HoSTagePluginWorker"))
         problems.push_back ("The live plug-in worker (HoSTagePluginWorker) is missing, and every product needs it.");
-    if (withDestination && (request.show.empty() || ! fs::is_regular_file (request.show)))
+    if (withDestination && (request.show.empty() || ! fileExists (request.show)))
         problems.push_back ("The show to build into the product was not written.");
-    if (withDestination && (request.destination.empty() || ! fs::is_directory (request.destination)))
+    if (withDestination && (request.destination.empty() || ! folderExists (request.destination)))
         problems.push_back ("Choose a folder to build the product in.");
     return problems;
 }
@@ -268,7 +268,7 @@ inline fs::path findInnoCompiler()
     }
     addEntry (entry);
     for (const auto& candidate : candidates)
-        if (fs::is_regular_file (candidate))
+        if (fileExists (candidate))
             return candidate;
    #endif
     return {};

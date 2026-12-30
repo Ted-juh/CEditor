@@ -437,7 +437,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 const auto asset=directory / (cl::sha256Hex (*decodedText)+".mid");
                 std::error_code directoryError;
                 fs::create_directories (directory, directoryError);
-                if(! fs::is_directory (directory) || (!fs::is_regular_file (asset) && !writeTextAtomically (asset, *decodedText)))
+                if(! folderExists (directory) || (!fileExists (asset) && !writeTextAtomically (asset, *decodedText)))
                 {emitError("Could not store MIDI backing.");return true;}
                 perf::BackingStem stem;
                 stem.name=name;stem.asset=pathText (asset.filename());stem.trackNames=midi.names;
@@ -2331,7 +2331,9 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
         {
             if (arrangementPlaying && setlist.items[index].itemId == currentId)
                 stopArrangementPlayback (false);
-            if (currentId == itemId) rack->selectBackingFiles ({});
+            // Through selectSongBacking, which also takes the song's MIDI backing off each part's
+            // stage: the rack's own call stops only the audio files.
+            if (currentId == itemId) selectSongBacking ({});
             setlist.items.erase (setlist.items.begin() + (index));
             followCurrent();
         }

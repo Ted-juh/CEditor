@@ -49,10 +49,10 @@ struct Template
     fs::path webRoot;                       // the page HoSTage runs (a web/dist holding host.html)
     fs::path hardwareCatalogue;             // "Hardware instruments", when there is one beside it
 
-    bool hasPage() const       { return ! webRoot.empty() && fs::is_regular_file (webRoot / "host.html"); }
+    bool hasPage() const       { return ! webRoot.empty() && fileExists (webRoot / "host.html"); }
 
-    bool hasStandalone() const { return ! standalone.empty() && fs::is_regular_file (standalone); }
-    bool hasVst3() const       { return ! vst3Bundle.empty() && fs::is_directory (vst3Bundle)
+    bool hasStandalone() const { return ! standalone.empty() && fileExists (standalone); }
+    bool hasVst3() const       { return ! vst3Bundle.empty() && folderExists (vst3Bundle)
                                      && txt::equalsIgnoreCase (pathText (vst3Bundle.extension()), ".vst3"); }
 };
 
@@ -193,7 +193,7 @@ inline StringList problemsWith (const Template& from, const Request& request, bo
     if (request.shows.empty())
         problems.push_back ("Choose at least one show for the player.");
     for (const auto& show : request.shows)
-        if (! fs::is_regular_file (show))
+        if (! fileExists (show))
             problems.push_back ("The show \"" + pathText (show.stem()) + "\" is not there any more.");
     if (! request.standalone && ! request.vst3)
         problems.push_back ("Choose the standalone, the VST3, or both.");
@@ -203,7 +203,7 @@ inline StringList problemsWith (const Template& from, const Request& request, bo
         problems.push_back ("This HoSTage has no VST3 to copy.");
     if (! from.hasPage())
         problems.push_back ("This HoSTage has no page to copy (web/dist with host.html).");
-    if (withDestination && (request.destination.empty() || ! fs::is_directory (request.destination)))
+    if (withDestination && (request.destination.empty() || ! folderExists (request.destination)))
         problems.push_back ("Choose a folder to put the player in.");
     return problems;
 }
@@ -235,7 +235,7 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
     const auto addCompanions = [&result, &from] (const fs::path& into)
     {
         for (const auto& helper : from.companions)
-            if (fs::is_regular_file (helper))
+            if (fileExists (helper))
                 result.operations.push_back ({ Operation::Kind::copyProgram, helper, into / helper.filename(), {} });
     };
 
@@ -247,7 +247,7 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
         // The page and the hardware catalogue: the copy looks for both beside itself, as HoSTage does.
         if (from.hasPage())
             result.operations.push_back ({ Operation::Kind::copyFolder, from.webRoot, standalone / "web" / "dist", {} });
-        if (! from.hardwareCatalogue.empty() && fs::is_directory (from.hardwareCatalogue))
+        if (! from.hardwareCatalogue.empty() && folderExists (from.hardwareCatalogue))
             result.operations.push_back ({ Operation::Kind::copyFolder, from.hardwareCatalogue,
                                            standalone / from.hardwareCatalogue.filename(), {} });
         result.operations.push_back ({ Operation::Kind::writeText, {}, standalone / "hostage.json", contents.manifest });
@@ -268,7 +268,7 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
             addCompanions (bundle / "Contents" / binaries.filename());
         // The plug-in looks for its page from its own folder upwards; Contents/web/dist is the first
         // place it finds inside the bundle. A bundle that already carries one keeps it.
-        if (from.hasPage() && ! fs::is_regular_file (from.vst3Bundle / "Contents" / "web" / "dist" / "host.html"))
+        if (from.hasPage() && ! fileExists (from.vst3Bundle / "Contents" / "web" / "dist" / "host.html"))
             result.operations.push_back ({ Operation::Kind::copyFolder, from.webRoot, bundle / "Contents" / "web" / "dist", {} });
         result.operations.push_back ({ Operation::Kind::writeText, {}, resources / "hostage.json", contents.manifest });
         addShows (resources / "shows");
@@ -280,7 +280,7 @@ inline void addPrograms (Plan& result, const Template& from, const fs::path& fol
 inline fs::path freshFolder (const fs::path& destination, const std::string& name)
 {
     auto folder = destination / cb::pathFromUtf8 (name);
-    for (int n = 2; fs::exists (folder); ++n)
+    for (int n = 2; pathExists (folder); ++n)
         folder = destination / cb::pathFromUtf8 (name + " " + std::to_string (n));
     return folder;
 }
@@ -290,7 +290,7 @@ inline StringList helperNames (const Template& from)
 {
     StringList names;
     for (const auto& helper : from.companions)
-        if (fs::is_regular_file (helper))
+        if (fileExists (helper))
             names.push_back (pathText (helper.stem()));
     return names;
 }
@@ -365,7 +365,7 @@ inline cb::Result execute (const Plan& plan, fs::path* actualFolder = nullptr)
         if (op.kind != Operation::Kind::remove)
         {
             fs::create_directories (target.parent_path(), ec);
-            if (! fs::is_directory (target.parent_path()))
+            if (! folderExists (target.parent_path()))
                 return fail ("Could not make the folder " + pathText (target.parent_path()) + ".");
         }
 

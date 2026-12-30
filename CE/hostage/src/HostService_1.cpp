@@ -285,7 +285,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     {
         const auto helpers = player::helperNames (*options.playerTemplate);
         creatorHasHelpers = txt::contains (helpers, "HoSTagePluginScanner") && txt::contains (helpers, "HoSTagePluginWorker");
-        creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+        creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
     }
 
     ctrl49::registerCtrl49Profile();
@@ -2148,7 +2148,7 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
             const auto file=folder / cb::pathFromUtf8 (hash+"-"+firstCharacters (name, 100));
             std::error_code made;
             fs::create_directories (folder, made);
-            if(made || (!fs::is_regular_file(file) && !cb::writeFileAtomically(file,*data)))
+            if(made || (!fileExists(file) && !cb::writeFileAtomically(file,*data)))
             {emitError("Could not store the sample in the HoSTage library.");return true;}
             const auto result=sampler->load(pad,pathText (file.filename()),name);
             if(result.failed()){emitError(result.getErrorMessage());return true;}
@@ -3096,7 +3096,7 @@ bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, 
             : options.dataDirectory / "Practice" / (hash + ".json");
         practiceListening = false;
         { const std::scoped_lock lock (midiActivityLock); practiceAttackCount = 0; }
-        practiceSession->open (std::move (score), fs::is_regular_file (practiceSettingsFile)
+        practiceSession->open (std::move (score), fileExists (practiceSettingsFile)
               ? fromJson (loadFileAsString (practiceSettingsFile)) : cv::Value(),
               boolOf (propOr (payload, "legacyShowRig", true)));
         emitPractice (true, true);
@@ -3158,9 +3158,10 @@ bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, 
         {
             auto* instrument = rack->getInstrument (partId);
             // ported: was the old framework's temporary file; removed again however this ends.
-            const auto preset = fs::temp_directory_path() / ("hostage-" + cb::uuidHex() + ".vstpreset");
+            std::error_code noTemporaryFolder;
+            const auto preset = fs::temp_directory_path (noTemporaryFolder) / ("hostage-" + cb::uuidHex() + ".vstpreset");
             const ScopeGuard removePreset { [preset] { std::error_code ignored; fs::remove (preset, ignored); } };
-            if (options.applyVstPreset == nullptr || ! cb::writeFileAtomically (preset, *decoded))
+            if (options.applyVstPreset == nullptr || noTemporaryFolder || ! cb::writeFileAtomically (preset, *decoded))
             { emitError ("Could not open the preset for the instrument."); return true; }
             const auto before = partHistorySnapshot (partId, false);
             if (! options.applyVstPreset (*instrument, preset))

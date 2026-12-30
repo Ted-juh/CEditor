@@ -140,6 +140,18 @@ int main()
                "the record, its state and its measurement come back");
         check (searchLibrary (reread, "warm").size() == 1 && searchLibrary (reread, "organ").empty(), "search finds it by name");
 
+        // Removed, then adopted again under the same id before the next write (a show import
+        // does this): the removal must not be written after the record and take it away again.
+        {
+            auto again = *back;
+            check (reread.removeRecord (id) && reread.adoptRecord (again) && store.write (reread).ok(),
+                   "a removed record is adopted again and written");
+            LibraryStore second;
+            Library third;
+            second.open (folder / "library.db", folder / "library.json", third);
+            check (third.find (id) != nullptr && reread.find (id) != nullptr, "and it is still in the library");
+        }
+
         check (library.saveTo (folder / "library.json"), "the library saves as JSON");
         Library fromFile;
         check (fromFile.loadFrom (folder / "library.json") == Library::LoadResult::loaded && fromFile.find (id) != nullptr, "and loads back");

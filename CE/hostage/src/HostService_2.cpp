@@ -156,7 +156,7 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
         return false;
 
     cv::Value root;
-    if (fs::is_regular_file (file))
+    if (fileExists (file))
     {
         const auto text = loadFileAsString (file);
         if (text.empty())
@@ -1041,7 +1041,7 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
         // Looked at again whenever the Project utility opens: Inno Setup may have been
         // installed since, and the page says whether a build will make an installer.
         const auto hadInstaller = creatorHasInstaller;
-        creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+        creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
         if (hadInstaller != creatorHasInstaller)
             emitState();
         return true;

@@ -93,7 +93,7 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
         return false;
 
     cv::Value root;
-    if (fs::is_regular_file (file))
+    if (fileExists (file))
     {
         const auto text = loadFileAsString (file);
         if (text.empty())
@@ -1752,7 +1752,7 @@ const std::vector<cv::Value>& InstrumentHostService::loadModulePresets() const
     {
         modulePresetsLoaded = true;
         modulePresetsCache.clear();
-        if (options.dataDirectory != fs::path() && fs::is_regular_file (modulePresetsFile()))
+        if (options.dataDirectory != fs::path() && fileExists (modulePresetsFile()))
         {
             const auto stored = fromJson (loadFileAsString (modulePresetsFile()));
             if (const auto* presets = arrayOf (prop (stored, "presets")))
@@ -1768,7 +1768,7 @@ const std::vector<cv::Value>& InstrumentHostService::loadResponseProfiles() cons
     {
         responseProfilesLoaded = true;
         responseProfilesCache.clear();
-        if (options.dataDirectory != fs::path() && fs::is_regular_file (responseProfilesFile()))
+        if (options.dataDirectory != fs::path() && fileExists (responseProfilesFile()))
         {
             // Held in a named var: a pointer into a temporary's array would dangle.
             const auto stored = fromJson (loadFileAsString (responseProfilesFile()));
@@ -1943,7 +1943,7 @@ bool InstrumentHostService::saveUserSurface() const
     if (userSurfaceName.empty())
     {
         std::error_code error;
-        return ! fs::is_regular_file (userSurfaceFile()) || fs::remove (userSurfaceFile(), error);
+        return ! fileExists (userSurfaceFile()) || fs::remove (userSurfaceFile(), error);
     }
 
     cv::Object root;

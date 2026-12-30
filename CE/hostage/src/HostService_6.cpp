@@ -1928,7 +1928,7 @@ void InstrumentHostService::checkSetlistSoundcheck()
         const ModuleRecord* module = nullptr;
         if (findClass (ceId, &module) == nullptr || module == nullptr) return "not in the plug-in catalogue";
         if (const auto why = module->unavailableReason(); ! why.empty()) return why;
-        if (! fs::exists (cb::pathFromUtf8 (module->path))) return "plug-in file is missing";
+        if (! pathExists (cb::pathFromUtf8 (module->path))) return "plug-in file is missing";
         return safeModeRefusal (module->path);
     };
     for (const auto& item : items)
@@ -1958,7 +1958,7 @@ void InstrumentHostService::checkSetlistSoundcheck()
         result.basis = basis;
         checkCuePorts (result.issues, item.midiCues, outputs);
         for (const auto& stem : item.backing)
-            if (! fs::is_regular_file (backingFile (stem.asset)))
+            if (! fileExists (backingFile (stem.asset)))
                 txt::addIfNotAlreadyThere (result.issues, "Missing backing file: "
                                                     + (! stem.name.empty() ? stem.name : stem.asset));
         if (basisValid)

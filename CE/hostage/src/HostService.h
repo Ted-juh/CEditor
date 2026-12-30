@@ -2054,6 +2054,13 @@ private:
     // the part's live instrument is on its way out, so a preset picked meanwhile must not be
     // applied to it in place: it loads through the transaction and supersedes the first.
     std::map<std::string, int> instrumentLoadsInFlight;
+    // part or effect id -> the newest load asked for it, numbered by a count that never starts
+    // again. The rack's own ticket is kept with the live part, and loading a rack (an undo, a
+    // show reopened) makes those parts afresh and their tickets start at 1 again: an older load
+    // still being constructed could then hold the same ticket as a newer one, commit after it,
+    // and put back its plug-in with no saved state. Only the load named here may commit.
+    std::map<std::string, std::uint64_t> newestLoadAsked;
+    std::uint64_t loadsAsked = 0;
     bool historyRestorationPending = false;
     std::vector<std::string> historyUnloadedParts;
     // Stage Lock is deliberately session-only: reopening the application must not strand the

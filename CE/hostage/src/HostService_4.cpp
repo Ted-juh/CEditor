@@ -91,7 +91,7 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
         return false;
 
     cv::Value root;
-    if (fs::is_regular_file (file))
+    if (fileExists (file))
     {
         const auto text = loadFileAsString (file);
         if (text.empty()) return false;
@@ -2146,7 +2146,7 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
         }
     }
 
-    if (fs::is_regular_file (scanPathsFile()))
+    if (fileExists (scanPathsFile()))
     {
         const auto parsed = fromJson (loadFileAsString (scanPathsFile()));
         if (const auto* arr = arrayOf (prop (parsed, "paths")))
@@ -2164,9 +2164,9 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
     // about to replace whatever this would load.
     const auto performanceSource = [this]() -> fs::path
     {
-        if (options.persistSession && fs::is_regular_file (performanceFile()))
+        if (options.persistSession && fileExists (performanceFile()))
             return performanceFile();
-        if (fs::is_regular_file (options.factoryPerformanceFile))
+        if (fileExists (options.factoryPerformanceFile))
             return options.factoryPerformanceFile;
         return {};
     }();
@@ -2177,7 +2177,7 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
     if (options.persistSession)
     {
         performanceBaselineKnown = true;
-        performanceBaselineExisted = fs::is_regular_file (performanceFile());
+        performanceBaselineExisted = fileExists (performanceFile());
         performanceBaselineText = performanceBaselineExisted
                                     ? loadFileAsString (performanceFile()) : std::string();
     }
@@ -2305,7 +2305,7 @@ bool InstrumentHostService::restoreLastKnownGood()
         return false;
 
     const auto good = recovery->lastKnownGoodFile();
-    if (! fs::is_regular_file (good))
+    if (! fileExists (good))
         return false;
 
     Performance restored;
@@ -2422,7 +2422,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
     const auto& songs = rack->getPerformance().setlist;
     if (consumingSetlistPreloadRecordId.empty() && isPositiveAndBelow (songs.currentIndex, songs.items.size()))
         selectSongBacking (songs.items[songs.currentIndex].backing);
-    else rack->selectBackingFiles ({});
+    else selectSongBacking ({});   // not the rack's own call: this one clears the parts' MIDI backing too
 
     // The Stage 5 halves of the manifest load through their own transaction; a class that
     // fails to resolve leaves its slot unresolved-and-repairable, same as an instrument.
@@ -2645,13 +2645,14 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     if (!restoringEditHistory && edit.label.empty()) editHistory.clear();
     ++historyPendingLoads;
     instrumentLoadsInFlight[partId] = generation;
+    const auto asked = newestLoadAsked[partId] = ++loadsAsked;
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadInstrument", info.name) : 0;
     // Restored plug-ins can finish loading after the show starts tracking edits.
     const bool markShowChanged = showTracking && ! openingShow;
     auto finishLoad =
-        [this, operation, activeLoad, markShowChanged, aliveToken = alive, partId, generation, info, statePrepared, primedState = std::move (primedState),
+        [this, operation, activeLoad, markShowChanged, aliveToken = alive, partId, generation, asked, info, statePrepared, primedState = std::move (primedState),
          afterCommit = std::move (afterCommit), completion = std::move (completion), edit=std::move(edit)]
         (std::unique_ptr<cr::Processor> instrument, const std::string& error,
          bool completedInstantiation)
@@ -2700,9 +2701,13 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
             const auto oldName = review ? previous->pluginName : std::string();
             ParameterInventory oldInventory;
             if (review && partParameters.contains(partId)) oldInventory = *partParameters.at(partId).inventory;
-            if (! rack->commitLoad (partId, generation, std::move (instrument),
-                                   { info.ceId, info.modulePath, info.name, info.vendor },
-                                   primedState, statePrepared))
+            // An older load is refused here as well as by the rack's ticket, which can repeat
+            // once a rack has been loaded in between (HostService.h, newestLoadAsked).
+            const auto newest = newestLoadAsked.find (partId);
+            if (newest == newestLoadAsked.end() || newest->second != asked
+                || ! rack->commitLoad (partId, generation, std::move (instrument),
+                                       { info.ceId, info.modulePath, info.name, info.vendor },
+                                       primedState, statePrepared))
             {
                 // Superseded by a newer selection, or the part left in the meantime — the
                 // rack host's ticket refused it, which is the designed outcome, not a fault.
@@ -2843,12 +2848,13 @@ void InstrumentHostService::requestEffect (
 
     if (! restoringEditHistory && !partOfChain && historyLabel.empty()) editHistory.clear();
     ++historyPendingLoads;
+    const auto asked = newestLoadAsked[effectId] = ++loadsAsked;
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadEffect", info.name) : 0;
     // Restored plug-ins can finish loading after the show starts tracking edits.
     const bool markShowChanged = showTracking && ! openingShow;
-    auto finishLoad = [this, operation, activeLoad, markShowChanged, aliveToken = alive, effectId, generation, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
+    auto finishLoad = [this, operation, activeLoad, markShowChanged, aliveToken = alive, effectId, generation, asked, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
                        completion = std::move (completion)]
         (std::unique_ptr<cr::Processor> effect, const std::string& error,
          bool completedInstantiation)
@@ -2886,8 +2892,11 @@ void InstrumentHostService::requestEffect (
             const auto before = ! historyLabel.empty() && ! historyLoad
                               ? effectHistorySnapshot (effectId, newSlot) : std::string();
 
-            if (! rack->commitEffectLoad (effectId, generation, std::move (effect),
-                                         { info.ceId, info.modulePath, info.name, info.vendor }, statePrepared))
+            // As for an instrument: the rack's ticket can repeat after a rack was loaded.
+            const auto newest = newestLoadAsked.find (effectId);
+            if (newest == newestLoadAsked.end() || newest->second != asked
+                || ! rack->commitEffectLoad (effectId, generation, std::move (effect),
+                                             { info.ceId, info.modulePath, info.name, info.vendor }, statePrepared))
             {
                 if (completion != nullptr)
                     completion (false, "The load was superseded before it could commit.");
@@ -4114,7 +4123,7 @@ void InstrumentHostService::saveAudioPreferences()
     cv::Value setup;
     if (waitingForInterface || (audioRunning && !matchesExpectedAudio()))
     {
-        if (! fs::is_regular_file (file)) return;
+        if (! fileExists (file)) return;
         const auto saved = fromJson (loadFileAsString (file));
         if (! saved.isObject()) return;
         setup = prop (saved, "setup");
@@ -4358,7 +4367,7 @@ void InstrumentHostService::startAudio()
             clockOutputId = textOf (prop (saved, "port"));
     }
     const auto file = options.dataDirectory / "audio-devices.json";
-    auto settings = options.dataDirectory != fs::path() && fs::is_regular_file (file)
+    auto settings = options.dataDirectory != fs::path() && fileExists (file)
                   ? fromJson (loadFileAsString (file)) : cv::Value();
     if (! settings.isObject()) settings = cv::Value();
     if (const auto& midi = prop (settings, "midiPreferences"); midi.isObject())

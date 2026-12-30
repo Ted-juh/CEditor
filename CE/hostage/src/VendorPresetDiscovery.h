@@ -137,7 +137,7 @@ inline std::vector<LibraryRecord> discoverStateFiles (const fs::path& folderToRe
 {
     std::vector<LibraryRecord> records;
     const auto folder = vendor_preset_detail::plainFolder (folderToRead);
-    if (! fs::is_directory (folder) || extension.empty()) return records;
+    if (! folderExists (folder) || extension.empty()) return records;
     vendor_preset_detail::forEachEntry (folder, true, false, [&] (const fs::path& file)
     {
         if (cancelled != nullptr && cancelled()) return false;
@@ -202,7 +202,7 @@ inline cv::Value findPresetCandidate (const ClassRecord& plugin, const std::vect
     };
     for (const auto& root : roots)
     {
-        if (! fs::is_directory (root)) continue;
+        if (! folderExists (root)) continue;
         vendor_preset_detail::forEachEntry (root, false, true, [&] (const fs::path& folder)
         {
             const auto squashed = squash (pathText (folder.filename()));
@@ -228,7 +228,7 @@ inline std::vector<fs::path> vendorPresetRoots (const Catalog& catalog,
     std::vector<fs::path> roots;
     const auto add = [&] (const fs::path& path)
     {
-        if (fs::is_directory (path) && std::find (roots.begin(), roots.end(), path) == roots.end()) roots.push_back (path);
+        if (folderExists (path) && std::find (roots.begin(), roots.end(), path) == roots.end()) roots.push_back (path);
     };
     const auto isAbsolutePath = [] (const std::string& path) { return ! path.empty() && cb::pathFromUtf8 (path).is_absolute(); };
     const auto documents = folders::userDocuments();
@@ -281,7 +281,7 @@ inline std::vector<fs::path> vendorPresetRoots (const Catalog& catalog,
                     {
                         const auto location = cb::pathFromUtf8 (module.path);
                         add (location.parent_path() / "Factory Presets");
-                        if (fs::is_directory (location)) add (location / "Contents/Resources/Factory Presets");
+                        if (folderExists (location)) add (location / "Contents/Resources/Factory Presets");
                     }
         }
         else if ((txt::equalsIgnoreCase (plugin.name, "Zebra3") || txt::equalsIgnoreCase (plugin.name, "TyrellN6"))

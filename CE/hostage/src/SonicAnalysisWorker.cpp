@@ -27,9 +27,9 @@ SonicAnalysisWorker::runOnePass (const AnalysisJob& job,
 {
     Pass pass;
 
-    auto directory = ! options.jobDirectory.empty() ? options.jobDirectory
-                                                    : fs::temp_directory_path();
     std::error_code fileError;
+    auto directory = ! options.jobDirectory.empty() ? options.jobDirectory
+                                                    : fs::temp_directory_path (fileError);
     fs::create_directories (directory, fileError);
 
     // Job documents are deleted as each pass ends, but "as each pass ends" is a promise this

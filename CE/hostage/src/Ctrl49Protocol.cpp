@@ -479,7 +479,9 @@ std::optional<Ctrl49Ack> parseAck (const Bytes& f)
     for (std::size_t i = 0; i < sizeof (kHeader); ++i)
         if (f[i] != kHeader[i])
             return std::nullopt;
-    if (decodeBase128 (f.data() + 8, 2) < 4)
+    // A damaged frame is not an ack. decodeBase128 throws on a byte with its high bit set, and
+    // this is called for every frame the keyboard sends, with nothing around it to catch that.
+    if (f[8] >= 0x80 || f[9] >= 0x80 || decodeBase128 (f.data() + 8, 2) < 4)
         return std::nullopt;
     return Ctrl49Ack { f[12], f[13] };
 }

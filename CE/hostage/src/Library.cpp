@@ -189,6 +189,9 @@ bool Library::adoptRecord (LibraryRecord record)
     const auto id = record.recordId;
     records.push_back (std::move (record));
     changes.records[id] = LibraryChanges::created;
+    // The same id may have been removed since the last sync. Its removal must not outlive this:
+    // the store writes records first and removals after, so it would delete the row again.
+    changes.removedRecords.erase (id);
     return true;
 }
 
@@ -736,7 +739,7 @@ Library::LoadResult Library::loadFrom (const fs::path& file)
 {
     *this = Library();
 
-    if (! fs::is_regular_file (file))
+    if (! fileExists (file))
         return LoadResult::absent;
 
     // Everything below this line is the same question asked three ways: did we actually READ
@@ -803,7 +806,7 @@ bool Library::saveTo (const fs::path& file) const
 
 fs::path quarantineUnreadableLibrary (const fs::path& file)
 {
-    if (! fs::is_regular_file (file))
+    if (! fileExists (file))
         return {};
 
     const auto stamp = cb::formatted (cb::nowMs(), "%Y%m%d-%H%M%S");

@@ -54,7 +54,7 @@ namespace
             return false;
 
         cv::Value root;
-        if (fs::is_regular_file (file))
+        if (fileExists (file))
         {
             const auto text = loadFileAsString (file);
             if (text.empty()) return false;
@@ -108,7 +108,7 @@ namespace
     {
         std::error_code error;
         fs::create_directories (folder, error);
-        return fs::is_directory (folder);
+        return folderExists (folder);
     }
     using MidiBackingRoutes = std::map<std::string, std::unique_ptr<perf::MidiBackingRegion>>;
 
@@ -282,7 +282,7 @@ fs::path InstrumentHostService::backingFile (const std::string& asset) const
     if (options.dataDirectory != fs::path())
     {
         const auto local = options.dataDirectory / ("Backing files") / (asset);
-        if (fs::is_regular_file (local)) return local;
+        if (fileExists (local)) return local;
     }
     if (options.builtInShowsDirectory != fs::path())
         return options.builtInShowsDirectory / ("Backing files") / (asset);
@@ -296,7 +296,7 @@ cb::Result InstrumentHostService::collectBackingFiles (const cv::Value& document
     for (const auto& asset : assets)
     {
         auto file = backingFile (asset);
-        if (! fs::is_regular_file (file)) return cb::Result::fail ("Missing backing file: " + asset);
+        if (! fileExists (file)) return cb::Result::fail ("Missing backing file: " + asset);
         if (std::find (files.begin(), files.end(), file) == files.end()) files.push_back (file);
     }
     return cb::Result::ok();
@@ -309,7 +309,7 @@ void InstrumentHostService::selectSongBacking (const std::vector<perf::BackingSt
     for (const auto& stem : stems)
     {
         const auto file = backingFile (stem.asset);
-        if (! fs::is_regular_file (file))
+        if (! fileExists (file))
         {
             selectBackingFiles (*rack, {});
             emitError ("Missing backing file: " + stem.name);
@@ -724,7 +724,7 @@ void InstrumentHostService::pollHardwareDiscovery()
    #else
     const auto hardwareCatalog = programFolder / ("Hardware instruments");
    #endif
-    if (!fs::is_directory (hardwareCatalog)) return;
+    if (!folderExists (hardwareCatalog)) return;
     const auto outputs = listMidiOutputsNow();
     // An input that is not enabled is opened to hear the identity reply, kept in discoveryInputs.
     const auto inputs = availableMidiInputs();
@@ -973,7 +973,7 @@ void InstrumentHostService::importPanelDocument (const std::string& partId, bool
             auto* target = const_cast<Performance&> (rack->getPerformance()).findPart (partId);
             if (!target || !target->hardware) return;
             const fs::path file(path);
-            if (!fs::is_regular_file (file) || fileSize (file) > 32 * 1024 * 1024)
+            if (!fileExists (file) || fileSize (file) > 32 * 1024 * 1024)
             { emitError ("Choose a readable panel or profile up to 32 MB."); return; }
             const auto source = loadFileAsString (file);
             const cv::Value doc = fromJson (source);
@@ -3433,7 +3433,7 @@ void InstrumentHostService::ensureLibrary()
             else
                 emitError ("The sound library could not be read, and could not be set aside "
                            "either. Library changes will not be saved until \""
-                           + pathText ((fs::is_regular_file (libraryFile()) ? libraryFile() : legacyLibraryFile()))
+                           + pathText ((fileExists (libraryFile()) ? libraryFile() : legacyLibraryFile()))
                            + "\" is repaired or moved.");
             break;
 
@@ -3454,7 +3454,7 @@ void InstrumentHostService::ensureLibrary()
 
     loadSubstitutions();
 
-    if (fs::is_regular_file (libraryPathsFile()))
+    if (fileExists (libraryPathsFile()))
     {
         const auto parsed = fromJson (loadFileAsString (libraryPathsFile()));
         if (const auto* arr = arrayOf (prop (parsed, "paths")))
@@ -3769,7 +3769,7 @@ std::string InstrumentHostService::recordUnavailableReason (const LibraryRecord&
         if (const auto why = module->unavailableReason(); ! why.empty())
             return "Requires " + record.instrument + ", whose module is " + why + ".";
 
-    if (isVendorPresetSource (record.sourceType) && ! fs::is_regular_file (cb::pathFromUtf8 (record.sourceLocator)))
+    if (isVendorPresetSource (record.sourceType) && ! fileExists (cb::pathFromUtf8 (record.sourceLocator)))
         return "The preset file is gone: " + record.sourceLocator;
 
     return {};
@@ -3825,7 +3825,7 @@ void InstrumentHostService::loadSubstitutions()
 {
     substitutions.clear();
 
-    if (! fs::is_regular_file (substitutionsFile()))
+    if (! fileExists (substitutionsFile()))
         return;
 
     const auto parsed = fromJson (loadFileAsString (substitutionsFile()));

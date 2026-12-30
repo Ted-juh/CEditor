@@ -150,7 +150,7 @@ bool SnapshotStore::put (const std::string& key, const cr::AudioBuffer& audio,
 
     std::error_code error;
     fs::create_directories (dir, error);
-    if (! fs::is_directory (dir))
+    if (! folderExists (dir))
         return false;
 
     // Written beside the real name and moved into place, so a snapshot that exists is a
@@ -167,14 +167,14 @@ bool SnapshotStore::put (const std::string& key, const cr::AudioBuffer& audio,
 
     fs::rename (temporary, destination, error);
     if (error) fs::remove (temporary, error);
-    return fs::is_regular_file (destination) && ! fs::exists (temporary);
+    return fileExists (destination) && ! pathExists (temporary);
 }
 
 cr::AudioBuffer SnapshotStore::get (const std::string& key)
 {
     cr::AudioBuffer out;
     const auto file = fileFor (key);
-    if (! fs::is_regular_file (file))
+    if (! fileExists (file))
         return out;
 
     const auto info = audiofile::readInfo (file);
@@ -195,7 +195,7 @@ cr::AudioBuffer SnapshotStore::get (const std::string& key)
 
 bool SnapshotStore::has (const std::string& key) const
 {
-    return fs::is_regular_file (fileFor (key));
+    return fileExists (fileFor (key));
 }
 
 bool SnapshotStore::remove (const std::string& key)

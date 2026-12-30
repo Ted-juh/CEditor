@@ -92,6 +92,15 @@ int main()
         expect (painted, "no keyboard: the app still receives a screen");
         expect (looked >= 1, "no keyboard: it looked");
         std::filesystem::remove_all (data);
+
+        // A reply damaged on the wire (a length byte with its high bit set) is not an ack, and
+        // reading it must not throw: nothing catches where replies are read.
+        const ctrl49::Bytes damaged { 0xF0, 0x00, 0x01, 0x05, 0x31, 0x08, 0x02, 0x3D, 0x80, 0x04,
+                                      0x00, 0x00, 0x3C, 0x00, 0xF7 };
+        bool threw = false;
+        try { expect (! ctrl49::parseAck (damaged), "a damaged reply is not an ack"); }
+        catch (const std::exception&) { threw = true; }
+        expect (! threw, "a damaged reply does not throw");
     }
 #endif
 

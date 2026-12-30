@@ -197,13 +197,13 @@ namespace
         getNonexistentSibling). */
     fs::path nonexistentSibling (const fs::path& file)
     {
-        if (! fs::exists (file))
+        if (! pathExists (file))
             return file;
         const auto stem = pathText (file.stem()), extension = pathText (file.extension());
         for (int n = 2;; ++n)
         {
             const auto candidate = file.parent_path() / cb::pathFromUtf8 (stem + " (" + std::to_string (n) + ")" + extension);
-            if (! fs::exists (candidate))
+            if (! pathExists (candidate))
                 return candidate;
         }
     }
@@ -238,7 +238,7 @@ namespace
         struct Unlock { cb::ProcessLock& lock; ~Unlock() { lock.exit(); } } unlock { lock };
 
         cv::Value root;
-        if (fs::is_regular_file (file))
+        if (fileExists (file))
         {
             const auto text = loadFileAsString (file);
             if (text.empty())
@@ -382,14 +382,14 @@ namespace
             struct Unlock { cb::ProcessLock& lock; ~Unlock() { lock.exit(); } } unlock { shared };
             for (const auto& [temp, target] : pending)
             {
-                if (fs::exists (target) && (! fs::is_regular_file (target)
+                if (pathExists (target) && (! fileExists (target)
                                             || cb::readFile (target) != cb::readFile (temp->path)))
                     return cb::Result::fail ("A different backing file already uses this identifier.");
             }
             std::vector<fs::path> created;
             for (auto& [temp, target] : pending)
             {
-                if (fs::is_regular_file (target)) continue;
+                if (fileExists (target)) continue;
                 if (! temp->overwrite (target))
                 {
                     for (const auto& file : created) { std::error_code ignored; fs::remove (file, ignored); }
@@ -1645,10 +1645,10 @@ void InstrumentHostService::startProductBuild (product::Request request)
 
         // The folder is the product. The installer is the one part that needs more than CONspire,
         // so its absence is said, not failed: the folder runs, and a build later can add it.
-        if (! fs::is_regular_file (script))
+        if (! fileExists (script))
             return finish (true, {}, "Built as a folder, without an installer: this CONspire does not have the "
                                      "installer's script (tools/installer/HostProductTemplate.iss).");
-        if (! fs::is_regular_file (compiler))
+        if (! fileExists (compiler))
             return finish (true, {}, "Built as a folder, without an installer: Inno Setup 6 was not found. "
                                      "Install it (free, from jrsoftware.org) and build again for one.");
 
@@ -1686,7 +1686,7 @@ void InstrumentHostService::startProductBuild (product::Request request)
         iscc.waitForProcessToFinish (60000);
 
         const auto code = (int) iscc.getExitCode();
-        if (code != 0 || ! fs::is_regular_file (setup))
+        if (code != 0 || ! fileExists (setup))
             return finish (false, {}, "The installer could not be made (Inno Setup's exit code "
                                       + std::to_string (code) + "). The product's folder is made, at "
                                       + pathText (folder) + ".");
@@ -1716,7 +1716,7 @@ void InstrumentHostService::tickProductBuild()
         productThread.join();
     productBusy = false;
     lastProduct = finished;
-    creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+    creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
     emitBuildLine (finished.message, true, finished.ok);
     if (! finished.ok)
         emitError (finished.message);
@@ -1755,7 +1755,7 @@ cv::Value InstrumentHostService::creatorPayload()
         licenceInfo.set ("licensee", status.verified() ? status.document.licensee : std::string());
         // The store's own sentence for no licence is the product's ("one plug-in can be
         // loaded"), which says nothing about building.
-        licenceInfo.set ("detail", fs::is_regular_file (store.licenceFile()) ? status.detail
+        licenceInfo.set ("detail", fileExists (store.licenceFile()) ? status.detail
                                                                            : std::string ("No Creator licence is installed."));
     }
     root.set ("licence", cv::Value (std::move (licenceInfo)));
@@ -1801,11 +1801,11 @@ namespace
 bool InstrumentHostService::legacyDataWorthOffering() const
 {
     const auto& from = options.legacyDataDirectory;
-    if (from.empty() || from == options.dataDirectory || ! fs::is_directory (from))
+    if (from.empty() || from == options.dataDirectory || ! folderExists (from))
         return false;
     for (const auto* name : { "session-performance.json", "plugin-catalog.json", "library.db",
                               "library.json", "licence.celicence" })
-        if (fs::is_regular_file (from / name))
+        if (fileExists (from / name))
             return true;
     return false;
 }
@@ -1823,7 +1823,7 @@ void InstrumentHostService::adoptLegacyDataIfAsked()
 
     const auto& from = options.legacyDataDirectory;
     std::vector<std::string> failed;
-    if (from.empty() || ! fs::is_directory (from))
+    if (from.empty() || ! folderExists (from))
         failed.push_back (pathText (from));
     else
     {
@@ -1841,7 +1841,7 @@ void InstrumentHostService::adoptLegacyDataIfAsked()
             // there, a file is written over it.
             std::error_code copyError;
             bool copied = false;
-            if (fs::is_directory (item))
+            if (folderExists (item))
             {
                 fs::remove_all (to, copyError);
                 copied = ! copyError;
@@ -2044,7 +2044,7 @@ bool InstrumentHostService::saveCurrentShowAs (const std::string& name, const st
         {
             const ScopeGuard unlock { [&] { writers.exit(); } };
             const auto expected = fileName == currentShowFileName && ! currentShowBuiltIn ? showBaseline : std::string();
-            const auto actual = fs::is_regular_file (file) ? showDigest (loadFileAsString (file)) : std::string();
+            const auto actual = fileExists (file) ? showDigest (loadFileAsString (file)) : std::string();
             if (actual != expected)
                 problem = "The destination has changed. Reopen the show or save it under a new name.";
             else if (! makeFolder (file.parent_path()) || ! writeTextAtomically (file, text))
@@ -2261,7 +2261,7 @@ void InstrumentHostService::importShowDocument (const std::string& document, con
     if (fileName.empty())
         fileName = "Show" + show::extension();
     const auto stem = txt::dropLastCharacters (fileName, (long long) show::extension().length());
-    for (int n = 2; fs::exists (userShowsDirectory() / cb::pathFromUtf8 (fileName)); ++n)
+    for (int n = 2; pathExists (userShowsDirectory() / cb::pathFromUtf8 (fileName)); ++n)
         fileName = stem + " " + std::to_string (n) + show::extension();
 
     const auto copy = userShowsDirectory() / cb::pathFromUtf8 (fileName);
@@ -2282,7 +2282,7 @@ void InstrumentHostService::refreshShowList()
     std::vector<std::string> here;
     const auto scan = [this, &here] (const fs::path& folder, bool builtIn)
     {
-        if (folder.empty() || ! fs::is_directory (folder))
+        if (folder.empty() || ! folderExists (folder))
             return;
         for (const auto& file : filesWithExtension (folder, show::extension()))
         {
@@ -2316,7 +2316,7 @@ void InstrumentHostService::loadShowState()
         if (! hasProp (current, "baseline") && ! currentShowBuiltIn && ! currentShowFileName.empty())
         {
             const auto file = showFile (currentShowFileName, false);
-            if (fs::is_regular_file (file)) showBaseline = showDigest (loadFileAsString (file));
+            if (fileExists (file)) showBaseline = showDigest (loadFileAsString (file));
         }
         showChanged = ! currentShowFileName.empty() && boolOf (propOr (stored, "changed", false));
         showChangesSaved = textOf (prop (stored, "changes")) == "save";
@@ -2593,7 +2593,7 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
         const auto fileName = textOf (prop (payload, "file"));
         const bool builtIn = boolOf (propOr (payload, "builtIn", false));
         const auto file = showFile (fileName, builtIn);
-        if (file.empty() || ! fs::is_regular_file (file))
+        if (file.empty() || ! fileExists (file))
         {
             emitError ("There is no show \"" + fileName + "\" here.");
             refreshShowList();
@@ -2632,7 +2632,7 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
     if (cmd == "revertShow")
     {
         const auto file = showFile (currentShowFileName, currentShowBuiltIn);
-        if (file.empty() || ! fs::is_regular_file (file))
+        if (file.empty() || ! fileExists (file))
         {
             emitError ("There is no show open to go back to.");
             return;
@@ -3819,7 +3819,7 @@ bool InstrumentHostService::writePerformanceDocument (const cv::Value& document)
 
     if (performanceBaselineKnown)
     {
-        const bool existsNow = fs::is_regular_file (performanceFile());
+        const bool existsNow = fileExists (performanceFile());
         const auto textNow = existsNow ? loadFileAsString (performanceFile()) : std::string();
         if (existsNow != performanceBaselineExisted
             || (existsNow && textNow != performanceBaselineText))
@@ -3869,7 +3869,7 @@ void InstrumentHostService::maybeSnapshotRevision()
     constexpr int maxRevisions = 12;
 
     const auto current = performanceFile();
-    if (! fs::is_regular_file (current))
+    if (! fileExists (current))
         return;
 
     const auto directory = revisionsDirectory();
