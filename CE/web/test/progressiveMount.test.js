@@ -7,6 +7,7 @@ import {
   SLICE,
   initialMountCount,
   initialEditorMountCount,
+  nextEditorMountCount,
   nextMountCount,
   mountIncomplete,
   scheduleNextSlice,
@@ -167,7 +168,8 @@ test('editor counts nested work but paints a complete first container in order',
   const items = [{ type: 'ground' }, tone, container(100), container(100)];
   const first = initialEditorMountCount(items);
   assert.equal(first, 2);
-  assert.equal(nextMountCount(first, items.length), items.length);
+  assert.equal(nextEditorMountCount(first, items), 3);
+  assert.equal(nextEditorMountCount(3, items), 4);
   assert.equal(initialEditorMountCount([tone]), 1);
 });
 
@@ -179,4 +181,19 @@ test('editor keeps the small panel threshold, flat prefix and atomic grounds', (
   for (const count of [0, 1, 120, 121, 413]) {
     assert.equal(initialEditorMountCount(Array(count).fill(container(0))), initialMountCount(count));
   }
+});
+
+test('later editor passes preserve flat doubling and stop at the end of a shortened plan', () => {
+  const items = Array(413).fill(container(0));
+  for (const current of [0, 80, 160, 320, 413, 500]) {
+    assert.equal(nextEditorMountCount(current, items), nextMountCount(current, items.length));
+  }
+});
+
+test('later passes count descendants, skip mounted trees and stop at the budget', () => {
+  const untouched = { get type() { throw new Error('outside this slice'); } };
+  const parent = container(1);
+  parent.control._children.Children._children[0] = container(SLICE - 4).control;
+  const items = [untouched, { type: 'ground' }, parent, { type: 'scenery' }, untouched];
+  assert.equal(nextEditorMountCount(1, items), 4);
 });

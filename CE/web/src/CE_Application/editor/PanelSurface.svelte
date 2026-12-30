@@ -25,7 +25,7 @@
   import { sceneryHoldSet } from '../utils/sceneryModel.js';
   import { scriptTouchedControlIds } from '../stores/scriptTouchedControls.js';
   import { buildSceneryRenderPlan, mountedRenderItems } from '../utils/sceneryRenderPlan.js';
-  import { initialEditorMountCount, nextMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
+  import { initialEditorMountCount, nextEditorMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
 
   let {
     panel,
@@ -179,7 +179,7 @@
     }
     if (!mountIncomplete(current, total)) return;
     return scheduleNextSlice(() => {
-      mountProgress = { panelId, count: nextMountCount(current, total) };
+      mountProgress = { panelId, count: nextEditorMountCount(current, plan.items) };
     });
   });
   let renderItems = $derived(

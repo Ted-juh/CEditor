@@ -45,27 +45,38 @@ export function initialMountCount(total, { mountWholeBelow = MOUNT_WHOLE_BELOW, 
   return Math.min(count, Math.max(1, firstSlice));
 }
 
-// The editor mounts a whole container subtree with its parent. GAIA has only a handful of
-// top-level items but hundreds of nested controls. Estimate that work only at open or switch.
-// Keep grounds and images atomic, and finish the item that crosses the first slice so the
-// first paint can show a usable container even when a background precedes it.
-export function initialEditorMountCount(items) {
+// Each control mounts its children synchronously. Count only enough of a subtree to
+// decide where to stop, but always include the entire item that crosses the budget.
+// Grounds and images each cost one regardless of how many controls they represent.
+function editorPrefix(items, start, budget, lookAhead = budget) {
   let cost = 0;
-  let prefix = 0;
+  let end = start;
   function countTree(control) {
-    if (++cost > MOUNT_WHOLE_BELOW) return;
+    if (++cost >= lookAhead) return;
     for (const child of getChildControls(control)) {
       countTree(child);
-      if (cost > MOUNT_WHOLE_BELOW) break;
+      if (cost >= lookAhead) break;
     }
   }
-  for (const item of items) {
-    if (cost < FIRST_SLICE) prefix++;
+  for (let i = start; i < items.length; i++) {
+    if (cost < budget) end++;
+    const item = items[i];
     if (item.type === 'control') countTree(item.control);
     else cost++;
-    if (cost > MOUNT_WHOLE_BELOW) return prefix;
+    if (cost >= lookAhead) return end;
   }
   return items.length;
+}
+
+export function initialEditorMountCount(items) {
+  // Look beyond the first slice so small panels can still mount in one pass.
+  return editorPrefix(items, 0, FIRST_SLICE, MOUNT_WHOLE_BELOW + 1);
+}
+
+export function nextEditorMountCount(current, items) {
+  // Keep the growing flat-panel step. Charge nested controls against it too, so
+  // the few remaining GAIA containers cannot all land in a single frame.
+  return editorPrefix(items, current, Math.max(SLICE, current));
 }
 
 /**
