@@ -276,14 +276,14 @@ Fixed on Linux: the root build passes and all 66 tests pass, and the Python test
   Windows, not compiled); a hung toolchain check is ended after 60 s; a save or a file request
   that fails answers; quitting with unsaved work when the page is silent asks first.
 - HoSTage: tempo-sync peers are bounded (20 to 999 BPM, 64 peers); a corrupt file goes into the
-  support bundle as it is, under `.raw`; the worker's windows are moved without waiting for them
+  support bundle as it is, under `.raw`, when the user chose to send plug-in state, and otherwise
+  as a note in its place (its size, a digest, where reading stopped; Michael's choice, 2026-12-30); the worker's windows are moved without waiting for them
   (Windows, not compiled); INFOrmant hands the page at most 2000 messages at a time.
 - Device profiles: a "14bit" value is decoded as two bytes.
 
 Left, and why: the window's saved position (maximised, mixed scaling, a monitor gone) needs
 Windows to work on; a return on a removed output pair stays silent (the main pair is the wrong
-place for a monitor mix); the support bundle's `.raw` copy of a corrupt session cannot have its
-state blobs taken out; no cancel button calls the new `cancelBuild`; the plug-in probe's items
+place for a monitor mix); no cancel button calls the new `cancelBuild`; the plug-in probe's items
 that need a Mac or a lifecycle decision (`hb7` 2, 4 to 8, 10, 12); and the maintenance items
 (helpers written twice, thin tests, device I/O on the screen's thread).
 
