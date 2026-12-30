@@ -23,6 +23,8 @@
 // compilation and export all read the document), so a surface that is still filling in is visually
 // incomplete and functionally whole.
 
+import { getChildControls } from './containment.js';
+
 /** Panels with at most this many items are mounted in one pass, exactly as before. */
 export const MOUNT_WHOLE_BELOW = 120;
 
@@ -41,6 +43,29 @@ export function initialMountCount(total, { mountWholeBelow = MOUNT_WHOLE_BELOW, 
   const count = Math.max(0, Math.floor(Number(total) || 0));
   if (count <= mountWholeBelow) return count;
   return Math.min(count, Math.max(1, firstSlice));
+}
+
+// The editor mounts a whole container subtree with its parent. GAIA has only a handful of
+// top-level items but hundreds of nested controls. Estimate that work only at open or switch.
+// Keep grounds and images atomic, and finish the item that crosses the first slice so the
+// first paint can show a usable container even when a background precedes it.
+export function initialEditorMountCount(items) {
+  let cost = 0;
+  let prefix = 0;
+  function countTree(control) {
+    if (++cost > MOUNT_WHOLE_BELOW) return;
+    for (const child of getChildControls(control)) {
+      countTree(child);
+      if (cost > MOUNT_WHOLE_BELOW) break;
+    }
+  }
+  for (const item of items) {
+    if (cost < FIRST_SLICE) prefix++;
+    if (item.type === 'control') countTree(item.control);
+    else cost++;
+    if (cost > MOUNT_WHOLE_BELOW) return prefix;
+  }
+  return items.length;
 }
 
 /**

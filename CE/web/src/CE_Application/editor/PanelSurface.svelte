@@ -25,7 +25,7 @@
   import { sceneryHoldSet } from '../utils/sceneryModel.js';
   import { scriptTouchedControlIds } from '../stores/scriptTouchedControls.js';
   import { buildSceneryRenderPlan, mountedRenderItems } from '../utils/sceneryRenderPlan.js';
-  import { initialMountCount, nextMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
+  import { initialEditorMountCount, nextMountCount, mountIncomplete, scheduleNextSlice } from '../utils/progressiveMount.js';
 
   let {
     panel,
@@ -163,12 +163,12 @@
   // synchronously, while a document update with the same id keeps the controls already mounted.
   let mountProgress = $state({
     panelId: untrack(() => panelIdentity),
-    count: untrack(() => initialMountCount(plan.items.length)),
+    count: untrack(() => initialEditorMountCount(plan.items)),
   });
   let mountedCount = $derived(
     mountProgress.panelId === panelIdentity
       ? mountProgress.count
-      : initialMountCount(plan.items.length)
+      : initialEditorMountCount(plan.items)
   );
   $effect(() => {
     const panelId = panelIdentity;

@@ -6,6 +6,7 @@ import {
   FIRST_SLICE,
   SLICE,
   initialMountCount,
+  initialEditorMountCount,
   nextMountCount,
   mountIncomplete,
   scheduleNextSlice,
@@ -152,5 +153,30 @@ test('without requestAnimationFrame it falls back to a macrotask', () => {
   } finally {
     globalThis.setTimeout = realSetTimeout;
     delete globalThis.clearTimeout;
+  }
+});
+
+function container(size) {
+  const children = Array.from({ length: size }, () => ({ _children: { Core: {} } }));
+  return { type: 'control', control: { _children: { Core: {}, Children: { _children: { ...children } } } } };
+}
+
+test('editor counts nested work but paints a complete first container in order', () => {
+  const tone = container(1);
+  tone.control._children.Children._children[0] = container(125).control;
+  const items = [{ type: 'ground' }, tone, container(100), container(100)];
+  const first = initialEditorMountCount(items);
+  assert.equal(first, 2);
+  assert.equal(nextMountCount(first, items.length), items.length);
+  assert.equal(initialEditorMountCount([tone]), 1);
+});
+
+test('editor keeps the small panel threshold, flat prefix and atomic grounds', () => {
+  const ground = { type: 'ground', controls: Array(500).fill({}) };
+  const image = { type: 'scenery' };
+  assert.equal(initialEditorMountCount([ground, container(117), image]), 3);
+  assert.equal(initialEditorMountCount([ground, container(118), image]), 2);
+  for (const count of [0, 1, 120, 121, 413]) {
+    assert.equal(initialEditorMountCount(Array(count).fill(container(0))), initialMountCount(count));
   }
 });
