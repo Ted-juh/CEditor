@@ -788,6 +788,27 @@ int main()
         runtimeA->loadScripts (cv::Value (after));
         runtimeA->dispatchEvent ("onTick", "panel", cv::Value());
         check (intOf (hostA.values["still"]) == 1, "The other instance runs on after one is closed");
+
+        // A list or a dict that holds itself used to be converted until the stack was gone.
+        cv::Array self;
+        self.push_back (makeScript ("self", "onTick", "*",
+            "def onTick(value):\n"
+            "    a = [1]\n"
+            "    a.append(a)\n"
+            "    d = {\"n\": 1}\n"
+            "    d[\"me\"] = d\n"
+            "    deep = []\n"
+            "    for i in range(5000):\n"
+            "        deep = [deep]\n"
+            "    set(\"selfList\", a)\n"
+            "    set(\"selfDict\", d)\n"
+            "    set(\"deep\", deep)\n"));
+        runtimeA->loadScripts (cv::Value (self));
+        runtimeA->dispatchEvent ("onTick", "panel", cv::Value());
+        check (toJson (hostA.values["selfList"]) == "[1,null]" && toJson (hostA.values["selfDict"]) == "{\"n\":1,\"me\":null}",
+               "A list or dict that holds itself converts, the inner copy as nothing (got "
+                   + toJson (hostA.values["selfList"]) + " " + toJson (hostA.values["selfDict"]) + ")");
+        check (hostA.values["deep"].isArray(), "A list 5000 deep converts, cut off, without overflowing the stack");
     }
 
     std::cout << "-----------------------------\n"

@@ -209,9 +209,33 @@ PyObject* varToPy (const cv::Value& v)
     Py_RETURN_NONE;
 }
 
-cv::Value pyToVar (PyObject* o)
+/** What one conversion out of Python has seen so far. A script can hand over a list or a dict that
+    holds itself (a = []; a.append(a)), or one nested without end, and the conversion is plain C++
+    recursion that the time limit cannot stop: without these limits it ran until the stack was gone
+    and took the host with it. */
+struct PyWalk
+{
+    static constexpr std::size_t kMaxDepth = 64;         // containers inside containers; JavaScript's cap
+    static constexpr std::size_t kMaxValues = 4'000'000; // values in all: stops a list shared at every level
+
+    std::vector<PyObject*> open;   // the containers being converted now, outermost first
+    std::size_t values = 0;
+
+    /** True, and the container is noted as open, unless it is already open or too deep. */
+    bool enter (PyObject* container)
+    {
+        if (open.size() >= kMaxDepth) return false;
+        for (auto* held : open) if (held == container) return false;
+        open.push_back (container);
+        return true;
+    }
+    void leave() { open.pop_back(); }
+};
+
+cv::Value pyToVarIn (PyObject* o, PyWalk& walk)
 {
     if (o == nullptr || o == Py_None) return {};
+    if (++walk.values > PyWalk::kMaxValues) return {};
     if (PyBool_Check (o)) return cv::Value (o == Py_True);            // before PyLong: bool is a long subtype
     if (PyLong_Check (o))
     {
@@ -231,22 +255,27 @@ cv::Value pyToVar (PyObject* o)
     if (PyUnicode_Check (o)) return cv::Value (pyStr (o));
     if (PyList_Check (o) || PyTuple_Check (o))
     {
+        // A list already being converted (it holds itself), or one too deep, becomes nothing.
+        if (! walk.enter (o)) return {};
         const bool tuple = PyTuple_Check (o);
         const Py_ssize_t n = tuple ? PyTuple_Size (o) : PyList_Size (o);
         cv::Array arr;
         for (Py_ssize_t i = 0; i < n; ++i)
-            arr.push_back (pyToVar (tuple ? PyTuple_GetItem (o, i) : PyList_GetItem (o, i))); // borrowed
+            arr.push_back (pyToVarIn (tuple ? PyTuple_GetItem (o, i) : PyList_GetItem (o, i), walk)); // borrowed
+        walk.leave();
         return cv::Value (arr);
     }
     if (PyDict_Check (o))
     {
+        if (! walk.enter (o)) return {};
         cv::Object obj;
         PyObject* key = nullptr; PyObject* val = nullptr; Py_ssize_t pos = 0;
         while (PyDict_Next (o, &pos, &key, &val))                     // borrowed
         {
             if (PyObject* ks = PyObject_Str (key))
-            { obj.set (pyStr (ks), pyToVar (val)); Py_DECREF (ks); }
+            { obj.set (pyStr (ks), pyToVarIn (val, walk)); Py_DECREF (ks); }
         }
+        walk.leave();
         return cv::Value (std::move (obj));
     }
     if (PyBytes_Check (o))                                            // bytes -> array of ints (sysex)
@@ -260,6 +289,12 @@ cv::Value pyToVar (PyObject* o)
     // Fallback: str() it.
     if (PyObject* s = PyObject_Str (o)) { auto r = cv::Value (pyStr (s)); Py_DECREF (s); return r; }
     return {};
+}
+
+cv::Value pyToVar (PyObject* o)
+{
+    PyWalk walk;
+    return pyToVarIn (o, walk);
 }
 
 // --- native `conspire` module: the host bridge -------------------------------------------------

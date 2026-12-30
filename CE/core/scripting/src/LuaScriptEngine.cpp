@@ -14,7 +14,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <exception>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace conspire::scripting
@@ -22,8 +25,45 @@ namespace conspire::scripting
 namespace
 {
 
-cv::Value solToVar (const sol::object& o)
+/** What one conversion out of Lua has seen so far. A script can hand over a table that holds
+    itself (log("x", _G) does), or one nested without end, and the conversion is plain C++
+    recursion that the instruction budget cannot stop: without these limits it ran until the
+    stack was gone and took the host with it. */
+struct SolWalk
 {
+    static constexpr std::size_t kMaxDepth = 64;        // tables inside tables; the same cap as JavaScript's
+    static constexpr std::size_t kMaxValues = 4'000'000; // values in all: stops a table shared at every level
+
+    std::vector<const void*> open;   // the tables being converted now, outermost first
+    std::size_t values = 0;
+};
+
+/** A table key as an object's member name: text as it is, a number as Lua prints it, a boolean as
+    its word. False for any other key (a table, a function), which has no name to give. */
+bool solKeyName (const sol::object& key, std::string& name)
+{
+    switch (key.get_type())
+    {
+        case sol::type::string:  name = key.as<std::string>(); return true;
+        case sol::type::boolean: name = key.as<bool>() ? "true" : "false"; return true;
+        case sol::type::number:
+        {
+            const double d = key.as<double>();
+            char text[40];
+            if (d == std::floor (d) && d >= -9223372036854775808.0 && d < 9223372036854775808.0)
+                std::snprintf (text, sizeof (text), "%lld", static_cast<long long> (d));
+            else
+                std::snprintf (text, sizeof (text), "%.14g", d);
+            name = text;
+            return true;
+        }
+        default: return false;
+    }
+}
+
+cv::Value solToVarIn (const sol::object& o, SolWalk& walk)
+{
+    if (++walk.values > SolWalk::kMaxValues) return {};
     switch (o.get_type())
     {
         case sol::type::boolean: return cv::Value (o.as<bool>());
@@ -37,23 +77,68 @@ cv::Value solToVar (const sol::object& o)
         case sol::type::string: return cv::Value (txt::of (o.as<std::string>()));
         case sol::type::table:
         {
+            // A table already being converted (it holds itself), or one too deep, becomes nothing.
+            const void* const identity = o.pointer();
+            if (walk.open.size() >= SolWalk::kMaxDepth
+                || std::find (walk.open.begin(), walk.open.end(), identity) != walk.open.end())
+                return {};
+            walk.open.push_back (identity);
+
             sol::table t = o.as<sol::table>();
-            // Decide array vs object by checking for a contiguous 1..n integer keyset.
+            // An array when every key is a whole number from 1 up and at least half of 1..largest
+            // is there: 1..n, and a list written with a hole in it ({0xF0, nil, 0x41}), whose
+            // hole is nothing at its own place. Any other table ({[60]=1,[64]=2}, {[0]="a"},
+            // {1,2,n=2}) is an object named by its keys. Either way nothing it holds is lost;
+            // every table with number keys used to be read as 1..count, which made a row of
+            // nothing of the first and dropped the last byte of the list with a hole.
             bool isArray = true;
             std::size_t count = 0;
-            for (auto& kv : t) { ++count; if (kv.first.get_type() != sol::type::number) { isArray = false; break; } }
-            if (isArray && count > 0)
+            double largest = 0.0;
+            for (auto& kv : t)
+            {
+                ++count;
+                if (kv.first.get_type() != sol::type::number) { isArray = false; break; }
+                const double k = kv.first.as<double>();
+                if (k < 1.0 || k != std::floor (k)) { isArray = false; break; }
+                largest = std::max (largest, k);
+            }
+            cv::Value result;
+            if (isArray && count > 0 && largest <= 2.0 * static_cast<double> (count))
             {
                 cv::Array arr;
-                for (std::size_t i = 1; i <= count; ++i) arr.push_back (solToVar (t[i]));
-                return cv::Value (arr);
+                const auto length = static_cast<std::size_t> (largest);
+                for (std::size_t i = 1; i <= length; ++i)
+                    arr.push_back (solToVarIn (t.raw_get<sol::object> (static_cast<lua_Integer> (i)), walk));
+                result = cv::Value (arr);
             }
-            cv::Object obj;
-            for (auto& kv : t)
-                obj.set (kv.first.as<std::string>(), solToVar (kv.second));
-            return cv::Value (std::move (obj));
+            else
+            {
+                cv::Object obj;
+                std::string name;
+                for (auto& kv : t)
+                    if (solKeyName (kv.first, name))
+                        obj.set (name, solToVarIn (kv.second, walk));
+                result = cv::Value (std::move (obj));
+            }
+            walk.open.pop_back();
+            return result;
         }
         default: return cv::Value(); // nil / nullptr / function → void
+    }
+}
+
+/** A Lua value as a cv::Value. It never throws: a handler's return value is converted outside any
+    protected call, where an exception would leave the runtime and reach the plug-in's host. */
+cv::Value solToVar (const sol::object& o)
+{
+    try
+    {
+        SolWalk walk;
+        return solToVarIn (o, walk);
+    }
+    catch (const std::exception&)
+    {
+        return {};
     }
 }
 
@@ -8235,7 +8320,26 @@ __ce_apply_modules(nil)
 class LuaScriptEngine final : public ScriptEngine
 {
 public:
-    LuaScriptEngine() { lua.open_libraries (sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table); }
+    LuaScriptEngine()
+    {
+        lua.open_libraries (sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table);
+
+        // The base library brings three ways past the sandbox: loadfile and dofile read and run
+        // any file on the disk, and load takes precompiled bytecode, which Lua does not verify
+        // (a crafted chunk corrupts memory). The first two go; load stays for text only, and
+        // string.dump, which only makes such bytecode, goes with them. Nothing here leaves a way
+        // back to the originals: the debug library is not opened.
+        lua.script (R"LUA(
+            do
+                local rawLoad, select = load, select
+                load = function (chunk, name, mode, ...)
+                    if select ("#", ...) > 0 then return rawLoad (chunk, name, "t", ...) end
+                    return rawLoad (chunk, name, "t")
+                end
+            end
+            loadfile, dofile, string.dump = nil, nil, nil
+        )LUA");
+    }
 
     std::string language() const override { return "lua"; }
 
