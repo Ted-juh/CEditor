@@ -152,7 +152,8 @@ Not read in the review: most HoSTage command bodies, `NoteModules.h`, `MidiFxCha
 Eight read-only reviews: three of the fixes above (HoSTage and its worker; the core libraries and
 the editor programs; scripting and the exported plug-in), four of `HostService_1.cpp` to
 `HostService_8.cpp` read in full, and one of `NoteModules.h`, `MidiFxChain.h`, `DeviceService.cpp`,
-`SonicProbe.cpp`, `SurfaceProfile.cpp` and the CTRL49 pages. **Nothing below is fixed yet.**
+`SonicProbe.cpp`, `SurfaceProfile.cpp` and the CTRL49 pages. The tables are what they found; "What was
+done about the second round", below them, says what became of each.
 "Checked" means the line was read again after the reviewer; the rest is the reviewer's reading.
 Nothing was compiled for MSVC or macOS.
 
@@ -209,3 +210,91 @@ Found sound, so nobody repeats it: the 91 `fileExists` replacements, `componentC
 load numbering, the shared-memory copies, the kept delay lines, all ~70 callers of the changed
 text functions, the JSON and JPEG changes, `PagePath`'s origin and drive checks, the AU MIDI-out
 structures (from memory of the headers), and the CTRL49 pages' index handling.
+
+### What was done about the second round (2026-12-30)
+
+Fixed on Linux: the root build passes and all 66 tests pass, and the Python tests pass in a
+`-DCONSPIRE_PYTHON=ON` build (Python 3.12 and 3.13). **MSVC and macOS have compiled none of it.**
+
+**R1, the fixes' own faults**
+
+| # | Outcome |
+| --- | --- |
+| R1.1 | Fixed. `alwaysAllowed` in `core/window/src/WebView.cpp` lets the view's own `blob:` and any `data:` address through before `allowNavigation` is asked, on all three platforms. Run in a real `cw::WebView` under Xvfb: both downloads start and save to the Downloads folder. **macOS had no download handler at all**; one is written in `WebViewMac.mm` (`WKDownloadDelegate`, into Downloads, never over a file), not compiled; `docs/mac-checklist.md` section 7 step 6 tries it. Windows: whether WebView2 raises `NavigationStarting` for a blob download is not verified. |
+| R1.2 | Fixed (`cv::Value setting (cv::Object {})`). No test reaches the command. |
+| R1.3, R1.4 | Fixed. `BackingFilePlayer.h` keeps one position for all stems, in device frames, and follows the transport: Play from the top restarts, any other jump moves by its length, Continue carries on, a late stem rejoins where the transport is, the last frame sounds, a short loop plays from memory. Jumps under 64 frames are ignored. Test with ramp files in `ExtrasWork.cpp`: region start, a second Play, a seek, a short loop, the last frame; ThreadSanitizer clean. |
+| R1.5 | Fixed. `hostage/src/MidiClockSender.h`: the audio thread puts each message and its time in a fixed queue; a thread sends each at its time. A full queue drops ticks, never Start, Stop or Continue. Measured in a scratch program: ticks at most 1.1 ms late. The Windows part (`timeBeginPeriod`) is not compiled by MSVC. |
+| R1.6 | Fixed. `latency.changed` marks the latency to be read again and restarts nothing. A throwaway CLAP that calls it from `activate()`: 196 activations before, 3 after. |
+| R1.7 | Fixed. The guard asks its own hook a private question for every interpreter; unheard, or with no stand-in or no library folders, the interpreter is not made and the panel is told "Python scripts are switched off here: …". Interpreters are known by id, which CPython never reuses. |
+| R1.8 | Fixed, but for two refusals kept on purpose. Reads allowed besides Python's library: the time-zone folders, the files `mimetypes` knows, `os-release`, `SystemVersion.plist`, `/etc/localtime`. Read roots are the standard library's folders only. `sqlite3.connect("")` is allowed. **Kept refused**: a socket bound or connected on this computer, so `asyncio` and `socket.socketpair()` do not work in a panel script on Windows (allowing it would let a script reach any local service); and `file::memory:` database addresses. `tempfile` stays refused, with a message that says so. |
+| R1.9 | Fixed. `PagePath.cpp` refuses decoded text that is not UTF-8. The MSVC throw itself was never seen. |
+| R1.10 | Fixed. The tool and the tests that are not about build dates pass `released = 0`; `stateName` knows `notIncluded`. |
+| R1.11 | Fixed. A genuine code this build reads as `notIncluded` is stored and kept; seats read the count bought; the payload carries licensee, order and date; the panel says "Versions included until". HoSTage and CONspire show it as the licence's state, not as an error. |
+| R1.12 | Fixed, syntax-checked only (needs a baked panel to run). Animations are held while the window is open and carry on from where they were when it closes. |
+| R1.13 | Fixed, with a test that fails on the old code. |
+| R1.14 | Hardened. The null dereference was already guarded; a failed prepare now takes the frame down. |
+| R1.15 | Fixed, not compiled: `F_SETNOSIGPIPE` on the pipe's write end on macOS. |
+| R1.16 | Fixed, with a test: both `safe_script` calls load text only. |
+| R1.17 | Fixed, not compiled: callback and user data are read as one pair. A SysEx that does not fit a block is carried to the next. |
+| R1.18 | Fixed. The worker test finds the root build's Panel Probe CLAP and runs on it, and prints SKIPPED when it finds none. The stem and NaN tests check what they say. |
+| R1.19 | Fixed. The worker publishes the plug-in's latency in the shared header (CLAP, VST3, LV2; AU only at prepare); the proxy reads it; the service's tick asks every hosted plug-in once and calls `refreshLatency()`. Seen with a throwaway CLAP: 320 to 384 samples, reported once. |
+
+**R2, the code read for the first time**
+
+| # | Outcome |
+| --- | --- |
+| R2.1 | Fixed. The index is checked against the lane count, in `kitPad` and in its live-mute branch. Test in `LicenceWorks.cpp`: segfault without the fix, pass with it. |
+| R2.2 | Fixed. `ModuleClock::advance` says when the clock jumped; Echo, Strum, Humanize and Length then send their queued note-offs and drop their queued note-ons. Tests for all four fail on the old header. |
+| R2.3, R2.4 | Fixed. A change of Latch's or Length's settings releases what they hold; Chance keeps 128 bits a channel; nothing queues a note-on whose note-off has no room; a full table passes the note through. |
+| R2.5 | Fixed (`txt::substring`). |
+| R2.6 | Fixed: `removeScene` does `removeSetlistItem`'s bookkeeping. |
+| R2.7 | Fixed: a listing that throws keeps the last good list. Whether the MIDI layer throws on a real failure is not verified. |
+| R2.8 | Fixed, not compiled (`#if _WIN32`). |
+| R2.9 | Fixed. `Options::commandsMayNamePaths`, off by default: the page cannot name a licence file, an artwork file or the support bundle's place. The page never did. |
+| R2.10, R2.11 | Fixed. |
+| R2.12 | Fixed: the picker offers WAV, AIFF and MIDI, and the error names them. |
+| R2.13 | Fixed, with tests. One real send to a role at a time; a message is refused while that role is inside a SysEx. A preset scan during a bulk send now gets that error. MIDI-CI messages go another way and can still land inside one. |
+| R2.14, R2.15 | Fixed, with tests. The monitor sends what is new; each entry keeps 256 bytes of hex. |
+| R2.16 | Fixed: the dial is read as seven-bit two's complement, as the broker reads it. The device's fast turn was not captured. |
+| R2.17 | Fixed, except: a failed drum-file import still answers no request id (the page's `DrumFileImport.svelte` would read an error packet as a result; it needs a page change first); `currentMidiPortNames` still opens a MIDI system of its own, now guarded; a scan reply is held to its slot only when the dump says which slot it is. One finding was not real (`HostService_5.cpp:677`: already cut by character). |
+
+**From the first round's smaller findings: hangs, silent failures, wrong input**
+
+- Worker: a prepare that fails is answered as an error; a scan timeout is quarantined on its
+  second failure; the hello wait notices a dead worker (0.26 s, was 15 s); threads that miss the
+  shutdown deadline end the process; CLAP's `stop_processing`, `reset` and `flush` are called as
+  the audio thread; a VST3 program change is passed on; `markMissingExcept` compares keys.
+- Rack: MIDI data bytes are masked to seven bits; a block that finds the MIDI output busy is
+  carried, not dropped; a part on a removed output pair plays on the first; levels and pans that
+  are not numbers are refused; `sendPartMidi` says when a SysEx did not fit.
+- MIDI and audio: ALSA waits 200 ms at most before a read or write, so stopping cannot hang (on
+  the live path: wants one real playback on Linux); WASAPI exclusive mode renders on its own
+  event; a WinMM SysEx that the driver never returns is given up after 2 s. (Windows: MinGW
+  syntax only.)
+- Window and programs: a web view that cannot start says so (a message box on Windows, not
+  compiled); ending a child program ends what it started (a process group; a job object on
+  Windows, not compiled); a hung toolchain check is ended after 60 s; a save or a file request
+  that fails answers; quitting with unsaved work when the page is silent asks first.
+- HoSTage: tempo-sync peers are bounded (20 to 999 BPM, 64 peers); a corrupt file goes into the
+  support bundle as it is, under `.raw`; the worker's windows are moved without waiting for them
+  (Windows, not compiled); INFOrmant hands the page at most 2000 messages at a time.
+- Device profiles: a "14bit" value is decoded as two bytes.
+
+Left, and why: the window's saved position (maximised, mixed scaling, a monitor gone) needs
+Windows to work on; a return on a removed output pair stays silent (the main pair is the wrong
+place for a monitor mix); the support bundle's `.raw` copy of a corrupt session cannot have its
+state blobs taken out; no cancel button calls the new `cancelBuild`; the plug-in probe's items
+that need a Mac or a lifecycle decision (`hb7` 2, 4 to 8, 10, 12); and the maintenance items
+(helpers written twice, thin tests, device I/O on the screen's thread).
+
+**For Michael**
+
+- Windows: `.\tools\scripts\home-checks.ps1 -Only cxx`. First to meet MSVC: `MidiClockSender.h`,
+  `Process.cpp` (job object), `WebViewWin32.cpp`, `NamedPipe.cpp`, `Ctrl49PrivateInput.cpp`,
+  `EditorDock.cpp`, `EditorWindows.cpp`, `WinMM.cpp`, `WasapiAudioSystem.cpp`. By hand: a
+  component export from CONspire (a download), a MIDI clock output chosen and still chosen after
+  a restart, a backing file with Play pressed twice, a CTRL49 Groove pad past the kit's lanes.
+- Mac VM: `docs/mac-checklist.md`; new there is the download in section 7. Never compiled:
+  `WebViewMac.mm`, `AudioUnit.cpp`, `CoreMidi.cpp`, the macOS branches of `NamedPipe.cpp`,
+  `Vst3Host.cpp` and `Files.cpp`.
+- Linux: one real playback through ALSA.

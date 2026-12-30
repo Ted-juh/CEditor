@@ -455,9 +455,8 @@ something the program does with every profile, which the larger library makes ea
 
 [The review](code-review-2026-12.md) fixed its 36 ranked findings. These it found and did not fix.
 
-- **A plug-in's latency change after load never reaches the rack.** The worker has no message for
-  it and nothing calls `RackHost::refreshLatency()`, so a change is picked up only at the next
-  routing edit. Closing it means a worker-to-host message and one call in `IsolatedPluginProxy`.
+- **An AU plug-in's latency change while playing is not followed.** CLAP, VST3 and LV2 say so and
+  the rack measures again; an AU is read again only when it is prepared.
 - **A rack wire whose delay length changes restarts empty**, which is one click on that edit.
   Closing it means a short fade, or carrying the old line's tail over.
 - **WASAPI exclusive mode with input and output both open can stop the stream**: the loop does not
@@ -467,6 +466,12 @@ something the program does with every profile, which the larger library makes ea
   (`AlsaAudioSystem.cpp`).
 - **Ending a child process leaves its own children running** (`cb/Process.cpp`): a cancelled export
   leaves cmake and the compilers behind. A Job Object on Windows, a process group elsewhere.
+- **`asyncio` does not run in a Python panel script on Windows.** It needs a socket connected
+  on this computer, which the guard refuses to every script.
+- **A failed drum-file import does not answer the page's request**; the error is shown.
+- **A return on an output pair that was removed is silent.**
+- **A corrupt session file goes into a support bundle whole**, state blobs included, even with
+  those switched off.
 - **The Python guard is an audit hook, not a wall.** It refuses programs, the network, native
   code and direct file access for every script that simply tries; CPython does not promise it
   against one written to get past it. A script can also still read files under Python's install
