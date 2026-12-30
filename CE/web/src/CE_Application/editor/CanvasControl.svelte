@@ -283,8 +283,13 @@
     parentChainIds = [],
     parentGrid = null,
     layoutPosition = null,
-    childPreviewPropsFor = null,
+    childPreviewPropsFor: previewForChild = null,
   } = $props();
+
+  // A parent hover changes the spread of preview props. Track the callback by identity
+  // so that change alone does not resolve every child again. Each child still reads
+  // its own live session when the template calls the callback.
+  const childPreviewPropsFor = $derived(previewForChild);
 
   // The control as the document holds it may say '{accent}' where a colour goes (a control-set
   // token, models/controlSets.js). Everything below renders the RESOLVED tree; `documentControl`
