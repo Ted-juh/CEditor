@@ -178,6 +178,15 @@ int main()
         same (col::tokenNameOf (cv::Value ("{accent.hot}")), "accent.hot", "a control-set token's name");
     }
 
+    // A list of bytes with nothing at one place, which a Lua list with a hole in it is by the time
+    // it gets here ({0xF0, nil, 0x41}) and a JavaScript one with a null: the place is no byte, so
+    // sendSysex and sendMidi refuse the list and send none of it.
+    {
+        check (scriptListByte (cv::Value()) < 0, "nothing in a list of bytes is not a byte");
+        check (scriptListByte (cv::Value (0x41)) == 0x41 && scriptListByte (cv::Value ("F7")) == 0xF7,
+               "a number and a hex byte in a list of bytes are bytes");
+    }
+
     std::cout << "\n" << passes << " passed, " << failures << " failed\n";
     return failures == 0 ? 0 : 1;
 }

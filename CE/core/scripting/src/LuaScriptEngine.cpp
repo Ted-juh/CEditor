@@ -136,7 +136,7 @@ cv::Value solToVar (const sol::object& o)
         SolWalk walk;
         return solToVarIn (o, walk);
     }
-    catch (const std::exception&)
+    catch (...)   // whatever it is: sol's own are std::exception, and not everything thrown is
     {
         return {};
     }
@@ -8601,7 +8601,9 @@ public:
         const Watchdog guard (*this); // top-level statements obey the instruction budget too
         currentScriptId = def.id;
         lua["__scriptId"] = def.id;   // the seeded generator is per script
-        auto result = lua.safe_script (def.source, env, sol::script_pass_on_error);
+        // As text only: left to choose, Lua also takes a chunk already compiled, and one made by
+        // hand is run without any of the checks the compiler makes.
+        auto result = lua.safe_script (def.source, env, sol::script_pass_on_error, sol::detail::default_chunk_name(), sol::load_mode::text);
         currentScriptId = {};
         lua["__scriptId"] = "";
         if (! result.valid())
@@ -8889,7 +8891,7 @@ private:
 
             {
                 const Watchdog guard (*this);
-                auto r = lua.safe_script (source, sol::script_pass_on_error);
+                auto r = lua.safe_script (source, sol::script_pass_on_error, sol::detail::default_chunk_name(), sol::load_mode::text);
                 if (! r.valid())
                 {
                     sol::error e = r;

@@ -30,6 +30,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <thread>
 
 using namespace conspire::scripting;
@@ -117,8 +118,23 @@ static cv::Value makeScript (const char* id, const char* event, const char* targ
     return cv::Value (std::move (o));
 }
 
+// A host's own audit hook, there before the engine's. While `hostRefusesHooks` is set it does what
+// such a hook may: lets no new hook in (CPython then tells whoever added one that all went well),
+// and stops the engine's question from reaching the engine's hook.
+static bool hostRefusesHooks = false;
+static int hostHook (const char* event, PyObject*, void*)
+{
+    const std::string_view name (event);
+    if (! hostRefusesHooks || (name != "sys.addaudithook" && name.substr (0, 15) != "conspire.guard."))
+        return 0;
+    PyErr_SetString (PyExc_RuntimeError, "this host takes no more hooks");
+    return -1;
+}
+
 int main()
 {
+    PySys_AddAuditHook (hostHook, nullptr);   // before Python starts, so before the engine's
+
     std::cout << "PythonScriptEngine smoke test\n-----------------------------\n";
 
     TestHost host;
@@ -827,7 +843,7 @@ int main()
             "    except Exception as other:\n"
             "        set(name, type(other).__name__ + \": \" + str(other))\n"
             "def onTick(value):\n"
-            "    import os, json, sqlite3, socket\n"
+            "    import os, sys, json, sqlite3, socket\n"
             "    def run(): import subprocess; subprocess.run([\"true\"])\n"
             "    def low(): import _posixsubprocess; _posixsubprocess.fork_exec()\n"
             "    def again():\n"
@@ -841,6 +857,44 @@ int main()
             "    def read(): open(\"conspire-guard.txt\", \"rb\")\n"
             "    def remove(): os.remove(\"conspire-guard.txt\")\n"
             "    def database(): sqlite3.connect(\"conspire-guard.db\")\n"
+            "    def uri(): sqlite3.connect(\"file::memory:?cache=shared\")\n"
+            "    def beside(): open(os.path.join(sys.base_prefix, \"conspire-guard.txt\"), \"rb\")\n"
+            "    def passwords(): open(\"/etc/passwd\" if os.name != \"nt\" else \"C:/Windows/win.ini\", \"rb\")\n"
+            "    def zoneWrite(): open(\"/usr/share/zoneinfo/conspire-guard\", \"ab\")\n"
+            "    def temporary():\n"
+            "        import tempfile\n"
+            "        try:\n"
+            "            tempfile.TemporaryFile()\n"
+            "        except PermissionError as said:\n"
+            "            set(\"temporarySaid\", str(said))\n"
+            "            raise\n"
+            "    def spooled():\n"
+            "        import tempfile\n"
+            "        with tempfile.SpooledTemporaryFile() as kept: kept.write(b\"abc\")\n"
+            "    def zones():\n"
+            "        import zoneinfo\n"
+            "        if os.path.exists(\"/usr/share/zoneinfo/Europe/Amsterdam\"): zoneinfo.ZoneInfo(\"Europe/Amsterdam\")\n"
+            "    def types():\n"
+            "        import mimetypes\n"
+            "        mimetypes.init()\n"
+            "        for known in mimetypes.knownfiles:\n"
+            "            if os.path.isfile(known): open(known, \"rb\").close()\n"
+            "    def system():\n"
+            "        for known in (\"/etc/os-release\", \"/usr/lib/os-release\", \"/etc/localtime\",\n"
+            "                      \"/System/Library/CoreServices/SystemVersion.plist\"):\n"
+            "            if os.name != \"nt\" and os.path.isfile(known): open(known, \"rb\").close()\n"
+            "    def keys():\n"
+            "        class Odd:\n"
+            "            def __init__(self, held): self.held = held\n"
+            "            def __str__(self): self.held.clear(); return \"odd\"\n"
+            "            __hash__ = object.__hash__\n"
+            "        class Text(str): pass\n"
+            "        held = {\"a\": 1, 2: \"two\", 2.5: 3, True: 4}\n"
+            "        held[Odd(held)] = 5; held[Text(\"sub\")] = 6; held[(1, 2)] = 7\n"
+            "        row = [1]\n"
+            "        row += [Odd(row), 3, 4]\n"
+            "        set(\"keys\", held)\n"
+            "        set(\"row\", row)\n"
             "    attempt(\"system\", lambda: os.system(\"true\"))\n"
             "    attempt(\"run\", run)\n"
             "    attempt(\"low\", low)\n"
@@ -852,16 +906,67 @@ int main()
             "    attempt(\"read\", read)\n"
             "    attempt(\"remove\", remove)\n"
             "    attempt(\"database\", database)\n"
+            "    attempt(\"uri\", uri)\n"
+            "    attempt(\"beside\", beside)\n"
+            "    attempt(\"passwords\", passwords)\n"
+            "    attempt(\"zoneWrite\", zoneWrite)\n"
+            "    attempt(\"temporary\", temporary)\n"
+            "    attempt(\"spooled\", spooled)\n"
+            "    attempt(\"zones\", zones)\n"
+            "    attempt(\"types\", types)\n"
+            "    attempt(\"systemFiles\", system)\n"
+            "    attempt(\"unnamed\", lambda: sqlite3.connect(\"\"))\n"
+            "    attempt(\"keysWalk\", keys)\n"
             "    attempt(\"memory\", lambda: sqlite3.connect(\":memory:\"))\n"
             "    attempt(\"library\", lambda: json.dumps([1]))\n"));
         runtime->loadScripts (cv::Value (scripts));
         runtime->dispatchEvent ("onTick", "panel", cv::Value());
-        for (const char* refused : { "system", "run", "low", "again", "native", "connect", "write", "lowWrite", "read", "remove", "database" })
+        // beside: a file in Python's folder that is not of its library (all of /usr, where Python
+        // is the system's). zoneWrite: the system's files that may be read may not be written.
+        for (const char* refused : { "system", "run", "low", "again", "native", "connect", "write", "lowWrite", "read", "remove",
+                                     "database", "uri", "beside", "passwords", "zoneWrite", "temporary" })
             check (toJson (host.values[refused]) == "\"refused\"",
                    txt::of ("A panel script is refused: ") + refused + " (got " + toJson (host.values[refused]) + ")");
-        for (const char* allowed : { "memory", "library" })
+        // zones, types, systemFiles: what zoneinfo, mimetypes and platform read of the system.
+        // spooled: a temporary file that stays in memory. unnamed: SQLite's own private database.
+        for (const char* allowed : { "memory", "library", "zones", "types", "systemFiles", "unnamed", "spooled", "keysWalk" })
             check (toJson (host.values[allowed]) == "\"done\"",
                    txt::of ("A panel script still has: ") + allowed + " (got " + toJson (host.values[allowed]) + ")");
+        check (txt::contains (toJson (host.values["temporarySaid"]), "may not make a temporary file"),
+               "A temporary file is refused in words that say so (got " + toJson (host.values["temporarySaid"]) + ")");
+        // A dict's keys are named only when they are exactly text, a number or a bool; a key whose
+        // name would be the script's own __str__ is left out, and that __str__, which empties the
+        // dict or the list being read, is survived where it is a value.
+        check (toJson (host.values["keys"]) == "{\"a\":1,\"2\":\"two\",\"2.5\":3,\"True\":4}",
+               "Only plain keys of a dict are named (got " + toJson (host.values["keys"]) + ")");
+        check (toJson (host.values["row"]) == "[1,\"odd\"]",
+               "A list emptied by an item's own __str__ while it is read ends there (got " + toJson (host.values["row"]) + ")");
+    }
+
+    // Where the hook that holds a script to those rules is not heard, there is no interpreter: the
+    // script says why it did not run, and runs again in an instance made once the hook is heard.
+    {
+        cv::Array scripts;
+        scripts.push_back (makeScript ("held", "onTick", "*", "def onTick(value):\n    set(\"ran\", 1)\n"));
+        for (const bool refused : { true, false })
+        {
+            hostRefusesHooks = refused;
+            TestHost host;
+            auto runtime = std::make_unique<ScriptRuntime> (host);
+            StringList errors;
+            runtime->setErrorLogger ([&errors] (const std::string& line) { errors.push_back (line); });
+            runtime->loadScripts (cv::Value (scripts));
+            runtime->dispatchEvent ("onTick", "panel", cv::Value());
+            const auto said = txt::join (errors, "\n");
+            if (refused)
+                check (host.values.count ("ran") == 0 && txt::contains (said, "Python scripts are switched off here"),
+                       "With its hook refused, a Python script does not run and says why (got " + said + ")");
+            else
+                check (host.values.count ("ran") == 1 && errors.empty(),
+                       "With its hook heard again, a Python script runs (got " + said + ")");
+            runtime.reset();
+            hostRefusesHooks = false;
+        }
     }
 
     std::cout << "-----------------------------\n"

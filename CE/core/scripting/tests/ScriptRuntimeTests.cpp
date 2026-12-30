@@ -4143,6 +4143,15 @@ int main()
         check (textOf (host.values["conv.sandbox"]) == "nil|nil|nil|nil|7",
                "Lua: loadfile, dofile and string.dump are gone, and load takes text only (got "
                    + textOf (host.values["conv.sandbox"]) + ")");
+
+        // A script that is itself a compiled chunk is read as text, like one given to load.
+        cv::Array compiled;
+        compiled.push_back (makeScript ("compiled", "lua", "panel", "onConvert", "*", "\x1bLua"));
+        StringList said;
+        runtime.setErrorLogger ([&said] (const std::string& line) { said.push_back (line); });
+        runtime.loadScripts (cv::Value (compiled));
+        check (txt::contains (txt::join (said, "\n"), "binary chunk"),
+               "Lua: a script that is compiled bytecode is refused as one (got " + txt::join (said, " | ") + ")");
     }
 
     // ---- Two instances in one process ------------------------------------------------------------
