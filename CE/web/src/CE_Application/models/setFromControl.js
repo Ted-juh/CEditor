@@ -81,9 +81,14 @@ export function describeLookValue(value) {
  */
 export function controlOverrides(control, panelSet, sources = {}) {
   const ownership = setOwnership(control, panelSet, sources);
-  if (ownership.detached) return { set: ownership.set, entries: [] };
+  return { set: ownership.set, entries: overrideEntries(control, ownership) };
+}
+
+/** Build the list from the same ownership result the inspector counted. */
+export function overrideEntries(control, ownership) {
+  if (ownership.detached) return [];
   const order = (path) => (String(path).startsWith('Parts.') ? 1 : 0);
-  const entries = [...ownership.own]
+  return [...ownership.own]
     .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
     .map((path) => ({
       path,
@@ -91,7 +96,6 @@ export function controlOverrides(control, panelSet, sources = {}) {
       was: ownership.setValues.get(path),
       ...describeLookPath(path),
     }));
-  return { set: ownership.set, entries };
 }
 
 /** The family patch that takes `paths` of `control`, as it holds them: `{ component, parts }`. */

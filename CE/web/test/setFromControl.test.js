@@ -9,7 +9,7 @@ import { getControlSet } from '../src/CE_Application/models/controlSets.js';
 import { readControlPath, resolveControlForSet, writeControlPath } from '../src/CE_Application/models/controlSetFamilies.js';
 import { setOwnership } from '../src/CE_Application/models/controlSetOwnership.js';
 import {
-  controlOverrides, describeLookPath, describeLookValue, familyPatchFromControl, familySize, setWithFamilyPatch,
+  controlOverrides, overrideEntries, describeLookPath, describeLookValue, familyPatchFromControl, familySize, setWithFamilyPatch,
 } from '../src/CE_Application/models/setFromControl.js';
 import { activePanelId, panels } from '../src/CE_Application/stores/panels.js';
 import { controlSetLibrary } from '../src/CE_Application/stores/controlSetLibrary.js';
@@ -36,6 +36,19 @@ function withPanel(controls, setId, run, { controlSets = [] } = {}) {
     setEditSession.set(null);
   }
 }
+
+test('the inspector lists only the paths it counted, with their original set values', () => {
+  const control = styled('k1');
+  const ownership = setOwnership(control, tolex);
+  const entries = overrideEntries(control, ownership);
+  assert.equal(entries.length, ownership.own.size);
+  assert.deepEqual(entries, controlOverrides(control, tolex).entries);
+  const path = 'Parts.bodyCap.outline';
+  const single = { ...ownership, own: new Set([path]), setValues: new Map([[path, 'round']]) };
+  assert.deepEqual(overrideEntries(control, single).map(e => [e.path, e.value, e.was]),
+    [[path, 'scallop', 'round']]);
+  assert.deepEqual(overrideEntries(control, { ...single, detached: 'tolex' }), []);
+});
 
 test('a styled control lists its overrides in the inspector\'s words, a role swap among them', () => {
   const { entries } = controlOverrides(styled('k1'), tolex);

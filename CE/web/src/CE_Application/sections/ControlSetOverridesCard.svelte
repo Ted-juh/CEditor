@@ -20,7 +20,7 @@
   import { controlSetLibrary } from '../stores/controlSetLibrary.js';
   import { getControlSet, normalizeControlSetList } from '../models/controlSets.js';
   import { setOwnership } from '../models/controlSetOwnership.js';
-  import { controlOverrides, describeLookValue } from '../models/setFromControl.js';
+  import { overrideEntries, describeLookValue } from '../models/setFromControl.js';
   import { requestApplyToSet } from '../stores/setFromControl.js';
   import { findControlById } from '../utils/containment.js';
   import PropertyButton from '../properties/PropertyButton.svelte';
@@ -57,7 +57,7 @@
   let several = $derived(controls.length > 1);
   // One control: its overrides by name, to revert or apply one at a time.
   let overrides = $derived(!several && controls[0] && !detachedCount
-    ? controlOverrides(controls[0], panelSet, sources).entries
+    ? overrideEntries(controls[0], ownerships[0])
     : []);
   let listOpen = $state(true);
 </script>
