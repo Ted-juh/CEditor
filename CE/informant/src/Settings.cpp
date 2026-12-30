@@ -1,6 +1,7 @@
 #include "Settings.h"
 
 #include "Json.h"
+#include "cb/Environment.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -34,10 +35,10 @@ static fs::path pathFromUTF8 (const std::string& s)
 static fs::path folderFromEnvironment (const char* name)
 {
    #if defined(_WIN32)
-    // _wgetenv, not getenv: the ANSI form loses any character outside the code page.
-    std::wstring wide (name, name + std::char_traits<char>::length (name));
-    if (const wchar_t* value = _wgetenv (wide.c_str()); value != nullptr && *value != 0)
-        return fs::path (value);
+    // Read wide: the ANSI form loses any character outside the code page.
+    const std::wstring wide (name, name + std::char_traits<char>::length (name));
+    if (const auto value = cb::environment (wide.c_str()); value && ! value->empty())
+        return fs::path (*value);
    #else
     if (const char* value = std::getenv (name); value != nullptr && *value != 0)
         return pathFromUTF8 (value);

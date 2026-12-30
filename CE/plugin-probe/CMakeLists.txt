@@ -20,7 +20,7 @@ if(NOT TARGET clap)
     target_include_directories(clap INTERFACE "${CLAP_SDK_ROOT}/include")
 endif()
 add_library(probe-core STATIC src/Plugin.cpp)
-target_include_directories(probe-core PUBLIC src)
+target_include_directories(probe-core PUBLIC src "${CMAKE_CURRENT_SOURCE_DIR}/../core/base/include")
 target_link_libraries(probe-core PUBLIC clap)
 # Our value type: the page's calls arrive as cv::Value (cw::WebView::bind), panel or not.
 if(NOT TARGET cv_value)

@@ -88,6 +88,7 @@
     "woff2-encoder": "^2.0.0"
   },
   "allowScripts": {
-    "esbuild@0.25.12": true
+    "esbuild@0.25.12": true,
+    "tesseract.js": false
   }
 }
