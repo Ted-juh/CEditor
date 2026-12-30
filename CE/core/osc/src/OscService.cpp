@@ -38,7 +38,10 @@ namespace
     int whole (const cv::Value& q, const char* key, int otherwise)
     {
         auto* v = q.find (key);
-        return v != nullptr && v->isNumber() ? int (v->asNumber()) : otherwise;
+        if (v == nullptr || ! v->isNumber()) return otherwise;
+        // A script can send any number; one an int cannot hold (or NaN) must not reach the cast.
+        const auto d = v->asNumber();
+        return d >= -2147483648.0 && d <= 2147483647.0 ? int (d) : otherwise;
     }
     bool flag (const cv::Value& q, const char* key)
     {
@@ -202,7 +205,24 @@ void OscService::waitUntilSent (int timeoutMs)
 bool OscService::isThisComputer (const std::string& host)
 {
     const auto h = lower (trimmed (host));
-    return h == "localhost" || h == "::1" || h.rfind ("127.", 0) == 0;
+    if (h == "localhost" || h == "::1") return true;
+    // Only a written-out address 127.x.y.z is this computer. A name that merely starts with "127."
+    // (127.example.com) is looked up like any other name and can be anywhere, so it must be asked about.
+    int parts = 0;
+    std::size_t at = 0;
+    while (at < h.size())
+    {
+        std::size_t end = at;
+        int value = 0;
+        while (end < h.size() && h[end] >= '0' && h[end] <= '9' && end - at < 3) value = value * 10 + (h[end++] - '0');
+        if (end == at || value > 255 || (end - at > 1 && h[at] == '0')) return false;
+        if (parts == 0 && value != 127) return false;
+        ++parts;
+        if (end == h.size()) return parts == 4;
+        if (h[end] != '.' || parts == 4) return false;
+        at = end + 1;
+    }
+    return false;
 }
 
 cv::Value OscService::refused (const std::string& error, const std::string& why)
@@ -272,7 +292,10 @@ int OscService::granted (const std::string& key) const
             {
                 const auto root = cv::parse (*bytes);
                 if (auto* v = root.isObject() ? root.find (full) : nullptr; v != nullptr && v->isBool())
+                {
+                    grants[full] = v->asBool(); // kept, so the file is not read again for every send
                     return v->asBool() ? 1 : 0;
+                }
             }
             catch (...) {} // a damaged file asks again
     return -1;

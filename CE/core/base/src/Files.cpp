@@ -13,11 +13,17 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+ #include <io.h>
  #include <share.h>
  #include <shlobj.h>
 #elif defined(__APPLE__)
  #include <mach-o/dyld.h>
+ #include <cerrno>
+ #include <fcntl.h>
+ #include <unistd.h>
 #else
+ #include <cerrno>
+ #include <fcntl.h>
  #include <unistd.h>
 #endif
 
@@ -154,7 +160,17 @@ bool writeFileAtomically (const fs::path& file, std::string_view contents)
         auto* out = openFile (temporary, true);
         if (out == nullptr)
             return false;
-        const bool written = std::fwrite (contents.data(), 1, contents.size(), out) == contents.size();
+        bool written = std::fwrite (contents.data(), 1, contents.size(), out) == contents.size();
+        // The bytes must be on the disk before the new name points at them, or a power cut just
+        // after the rename can leave the file there and empty.
+        written = written && std::fflush (out) == 0;
+       #if defined(_WIN32)
+        if (written) _commit (_fileno (out)); // as far as the drive allows: some network drives refuse
+       #else
+        // A file system that cannot sync says EINVAL or ENOTSUP; any other failure is a failed write.
+        if (written && ::fsync (fileno (out)) != 0 && errno != EINVAL && errno != ENOTSUP)
+            written = false;
+       #endif
         const bool closed = std::fclose (out) == 0;
         if (! written || ! closed)
         {
@@ -165,18 +181,35 @@ bool writeFileAtomically (const fs::path& file, std::string_view contents)
 
    #if defined(_WIN32)
     // MoveFileExW replaces the old file in one step, where rename() would refuse an existing one.
-    if (! MoveFileExW (temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    // It fails while another program has the old file open without allowing its removal: a virus
+    // scanner, the indexer, another of our programs reading it. They let go within moments, so try
+    // a few times before giving up.
+    for (int attempt = 0;; ++attempt)
     {
-        fs::remove (temporary, error);
-        return false;
+        if (MoveFileExW (temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return true;
+        const DWORD why = GetLastError();
+        const bool inUse = why == ERROR_SHARING_VIOLATION || why == ERROR_ACCESS_DENIED || why == ERROR_LOCK_VIOLATION;
+        if (! inUse || attempt >= 4)
+            break;
+        Sleep (30);
     }
-    return true;
+    fs::remove (temporary, error);
+    return false;
    #else
     fs::rename (temporary, file, error);
     if (error)
     {
         fs::remove (temporary, error);
         return false;
+    }
+    // The new name is kept in the folder, so the folder goes to the disk too. Where that cannot be
+    // done the file is still written, as it was before.
+    const auto folder = file.has_parent_path() ? file.parent_path() : fs::path (".");
+    if (const int fd = ::open (folder.c_str(), O_RDONLY); fd >= 0)
+    {
+        ::fsync (fd);
+        ::close (fd);
     }
     return true;
    #endif

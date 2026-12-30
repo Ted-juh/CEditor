@@ -29,22 +29,29 @@ struct Bits
     std::uint32_t buffer = 0;
     int count = 0;
     bool atMarker = false;
+    int padding = 0;   // how many zero bits have been given since the data ended
+
+    // True once every bit of the data has been taken and only the zeros after it are left.
+    bool usedUp() const noexcept { return padding > 0 && count <= padding; }
 
     void fill() noexcept
     {
         while (count <= 24)
         {
             std::uint32_t byte = 0;
+            bool fromData = false;
             if (! atMarker && pos < size)
             {
                 byte = data[pos];
+                fromData = true;
                 if (byte == 0xFF)
                 {
                     if (pos + 1 < size && data[pos + 1] == 0) pos += 2;
-                    else { atMarker = true; byte = 0; }
+                    else { atMarker = true; byte = 0; fromData = false; }
                 }
                 else ++pos;
             }
+            if (! fromData && padding < (1 << 30)) padding += 8;
             buffer |= byte << (24 - count);
             count += 8;
         }
@@ -73,6 +80,7 @@ struct Bits
     {
         buffer = 0;
         count = 0;
+        padding = 0;
         atMarker = false;
         while (pos + 1 < size && ! (data[pos] == 0xFF && data[pos + 1] >= 0xD0 && data[pos + 1] <= 0xD7))
         {
@@ -423,6 +431,18 @@ struct Decoder
                 eobRun = 0;
                 for (auto* c : inScan) c->prediction = 0;
             }
+            // No data left and no run of empty blocks to work off: every block from here would be
+            // made of the zeros after the data. Without this a scan with no data at all still walks
+            // the whole picture, and a small file with many such scans takes minutes. Before a
+            // restart marker only the rest of this interval is lost, so skip to where it restarts.
+            if (in.usedUp() && eobRun == 0)
+            {
+                const bool restartNext = restartInterval > 0 && in.pos + 1 < size
+                                         && file[in.pos + 1] >= 0xD0 && file[in.pos + 1] <= 0xD7;
+                if (! restartNext) break;
+                unit += restartInterval - 1 - unit % restartInterval;
+                continue;
+            }
             const int ux = int (unit % unitsWide), uy = int (unit / unitsWide);
             if (single)
                 decodeBlock (*inScan[0], ux, uy);
@@ -543,7 +563,10 @@ Decoded decodeJpeg (const std::uint8_t* data, std::size_t size, const Limits& li
 
     Decoder d;
     d.limits = limits;
-    bool anyScan = false;
+    int scans = 0;
+    // More scans than any real picture has. Each one may walk every block, so a file of nothing
+    // but scan headers must not be let run on.
+    constexpr int maxScans = 256;
 
     for (std::size_t pos = 2; pos < size;)
     {
@@ -581,7 +604,7 @@ Decoded decodeJpeg (const std::uint8_t* data, std::size_t size, const Limits& li
             {
                 const std::size_t end = d.readScan (data, size, pos + 2, n, why);
                 if (! why.empty()) return failure (why);
-                anyScan = true;
+                if (++scans > maxScans) return failure ("The JPEG has too many scans.");
                 pos = end;
                 continue;
             }
@@ -592,7 +615,7 @@ Decoded decodeJpeg (const std::uint8_t* data, std::size_t size, const Limits& li
     }
 
     if (! d.frame) return failure ("The JPEG has no frame header.");
-    if (! anyScan) return failure ("The JPEG has no picture data.");
+    if (scans == 0) return failure ("The JPEG has no picture data.");
     d.transformAll();
     Decoded result;
     result.image = d.colours();

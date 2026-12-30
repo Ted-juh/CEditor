@@ -122,6 +122,14 @@ int main()
         const auto j = ci::decode (jpeg);
         check (! j.ok() && j.error.find ("16384") != std::string::npos, "JPEG of 30000 x 30000 refused: " + j.error);
 
+        // A file of little but scan headers: each scan has no data, and there are more than any picture has.
+        std::string scans ("\xff\xd8\xff\xc4\0\x14\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", 24);
+        scans += std::string ("\xff\xc2\0\x0b\x08\0\x10\0\x10\x01\x01\x11\0", 13);
+        for (int i = 0; i < 300; ++i) scans += std::string ("\xff\xda\0\x08\x01\x01\0\0\0\0", 10);
+        scans += "\xff\xd9";
+        const auto many = ci::decode (scans);
+        check (! many.ok() && many.error.find ("scans") != std::string::npos, "JPEG of 300 empty scans refused: " + many.error);
+
         ci::Limits small;
         small.maxSide = 16;
         const auto s = ci::decode (load ("quad-rgb-interlaced.png"), small);

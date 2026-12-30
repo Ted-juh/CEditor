@@ -65,6 +65,8 @@ namespace
         return 0xFFFD;
     }
 
+    constexpr std::size_t maxArrayNesting = 32; // [ inside [ in one message's type tags
+
     bool readMessage (Reader& r, cv::Array& out, const cv::Value& time)
     {
         const auto address = r.text();
@@ -124,7 +126,12 @@ namespace
                 }
                 case 't': add (cv::Value (timeTagToNumber (r.u64()))); break;
                 case 'c': add (cv::Value (utf8Of (r.u32()))); break;
-                case '[': arrays.emplace_back(); break;
+                case '[':
+                    // A [ uses no bytes of the packet, so only this limit keeps a small packet from
+                    // making a list nested deep enough to overflow the stack when it is walked.
+                    if (arrays.size() >= maxArrayNesting) { r.error = "arrays are nested too deep"; return false; }
+                    arrays.emplace_back();
+                    break;
                 case ']':
                 {
                     if (arrays.empty()) { r.error = "an array ends that never began"; return false; }
@@ -299,7 +306,7 @@ bool fits (char tag, const cv::Value& v)
     switch (tag)
     {
         case 'i': return number && isWhole (v.asNumber()) && v.asNumber() >= -2147483648.0 && v.asNumber() <= 2147483647.0;
-        case 'h': return number && isWhole (v.asNumber());
+        case 'h': return number && isWhole (v.asNumber()) && v.asNumber() >= -9223372036854775808.0 && v.asNumber() < 9223372036854775808.0;
         case 'f': case 'd': case 't': return number;
         case 's': case 'S': return v.isString();
         case 'c': return v.isString() && ! v.asString().empty();

@@ -546,8 +546,10 @@ private:
             hr = pump (block, fifo);
         }
 
-        if (in) in->client->Stop();
-        if (out) out->client->Stop();
+        // Stop keeps what is still in the buffers. Reset empties them, so that a start after this
+        // stop finds the whole render buffer free to prime again, and no old input waiting.
+        if (in) { in->client->Stop(); in->client->Reset(); }
+        if (out) { out->client->Stop(); out->client->Reset(); }
         if (task != nullptr) AvRevertMmThreadCharacteristics (task);
 
         if ((FAILED (hr) || lost) && running)

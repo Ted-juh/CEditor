@@ -346,8 +346,10 @@ private:
     {
         if (err == -ESTRPIPE)
         {
-            while ((err = snd_pcm_resume (pcm)) == -EAGAIN)
+            // A device that stays suspended must not hold stop() for ever: it joins this thread.
+            while ((err = snd_pcm_resume (pcm)) == -EAGAIN && running)
                 std::this_thread::sleep_for (std::chrono::milliseconds (10));
+            if (! running) return 0;
             err = -EPIPE;
         }
         if (err == -EPIPE || err == -EAGAIN || err == -EINTR)

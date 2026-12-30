@@ -1,5 +1,6 @@
 #include "cb/Files.h"
 #include "cb/Process.h"
+#include "cb/Text.h"
 
 #include <chrono>
 #include <thread>
@@ -57,6 +58,16 @@ int main()
     check (! cb::readFile (folder / "missing"), "missing file reads as nothing");
     check (! cb::writeFileAtomically (file / "inside-a-file", "x"), "a file cannot be a folder");
     std::filesystem::remove_all (folder);
+
+    {
+        // Cuts land between characters: "é" and "€" are two and three bytes.
+        namespace txt = conspire::txt;
+        const std::string text = "caf\xC3\xA9 \xE2\x82\xAC" "5";
+        check (txt::substring (text, 0, 4) == "caf" && txt::substring (text, 0, 5) == "caf\xC3\xA9", "a cut does not split a character");
+        check (txt::substring (text, 0, 7) + txt::substring (text, 7) == text, "  and the two sides of a cut still make the whole");
+        check (txt::dropLastCharacters (text, 2) == "caf\xC3\xA9 " && txt::getLastCharacters (text, 2) == "\xE2\x82\xAC" "5", "  from the end too");
+        check (txt::substring ("abcdef", 2, 4) == "cd" && txt::getLastCharacters ("abc", -1).empty(), "plain text is cut where asked; a negative count is none");
+    }
 
     check (! cb::programFolder().empty(), "program folder found");
     check (cb::dataFolder ("CONspire").filename() == "CONspire", "data folder ends in the program");

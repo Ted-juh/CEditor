@@ -418,6 +418,9 @@ public:
 
     void write (const Value& v, int depth)
     {
+        // Each level is a call inside a call: stop before a value built too deep runs out of stack.
+        if (depth > options.maxDepth)
+            throw WriteError ("the value is nested too deeply to write");
         switch (v.type())
         {
             case Value::Type::null:    out += "null"; return;
@@ -428,6 +431,7 @@ public:
             case Value::Type::array:   writeArray (v.asArray(), depth); return;
             case Value::Type::object:  writeObject (v.asObject(), depth); return;
             case Value::Type::binary:
+                if (options.binary == WriteOptions::Binary::null) { out += "null"; return; }
                 throw WriteError ("binary data has no JSON form; encode it before writing");
         }
     }
@@ -468,8 +472,9 @@ private:
     {
         static constexpr char hex[] = "0123456789abcdef";
         out += '"';
-        for (const char c : s)
+        for (std::size_t i = 0; i < s.size(); ++i)
         {
+            const char c = s[i];
             switch (c)
             {
                 case '"':  out += "\\\""; break;
@@ -486,13 +491,47 @@ private:
                         out += hex[(c >> 4) & 0xF];
                         out += hex[c & 0xF];
                     }
+                    else if (static_cast<unsigned char> (c) < 0x80)
+                    {
+                        out += c;
+                    }
+                    else if (const auto length = utf8Length (s, i); length > 0)
+                    {
+                        out.append (s, i, length); // UTF-8 as it is
+                        i += length - 1;
+                    }
                     else
                     {
-                        out += c; // UTF-8 as it is
+                        // Not UTF-8 (a name in Latin-1, say). The reader refuses such a byte, so
+                        // written as it is the file could not be loaded again.
+                        out += "\xEF\xBF\xBD"; // U+FFFD
                     }
             }
         }
         out += '"';
+    }
+
+    // The length of the UTF-8 sequence at s[at], or 0 when it is not one the reader accepts:
+    // cut short, overlong, a surrogate or past U+10FFFF.
+    static std::size_t utf8Length (const std::string& s, std::size_t at)
+    {
+        const auto b0 = static_cast<unsigned char> (s[at]);
+        std::size_t length;
+        std::uint32_t cp;
+        if ((b0 & 0xE0) == 0xC0)      { length = 2; cp = b0 & 0x1F; }
+        else if ((b0 & 0xF0) == 0xE0) { length = 3; cp = b0 & 0x0F; }
+        else if ((b0 & 0xF8) == 0xF0) { length = 4; cp = b0 & 0x07; }
+        else return 0;
+        if (at + length > s.size()) return 0;
+        for (std::size_t k = 1; k < length; ++k)
+        {
+            const auto b = static_cast<unsigned char> (s[at + k]);
+            if ((b & 0xC0) != 0x80) return 0;
+            cp = (cp << 6) | (b & 0x3F);
+        }
+        static constexpr std::uint32_t smallest[] = { 0, 0, 0x80, 0x800, 0x10000 };
+        if (cp < smallest[length] || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return 0;
+        return length;
     }
 
     void writeArray (const Array& items, int depth)

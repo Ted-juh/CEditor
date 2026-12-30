@@ -81,7 +81,7 @@ private:
     std::unique_ptr<Receiver> receiver;
     std::unique_ptr<Sender> sender;
     std::map<std::string, std::pair<std::string, int>> targets; // name -> host, port
-    std::map<std::string, bool> grants;
+    mutable std::map<std::string, bool> grants; // granted() keeps what it reads from the file
     std::map<std::string, bool> asking;
     std::deque<Pending> waitingForYes;
     std::string panelKey { "panel" };
