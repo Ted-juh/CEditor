@@ -49,7 +49,7 @@
 //
 // The WebView drives the host through a single "instrumentHost" listener whose payload carries
 // `cmd` plus arguments, and hears back through emitted events. This class is that whole
-// surface, deliberately OUTSIDE ValueTreeBridgeHandlers.cpp: the handlers file compiles only
+// surface, deliberately OUTSIDE the editor's bridge handlers: the handlers file compiles only
 // with WebView2 on the app targets, while everything that can go wrong here — command
 // dispatch, the load transaction, session persistence, scan orchestration — is provable by a
 // plain test executable on any machine. The app glue shrinks to one listener, one emit
@@ -309,7 +309,7 @@
 // guarantees every last editor dies before the rack's processors do.
 //
 // AUDIO (Options::enableAudio) makes the editor the Preview Runtime in the simplest honest
-// form: default output device, every MIDI input enabled, AudioProcessorPlayer driving the
+// form: default output device, every MIDI input enabled, the player driving the
 // rack's graph. Explicit device selection is a later step; the state payload reports what is
 // actually open so the UI never pretends.
 //
@@ -2595,7 +2595,7 @@ private:
     // detaches the callbacks before the graph they drive goes down.
     // Ported: deviceManager was the old AudioDeviceManager, which both listed devices and held
     // the open one; ca splits that into the system and the device it opened (audioDevice, new).
-    // player was the old AudioProcessorPlayer, the callback that ran the rack's graph.
+    // player was the old framework's player, the callback that ran the rack's graph.
     std::unique_ptr<ca::AudioSystem> deviceManager;
     std::unique_ptr<ca::AudioDevice> audioDevice;
     std::unique_ptr<ca::AudioCallback> player;
@@ -2972,7 +2972,7 @@ private:
     bool audioRunning = false;
 
     // Cleared in the destructor so an asynchronous instantiate callback that outlives this
-    // service returns without touching a corpse — ValueTreeBridge.h documents the pattern.
+    // service returns without touching a corpse — the editor's bridge used the same pattern.
     std::shared_ptr<std::atomic<bool>> alive { std::make_shared<std::atomic<bool>> (true) };
     std::atomic<std::uint64_t> performanceSaveGeneration { 0 };
     std::atomic<bool> performanceSavePending { false };

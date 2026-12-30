@@ -8,7 +8,7 @@ several agents do at once, one range each.
 
 **Rules that are not negotiable**
 
-- Never open, read, copy, translate or paraphrase anything in the `JUCE/` folder. Read our own old
+- Never open, read, copy, translate or paraphrase the old framework's own code (its folder is gone). Read our own old
   code in `CE/src/` as much as you like: it is what you are porting. Where you need something the
   old framework gave, write it yourself, small, for what HoSTage uses.
 - No file in `CE/hostage/` may contain the old framework's name in any case, comments included
@@ -95,7 +95,7 @@ Each row: the old way, an example from the old .cpp (line number in
 | `AudioProcessorParameter` | `cr::Parameter` | `resolveParameter` |
 | `AudioDeviceManager`, `AudioDeviceSetup`, `AudioProcessorPlayer` | `ca::AudioSystem` (`deviceManager`), `ca::AudioDevice` (`audioDevice`), `ca::AudioSetup`, `ca::AudioCallback` (`player`) | 1630 `device->getOutputChannelNames().size()` → the open `ca::AudioDevice`'s info. The audio port says the method names |
 | `jassert`, `DBG` | `assert`, nothing | |
-| `JUCE_WINDOWS`, `JUCE_MAC`, `JUCE_LINUX` | `_WIN32`, `__APPLE__`, `__linux__` | `#if defined (_WIN32)` |
+| the old framework's platform macros (`…_WINDOWS`, `…_MAC`, `…_LINUX`) | `_WIN32`, `__APPLE__`, `__linux__` | `#if defined (_WIN32)` |
 
 ## Patterns the header uses
 

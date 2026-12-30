@@ -3,7 +3,7 @@
 // The panel, the script workspace and the panel package each have listeners of their own in C++.
 // A smaller document should not need three more: this is one save-as, one save and one open,
 // by KIND ('ctrl49Screen'), and C++ decides what a kind's files are called and look like
-// (typedDocumentKind in ValueTreeBridgeHandlers.cpp). Each call is a promise of what happened:
+// (the typed-document commands in CE/conspire/src/Session.cpp). Each call is a promise of what happened:
 //
 //   { ok: true, filePath, name, data? }    saved (or opened, with its text)
 //   { ok: false, cancelled: true }         the person closed the dialog

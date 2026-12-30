@@ -8,7 +8,7 @@ import { hostBackend } from '../../shared/hostBridge.js';
  * such call in bridge.js because nothing has ever needed one, so this adds the JS half: it emits
  * `revealFile` with the tab's path.
  *
- * The native half is `ValueTreeBridgeHandlers.cpp`'s `revealFile` listener, which reveals the
+ * The native half is `CE/conspire/src/Session.cpp`'s `revealFile` listener, which reveals the
  * file — or its containing folder, when the file has since moved — to the OS file manager. It
  * sends nothing back: opening a shell window is the whole answer, so there is nothing to await.
  *

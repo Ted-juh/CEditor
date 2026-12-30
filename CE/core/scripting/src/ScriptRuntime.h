@@ -8,7 +8,7 @@
 //
 // Architecture (decoupled so it compiles independently of the rest of the app):
 //   • ScriptHostApi  — what a script can DO (set/get values, send MIDI, dumps, emit/run, log).
-//                      The app implements this once, adapting ValueTreeBridge + DeviceProfileService.
+//                      The app implements this once, adapting its bridge + DeviceProfileService.
 //   • ScriptEngine   — one per language; loads sources, dispatches handler calls. Per-script
 //                      isolation (each script its own environment) so handler names never clash.
 //   • ScriptRuntime  — owns the engines + the script set; routes lifecycle hooks and events to the
@@ -104,7 +104,7 @@ struct FailedScript
 
 // ----------------------------------------------------------------------------------------------
 /** What a script can ask the host to do. Implemented by the app once (BridgeScriptHost), adapting
-    ValueTreeBridge (values) + DeviceProfileService (MIDI/dumps). All calls happen on the message
+    its bridge (values) + DeviceProfileService (MIDI/dumps). All calls happen on the message
     thread, inside a dispatch, with the current ScriptContext set via enterScript/exitScript. */
 class ScriptHostApi
 {

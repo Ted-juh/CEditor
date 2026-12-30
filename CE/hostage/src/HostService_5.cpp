@@ -19,7 +19,7 @@ namespace conspire::host
 namespace
 {
     // Ported: the old var's setProperty, removeProperty on a value that may not be an object yet
-    // (the old DynamicObject's methods, called through getDynamicObject()).
+    // (the old object type's methods).
     void setProp (cv::Object& object, std::string_view key, cv::Value value) { object.set (std::string (key), std::move (value)); }
     void setProp (cv::Value& value, std::string_view key, cv::Value item)
     {
@@ -3992,7 +3992,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
     // rendering immediately renders the state that was there BEFORE. That is not a
     // hypothetical: against a real plug-in every preset was measured with the previous
     // preset's sound, one whole render behind, and every number was plausible. The stub could
-    // never show it, because a plain AudioProcessor applies its state where it is asked.
+    // never show it, because a plain processor applies its state where it is asked.
     // False when the service went away first and `work` never ran.
     const auto marshalAndWait = [&marshal, &waitForControlThread, token] (std::function<void()> work)
     {
@@ -4167,7 +4167,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
         // it to the message thread (ported: the worker's proxy does the same) — so calling it from here and rendering immediately renders the state
         // that was there BEFORE. That is not a hypothetical: against a real plug-in every preset
         // was measured with the previous preset's sound, one whole render behind, and every
-        // number was plausible. The stub could never show it, because a plain AudioProcessor
+        // number was plausible. The stub could never show it, because a plain processor
         // applies its state where it is asked. The worker above has no such problem — over
         // there, everything is already on the one thread.
         // ported: the auditioner drives an AuditionTarget; the rack's processor is one through

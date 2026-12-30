@@ -20,7 +20,7 @@ namespace conspire::host
 namespace
 {
 /** A processor's state as the base64 the rack keeps blobs in (cb::toBase64, as cr::RackHost
-    writes them). Ported: the old framework's Base64 and MemoryBlock encodings. */
+    writes them). Ported: the old framework's Base64 and byte-block encodings. */
 std::string blobToBase64 (const std::vector<std::uint8_t>& bytes)
 {
     return cb::toBase64 (std::string_view (reinterpret_cast<const char*> (bytes.data()), bytes.size()));
@@ -2765,7 +2765,7 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     }
 
     // The callback can arrive after this service is gone (an async load racing shutdown);
-    // the alive token is the same pattern ValueTreeBridge documents for its update check.
+    // the alive token is the same pattern the editor's bridge used for its update check.
 
     options.instantiate (descriptionXml, options.sampleRate, options.blockSize,
         [finishLoad = std::move (finishLoad)]
@@ -3355,7 +3355,7 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
 
 namespace
 {
-/** The old AudioProcessorPlayer, for what HoSTage asked of it: the rack's graph, run on the
+/** The old framework's player, for what HoSTage asked of it: the rack's graph, run on the
     device's blocks with the MIDI its collector gathered. aboutToStart prepares the graph and
     resets the collector, as the old player did when its device started. */
 class RackPlayer final : public ca::AudioCallback

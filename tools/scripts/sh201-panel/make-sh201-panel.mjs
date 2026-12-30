@@ -254,7 +254,7 @@ function buildPackages(versions) {
     control._children.Core.id = `sh201_component_${key}`;
     const envelope = createCustomComponentExportEnvelope(control, {
       name: spec.name, version, author: 'CONspire', description: spec.description,
-      category: 'Roland SH-201', license: 'AGPL-3.0', tags: ['sh-201', 'roland', key],
+      category: 'Roland SH-201', license: 'Proprietary', tags: ['sh-201', 'roland', key],
     });
     envelope.exportedAt = STAMP;
     packages[key] = envelope;

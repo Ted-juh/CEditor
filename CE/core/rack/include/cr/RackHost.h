@@ -66,7 +66,7 @@ namespace cr
 
 class RackHost;
 
-/** What the old AudioProcessorGraph was to its wrappers: the rack's render, for the standalone's
+/** What the old framework's graph was to its wrappers: the rack's render, for the standalone's
     device callback and the outer plug-in to drive (RackHost::getGraph()). */
 class Graph
 {

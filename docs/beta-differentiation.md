@@ -299,7 +299,7 @@ Split this in two, because the halves are in very different states.
 the panel level has no package, no sharing and no import at all. That is the half to build, and even
 a plain Git-backed index would give the community flywheel somewhere to start. Two things it must carry from
 day one: the FUID identity policy from the export plan (D1) so shared panels do not collide in a
-DAW, and an explicit statement of what AGPL means for a distributed panel — which the program does
+DAW, and an explicit statement of what the licence means for a distributed panel — which the program does
 not currently surface at export time at all.
 
 ---

@@ -1,8 +1,8 @@
 # Vendored: SQLite
 
 The amalgamation (`sqlite3.c`, `sqlite3.h`) is copied byte for byte from the official
-`sqlite-autoconf-3520000.tar.gz` tarball, with no local patches. It is vendored for the same
-reason as JUCE and clap-juce-extensions: the build must work offline. SQLite is in the public
+`sqlite-autoconf-3520000.tar.gz` tarball, with no local patches. It is vendored so that
+the build works offline. SQLite is in the public
 domain (<https://sqlite.org/copyright.html>), so there is no licence file to keep.
 
 | | |

@@ -77,7 +77,7 @@ cr::MidiEvents midiEventsOf (const cm::MidiBuffer& buffer);
 // (none yet: range 3)
 
 // -- range 4 additions --
-// The player (ported: the old AudioProcessorPlayer): a ca::AudioCallback that runs the rack's
+// The player (ported: the old framework's player): a ca::AudioCallback that runs the rack's
 // graph with the MIDI collected for it. Defined in HostService_4.cpp. The constructor makes the
 // service's `player` with makeRackPlayer(); what fed the old player's MIDI collector feeds
 // playerMidiCollector (*player). setPlayerGraph is the old setProcessor.

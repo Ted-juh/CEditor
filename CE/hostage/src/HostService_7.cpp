@@ -22,7 +22,7 @@ namespace
 /** An std::int64_t as a JSON number (the old var held an int64 as a number). */
 cv::Value int64Value (std::int64_t n) { return cv::Value (static_cast<long long> (n)); }
 
-/** A list of strings as a value (StringArray to var). */
+/** A list of strings as a value (ported: the old string list, as a value). */
 cv::Value stringListValue (const std::vector<std::string>& items) { return list (items); }
 
 /** Little-endian writes and reads, as the old memory streams did. */

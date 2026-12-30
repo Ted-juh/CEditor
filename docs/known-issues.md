@@ -28,8 +28,8 @@ and because each one will look like an oversight to the next person who finds it
   updates, with several `$derived` filters downstream. Fine at present sizes. Profile before
   touching it; it matters only if components with hundreds of parts show up.
 - **No `CONTRIBUTING` or `SECURITY`.** `LICENSE` — the one the review called out as mattering most,
-  because without it nobody can legally use or contribute — is AGPLv3, decided deliberately and
-  recorded in [license-decision.md](license-decision.md). The other two are unwritten.
+  because without it nobody can legally use or contribute — is there: a closed licence since 2026-12-29
+  ([license-decision.md](license-decision.md) records the earlier choice). The other two are unwritten.
 - **A `.prettierrc.json`, and no Prettier.** `.clang-format` and `.editorconfig` exist, and
   `CE/web/.prettierrc.json` has since 2026-09-22. Prettier itself is not a dependency of this project
   and nothing runs it, so the file configures a tool that is not there. What does run, since

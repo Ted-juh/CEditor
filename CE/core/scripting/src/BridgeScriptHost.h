@@ -2,7 +2,7 @@
 //
 // BridgeScriptHost — the concrete ScriptHostApi the app installs. It forwards each API call to an
 // app-supplied callback, and computes the transmit-by-default (Q2) from the ScriptRuntime's origin
-// state. The app wires the callbacks to ValueTreeBridge (values) + DeviceProfileService (MIDI/dumps)
+// state. The app wires the callbacks to its bridge (values) + DeviceProfileService (MIDI/dumps)
 // with the real schemas — keeping the schema knowledge in the app, not guessed here.
 //
 // Wiring order (see Scripting/README.md):
