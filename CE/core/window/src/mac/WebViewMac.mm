@@ -258,6 +258,16 @@ struct MacView final : WebView::Impl
                                                        decisionHandler: (void (^) (WKNavigationActionPolicy)) decide
 {
     (void) webView;
+    if (action.targetFrame == nil)
+    {
+        // A link asking for a window of its own: the system's browser for an outside address,
+        // nothing for anything else (opensInSystemBrowser says why).
+        if (view != nullptr && action.request.URL != nil
+            && cw::opensInSystemBrowser (view->home(), std::string (action.request.URL.absoluteString.UTF8String ?: "")))
+            [[NSWorkspace sharedWorkspace] openURL: action.request.URL];
+        decide (WKNavigationActionPolicyCancel);
+        return;
+    }
     const bool allowed = view == nullptr || view->allows (std::string (action.request.URL.absoluteString.UTF8String ?: ""));
     decide (allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }

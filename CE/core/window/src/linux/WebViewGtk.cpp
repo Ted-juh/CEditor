@@ -187,6 +187,17 @@ struct GtkView final : WebView::Impl
     static gboolean decidePolicy (WebKitWebView*, WebKitPolicyDecision* decision, WebKitPolicyDecisionType type, gpointer data)
     {
         auto* self = static_cast<GtkView*> (data);
+        if (type == WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION)
+        {
+            // A link asking for a window of its own: the system's browser for an outside
+            // address, nothing for anything else (opensInSystemBrowser says why).
+            auto* asked = webkit_navigation_policy_decision_get_navigation_action (WEBKIT_NAVIGATION_POLICY_DECISION (decision));
+            const char* address = webkit_uri_request_get_uri (webkit_navigation_action_get_request (asked));
+            if (address != nullptr && opensInSystemBrowser (self->home(), address))
+                g_app_info_launch_default_for_uri (address, nullptr, nullptr);
+            webkit_policy_decision_ignore (decision);
+            return TRUE;
+        }
         if (! self->options.allowNavigation
             || (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION && type != WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION))
             return FALSE;

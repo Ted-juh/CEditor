@@ -237,6 +237,13 @@ std::string mimeTypeOrDefault (const std::string& mimeType)
     return mimeType.empty() ? std::string ("application/octet-stream") : mimeType;
 }
 
+bool opensInSystemBrowser (const std::string& home, const std::string& url)
+{
+    if (! home.empty() && url.rfind (home, 0) == 0)
+        return false;
+    return url.rfind ("https://", 0) == 0 || url.rfind ("http://", 0) == 0;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 WebView::~WebView() = default;

@@ -17,6 +17,7 @@
 #include <cv/Json.h>
 
 #include <objbase.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <WebView2.h>
@@ -441,6 +442,24 @@ struct Win32View final : WebView::Impl
                 return S_OK;
             },
             [&] (ICoreWebView2NavigationStartingEventHandler* handler) { return web->add_NavigationStarting (handler, &registration); });
+
+        // A link asking for a window of its own: never a second WebView2 window, which would
+        // be a bare browser on the program's profile. The system's browser for an outside
+        // address, nothing for anything else (opensInSystemBrowser says why).
+        withHandler<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs*> (
+            IID_ICoreWebView2NewWindowRequestedEventHandler,
+            [token] (ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT
+            {
+                args->put_Handled (TRUE);
+                LPWSTR uri = nullptr;
+                if (! *token || FAILED (args->get_Uri (&uri)) || uri == nullptr)
+                    return S_OK;
+                const auto url = narrowAndFree (uri);
+                if (opensInSystemBrowser (homeAddress, url))
+                    ShellExecuteW (nullptr, L"open", win32::wide (url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                return S_OK;
+            },
+            [&] (ICoreWebView2NewWindowRequestedEventHandler* handler) { return web->add_NewWindowRequested (handler, &registration); });
 
         web->AddScriptToExecuteOnDocumentCreated (win32::wide (bootstrapScript ("window.chrome.webview.postMessage(text)")).c_str(), nullptr);
         resize();

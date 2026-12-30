@@ -62,4 +62,10 @@ struct WebView::Impl
 
 std::string mimeTypeOrDefault (const std::string& mimeType);
 
+// A link that asks for a window of its own (target="_blank", window.open) never gets one here:
+// no second view holds the bridge. Whether its address goes to the system's browser instead:
+// an http or https address that is not one of the program's own pages, which exist only in
+// this view. Anything else that asks for a window does nothing.
+bool opensInSystemBrowser (const std::string& home, const std::string& url);
+
 } // namespace cw
