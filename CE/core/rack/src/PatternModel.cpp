@@ -207,8 +207,8 @@ std::string MidiFxSettings::setChordName (int index) const
 {
     if (! isPositiveAndBelow (index, chordSet.size()))
         return {};
-    const auto& chord = chordSet[index];
-    return ! chord.name.empty() ? chord.name : chordNameOf (chord.notes);
+    const auto& named = chordSet[index];
+    return ! named.name.empty() ? named.name : chordNameOf (named.notes);
 }
 
 int MidiFxSettings::findOrAddSetChord (std::vector<int> notes)
@@ -221,15 +221,15 @@ int MidiFxSettings::findOrAddSetChord (std::vector<int> notes)
             return i;
     if (chordSet.size() >= maxSetChords || notes.empty())
         return -1;
-    SetChord chord;
-    chord.notes = std::move (notes);
-    chordSet.push_back (std::move (chord));
-    return chordSet.size() - 1;
+    SetChord added;
+    added.notes = std::move (notes);
+    chordSet.push_back (std::move (added));
+    return (int) chordSet.size() - 1;
 }
 
 void MidiFxSettings::mapKey (int key, int chordIndex)
 {
-    for (int i = keyMap.size(); --i >= 0;)
+    for (int i = (int) keyMap.size(); --i >= 0;)
         if (keyMap[i].key == key)
             removeAt (keyMap, i);
     if (isPositiveAndBelow (key, 128) && isPositiveAndBelow (chordIndex, chordSet.size()))
@@ -241,7 +241,7 @@ void MidiFxSettings::removeSetChord (int index)
     if (! isPositiveAndBelow (index, chordSet.size()))
         return;
     removeAt (chordSet, index);
-    for (int i = keyMap.size(); --i >= 0;)
+    for (int i = (int) keyMap.size(); --i >= 0;)
     {
         auto& mapping = keyMap[i];
         if (mapping.chord == index)
@@ -251,7 +251,7 @@ void MidiFxSettings::removeSetChord (int index)
     }
     for (auto& pad : padMap)
         pad = pad == index ? -1 : pad > index ? pad - 1 : pad;
-    for (int i = progression.size(); --i >= 0;)
+    for (int i = (int) progression.size(); --i >= 0;)
     {
         auto& step = progression[i];
         if (step == index)

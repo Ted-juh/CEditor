@@ -78,7 +78,7 @@ add_library (informant_core STATIC
     src/MidiOutputs.cpp
     src/Settings.cpp)
 target_include_directories (informant_core PUBLIC src)
-target_link_libraries (informant_core PUBLIC cm_midi cv_value ce_window)
+target_link_libraries (informant_core PUBLIC cm_midi cv_value ce_window PRIVATE cb_base)
 
 if (MSVC)
     target_compile_options (informant_core PUBLIC /utf-8 /permissive- /W4 /EHsc /bigobj)

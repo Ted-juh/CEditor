@@ -396,7 +396,7 @@ struct EditorDock::Native
 
     void place (const Placed& p)
     {
-        auto& cards = owner.cards;
+        auto& docked = owner.cards;
         last = p;
         if (! p.visible)
         {
@@ -405,13 +405,13 @@ struct EditorDock::Native
             if (const auto focused = GetFocus(); focused != nullptr)
             {
                 bool ours = focused == pane || IsChild (pane, focused);
-                for (const auto& card : cards)
+                for (const auto& card : docked)
                     ours = ours || focused == card->ui.holder || IsChild (card->ui.holder, focused);
                 if (ours)
                     SetFocus (web);
             }
             ShowWindow (pane, SW_HIDE);
-            for (const auto& card : cards)
+            for (const auto& card : docked)
                 ShowWindow (card->ui.holder, SW_HIDE);
             if (cut)
                 SetWindowRgn (web, nullptr, TRUE);
@@ -491,24 +491,24 @@ struct EditorDock::Native
                                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS);
         };
         bool moved = false;
-        if (HDWP moves = BeginDeferWindowPos ((int) cards.size() + 1); moves != nullptr)
+        if (HDWP moves = BeginDeferWindowPos ((int) docked.size() + 1); moves != nullptr)
         {
             moves = movePane (moves);
-            for (size_t i = 0; moves != nullptr && i < cards.size(); ++i)
-                moves = moveHolder (moves, cards[i]->ui.holder, p.slots[i]);
+            for (size_t i = 0; moves != nullptr && i < docked.size(); ++i)
+                moves = moveHolder (moves, docked[i]->ui.holder, p.slots[i]);
             moved = moves != nullptr && EndDeferWindowPos (moves) != FALSE;
         }
         if (! moved)
         {
             SetWindowPos (pane, HWND_TOP, p.pane.x, p.pane.y, p.pane.width, p.pane.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            for (size_t i = 0; i < cards.size(); ++i)
+            for (size_t i = 0; i < docked.size(); ++i)
             {
                 const auto& slot = p.slots[i];
                 if (slot.holderShown)
-                    SetWindowPos (cards[i]->ui.holder, HWND_TOP, slot.holder.x, slot.holder.y, slot.holder.width,
+                    SetWindowPos (docked[i]->ui.holder, HWND_TOP, slot.holder.x, slot.holder.y, slot.holder.width,
                                   slot.holder.height, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS);
                 else
-                    ShowWindow (cards[i]->ui.holder, SW_HIDE);
+                    ShowWindow (docked[i]->ui.holder, SW_HIDE);
             }
         }
 
@@ -516,14 +516,14 @@ struct EditorDock::Native
         if (p.down)
             setBar (downBar, downState, p.stackContent, p.stackPage, p.stackPosition);
         inPane (downBar, p.down, p.downBar, p.pane);
-        for (size_t i = 0; i < cards.size(); ++i)
+        for (size_t i = 0; i < docked.size(); ++i)
         {
-            auto& ui = cards[i]->ui;
+            auto& ui = docked[i]->ui;
             const auto& slot = p.slots[i];
-            if (slot.shown && (ui.retract != slot.retract || ui.collapsed != cards[i]->collapsed || ui.shift != slot.headerShift))
+            if (slot.shown && (ui.retract != slot.retract || ui.collapsed != docked[i]->collapsed || ui.shift != slot.headerShift))
             {
                 ui.retract = slot.retract;
-                ui.collapsed = cards[i]->collapsed;
+                ui.collapsed = docked[i]->collapsed;
                 ui.shift = slot.headerShift;
                 InvalidateRect (ui.header, nullptr, FALSE);
             }
@@ -1012,12 +1012,12 @@ struct EditorDock::Native
     void place (const Placed& p)
     {
         size (laidWidth, laidHeight);
-        auto& cards = owner.cards;
+        auto& docked = owner.cards;
         if (! p.visible)
         {
             for (auto* hidden : { downBar, pane })
                 gtk_widget_set_visible (hidden, FALSE);
-            for (const auto& card : cards)
+            for (const auto& card : docked)
                 for (auto* hidden : { card->ui.bar, card->ui.holder, card->ui.header })
                     gtk_widget_set_visible (hidden, FALSE);
             return;
@@ -1030,9 +1030,9 @@ struct EditorDock::Native
         show (downBar, p.down);
         if (p.down)
             gtk_adjustment_configure (downAdjustment, p.stackPosition, 0, p.stackContent, lineStep, p.stackPage, p.stackPage);
-        for (size_t i = 0; i < cards.size(); ++i)
+        for (size_t i = 0; i < docked.size(); ++i)
         {
-            auto& card = *cards[i];
+            auto& card = *docked[i];
             auto& ui = card.ui;
             const auto& slot = p.slots[i];
             show (ui.header, slot.shown);

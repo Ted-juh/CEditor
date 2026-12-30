@@ -246,9 +246,9 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
             const Lane* donor=nullptr;
             if(pattern.energyEnabled && ! pattern.energyDonor.empty())
                 for(const auto& other:patterns) if(other.patternId==pattern.energyDonor)
-                    for(const auto& row:other.lanes)
-                        if(row.type==LaneType::drum && row.drumNote==lane.drumNote && row.targetPartId==lane.targetPartId && row.channel==lane.channel && row.stepsPerBeat==lane.stepsPerBeat)
-                        {donor=&row;break;}
+                    for(const auto& candidate:other.lanes)
+                        if(candidate.type==LaneType::drum && candidate.drumNote==lane.drumNote && candidate.targetPartId==lane.targetPartId && candidate.channel==lane.channel && candidate.stepsPerBeat==lane.stepsPerBeat)
+                        {donor=&candidate;break;}
             const auto stepPpq = 1.0 / (double) std::max (1, lane.stepsPerBeat);
 
             for (int i = 0; i < lane.steps.size(); ++i)
@@ -257,7 +257,7 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
                 if (pattern.energyEnabled && lane.type == LaneType::drum && !step.active && !step.tie)
                 {
                     // Insert a quiet midpoint only between two written hits, including across the loop.
-                    const int size = lane.steps.size();
+                    const int size = (int) lane.steps.size();
                     const auto& before = lane.steps[(size_t) ((i + size - 1) % size)];
                     const auto& after = lane.steps[(size_t) ((i + 1) % size)];
                     const auto* extra=donor?donor->findStep(i%std::max(1,donor->stepCount)):nullptr;

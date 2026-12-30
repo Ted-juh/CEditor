@@ -1,3 +1,4 @@
+#include "cb/Environment.h"
 #include "cb/Files.h"
 
 #include <array>
@@ -12,6 +13,7 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+ #include <share.h>
  #include <shlobj.h>
 #elif defined(__APPLE__)
  #include <mach-o/dyld.h>
@@ -36,10 +38,10 @@ std::string utf8FromPath (const fs::path& path)
 fs::path pathFromEnvironment (const char* name)
 {
    #if defined(_WIN32)
-    // _wgetenv, not getenv: the ANSI form loses any character outside the code page.
-    std::wstring wide (name, name + std::char_traits<char>::length (name));
-    if (const wchar_t* value = _wgetenv (wide.c_str()); value != nullptr && *value != 0)
-        return fs::path (value);
+    // Read wide: the ANSI form loses any character outside the code page.
+    const std::wstring wide (name, name + std::char_traits<char>::length (name));
+    if (const auto value = environment (wide.c_str()); value && ! value->empty())
+        return fs::path (*value);
    #else
     if (const char* value = std::getenv (name); value != nullptr && *value != 0)
         return pathFromUtf8 (value);
@@ -109,7 +111,8 @@ namespace
     std::FILE* openFile (const fs::path& file, bool write)
     {
        #if defined(_WIN32)
-        return _wfopen (file.c_str(), write ? L"wb" : L"rb");
+        // Shared, as fopen opens it: _wfopen_s would lock the file against the other programs.
+        return _wfsopen (file.c_str(), write ? L"wb" : L"rb", _SH_DENYNO);
        #else
         return std::fopen (file.c_str(), write ? "wb" : "rb");
        #endif

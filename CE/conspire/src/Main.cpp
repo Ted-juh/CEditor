@@ -9,6 +9,7 @@
 #include "Platform.h"
 #include "Session.h"
 
+#include "cb/Environment.h"
 #include "cb/Files.h"
 #include "cv/Json.h"
 
@@ -37,7 +38,7 @@ const char* const nativeFunctionName = "conspire_native";
 
 void log (const std::string& text)
 {
-    static const bool enabled = std::getenv ("CONSPIRE_LOG") != nullptr;
+    static const bool enabled = cb::environment ("CONSPIRE_LOG").has_value();
     if (enabled)
         std::fprintf (stderr, "[CONspire] %s\n", text.c_str());
 }
@@ -153,7 +154,7 @@ public:
         darkTitleBar (window->nativeHandle());
 
         cw::WebView::Options options;
-        options.developerTools = std::getenv ("CONSPIRE_DEBUG") != nullptr;
+        options.developerTools = cb::environment ("CONSPIRE_DEBUG").has_value();
         options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path, "help.html"); };
         std::string query;
         if (! doc.empty()) query += "doc=" + percentEncode (doc);
@@ -246,7 +247,7 @@ public:
                   [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
-        bridge.traceEvents = std::getenv ("CONSPIRE_TRACE_EVENTS") != nullptr;
+        bridge.traceEvents = cb::environment ("CONSPIRE_TRACE_EVENTS").has_value();
         webRoot = findWebRoot();
         log ("page from " + (webRoot.empty() ? std::string ("nowhere: no web/dist found") : cb::utf8FromPath (webRoot)));
 
@@ -299,9 +300,9 @@ public:
         });
 
         cw::WebView::Options options;
-        options.developerTools = std::getenv ("CONSPIRE_DEBUG") != nullptr;
-        const auto devUrl = std::getenv ("CONSPIRE_DEV_URL");
-        if (devUrl == nullptr || *devUrl == 0)
+        options.developerTools = cb::environment ("CONSPIRE_DEBUG").has_value();
+        const auto devUrl = cb::environment ("CONSPIRE_DEV_URL").value_or ("");
+        if (devUrl.empty())
             options.fetchResource = [this] (const std::string& path) { return fetch (path); };
 
         webview = std::make_unique<cw::WebView> (options);
@@ -329,7 +330,7 @@ public:
             }
             return {};
         });
-        webview->navigate (devUrl != nullptr && *devUrl != 0 ? std::string (devUrl) : std::string());
+        webview->navigate (devUrl);
 
         window->setContent (*webview);
         window->setVisible (true);

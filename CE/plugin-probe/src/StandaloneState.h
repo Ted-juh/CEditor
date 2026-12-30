@@ -1,4 +1,5 @@
 #pragma once
+#include <cb/Environment.h>
 #include <cv/Json.h>
 #include <chrono>
 #include <cstdint>
@@ -28,7 +29,7 @@ struct StandaloneState
         namespace fs = std::filesystem;
         fs::path root;
        #ifdef _WIN32
-        if (auto* dir = _wgetenv (L"APPDATA")) root = dir;
+        if (const auto dir = cb::environment (L"APPDATA")) root = *dir;
        #else
         if (auto* dir = std::getenv ("XDG_CONFIG_HOME")) root = dir;
         if (!root.is_absolute())

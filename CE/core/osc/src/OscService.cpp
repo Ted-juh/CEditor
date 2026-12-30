@@ -156,9 +156,9 @@ struct OscService::Sender
         if (thread.joinable()) thread.join();
     }
 
-    void push (std::string host, int port, Bytes packet)
+    void push (std::string toHost, int toPort, Bytes packet)
     {
-        { std::scoped_lock hold (lock); queue.push_back ({ std::move (host), port, std::move (packet) }); }
+        { std::scoped_lock hold (lock); queue.push_back ({ std::move (toHost), toPort, std::move (packet) }); }
         wake.notify_one();
     }
 
