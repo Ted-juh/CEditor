@@ -358,8 +358,17 @@ int NamedPipe::write (const void* source, int bytes, int timeoutMs)
     }
     if (result < 0 && errno == EPIPE)
     {
+       #if defined (__APPLE__)
+        // macOS has no sigtimedwait: take the signal only if one is waiting, since sigwait
+        // on its own would block for one that never came.
+        sigset_t waiting;
+        int taken = 0;
+        if (sigpending (&waiting) == 0 && sigismember (&waiting, SIGPIPE) == 1)
+            sigwait (&pipeSignal, &taken);
+       #else
         const timespec none { 0, 0 };
         sigtimedwait (&pipeSignal, nullptr, &none);
+       #endif
     }
     pthread_sigmask (SIG_SETMASK, &previous, nullptr);
     return result;

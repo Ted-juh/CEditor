@@ -36,6 +36,9 @@
 #include <unordered_map>
 #include <variant>
 
+#if defined (__APPLE__)
+ #include <CoreFoundation/CoreFoundation.h>
+#endif
 #if defined (__linux__)
  #include <sys/utsname.h>
 #endif
@@ -402,6 +405,28 @@ public:
             if (! entry (nullptr)) { error = "the VST3 module refused to start (ModuleEntry)"; return {}; }
             module->entered = true;
         }
+       #elif defined (__APPLE__)
+        // macOS: the module is a bundle, and its entry is handed that bundle (the SDK's
+        // bundleEntry (CFBundleRef), where its resources are found). The binary itself is
+        // loaded as on the other systems; the bundle object is only the folder it sits in.
+        {
+            std::error_code ignored;
+            auto folder = fs::is_directory (path, ignored) ? path : binary.parent_path().parent_path().parent_path();
+            const auto text = folder.string();
+            if (auto url = CFURLCreateFromFileSystemRepresentation (kCFAllocatorDefault, reinterpret_cast<const UInt8*> (text.data()),
+                                                                    (CFIndex) text.size(), true))
+            {
+                module->bundle = CFBundleCreate (kCFAllocatorDefault, url);
+                CFRelease (url);
+            }
+        }
+        using EntryProc = bool (*)(CFBundleRef);
+        if (auto entry = reinterpret_cast<EntryProc> (module->library.symbol ("bundleEntry")))
+        {
+            if (module->bundle == nullptr || ! entry (module->bundle))
+            { error = "the VST3 module refused to start (bundleEntry)"; return {}; }
+            module->entered = true;
+        }
        #else
         error = "VST3 hosting is not written for this platform yet";
         return {};
@@ -433,6 +458,12 @@ public:
         using ExitProc = bool (*)();
         if (entered)
             if (auto exit = reinterpret_cast<ExitProc> (library.symbol ("ModuleExit"))) exit();
+       #elif defined (__APPLE__)
+        using ExitProc = bool (*)();
+        if (entered)
+            if (auto exit = reinterpret_cast<ExitProc> (library.symbol ("bundleExit"))) exit();
+        if (bundle != nullptr) CFRelease (bundle);
+        bundle = nullptr;
        #endif
     }
 
@@ -503,6 +534,9 @@ private:
 
     SharedLibrary library;
     bool entered = false;
+   #if defined (__APPLE__)
+    CFBundleRef bundle = nullptr;
+   #endif
 };
 
 // ----------------------------------------------------------------------------------------------

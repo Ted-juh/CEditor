@@ -5,7 +5,9 @@
 #include "AuEvents.h"
 #include "AuCocoa.h"
 #include <AudioUnit/AudioUnitUtilities.h>
+#include <CoreMIDI/MIDIServices.h>   // the packet list's layout only: nothing of CoreMIDI is linked
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <atomic>
 #include <cmath>
@@ -77,6 +79,30 @@ struct Unit : AudioComponentPlugInInterface
     std::vector<float> silence;
     au::Events events;
 
+    // The panel's MIDI, out to the host: a host that wants it sets a callback
+    // (kAudioUnitProperty_MIDIOutputCallback), and each block's messages go to it as one packet
+    // list, each stamped with its frame in the block. Set on the main thread and read on the
+    // render thread, so the two halves are atomics: the data first, then the function.
+    std::atomic<AUMIDIOutputCallback> midiOut { nullptr };
+    std::atomic<void*> midiOutData { nullptr };
+    std::vector<Byte> midiList;                 // room for one block's packets, made in start()
+    MIDIPacket* midiNext = nullptr;             // render thread: where the next packet goes
+
+    MIDIPacketList* midiPackets() { return reinterpret_cast<MIDIPacketList*> (midiList.data()); }
+
+    void addMidiOut (UInt32 frame, const Byte* bytes, UInt32 n)
+    {
+        if (midiNext == nullptr || n == 0 || n > 65535) return;
+        // The packet, and after it room for the header of the next, which MIDIPacketNext points at.
+        const auto* end = midiList.data() + midiList.size();
+        if (reinterpret_cast<const Byte*> (midiNext) + offsetof (MIDIPacket, data) + n + sizeof (MIDIPacket) > end) return;
+        midiNext->timeStamp = frame;
+        midiNext->length = UInt16 (n);
+        std::memcpy (midiNext->data, bytes, n);
+        ++midiPackets()->numPackets;
+        midiNext = MIDIPacketNext (midiNext);
+    }
+
     Unit() : AudioComponentPlugInInterface { openUnit, closeUnit, lookup, nullptr } {}
 
     static OSStatus openUnit (void* ptr, AudioComponentInstance instance)
@@ -123,6 +149,8 @@ struct Unit : AudioComponentPlugInInterface
     static OSStatus start (Unit* u)
     {
         if (u->active) return noErr;
+        try { u->midiList.resize (65536 + 2 * sizeof (MIDIPacketList)); }
+        catch (...) { return memFullErr; }
         try { u->silence.resize (2 * u->limit); }
         catch (...) { return memFullErr; }
         auto* p = u->player;
@@ -291,6 +319,12 @@ struct Unit : AudioComponentPlugInInterface
                 bytes = sizeof (AudioStreamBasicDescription); canSet = true; break;
             case kAudioUnitProperty_Latency:
             case kAudioUnitProperty_TailTime: bytes = sizeof (double); break;
+            case kAudioUnitProperty_MIDIOutputCallbackInfo:
+                if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+                bytes = sizeof (CFArrayRef); break;
+            case kAudioUnitProperty_MIDIOutputCallback:
+                if (scope != kAudioUnitScope_Global) return kAudioUnitErr_InvalidScope;
+                bytes = sizeof (AUMIDIOutputCallbackStruct); canSet = true; break;
             default: return kAudioUnitErr_InvalidProperty;
         }
         if (size) *size = bytes;
@@ -316,6 +350,16 @@ struct Unit : AudioComponentPlugInInterface
                 return status;
             }
             case kAudioUnitProperty_ClassInfo: return u->savePreset (static_cast<CFPropertyListRef*> (out));
+            case kAudioUnitProperty_MIDIOutputCallbackInfo:
+            {
+                // The names of the MIDI outputs: one. The host releases the array.
+                CFStringRef name = CFSTR ("MIDI Out");
+                auto names = CFArrayCreate (nullptr, reinterpret_cast<const void**> (&name), 1, &kCFTypeArrayCallBacks);
+                if (!names) return memFullErr;
+                *static_cast<CFArrayRef*> (out) = names;
+                break;
+            }
+            case kAudioUnitProperty_MIDIOutputCallback: return kAudioUnitErr_InvalidProperty;   // write only
             case kAudioUnitProperty_ParameterList:
                 if (bytes)
                 {
@@ -353,6 +397,15 @@ struct Unit : AudioComponentPlugInInterface
         if (!data || size != bytes) return paramErr;
         if (key == kAudioUnitProperty_ClassInfo)
             return u->loadPreset (*static_cast<const CFPropertyListRef*> (data)) ? noErr : kAudioUnitErr_InvalidPropertyValue;
+        if (key == kAudioUnitProperty_MIDIOutputCallback)
+        {
+            // At any time, initialized or not: hosts set it when they route the unit's MIDI.
+            const auto& wanted = *static_cast<const AUMIDIOutputCallbackStruct*> (data);
+            u->midiOut.store (nullptr);
+            u->midiOutData.store (wanted.userData);
+            u->midiOut.store (wanted.midiOutputCallback);
+            return noErr;
+        }
         if (u->active) return kAudioUnitErr_Initialized;
         if (key == kAudioUnitProperty_MaximumFramesPerSlice)
         {
@@ -383,7 +436,7 @@ struct Unit : AudioComponentPlugInInterface
             ? noErr : kAudioUnitErr_CannotDoInCurrentContext;
     }
 
-    static OSStatus render (Unit* u, AudioUnitRenderActionFlags* flags, const AudioTimeStamp*,
+    static OSStatus render (Unit* u, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* when,
                             UInt32 bus, UInt32 frames, AudioBufferList* list)
     {
         if (!u->active) return kAudioUnitErr_Uninitialized;
@@ -400,8 +453,30 @@ struct Unit : AudioComponentPlugInInterface
             channels[i] = static_cast<float*> (buf.mData);
         }
         auto input = u->events.input (frames);
-        clap_output_events_t output { nullptr,
-            [] (const clap_output_events_t*, const clap_event_header_t*) { return true; } };
+        // The panel's MIDI goes to the host's callback, if it set one; without one there is
+        // nowhere for it to go.
+        const auto sendMidi = u->midiOut.load();
+        u->midiNext = sendMidi != nullptr && !u->midiList.empty() ? &u->midiPackets()->packet[0] : nullptr;
+        if (u->midiNext != nullptr) u->midiPackets()->numPackets = 0;
+        clap_output_events_t output { u,
+            [] (const clap_output_events_t* list, const clap_event_header_t* h) {
+                auto& unit = *static_cast<Unit*> (list->ctx);
+                if (h->space_id != CLAP_CORE_EVENT_SPACE_ID) return true;
+                if (h->type == CLAP_EVENT_MIDI)
+                {
+                    const auto* bytes = reinterpret_cast<const clap_event_midi_t*> (h)->data;
+                    const auto status = bytes[0];
+                    const UInt32 n = status >= 0xf0 ? (status == 0xf2 ? 3 : status == 0xf1 || status == 0xf3 ? 2 : 1)
+                                                    : (status & 0xe0) == 0xc0 ? 2 : 3;
+                    unit.addMidiOut (h->time, bytes, n);
+                }
+                else if (h->type == CLAP_EVENT_MIDI_SYSEX)
+                {
+                    const auto& e = *reinterpret_cast<const clap_event_midi_sysex_t*> (h);
+                    unit.addMidiOut (h->time, e.buffer, e.size);
+                }
+                return true;
+            } };
         clap_audio_buffer_t stereo { channels, nullptr, 2, 0, 3 };
         clap_process_t block {};
         block.steady_time = -1;
@@ -412,6 +487,9 @@ struct Unit : AudioComponentPlugInInterface
         block.out_events = &output;
         auto result = u->player->process (u->player, &block);
         u->events.advance (frames);
+        if (u->midiNext != nullptr && u->midiPackets()->numPackets > 0)
+            sendMidi (u->midiOutData.load(), when, 0, u->midiPackets());
+        u->midiNext = nullptr;
         if (flags) *flags |= kAudioUnitRenderAction_OutputIsSilence;
         return result == CLAP_PROCESS_ERROR ? kAudioUnitErr_CannotDoInCurrentContext : noErr;
     }
