@@ -61,14 +61,13 @@ Payhip warns when the list runs low.
 | Program | Product id | Where the public key goes |
 | --- | --- | --- |
 | CONspire | `3F888CA7-418D-4AAE-A2B0-AACAB25AF2DA` | the build setting `CONSPIRE_LICENCE_PUBLIC_KEY` |
-| HoSTage | `64894485-CA3B-4F0A-9A4B-7325FACD83C6` | the build setting `HOSTAGE_LICENCE_PUBLIC_KEY` |
+| HoSTage | `64894485-CA3B-4F0A-9A4B-7325FACD83C6` | in the source: `CE/hostage/src/Main.cpp` |
 
 A program can carry both kinds of public key, the RSA key and the short key, with a `;` between
 them; it then accepts both kinds of code.
 
-Without the build setting, HoSTage takes its product id and key from its Host Project (a new
-random id per install): that is for products made from a Host Project, not for the HoSTage that is
-sold.
+Every HoSTage build has the key, an installer included. A product somebody builds with HoSTage takes
+its product id and key from its own Host Project instead.
 
 ## Setting up Payhip (Michael)
 

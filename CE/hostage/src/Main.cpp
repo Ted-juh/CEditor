@@ -270,12 +270,14 @@ public:
         options.listenDevice = makePipeWireListen();
        #endif
         options.joinLink = conspire::perf::joinTempoSync;
-       #if defined (HOSTAGE_LICENCE_PUBLIC_KEY)
-        // The HoSTage that is sold (docs/selling.md). The id never changes: every key sold for
-        // HoSTage is made for it.
-        options.licenceProductId = "64894485-CA3B-4F0A-9A4B-7325FACD83C6";
-        options.licencePublicKey = HOSTAGE_LICENCE_PUBLIC_KEY;
-       #endif
+        if (isCreator (manifest, false))
+        {
+            // HoSTage itself, the one that is sold (docs/selling.md). Neither line ever changes:
+            // every key sold for HoSTage is made for this id and checked against this public key.
+            // A product somebody builds with HoSTage keeps the key of its own Host Project.
+            options.licenceProductId = "64894485-CA3B-4F0A-9A4B-7325FACD83C6";
+            options.licencePublicKey = "ED1.TMRG9Z1Thoz44lCoJGCgJ6m7yetLA1M8knragtFlKmI";
+        }
         options.confirmRackChangesOnClose = true;
 
         options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
