@@ -412,7 +412,7 @@ public:
     bool hasEngine() const noexcept { return engine != nullptr; }
     /** Was setClockOutput (perf::MidiClockOutput::Sink): the clock the engine sends, kept here
         for the engine to read (clockOutput()). */
-    using ClockSink = std::function<void (const MidiEvents&, double sampleRate)>;
+    using ClockSink = std::function<void (const MidiEvents&, double sampleRate, int blockSamples)>;
     void setClockOutput (ClockSink sink) { clockSink = std::move (sink); }
     const ClockSink& clockOutput() const { return clockSink; }
     /** Makes each part's MIDI stage. Set before parts are created (at start-up): a part created

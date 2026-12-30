@@ -34,7 +34,7 @@ void EngineHook::sendClockTo (const cr::RackHost& rack)
 {
     auto sink = rack.clockOutput();
     if (! sink) { clock.setDestination ({}); return; }
-    clock.setDestination ([sink] (const MidiBuffer& messages, double rate) { sink (messages, rate); });
+    clock.setDestination ([sink] (const MidiBuffer& messages, double rate, int samples) { sink (messages, rate, samples); });
 }
 
 // -- PartStage -----------------------------------------------------------------------------------

@@ -109,12 +109,15 @@ struct PartMidiUnit final : Unit
         if (stage != nullptr) stage->prepare (rate, maxFrames);
     }
 
-    /** Main thread: MIDI for the next block (a tuning table, a program change). False when
-        some of it did not fit (a SysEx longer than the list holds): that part is not sent. */
+    /** Main thread: MIDI for the next block (a tuning table, a program change). All of it or
+        none: false when it does not all fit (a SysEx longer than the list holds), and then
+        nothing of it is sent, so a caller told "not sent" can send it again whole. */
     bool queue (const MidiEvents& messages)
     {
         while (queueBusy.test_and_set (std::memory_order_acquire)) {}
-        const bool fitted = queued.addAll (messages, 0);
+        const bool fitted = queued.size() + messages.size() <= queued.capacity()
+                         && queued.bytesUsed() + messages.bytesUsed() <= queued.byteCapacity()
+                         && queued.addAll (messages, 0);
         queueBusy.clear (std::memory_order_release);
         return fitted;
     }

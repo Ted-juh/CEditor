@@ -140,6 +140,72 @@ public:
         count = kept;
     }
 
+    /** The position has jumped to `startPpq`, and every time queued here is a beat of the
+        position that was left. What the player played still has to be heard, so:
+
+        - a note-on still waiting starts now, and the note-offs queued after it keep their
+          distance from it, counted from `startPpq` (at least `shortest`), so a key already let
+          go plays its length and a key still down sounds until its key-up comes;
+        - a note-on with a later note-on of the same note behind it gives way to that one, and
+          takes the note-off queued between the two with it;
+        - a note-off whose note-on is not waiting ends something already sounding: it goes now.
+
+        Every note-on that goes out here has its note-off kept or still to come from its key,
+        and none that is dropped leaves one behind. */
+    void restartAt (MidiBuffer& out, double startPpq, double shortest) noexcept
+    {
+        enum : std::uint8_t { asQueued, stays, dropped };
+        std::array<std::uint8_t, capacity> fate {};
+
+        auto sameNote = [] (const MidiMessage& a, const MidiMessage& b)
+        {
+            return a.getChannel() == b.getChannel() && a.getNoteNumber() == b.getNoteNumber();
+        };
+
+        int kept = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            const auto event = events[(size_t) i];
+            if (fate[(size_t) i] == stays)
+            {
+                events[(size_t) kept++] = event;
+                continue;
+            }
+            if (fate[(size_t) i] == dropped)
+                continue;
+            if (! event.message.isNoteOn())
+            {
+                out.addEvent (event.message, 0);
+                continue;
+            }
+
+            auto next = i + 1;
+            while (next < count && ! (events[(size_t) next].message.isNoteOn()
+                                      && sameNote (events[(size_t) next].message, event.message)))
+                ++next;
+
+            if (next < count)
+            {
+                for (int j = i + 1; j < next; ++j)
+                    if (events[(size_t) j].message.isNoteOff() && sameNote (events[(size_t) j].message, event.message))
+                    {
+                        fate[(size_t) j] = dropped;
+                        break;
+                    }
+                continue;
+            }
+
+            out.addEvent (event.message, 0);
+            for (int j = i + 1; j < count; ++j)
+                if (events[(size_t) j].message.isNoteOff() && sameNote (events[(size_t) j].message, event.message))
+                {
+                    events[(size_t) j].ppq = startPpq + std::max (shortest, events[(size_t) j].ppq - event.ppq);
+                    fate[(size_t) j] = stays;
+                }
+        }
+        count = kept;
+    }
+
 private:
     struct Event { double ppq = 0.0; MidiMessage message; };
     std::array<Event, capacity> events {};
@@ -151,25 +217,34 @@ private:
 struct ModuleClock
 {
     double localPpq = 0.0;
+    double lastSpan = 0.0;      // beats the block before this one covered
 
     /** `jumped` is true when this block does not begin where the last one ended: Play (the
         free count gives way to the transport's position), a seek, a loop coming round.
         Everything a module has queued is timed in the old position's beats, so a note-off
         queued before the jump would wait for a beat that may be minutes away, or never come.
-        A module that queues flushes its note-offs and drops its note-ons when it sees this,
-        as the arpeggiator does. */
+        A module that queues flushes its note-offs when it sees this; Echo drops the repeats
+        it invented, Strum and Humanize start the player's own waiting notes at once. */
     struct Window { double start; double end; bool jumped; };
 
     Window advance (const Transport::BlockTime& block, int numSamples) noexcept
     {
         const auto span = block.ppqPerSample * (double) numSamples;
         const auto start = block.playing ? block.startPpq : localPpq;
+        // Where the last block ended is the transport's own figure (its endPpq), so a block
+        // of no samples, which the insert rack runs as one sample long, moves nothing. Half a
+        // block of slack on top: a host that ramps its tempo, or plays at one the transport
+        // does not take, starts each block a little off where the last one's slope pointed,
+        // and that is not a seek. A real seek of under half a block leaves what is queued
+        // within half a block of its time. The longer of this block and the last is the
+        // measure, so the short block is not held to its own length.
         const auto jumped = block.playing
-                            && std::abs (start - localPpq) > std::max (1.0e-8, block.ppqPerSample);
+                            && std::abs (start - localPpq)
+                                 > std::max ({ 1.0e-8, block.ppqPerSample, std::max (span, lastSpan) * 0.5 });
+        lastSpan = span;
         // A block the transport starts part-way through (leadingSamples) covers fewer beats
         // than its length, and the next block begins where those end.
-        localPpq = start + block.ppqPerSample
-                             * (double) (numSamples - (block.playing ? block.leadingSamples : 0));
+        localPpq = block.playing ? block.endPpq : start + span;
         return { start, start + span, jumped };
     }
 };
@@ -499,11 +574,11 @@ public:
         const auto window = clock.advance (block, numSamples);
         if (window.jumped)
         {
-            // The strokes still to come were timed at the old position: what has sounded
-            // ends now and what has not never starts. A chord still being gathered is dealt
-            // from here, and the rhythm counts from here.
-            pending.dropNoteOns();
-            pending.flushAll (out, 0);
+            // The strokes still to come were timed at the old position. They are the
+            // player's notes, so they start now (a re-strum whose note-offs have gone out must
+            // get its note-ons), and what was to end ends now or after its own length. A chord
+            // still being gathered is dealt from here, and the rhythm counts from here.
+            pending.restartAt (out, window.start, block.ppqPerSample);
             for (int i = 0; i < collecting; ++i)
                 collected[(size_t) i].at = collected[(size_t) i].offAt = window.start;
             collectUntil = window.start;
@@ -1028,11 +1103,12 @@ public:
         const auto window = clock.advance (block, numSamples);
         if (window.jumped)
         {
-            // Delayed notes not yet started never start; note-offs still waiting go now. A
-            // key still down keeps its delay, counted from here: its old times are beats of
-            // the position that was left, and would put its release minutes away.
-            pending.dropNoteOns();
-            pending.flushAll (out, 0);
+            // Delayed notes not yet started are notes the player played: they start now, and
+            // a release already queued for one follows it after the note's own length. Note-offs
+            // for notes already sounding go now. A key still down keeps its delay, counted
+            // from here: its old times are beats of the position that was left, and would
+            // put its release minutes away.
+            pending.restartAt (out, window.start, block.ppqPerSample);
             for (auto& entry : delays)
                 entry.sourceOnPpq = entry.scheduledOnPpq = window.start;
         }

@@ -547,6 +547,14 @@ int main()
         cr::MidiEvents big (1, (int) dump.size());
         big.add (0, dump.data(), (int) dump.size());
         check (! r.sendPartMidi (a, big), "a SysEx too long for a part's list is reported");
+        // All or nothing: a note in the same list as that SysEx is not sent on its own.
+        cr::MidiEvents mixed (2, (int) dump.size() + 3);
+        mixed.noteOn (0, 1, 72, 100);
+        mixed.add (0, dump.data(), (int) dump.size());
+        const auto heldBefore = instA->held;
+        const bool refused = ! r.sendPartMidi (a, mixed);
+        play (r, {}, 2);
+        check (refused && instA->held == heldBefore, "a list that does not all fit sends none of it", instA->held, heldBefore);
         check (r.sendPartMidi (a, notes ({ { 60, true } })), "MIDI that fits is sent");
     }
 
@@ -583,6 +591,62 @@ int main()
         inside = true;                     // from here the sink only counts
         send.process (none);
         check (notesOn == 1 && notesOff == 1, "and is sent whole with the next block", notesOn + notesOff, 2);
+    }
+    // The release owed for lost MIDI goes before the block that waited, not after it (after, it
+    // would end the waiting block's own note); and a note-on that has waited more than one block
+    // is not played late: it goes, with its note-off, and the rest of what waited is kept.
+    {
+        cr::MidiSend send (cr::MidiSend::Mode::asSent);
+        cr::MidiEvents held (4, 12), afterLoss (4, 12), second (4, 12), fromMain (4, 12), none (1, 3);
+        held.noteOn (0, 1, 60, 100);
+        afterLoss.noteOn (0, 1, 64, 100);
+        afterLoss.markLost();
+        second.noteOff (0, 1, 64);
+        second.noteOn (5, 1, 67, 100);
+        second.controller (6, 1, 7, 90);
+        fromMain.controller (0, 1, 7, 100);
+        std::vector<int> order;            // +note for a note-on, -note for a note-off
+        int volumes = 0, busyBlocks = 0;
+        bool inside = false;
+        send.setSink ([&] (const cr::MidiEvents& sent)
+        {
+            for (const auto event : sent)
+            {
+                if (event.isNoteOn()) order.push_back (event.note());
+                else if (event.isNoteOff()) order.push_back (-event.note());
+                else if (event.isController (7) && event.controllerValue() == 90) ++volumes;
+            }
+            if (busyBlocks == 0 || std::exchange (inside, true)) return;
+            send.process (afterLoss);      // the flag is taken: these wait
+            if (busyBlocks == 2) send.process (second);
+            inside = false;
+        });
+        send.process (held);
+        busyBlocks = 1;
+        send.sendNow (fromMain);
+        busyBlocks = 0;
+        send.process (none);
+        check (order == std::vector<int> { 60, -60, 64 }, "what was held is let go before the block that waited",
+               (double) order.size(), 3);
+        send.process (none);
+        check (order.size() == 3, "and the note that waited is left sounding", (double) order.size(), 3);
+
+        order.clear();
+        busyBlocks = 2;
+        send.sendNow (fromMain);
+        busyBlocks = 0;
+        send.process (none);
+        check (order == std::vector<int> { -64, 67 } && volumes == 1,
+               "a note-on that waited two blocks is not played; the rest of what waited is", (double) order.size(), 2);
+    }
+
+    // A note-on whose velocity has its top bit set and no other is a note-off to every reader.
+    {
+        const std::uint8_t bytes[] { 0x90, 0x3c, 0x80 };
+        const cr::MidiEvent event { 0, bytes, 3 };
+        const std::uint8_t pedal[] { 0xb0, 0xc0, 0x7f };     // controller 64 with its top bit set
+        check (! event.isNoteOn() && event.isNoteOff() && cr::MidiEvent { 0, pedal, 3 }.isController (64),
+               "the kind of a message is read from seven-bit data too");
     }
     std::printf (failures == 0 ? "rack: all passed\n" : "rack: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

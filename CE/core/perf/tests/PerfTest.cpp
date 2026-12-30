@@ -6,6 +6,8 @@
 #include <cp/PerformanceEngine.h>
 #include <cp/RackStages.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -274,6 +276,111 @@ int main()
         StrumEngine strum;
         strum.setSettings (settings);
         tapThenPlay (strum, "Play deals out and ends a chord that was being gathered");
+
+        // A key held across the jump: its note was the player's, still waiting to start. It
+        // sounds from the jump, stays until its key comes up, and ends once.
+        auto heldAcrossPlay = [&] (auto& engine, int keys, const char* what)
+        {
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            Sounding sounding;
+            int ons = 0, offs = 0;
+            auto run = [&] (const Transport::BlockTime& block)
+            {
+                engine.process (in, out, block, blockSize);
+                sounding.hear (out);
+                for (const auto event : out)
+                {
+                    if (event.getMessage().isNoteOn()) ++ons;
+                    else if (event.getMessage().isNoteOff()) ++offs;
+                }
+                in.clear();
+            };
+            for (int k = 0; k < keys; ++k)
+                in.addEvent (MidiMessage::noteOn (1, 60 + 4 * k, (std::uint8_t) 100), 0);
+            for (int b = 0; b < 4; ++b) run (parked());
+            check (ons < keys, "a note is still waiting when Play comes", ons, keys - 1);
+            run (rolling (0));
+            check (sounding.total() == keys && ons == keys, what, sounding.total(), keys);
+            for (int b = 1; b < 100; ++b) run (rolling (b));
+            check (sounding.total() == keys && ons == keys && offs == 0, "and is still sounding a beat later",
+                   sounding.total(), keys);
+            for (int k = 0; k < keys; ++k)
+                in.addEvent (MidiMessage::noteOff (1, 60 + 4 * k), 0);
+            for (int b = 100; b < 200; ++b) run (rolling (b));
+            check (sounding.total() == 0 && offs == keys, "and ends once, at its key-up", offs, keys);
+        };
+
+        settings = {};
+        settings.humanizeLayBackBeats = 0.125;      // 3000 samples: still waiting four blocks on
+        HumanizeEngine heldHumanize;
+        heldHumanize.setSettings (settings);
+        heldAcrossPlay (heldHumanize, 1, "Play starts a delayed note whose key is still down");
+
+        settings = {};
+        settings.strumBeats = 0.5;                  // the second and third strings are still to come
+        StrumEngine heldStrum;
+        heldStrum.setSettings (settings);
+        heldAcrossPlay (heldStrum, 3, "Play starts the strings of a held chord not yet struck");
+
+        // A host playing at 400 bpm, where the transport's own tempo stops at 300: each block
+        // starts a third of a block past where the last one's slope pointed. That is not a
+        // jump, and neither is the block after one of no samples (run as one sample long).
+        // Echo drops its repeats on a jump, so both repeats sounding says there was none.
+        {
+            settings = {};
+            settings.echoRepeats = 2;
+            settings.echoStepBeats = 0.25;
+            NoteEchoEngine steady;
+            steady.setSettings (settings);
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            const auto slope = 300.0 / 60.0 / rate, hostSpan = 400.0 / 60.0 / rate * blockSize;
+            auto position = 0.0;
+            int ons = 0;
+            for (int b = 0; b < 120; ++b)
+            {
+                const bool empty = b == 6;
+                Transport::BlockTime block;
+                block.ppqPerSample = slope;
+                block.playing = true;
+                block.startPpq = position;
+                block.endPpq = position + (empty ? 0.0 : slope * blockSize);
+                if (b == 3)
+                    in.addEvent (MidiMessage::noteOn (1, 60, (std::uint8_t) 100), 0);
+                steady.process (in, out, block, empty ? 1 : blockSize);
+                in.clear();
+                for (const auto event : out)
+                    if (event.getMessage().isNoteOn()) ++ons;
+                if (! empty) position += hostSpan;
+            }
+            check (ons == 3, "a host tempo past the transport's range, and an empty block, are not jumps", ons, 3);
+
+            // And the transport itself: its blocks take the host's slope, so each ends where
+            // the host starts the next, and a tempo that ramps is not a locate.
+            Transport transport;
+            transport.setHostSyncEnabled (true);
+            auto hostAt = 0.0, tempo = 400.0;
+            int jumps = 0;
+            auto worst = 0.0;
+            for (int b = 0; b < 200; ++b)
+            {
+                transport.applyHostPosition (tempo, 4, 4, hostAt, true);
+                const auto block = transport.advance (blockSize, rate);
+                if (transport.consumeJumped()) ++jumps;
+                const auto next = tempo + (b >= 100 ? 1.0 : 0.0);      // then a ramp, a bpm a block
+                hostAt += (tempo + next) * 0.5 / 60.0 / rate * blockSize;
+                if (b < 100) worst = std::max (worst, std::abs (block.endPpq - hostAt));
+                tempo = next;
+            }
+            check (jumps == 0 && worst < 1.0e-9, "host blocks at 400 bpm and through a tempo ramp are not locates",
+                   jumps, 0);
+            transport.applyHostPosition (tempo, 4, 4, hostAt + 8.0, true);
+            transport.advance (blockSize, rate);
+            check (transport.consumeJumped(), "and a locate still is one");
+        }
 
         // A change in how Length ends notes lets go of what the old way was holding.
         {

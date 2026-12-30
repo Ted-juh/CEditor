@@ -81,6 +81,13 @@ struct Loop::Impl
         type.lpszClassName = className();
         RegisterClassExW (&type); // fails harmlessly when another instance registered it
         window = CreateWindowExW (0, className(), L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, module(), nullptr);
+        if (!window)
+        {
+            // Another instance, ending on another thread, can unregister the class between
+            // the two calls above (its own window was the last to use it). Once more, then.
+            RegisterClassExW (&type);
+            window = CreateWindowExW (0, className(), L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, module(), nullptr);
+        }
         if (window) SetWindowLongPtrW (window, GWLP_USERDATA, reinterpret_cast<LONG_PTR> (this));
     }
 
