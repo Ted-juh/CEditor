@@ -116,6 +116,7 @@ function deepFreeze(value) {
 }
 
 const sharedPristines = new Map();
+const pristineKeys = new WeakMap();
 
 /** The pristine control of a type, shared and frozen: for building on, never for writing into. */
 function sharedPristineFor(controlType) {
@@ -171,13 +172,26 @@ function shrink(value, pristine) {
   }
 
   const out = {};
-  for (const [key, child] of Object.entries(value)) {
-    const result = shrink(child, pristine[key]);
+  for (const key of Object.keys(value)) {
+    const child = value[key];
+    const base = pristine[key];
+    if (base !== undefined && child === base) continue;
+    const result = base === undefined ? child : shrink(child, base);
     if (result !== OMIT) out[key] = result;
   }
 
-  const removed = Object.keys(pristine).filter((key) => !Object.hasOwn(value, key));
-  if (removed.length) out[REMOVED] = removed;
+  // The same frozen defaults are compared with every control of a type. Reuse
+  // their field names, but always test removals against the current control.
+  let keys = pristineKeys.get(pristine);
+  if (!keys) {
+    keys = Object.keys(pristine);
+    if (Object.isFrozen(pristine)) pristineKeys.set(pristine, keys);
+  }
+  let removed;
+  for (const key of keys) {
+    if (!Object.hasOwn(value, key)) (removed ??= []).push(key);
+  }
+  if (removed) out[REMOVED] = removed;
 
   return Object.keys(out).length === 0 ? OMIT : out;
 }

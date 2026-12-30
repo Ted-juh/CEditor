@@ -107,6 +107,18 @@ test('a deleted section stays deleted', () => {
   assert.equal(difference(button, loaded[0]), null);
 });
 
+test('successive saves check removals separately against the same defaults', () => {
+  const button = createControl('Button', { Core: { id: 'save_twice' } });
+  const icon = button._children.Icon;
+  const original = shrinkControl(button);
+  delete button._children.Icon;
+  const edited = shrinkControl(button);
+  assert.deepEqual(edited._children[REMOVED_KEY], ['Icon']);
+  button._children.Icon = icon;
+  assert.deepEqual(shrinkControl(button), original);
+  assert.deepEqual(edited._children[REMOVED_KEY], ['Icon']);
+});
+
 test('a deleted slider part stays deleted', () => {
   const knob = createControl('Knob', { Core: { id: 'del_part' } });
   delete knob._children.Parts._children.tickMinor;
