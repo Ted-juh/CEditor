@@ -1128,6 +1128,18 @@ export function addedBindingValue(previous, value) {
   return numberOr(previous, 0) + numberOr(value, 0);
 }
 
+// A drawing shared across controls has the same keys in the same order on every visit.
+// Only remember frozen sources. The resolved copy and mutable sections can gain keys.
+const frozenKeys = new WeakMap();
+function sourceKeysOf(source) {
+  let keys = frozenKeys.get(source);
+  if (!keys) {
+    keys = Object.keys(source);
+    if (Object.isFrozen(source)) frozenKeys.set(source, keys);
+  }
+  return keys;
+}
+
 /**
  * `resolved`, with every part of it that came out equal to the part of `source` it was copied from
  * put back as that part, where `source`'s is frozen (one object that controls share; see
@@ -1146,14 +1158,23 @@ function reshareUnchanged(resolved, source) {
   }
   if (Array.isArray(resolved) !== Array.isArray(source)) return [resolved, false];
   const keys = Object.keys(resolved);
-  const sourceKeys = Object.keys(source);
+  const sourceKeys = sourceKeysOf(source);
   let equal = keys.length === sourceKeys.length;
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    if (sourceKeys[i] !== key) equal = false;
-    if (!Object.hasOwn(source, key)) { equal = false; continue; }
-    const [value, same] = reshareUnchanged(resolved[key], source[key]);
-    if (value !== resolved[key]) resolved[key] = value;
+    // Matching keys are already known to be own properties. Keep looking for shared
+    // descendants even after a difference, including when a patch reordered the keys.
+    if (sourceKeys[i] !== key) {
+      equal = false;
+      if (!Object.hasOwn(source, key)) continue;
+    }
+    const current = resolved[key];
+    const original = source[key];
+    // Most drawing properties are unchanged numbers and strings. Avoid a recursive
+    // call and a result pair for each of them.
+    if (current === original) continue;
+    const [value, same] = reshareUnchanged(current, original);
+    if (value !== current) resolved[key] = value;
     if (!same) equal = false;
   }
   return equal && Object.isFrozen(source) ? [source, true] : [resolved, equal];

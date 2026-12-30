@@ -58,3 +58,28 @@ test('without the option the result is all copies, as every other caller expects
   assert.equal([...objectsIn(copied)].filter((o) => sourceObjects.has(o)).length, 0, 'nothing of the source');
   assert.ok([...objectsIn(copied)].every((o) => !Object.isFrozen(o)), 'and nothing frozen');
 });
+
+test('a patch can reorder keys and add a field while untouched frozen descendants stay shared', () => {
+  const stroke = Object.freeze({ width: 2 });
+  const fill = Object.freeze({ colour: 'FF112233' });
+  const drawing = Object.freeze({ stroke, fill });
+  const source = { ...custom[0], drawing };
+  const session = { keyframeOverlay: { drawing: { fill, stroke }, 'drawing.opacity': 0.5 } };
+  const { control } = resolveInteractiveControl(source, session, { shareUnchanged: true });
+  assert.deepEqual(Object.keys(control.drawing), ['fill', 'stroke', 'opacity']);
+  assert.equal(control.drawing.opacity, 0.5);
+  assert.equal(control.drawing.stroke, stroke);
+  assert.equal(control.drawing.fill, fill);
+  assert.equal(resolveInteractiveControl(source, {}, { shareUnchanged: true }).control.drawing, drawing);
+});
+
+test('the next resolve sees a changed key list on a mutable drawing', () => {
+  const drawing = { fill: Object.freeze({ colour: 'FF112233' }) };
+  const source = { ...custom[0], drawing };
+  const draw = () => resolveInteractiveControl(source, {}, { shareUnchanged: true }).control.drawing;
+  assert.equal(draw().fill, drawing.fill);
+  drawing.stroke = Object.freeze({ width: 2 });
+  delete drawing.fill;
+  assert.deepEqual(Object.keys(draw()), ['stroke']);
+  assert.equal(draw().stroke, drawing.stroke);
+});
