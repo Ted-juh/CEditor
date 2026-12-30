@@ -811,6 +811,59 @@ int main()
         check (hostA.values["deep"].isArray(), "A list 5000 deep converts, cut off, without overflowing the stack");
     }
 
+    // What a panel script may not do: each try is refused as a PermissionError, and the script
+    // carries on. The library itself still imports, and a database in memory still opens.
+    {
+        TestHost host;
+        auto runtime = std::make_unique<ScriptRuntime> (host);
+        cv::Array scripts;
+        scripts.push_back (makeScript ("guard", "onTick", "*",
+            "def attempt(name, what):\n"
+            "    try:\n"
+            "        what()\n"
+            "        set(name, \"done\")\n"
+            "    except PermissionError:\n"
+            "        set(name, \"refused\")\n"
+            "    except Exception as other:\n"
+            "        set(name, type(other).__name__ + \": \" + str(other))\n"
+            "def onTick(value):\n"
+            "    import os, json, sqlite3, socket\n"
+            "    def run(): import subprocess; subprocess.run([\"true\"])\n"
+            "    def low(): import _posixsubprocess; _posixsubprocess.fork_exec()\n"
+            "    def again():\n"
+            "        import sys\n"
+            "        del sys.modules[\"_posixsubprocess\"]\n"
+            "        import _posixsubprocess\n"
+            "    def native(): import ctypes\n"
+            "    def connect(): socket.socket().connect((\"127.0.0.1\", 9))\n"
+            "    def write(): open(\"conspire-guard.txt\", \"w\")\n"
+            "    def lowWrite(): os.open(\"conspire-guard.txt\", os.O_WRONLY | os.O_CREAT)\n"
+            "    def read(): open(\"conspire-guard.txt\", \"rb\")\n"
+            "    def remove(): os.remove(\"conspire-guard.txt\")\n"
+            "    def database(): sqlite3.connect(\"conspire-guard.db\")\n"
+            "    attempt(\"system\", lambda: os.system(\"true\"))\n"
+            "    attempt(\"run\", run)\n"
+            "    attempt(\"low\", low)\n"
+            "    attempt(\"again\", again)\n"
+            "    attempt(\"native\", native)\n"
+            "    attempt(\"connect\", connect)\n"
+            "    attempt(\"write\", write)\n"
+            "    attempt(\"lowWrite\", lowWrite)\n"
+            "    attempt(\"read\", read)\n"
+            "    attempt(\"remove\", remove)\n"
+            "    attempt(\"database\", database)\n"
+            "    attempt(\"memory\", lambda: sqlite3.connect(\":memory:\"))\n"
+            "    attempt(\"library\", lambda: json.dumps([1]))\n"));
+        runtime->loadScripts (cv::Value (scripts));
+        runtime->dispatchEvent ("onTick", "panel", cv::Value());
+        for (const char* refused : { "system", "run", "low", "again", "native", "connect", "write", "lowWrite", "read", "remove", "database" })
+            check (toJson (host.values[refused]) == "\"refused\"",
+                   txt::of ("A panel script is refused: ") + refused + " (got " + toJson (host.values[refused]) + ")");
+        for (const char* allowed : { "memory", "library" })
+            check (toJson (host.values[allowed]) == "\"done\"",
+                   txt::of ("A panel script still has: ") + allowed + " (got " + toJson (host.values[allowed]) + ")");
+    }
+
     std::cout << "-----------------------------\n"
               << (failures == 0 ? "ALL PASS" : txt::of (failures) + " FAILURE(S)") << "\n";
     return failures == 0 ? 0 : 1;

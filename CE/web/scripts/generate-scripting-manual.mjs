@@ -1050,6 +1050,13 @@ you have no preference, Lua and JavaScript are the simplest and run everywhere.
 
 ${languageTable()}
 
+A script works on its panel, not on the computer, whatever its language. It reads and writes
+files through \`ce.file\` and reaches other programs through MIDI and \`ce.osc\`. It cannot start a
+program, open a file by itself, use the network directly or load native code, so a panel from
+somebody else cannot do more on your computer than a panel can. In Lua there is no \`io\`, \`os\`,
+\`loadfile\` or \`dofile\`. In Python, \`open\`, \`subprocess\`, \`socket\` and \`ctypes\` raise a
+\`PermissionError\`; the rest of its library works.
+
 In Lua, JavaScript, TypeScript and Python every command is a plain function: \`set(…)\`,
 \`sendCC(…)\`. In ${ctxLabels.join(', ').replace(/, ([^,]*)$/, ' and $1')}, a handler is given an object called \`ctx\` and
 the commands are reached through it: \`ctx.set(…)\`, \`ctx.sendCC(…)\` — in C#, \`ctx.SetValue(…)\`

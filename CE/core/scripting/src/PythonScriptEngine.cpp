@@ -57,12 +57,14 @@
 #include "ScriptRuntime.h"
 #include <cb/Files.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
+#include <string_view>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -77,6 +79,7 @@
  #endif
  #include <windows.h>   // GetModuleHandleEx/GetModuleFileName — resolve THIS plugin's own folder
 #elif defined(__APPLE__) || defined(__linux__)
+ #include <fcntl.h>     // the open flags the guard reads
  #include <dlfcn.h>     // dladdr — resolve THIS plugin's own folder from a local symbol
 #endif
 
@@ -8259,6 +8262,251 @@ struct PythonRuntime
     std::string info;   // why it failed, or where the stdlib was found — for the log
 };
 
+// ----------------------------------------------------------------------------------------------
+// What a panel script may not do.
+//
+// A panel can come from anyone, and Python by itself can do whatever the person at the computer
+// can: read and delete files, start programs, talk to the network. Lua and JavaScript scripts get
+// none of that, and reach files through ce.file, which has its own rules. This holds Python to
+// the same: CPython asks an audit hook before each such step (PEP 578), and ours refuses, in the
+// interpreters this engine made and in no other, so a host's own Python is left alone.
+//
+// Refused: starting a program; the network; loading native code (ctypes, or a module from
+// outside Python's own folders); opening a file to write, or to read outside Python's own
+// folders, which it needs for its library; and changing files by name. Each is refused as a
+// PermissionError, which the standard library already treats as the system saying no.
+//
+// The audit hook is not a wall CPython promises to hold against a script written to get past
+// it; it is what stops every script that simply tries. _posixsubprocess is the one way to start
+// a program that asks no hook, so each interpreter is given one that refuses in its place.
+namespace guard
+{
+    // The interpreters held to the rules. The hook reads the list under the GIL; an interpreter
+    // leaves it after it has ended, when nothing is held, hence the lock.
+    std::mutex guardedLock;
+    std::vector<PyInterpreterState*> guarded;
+    std::vector<std::string> readRoots;     // Python's own folders, canonical, '/' between and after
+
+    std::string folderText (const std::filesystem::path& path)
+    {
+        std::error_code ec;
+        auto whole = std::filesystem::absolute (path, ec);
+        if (ec) return {};
+        const auto real = std::filesystem::weakly_canonical (whole, ec);
+        auto text = cb::utf8FromPath (ec ? whole.lexically_normal() : real);
+        for (auto& c : text)
+        {
+            if (c == '\\') c = '/';
+           #if defined(_WIN32)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char> (c - 'A' + 'a');   // names there ignore case
+           #endif
+        }
+        return text;
+    }
+
+    bool underReadRoot (const std::string& text)
+    {
+        for (const auto& root : readRoots)
+            if (text.size() >= root.size() && text.compare (0, root.size(), root) == 0)
+                return true;
+        return false;
+    }
+
+    /** A path a script gave, as text; empty when it is not a name (a file descriptor, or nothing
+        that can be read as one). `known` says which. */
+    std::string pathGiven (PyObject* given, bool& isName)
+    {
+        isName = false;
+        if (given == nullptr || given == Py_None || PyLong_Check (given))
+            return {};
+        isName = true;
+        PyObject* fs = PyOS_FSPath (given);
+        if (fs == nullptr) { PyErr_Clear(); return {}; }
+        std::string text;
+        if (PyUnicode_Check (fs))
+        {
+            if (const char* utf8 = PyUnicode_AsUTF8 (fs)) text = utf8; else PyErr_Clear();
+        }
+        else if (PyBytes_Check (fs))
+        {
+            if (const char* bytes = PyBytes_AsString (fs)) text = bytes; else PyErr_Clear();
+        }
+        Py_DECREF (fs);
+        return text.empty() ? text : folderText (cb::pathFromUtf8 (text));
+    }
+
+    int refuse (const char* what)
+    {
+        PyErr_Format (PyExc_PermissionError, "A panel script may not %s.", what);
+        return -1;
+    }
+
+    int hook (const char* event, PyObject* args, void*)
+    {
+        {
+            const std::scoped_lock lock (guardedLock);
+            if (std::find (guarded.begin(), guarded.end(), PyInterpreterState_Get()) == guarded.end())
+                return 0;
+        }
+
+        const std::string_view name (event);
+        const auto is = [name] (std::string_view other) { return name == other; };
+        const auto startsWith = [name] (std::string_view start) { return name.substr (0, start.size()) == start; };
+        const auto argument = [args] (Py_ssize_t index) -> PyObject*
+        {
+            return args != nullptr && PyTuple_Check (args) && PyTuple_GET_SIZE (args) > index
+                 ? PyTuple_GET_ITEM (args, index) : nullptr;
+        };
+
+        if (is ("subprocess.Popen") || is ("os.system") || startsWith ("os.exec") || startsWith ("os.spawn")
+            || startsWith ("os.posix_spawn") || is ("os.fork") || is ("os.forkpty") || startsWith ("os.startfile")
+            || is ("pty.spawn") || is ("_winapi.CreateProcess") || is ("os.kill") || is ("os.killpg"))
+            return refuse ("start or stop a program");
+
+        if (startsWith ("ctypes.") || is ("os.add_dll_directory") || is ("sqlite3.load_extension")
+            || is ("sqlite3.enable_load_extension"))
+            return refuse ("load native code");
+
+        if (is ("socket.connect") || is ("socket.bind") || is ("socket.sendto") || is ("socket.sendmsg")
+            || is ("socket.getaddrinfo") || is ("socket.gethostbyname") || is ("socket.gethostbyaddr")
+            || is ("urllib.Request") || is ("webbrowser.open") || startsWith ("http.client.")
+            || startsWith ("ftplib.") || startsWith ("smtplib.") || startsWith ("imaplib.")
+            || startsWith ("poplib.") || startsWith ("nntplib.") || startsWith ("telnetlib."))
+            return refuse ("use the network (ce.osc and the MIDI commands are the ways out)");
+
+        if (is ("os.remove") || is ("os.rename") || is ("os.rmdir") || is ("os.mkdir") || is ("os.chmod")
+            || is ("os.chown") || is ("os.truncate") || is ("os.link") || is ("os.symlink") || is ("os.utime")
+            || is ("os.chflags") || is ("os.setxattr") || is ("os.removexattr") || startsWith ("shutil.")
+            || startsWith ("tempfile.") || is ("_winapi.CreateFile") || is ("winreg.CreateKey")
+            || is ("winreg.DeleteKey") || is ("winreg.DeleteValue") || is ("winreg.SetValue")
+            || is ("winreg.SaveKey") || is ("winreg.LoadKey"))
+            return refuse ("change files itself (ce.file reads and writes a panel's files)");
+
+        if (is ("sqlite3.connect"))
+        {
+            PyObject* database = argument (0);
+            const char* text = database != nullptr && PyUnicode_Check (database) ? PyUnicode_AsUTF8 (database) : nullptr;
+            if (text == nullptr) PyErr_Clear();
+            if (text == nullptr || std::string_view (text) != ":memory:")
+                return refuse ("open a database file (\":memory:\" is allowed)");
+            return 0;
+        }
+
+        if (is ("open"))
+        {
+            // (path, mode, flags): mode from open(), flags from os.open().
+            bool isName = false;
+            const auto path = pathGiven (argument (0), isName);
+            if (! isName)
+                return 0;   // a descriptor the script already has
+            bool writes = false;
+            if (PyObject* mode = argument (1); mode != nullptr && PyUnicode_Check (mode))
+            {
+                const char* text = PyUnicode_AsUTF8 (mode);
+                if (text == nullptr) { PyErr_Clear(); writes = true; }
+                else writes = std::string_view (text).find_first_of ("wax+") != std::string_view::npos;
+            }
+            else if (PyObject* flags = argument (2); flags != nullptr && PyLong_Check (flags))
+            {
+                // Read-only is 0 everywhere; write-only, both, create, truncate and append are not.
+               #if defined(_WIN32)
+                const long changing = 0x1 | 0x2 | 0x8 | 0x100 | 0x200;
+               #else
+                const long changing = O_WRONLY | O_RDWR | O_APPEND | O_CREAT | O_TRUNC;
+               #endif
+                const long value = PyLong_AsLong (flags);
+                if (value == -1 && PyErr_Occurred()) { PyErr_Clear(); writes = true; }
+                else writes = (value & changing) != 0;
+            }
+            if (writes)
+                return refuse ("write a file itself (ce.file writes a panel's files)");
+            if (path.empty() || ! underReadRoot (path))
+                return refuse ("read a file itself (ce.file reads a panel's files)");
+            return 0;
+        }
+
+        if (is ("import"))
+        {
+            // (module, filename, ...): a filename is given when native code is about to be loaded.
+            PyObject* module = argument (0);
+            const char* text = module != nullptr && PyUnicode_Check (module) ? PyUnicode_AsUTF8 (module) : nullptr;
+            if (text == nullptr) PyErr_Clear();
+            const std::string_view wanted (text != nullptr ? text : "");
+            if (wanted == "ctypes" || wanted == "_ctypes" || wanted == "_posixsubprocess")
+                return refuse ("load native code or start a program");
+            bool isName = false;
+            const auto file = pathGiven (argument (1), isName);
+            if (isName && (file.empty() || ! underReadRoot (file)))
+                return refuse ("load native code from outside Python's own folders");
+            return 0;
+        }
+
+        return 0;
+    }
+
+    /** Once, before Python starts or as soon as this engine meets one that has. */
+    void install()
+    {
+        static const bool added = PySys_AddAuditHook (hook, nullptr) == 0;
+        (void) added;
+    }
+
+    /** With `interpreter` current, the GIL held: from here on its scripts are held to the rules. */
+    void begin (PyInterpreterState* interpreter)
+    {
+        if (readRoots.empty())
+        {
+            const auto add = [] (PyObject* item)
+            {
+                if (item == nullptr || ! PyUnicode_Check (item)) return;
+                const char* text = PyUnicode_AsUTF8 (item);
+                if (text == nullptr) { PyErr_Clear(); return; }
+                if (*text == 0) return;                      // "" is the working folder: not Python's
+                auto folder = folderText (cb::pathFromUtf8 (text));
+                if (folder.size() < 2) return;               // never the whole disk
+                if (folder.back() != '/') folder += '/';
+                readRoots.push_back (std::move (folder));
+            };
+            for (const char* name : { "prefix", "exec_prefix", "base_prefix", "base_exec_prefix" })
+                add (PySys_GetObject (name));                // borrowed
+            if (PyObject* path = PySys_GetObject ("path"); path != nullptr && PyList_Check (path))
+                for (Py_ssize_t i = 0; i < PyList_GET_SIZE (path); ++i)
+                    add (PyList_GET_ITEM (path, i));
+            // A library kept as one archive is a file among its roots, not a folder.
+            for (auto& root : readRoots)
+                if (root.size() > 5 && root.compare (root.size() - 5, 5, ".zip/") == 0)
+                    root.pop_back();
+        }
+
+        // The one way to start a program that asks no hook, replaced in this interpreter.
+        static const char* const stand =
+            "import sys, types\n"
+            "def _refused(*a, **k):\n"
+            "    raise PermissionError('A panel script may not start or stop a program.')\n"
+            "_m = types.ModuleType('_posixsubprocess')\n"
+            "_m.fork_exec = _refused\n"
+            "sys.modules['_posixsubprocess'] = _m\n";
+        if (PyObject* globals = PyDict_New())
+        {
+            PyDict_SetItemString (globals, "__builtins__", PyEval_GetBuiltins());
+            if (PyObject* done = PyRun_String (stand, Py_file_input, globals, globals)) Py_DECREF (done);
+            else PyErr_Clear();
+            Py_DECREF (globals);
+        }
+        else PyErr_Clear();
+
+        const std::scoped_lock lock (guardedLock);
+        guarded.push_back (interpreter);
+    }
+
+    /** After the interpreter has ended, so that what it runs on its way out is still held. */
+    void end (PyInterpreterState* interpreter)
+    {
+        const std::scoped_lock lock (guardedLock);
+        guarded.erase (std::remove (guarded.begin(), guarded.end(), interpreter), guarded.end());
+    }
+}
+
 /** CPython, initialised once with the bundled stdlib home if there is one, and the GIL let go so
     that each instance can take it for each call into its own interpreter. Never finalised: a plug-in
     cannot know it is the last thing in the process using Python. */
@@ -8267,6 +8515,7 @@ const PythonRuntime& pythonRuntime()
     static const PythonRuntime runtime = []
     {
         PythonRuntime r;
+        guard::install();   // before Python starts where we start it, so nothing runs unasked
         if (Py_IsInitialized())
         {
             r.ok = true;
@@ -8384,7 +8633,9 @@ public:
         PyThreadState* const restore = prev == nullptr ? gilStateToRestore() : nullptr;
         if (prev == nullptr) PyEval_RestoreThread (sub);
         else                 PyThreadState_Swap (sub);
+        PyInterpreterState* const ending = PyThreadState_GetInterpreter (sub);
         Py_EndInterpreter (sub);
+        guard::end (ending);
         sub = nullptr;
         if (prev != nullptr)         PyEval_RestoreThread (prev);
         else if (restore != nullptr) { PyEval_RestoreThread (restore); PyEval_SaveThread(); }
@@ -8895,6 +9146,7 @@ private:
         sub = created;
         threadId = created->thread_id;
         watchdog.setTarget (PyThreadState_GetInterpreter (created), threadId, timeLimit);
+        guard::begin (PyThreadState_GetInterpreter (created));
         interpreterOk = true;
         handBack();
     }
