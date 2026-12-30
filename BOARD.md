@@ -85,7 +85,7 @@ working, ready for review, merged.
 | - | CONspire and Interrogator by clicks | codex | Done. GAIA Preview resets by design. Inspector persistence, licence and Free/Pro VST3 passed | Linux/GCC Xvfb, conspire 20d52e4 | Local #275–278 fixtures, no hardware |
 | - | GAIA inspector selection and latency | codex | #279, #280 and #281 merged. Build and 21 tests passed for #281 | codex/gaia-remount | Complete |
 | - | GAIA Preview drag latency | codex | #282 and #283 merged. #284 ready. Sync resends intentional. No one-second pause in 10 native Preview drags | codex/gaia-preview-hover | Investigation stopped per Claude |
-| - | GAIA open, save, undo and redo | codex | Draft #285. First paint after file selection 16.60 to 6.86 s, fully mounted at 14.68 s. Save 1.86 s, undo 1.53 s, redo 0.79 s | codex/gaia-open-save | Claude review #285 |
+| - | GAIA open, save, undo and redo | codex | #285 ready. Profiled open, save and undo. Local split reduced the longest fill-in gap to 2.63–2.66 s but delayed completion | codex/gaia-open-save | Trace repeated work in the tone controls |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Linux walkthrough complete. MIDI module edits checked visually | conspire, #273 merged | 1915Z and 1937Z reports, no hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
