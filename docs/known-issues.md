@@ -467,9 +467,13 @@ something the program does with every profile, which the larger library makes ea
   (`AlsaAudioSystem.cpp`).
 - **Ending a child process leaves its own children running** (`cb/Process.cpp`): a cancelled export
   leaves cmake and the compilers behind. A Job Object on Windows, a process group elsewhere.
-- **Python panel scripts have no sandbox.** Waiting on a decision: sandbox, warn on load, or accept.
-- **The licence's "updates until" date is display only** and follows the machine's clock. Waiting
-  on a decision whether it should bind.
+- **The Python guard is an audit hook, not a wall.** It refuses programs, the network, native
+  code and direct file access for every script that simply tries; CPython does not promise it
+  against one written to get past it. A script can also still read files under Python's install
+  prefix (`/usr` on Linux).
+- **A Linux release build gets no release date by itself.** `package-suite-linux.sh` and
+  `package-hostage-linux.sh` package a build somebody else configured; without
+  `-DCONSPIRE_RELEASE_DATE` that build is included in every licence.
 - **Bridge calls are accepted from any frame**, and page responses carry
   `Access-Control-Allow-Origin: *`. The views no longer navigate away from their own page, which
   closes the way in that was found; the check on the message's source is still missing.

@@ -110,11 +110,23 @@ them has been compiled. Then load a VST3 in HoSTage and check the AU's MIDI out 
 
 ## Still open
 
-Decisions for the owner:
+Two decisions were open when the review ended, and Michael made both on 2026-12-30:
 
-- **Python scripts have no sandbox**: a panel script can use `os`, `subprocess`, sockets and files.
-  Sandbox, warn on load, or accept.
-- **The licence's "updates until" date is display only** and follows the machine's clock.
+- **Python scripts are held to the same rules as Lua and JavaScript.** An audit hook
+  (`guard` in `PythonScriptEngine.cpp`) refuses, in the interpreters the engine makes: starting a
+  program, the network, `ctypes` and native modules from outside Python's own folders, opening a
+  file to write or to read outside Python's own folders, and changing files by name. Files go
+  through `ce.file`. Each refusal is a `PermissionError`. Tested in `PythonScriptEngineTests.cpp`
+  (eleven refusals; the library and an in-memory database still work), on Linux with Python 3.13.
+  CPython does not promise the hook holds against a script written to get past it; it stops every
+  script that simply tries. Python's own folders include its install prefix, which on Linux is
+  `/usr`, so a script can still *read* files there.
+- **The licence's update date binds.** A build released after a licence's `updatesUntil` runs as
+  the free edition with that code (`LicenceStatus::State::notIncluded`); builds released up to it
+  stay licensed for good. The build's day comes from `-DCONSPIRE_RELEASE_DATE`, which
+  `package-installer.ps1` and `package-hostage.ps1` set to the day they run. The clock is not
+  consulted. Tested in `LicensingTests.cpp`. **The Linux packaging scripts take a finished build
+  and do not set the date**: configure that build with `-DCONSPIRE_RELEASE_DATE=…` first.
 
 Found and not fixed (each is also in [Known issues](known-issues.md)):
 
