@@ -70,6 +70,25 @@ test('a non-cloneable value that is not a proxy also falls back rather than thro
   assert.deepEqual(deepClone(withFunction), { keep: 1 });
 });
 
+test('each use of a frozen drawing gets its own writable copy', () => {
+  const drawing = Object.freeze({ fill: Object.freeze({ opacity: 1 }) });
+  const pair = deepClone({ left: drawing, right: drawing });
+  pair.left.fill.opacity = 0;
+  assert.equal(pair.right.fill.opacity, 1);
+  assert.equal(drawing.fill.opacity, 1);
+  assert.equal(deepClone(drawing).fill.opacity, 1);
+});
+
+test('cloning reads current values and notices removed keys on non-frozen objects', () => {
+  let opacity = 1;
+  const drawing = Object.freeze({ get opacity() { return opacity; } });
+  const layer = Object.preventExtensions({ drawing, label: 'old' });
+  assert.deepEqual(deepClone(layer), { drawing: { opacity: 1 }, label: 'old' });
+  opacity = 0;
+  delete layer.label;
+  assert.deepEqual(deepClone(layer), { drawing: { opacity: 0 } });
+});
+
 // --- The guard ------------------------------------------------------------
 
 function* sourceFiles(dir) {

@@ -45,6 +45,19 @@ function isPlainContainer(value) {
   return proto === Object.prototype || proto === null;
 }
 
+// Shared panel defaults are frozen. Reuse only their key list, never a value or
+// a copy. Two references to the same drawing still need independent, writable clones.
+const frozenKeys = new WeakMap();
+function cloneKeys(value) {
+  if (Object.isExtensible(value)) return Object.keys(value);
+  let keys = frozenKeys.get(value);
+  if (!keys) {
+    keys = Object.keys(value);
+    if (Object.isFrozen(value)) frozenKeys.set(value, keys);
+  }
+  return keys;
+}
+
 function clonePlain(value, ancestors) {
   if (value === null || typeof value !== 'object') {
     if (typeof value === 'function' || typeof value === 'symbol' || typeof value === 'bigint') throw NOT_PLAIN;
@@ -58,7 +71,7 @@ function clonePlain(value, ancestors) {
     for (let i = 0; i < value.length; i++) if (i in value) out[i] = clonePlain(value[i], ancestors);
   } else {
     out = {};
-    for (const key of Object.keys(value)) out[key] = clonePlain(value[key], ancestors);
+    for (const key of cloneKeys(value)) out[key] = clonePlain(value[key], ancestors);
   }
   ancestors.delete(value);
   return out;
