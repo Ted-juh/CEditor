@@ -403,8 +403,46 @@ namespace
     }
 } // namespace
 
+std::int64_t buildReleased()
+{
+   #if defined (CONSPIRE_RELEASE_DATE)
+    static const auto value = parseIsoTime (CONSPIRE_RELEASE_DATE).value_or (0);
+    return value;
+   #else
+    return 0;
+   #endif
+}
+
+namespace
+{
+    LicenceStatus verifyForAnyBuild (std::string_view codeText, std::string_view publicKeyText,
+                                     std::string_view expectedProductId, std::int64_t now);
+}
+
 LicenceStatus verifyCode (std::string_view codeText, std::string_view publicKeyText,
-                          std::string_view expectedProductId, std::int64_t now)
+                          std::string_view expectedProductId, std::int64_t now, std::int64_t released)
+{
+    auto status = verifyForAnyBuild (codeText, publicKeyText, expectedProductId, now);
+
+    // Whether this build is one the licence includes. Only a build that knows its release day
+    // and a date that can be read can say no: every doubt is the buyer's.
+    const bool limited = status.state == LicenceStatus::State::licensed
+                      || status.state == LicenceStatus::State::updatesExpired;
+    if (limited && released > 0 && ! status.document.updatesUntil.empty())
+        if (const auto until = parseIsoTime (status.document.updatesUntil); until && released > *until)
+        {
+            status.state = LicenceStatus::State::notIncluded;
+            status.detail = "This licence includes the versions released up to " + longDate (*until)
+                          + ". This version is newer, so it runs as the free edition; the versions "
+                            "released before that date keep working with this licence for good.";
+        }
+    return status;
+}
+
+namespace
+{
+LicenceStatus verifyForAnyBuild (std::string_view codeText, std::string_view publicKeyText,
+                                 std::string_view expectedProductId, std::int64_t now)
 {
     LicenceStatus status;
 
@@ -497,6 +535,7 @@ LicenceStatus verifyCode (std::string_view codeText, std::string_view publicKeyT
     status.detail = "Licensed to " + (document.licensee.empty() ? document.email : document.licensee) + ".";
     return status;
 }
+} // namespace
 
 Edition LicenceStatus::edition() const
 {

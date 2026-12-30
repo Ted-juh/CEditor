@@ -4,7 +4,12 @@ param(
     # The programs show CE\web\dist, and INFOrmant bakes in CE\web\dist-informant, so both are
     # rebuilt here by default; -SkipWeb is for when you just built them yourself.
     [switch]$SkipWeb,
-    [switch]$HoSTageOnly
+    [switch]$HoSTageOnly,
+    # The day this build is released (yyyy-MM-dd), for a build that goes to customers: a licence
+    # includes the builds released up to its own date (CE/core/licensing). Empty, as for every
+    # build made to work on, the build is included in every licence.
+    [ValidatePattern('^(\d{4}-\d{2}-\d{2})?$')]
+    [string]$ReleaseDate = ""
 )
 
 Set-StrictMode -Version Latest
@@ -75,7 +80,7 @@ Push-Location $repoRoot
 try {
     $configurePreset = if ($HoSTageOnly) { "hostage-windows" } else { "native" }
     $buildPreset = "$configurePreset-$($Configuration.ToLowerInvariant())"
-    $cmd = "`"$vcvars`" && cmake --preset $configurePreset && cmake --build --preset $buildPreset"
+    $cmd = "`"$vcvars`" && cmake --preset $configurePreset -DCONSPIRE_RELEASE_DATE=$ReleaseDate && cmake --build --preset $buildPreset"
     Invoke-Logged $cmd
 }
 finally {

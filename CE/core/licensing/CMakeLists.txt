@@ -38,6 +38,17 @@ add_library (cl_licensing STATIC
 target_include_directories (cl_licensing PUBLIC include)
 target_compile_features (cl_licensing PUBLIC cxx_std_20)
 target_link_libraries (cl_licensing PUBLIC cb_base cv_value)
+
+# The day this build is released, as an ISO date (2027-01-15). A licence includes the builds
+# released up to its own date, and a later build runs as the free edition with it. Set when a
+# release is configured; a build without it is included in every licence.
+set (CONSPIRE_RELEASE_DATE "" CACHE STRING "Release day of this build (YYYY-MM-DD); empty: included in every licence")
+if (CONSPIRE_RELEASE_DATE)
+    if (NOT CONSPIRE_RELEASE_DATE MATCHES "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$")
+        message (FATAL_ERROR "CONSPIRE_RELEASE_DATE must be YYYY-MM-DD, not '${CONSPIRE_RELEASE_DATE}'")
+    endif()
+    target_compile_definitions (cl_licensing PRIVATE "CONSPIRE_RELEASE_DATE=\"${CONSPIRE_RELEASE_DATE}\"")
+endif()
 if (WIN32)
     target_link_libraries (cl_licensing PUBLIC bcrypt advapi32)
 endif()

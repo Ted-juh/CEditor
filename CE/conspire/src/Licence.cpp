@@ -15,6 +15,7 @@ const char* stateName (cl::LicenceStatus::State state)
     {
         case State::licensed:       return "licensed";
         case State::updatesExpired: return "updatesExpired";
+        case State::notIncluded:    return "notIncluded";
         case State::sunsetUnlocked: return "sunsetUnlocked";
         case State::wrongProduct:   return "wrongProduct";
         case State::tampered:       return "tampered";

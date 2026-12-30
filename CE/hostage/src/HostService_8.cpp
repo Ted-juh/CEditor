@@ -3195,6 +3195,7 @@ cv::Value InstrumentHostService::licencePayload()
         {
             case cl::LicenceStatus::State::licensed:       return "licensed";
             case cl::LicenceStatus::State::updatesExpired: return "updatesExpired";
+            case cl::LicenceStatus::State::notIncluded:    return "notIncluded";
             case cl::LicenceStatus::State::sunsetUnlocked: return "sunsetUnlocked";
             case cl::LicenceStatus::State::wrongProduct:   return "wrongProduct";
             case cl::LicenceStatus::State::tampered:       return "tampered";

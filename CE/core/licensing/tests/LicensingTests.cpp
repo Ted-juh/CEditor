@@ -140,6 +140,25 @@ int main()
                "updates lapsed: still pro, still runs");
     }
 
+    // The date binds a build, not the clock: a build released after updatesUntil runs as the
+    // free edition with this code, and a build released before it stays pro however late it is.
+    {
+        const auto before = *cl::parseIsoTime ("2027-06-01"), after = *cl::parseIsoTime ("2028-01-15");
+        const auto newer = cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, after);
+        check (newer.state == State::notIncluded && newer.edition() == Edition::free && ! newer.verified()
+                   && cl::LicenceStatus::runnable(),
+               "a build released after the update date is free with this code, and still runs");
+        check (cl::verifyCode (code, keys.publicKey, "com.example.hostage", later, before).edition() == Edition::pro,
+               "a build released before the update date stays pro long after it");
+        check (cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, 0).state == State::licensed,
+               "a build with no release date is included");
+        auto open = sample (Edition::pro);
+        open.updatesUntil.clear();
+        check (cl::verifyCode (cl::issueCode (open, keys.privateKey), keys.publicKey, "com.example.hostage", now, after).state
+                   == State::licensed,
+               "a licence with no update date includes every build");
+    }
+
     // The short codes a shop's key list holds (Payhip, 2026-12-29): SHA-512 and Ed25519 against
     // FIPS 180-4's and RFC 8032's own examples, then the code itself.
     {

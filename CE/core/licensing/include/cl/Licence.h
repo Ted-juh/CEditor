@@ -3,8 +3,9 @@
 // The rules this keeps, from the old licence check it replaces:
 //   - It is checked offline: a signature against a public key built into the program. No
 //     network, no server, no first-run handshake.
-//   - `updatesUntil` decides whether newer builds are included. It never stops the program
-//     running; LicenceStatus::runnable() is a constant, so nothing can make it.
+//   - `updatesUntil` decides whether newer builds are included: a build released after it
+//     runs as the free edition with that code. It never stops a program running;
+//     LicenceStatus::runnable() is a constant, so nothing can make it.
 //   - Anything that does not verify leaves the program on the free edition, which works.
 //
 // THE CODE. One line of text a person pastes in (spaces and line breaks anywhere are ignored, so
@@ -96,6 +97,8 @@ struct LicenceStatus
         unlicensed,     // nothing installed, or nothing that is a code
         licensed,       // verified, and updates are included
         updatesExpired, // verified; updatesUntil has passed. STILL FULLY RUNNING.
+        notIncluded,    // a genuine code, but THIS build was released after its updatesUntil:
+                        // the build runs as the free edition; every earlier build is as it was
         sunsetUnlocked, // the published unlock
         wrongProduct,   // a genuine code, for another product
         tampered        // a code whose signature does not match it
@@ -138,9 +141,22 @@ struct ShortKeyPair
 ShortKeyPair generateShortKeyPair();
 bool isShortPrivateKey (std::string_view key);
 
-// What a program concludes from a code, at the moment `now`. An empty expectedProductId accepts
-// a code for any product.
+// The day this build was released, in milliseconds since 1970, or 0 when the build was not
+// given one (CONSPIRE_RELEASE_DATE, an ISO date, set when a release is configured). A build
+// with no date, or one that cannot be read, is included in every licence.
+std::int64_t buildReleased();
+
+// What a program concludes from a code, at the moment `now`, for a build released at `released`
+// (0: not known, which counts as included). An empty expectedProductId accepts a code for any
+// product.
+//
+// A licence includes the builds released up to its updatesUntil. A build released after that
+// day reads the code as notIncluded and runs as the free edition; the builds released before
+// it go on as licensed whatever the clock says, which is the promise that nothing bought is
+// ever taken away. The comparison is with the build's own date and never with the clock, so
+// setting the clock back changes nothing.
 LicenceStatus verifyCode (std::string_view code, std::string_view publicKey,
-                          std::string_view expectedProductId, std::int64_t now);
+                          std::string_view expectedProductId, std::int64_t now,
+                          std::int64_t released = buildReleased());
 
 } // namespace cl

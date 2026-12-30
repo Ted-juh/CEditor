@@ -35,6 +35,7 @@
     unlicensed: 'No licence installed',
     licensed: 'Licensed',
     updatesExpired: 'Licensed — updates lapsed',
+    notIncluded: 'This version is newer than the licence includes',
     sunsetUnlocked: 'Unlocked by the published sunset key',
     wrongProduct: 'A genuine licence, for another product',
     tampered: 'This licence does not match its signature',
