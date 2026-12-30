@@ -298,3 +298,42 @@ that need a Mac or a lifecycle decision (`hb7` 2, 4 to 8, 10, 12); and the maint
   `WebViewMac.mm`, `AudioUnit.cpp`, `CoreMidi.cpp`, the macOS branches of `NamedPipe.cpp`,
   `Vst3Host.cpp` and `Files.cpp`.
 - Linux: one real playback through ALSA.
+
+## Third round, 2026-12-30: the second round's fixes, read again
+
+Five read-only reviews of the 3,600 lines the second round changed, each given the fixer's own
+account and told to check it. No crash and no data loss was found, and the two rewrites (the
+backing player, the clock sender) were found sound line by line. **Nothing below is fixed yet.**
+All of it is from reading, but for T7 and T12, which were tried in Python. Nothing was compiled
+for MSVC or macOS.
+
+| # | Where | What |
+| --- | --- | --- |
+| T1 | `core/licensing/src/LicenceStore.cpp:158` | A genuine code too old for this build, pasted over a valid licence, replaces it and clears its seats. |
+| T2 | `conspire/src/Licence.cpp:45`, `hostage/src/HostService_8.cpp:3148`, `HostService_2.cpp:1126` | "News, not an error" is decided from the store's state after `install()`. With a too-old licence stored, a forged or mistyped code, or a failed write, shows no error. Two reviewers. |
+| T3 | `core/perf/include/cp/NoteModules.h:1034, 505` | On a clock jump Humanize and Strum drop the player's own delayed note-ons, so a key or chord held across Play never sounds. |
+| T4 | `NoteModules.h:167`, `Transport.h:173` | The jump test misfires under a host tempo outside 20 to 300 bpm, on a steep tempo ramp with large blocks, and after a zero-length block: Echo, Strum and Humanize then flush on every block. |
+| T5 | `hostage/worker/Vst3Host.cpp:1318` | `kLatencyChanged` restarts the plug-in each time it is seen; a plug-in that posts it on every activation is restarted every 20 ms. The loop taken out of CLAP. |
+| T6 | `Vst3Host.cpp:1329`, `ClapHost.cpp:573`, `PluginWorkerMain.cpp:1925` | A restart whose prepare fails leaves the plug-in silent and the host untold. |
+| T7 | `core/scripting/src/PythonScriptEngine.cpp:8614` (`findReadRoots`) | `site-packages` lies inside the standard library's folder on an ordinary install, so installed packages are readable and their native modules load. A bundled runtime has none. |
+| T8 | `PythonScriptEngine.cpp:298` | Dictionary keys that are not exactly text, a number or a boolean are dropped silently: enum members, subclasses, `None`, tuples. |
+| T9 | `PythonScriptEngine.cpp:272-310` | The new `PyErr_Clear` calls can swallow the watchdog's stop. |
+| T10 | `hostage/src/BackingFilePlayer.h:119` | A block the audio thread skips (the device being prepared) is taken for a jump on the next: a short drop-out. |
+| T11 | `BackingFilePlayer.h:130` | A seek after a tempo change lands the stems in the wrong place; exact at one tempo. |
+| T12 | `PythonScriptEngine.cpp:8569` | The temporary-folder message is set only on a plain `import tempfile`; `tempfile.gettempdir()` returns a made-up name. |
+| T13 | `hostage/src/MidiClockSender.h:67, 131` | Ticks carry the audio callback's own jitter and can be 1 to 2 ms late; two callbacks back to back send a burst. |
+| T14 | `core/rack/include/cr/Stages.h:325, 335` | A carried block is sent before the release that was pending, so its notes are cut; and it has no age limit. |
+| T15 | `core/rack/include/cr/Midi.h:38` | The seven-bit mask is on the readers and not on `isNoteOn` and `isController`. |
+| T16 | `core/rack/src/Engine.h:114`, `HostService_6.cpp:1403` | `queue()` answers false after queueing part of a list, which its caller reads as nothing sent. |
+| T17 | `core/base/src/Process.cpp:147, 196, 245` | `kill()` does nothing once the first program has gone, though what it started runs on; the child keeps the terminal's input and can be stopped by it. |
+| T18 | `core/deviceprofile/DeviceService.cpp:808, 1159, 1223` | A finished send still waiting for its answer stays open for ever; a scan's slot check may refuse a device that numbers slots from another base; a refused transmit leaves a scan entry half written. |
+| T19 | `conspire/src/Exports.cpp:296` | A toolchain check that is ended, or unreadable, still tells the page nothing. |
+| T20 | `core/window/src/mac/WebViewMac.mm:265` | The download branch runs before the address is checked. |
+| T21 | lower | `HostService_8.cpp:1680` (the product build's kill hook left set if the loop throws), `IsolatedPluginProxy.cpp:536` (Windows: a refused pipe spins a core), `PluginWorkerControlChannel.h:51` (the destructor still frees the pipe unlocked), `Vst3Host.cpp:1573` (a program change on any channel moves the first program parameter), `Lv2Host.cpp:776` (a latency that keeps moving is followed every tick), `CoreMidi.cpp:75`, `Vst3Loop.cpp:93`, `Ctrl49PrivateInput.cpp:319` (not compiled), `PythonScriptEngine.cpp:8621`. |
+| T22 | tests | The kit-pad test asserts nothing (`check (true, …)`); the stem test's place is checked to 49 frames; "only the waiting send is retried" passes on the old code; the worker test's skip reads as a pass and does not depend on the plug-in it loads; nothing tests the clock sender, `commandsMayNamePaths`, a key held across a jump, or a too-old code over a valid one. |
+
+Found sound: the backing player's audio thread (no lock, allocation or I/O), its jump detection
+against the real transport, the clock sender's queue and its replacement, the guard's fail-closed
+path and ids, every module on a list of thirty standard-library imports, the AU's MIDI-out
+seqlock, the job object and process group, `alwaysAllowed`, and that `commandsMayNamePaths`
+breaks no flow the page has.
