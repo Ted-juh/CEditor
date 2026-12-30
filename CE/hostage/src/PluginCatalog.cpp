@@ -631,8 +631,13 @@ bool PluginCatalog::needsRescan (const std::string& modulePath,
 
 void PluginCatalog::markMissingExcept (const StringList& presentPaths)
 {
+    // By the key every lookup uses (findRecord): a path spelt with the other slash, or in another
+    // case where case does not count, is the same module, and was marked missing while present.
+    std::set<std::string> present;
+    for (const auto& path : presentPaths)
+        present.insert (moduleKey (path));
     for (auto& rec : modules)
-        rec.missing = ! txt::contains (presentPaths, rec.path);
+        rec.missing = ! present.contains (moduleKey (rec.path));
 }
 
 const ModuleRecord* PluginCatalog::findModule (const std::string& modulePath) const

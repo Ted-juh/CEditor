@@ -45,7 +45,7 @@ namespace
     /** The system's MIDI ports as they are listed now, through one MIDI system opened for listing
         and kept (ported: the old framework's static device lists). Empty when no MIDI system can
         be opened. */
-    std::vector<cm::LivePort> systemMidiPorts (bool inputs)
+    std::optional<std::vector<cm::LivePort>> listMidiPorts (bool inputs)
     {
         static std::mutex mutex;
         static std::unique_ptr<cm::MidiSystem> system;
@@ -62,9 +62,18 @@ namespace
             catch (...) { system.reset(); }
         }
         if (system == nullptr)
-            return {};
+            return std::vector<cm::LivePort>();
         try { return inputs ? system->inputs() : system->outputs(); }
-        catch (...) { return {}; }
+        catch (...) { return std::nullopt; }
+    }
+
+    /** The same, for the callers that only show the list: a listing that failed reads as empty.
+        listMidiPorts tells the two apart (nothing when the listing itself failed), for the caller
+        that acts on a port being gone. */
+    std::vector<cm::LivePort> systemMidiPorts (bool inputs)
+    {
+        auto ports = listMidiPorts (inputs);
+        return ports ? std::move (*ports) : std::vector<cm::LivePort>();
     }
 
     /** The names a person reads, as the old device lists' `name` was. */
@@ -134,7 +143,11 @@ namespace
         const auto when = fs::last_write_time (file, error);
         if (error)
             return 0;
-        const auto system = std::chrono::clock_cast<std::chrono::system_clock> (when);
+        // Through the two clocks' "now" rather than clock_cast, which Apple's libc++ does not
+        // have for the file clock: the same instant, to within the time between the two calls.
+        const auto system = std::chrono::system_clock::now()
+                          + std::chrono::duration_cast<std::chrono::system_clock::duration> (
+                                when - fs::file_time_type::clock::now());
         return std::chrono::duration_cast<std::chrono::milliseconds> (system.time_since_epoch()).count();
     }
 
@@ -1664,12 +1677,26 @@ void InstrumentHostService::startProductBuild (product::Request request)
             return finish (false, {}, "Inno Setup could not be started. The product's folder is made, at "
                                       + pathText (folder) + "; the installer is not.");
 
+        // The destructor may end Inno Setup while this thread waits in a read. It does so under
+        // productLock, and this thread takes the handle back under it before it uses the
+        // process itself again, so the two never use it at once.
+        {
+            const std::scoped_lock lock (productLock);
+            productKill = [&iscc] { iscc.kill(); };
+        }
+        const auto takeBack = [this]
+        {
+            const std::scoped_lock lock (productLock);
+            productKill = nullptr;
+        };
+
         std::string pending;
         char buffer[4096];
         for (;;)
         {
             if (productStop)
             {
+                takeBack();
                 iscc.kill();
                 return finish (false, {}, "Stopped before the installer was made.");
             }
@@ -1681,6 +1708,9 @@ void InstrumentHostService::startProductBuild (product::Request request)
                 if (const auto line = txt::trimEnd (txt::substring (pending, 0, nl)); ! line.empty())
                     say (line);
         }
+        takeBack();
+        if (productStop)
+            return finish (false, {}, "Stopped before the installer was made.");
         if (! txt::trim (pending).empty())
             say (txt::trimEnd (pending));
         iscc.waitForProcessToFinish (60000);
@@ -2829,10 +2859,16 @@ void InstrumentHostService::tickMidiHealth()
     if (now - lastMidiInputPollMs >= 2000.0 || lastMidiInputPollMs == 0.0)
     {
         lastMidiInputPollMs = now;
+        // A listing that failed says nothing about what is plugged in. Read as "no inputs" it
+        // would release every held key and call every keyboard gone, each two seconds, so the
+        // last good list stands until the next poll.
+        const auto listed = listMidiPorts (true);
+        if (listed)
+        {
         lastPresentInputs.clear();
         std::vector<std::string> presentIds;
         // ported: a port's identifier is its live handle (cm::LivePort), its name the one shown.
-        for (const auto& input : systemMidiPorts (true))
+        for (const auto& input : *listed)
         {
             lastPresentInputs.push_back (input.name.displayName);
             presentIds.push_back (input.handle);
@@ -2848,6 +2884,7 @@ void InstrumentHostService::tickMidiHealth()
         {
             sendInputRelease (cm::MidiMessage (m.data, (std::size_t) m.size));
         });
+        }
     }
     evaluateMidiHealth (now, lastPresentInputs);
 }
@@ -3105,7 +3142,11 @@ cl::Entitlements InstrumentHostService::entitlements()
 std::string InstrumentHostService::installLicence (const std::string& licenceFileText)
 {
     ensureLicence();
-    return licence->install (licenceFileText);
+    auto answer = licence->install (licenceFileText);
+    // A genuine licence that does not include this version is kept, and the state says why:
+    // that is news, not a failure.
+    if (licence->status().state == cl::LicenceStatus::State::notIncluded) answer.clear();
+    return answer;
 }
 
 void InstrumentHostService::removeLicence()
@@ -3204,9 +3245,12 @@ cv::Value InstrumentHostService::licencePayload()
         return "unlicensed";
     }());
     root.set ("detail",         status.detail);
-    root.set ("licensee",       status.verified() ? status.document.licensee : std::string());
-    root.set ("orderId",        status.verified() ? status.document.orderId : std::string());
-    root.set ("updatesUntil",   status.verified() ? status.document.updatesUntil : std::string());
+    // A licence this build is too new for is genuine too: the panel says whose it is and the
+    // date it includes versions up to.
+    const bool genuine = status.verified() || status.state == cl::LicenceStatus::State::notIncluded;
+    root.set ("licensee",       genuine ? status.document.licensee : std::string());
+    root.set ("orderId",        genuine ? status.document.orderId : std::string());
+    root.set ("updatesUntil",   genuine ? status.document.updatesUntil : std::string());
     root.set ("updatesIncluded", status.updatesIncluded());
     // A constant, and it is in the payload precisely so the panel can state it: §27 says an
     // expired entitlement must never disable the application, and a person looking at a lapsed

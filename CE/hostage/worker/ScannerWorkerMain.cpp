@@ -238,6 +238,10 @@ public:
         call.midiIn = &midiIn;
         call.midiOut = &midiOut;
         plugin.process (call);
+        // Past the block the plug-in was prepared for nothing was rendered: silence, not
+        // whatever the caller's buffer held.
+        for (int channel = 0; channel < numChannels && call.frames < numSamples; ++channel)
+            std::fill (channels[channel] + std::max (0, call.frames), channels[channel] + numSamples, 0.0f);
     }
     void releaseResources() override { plugin.release(); }
     int getNumPrograms() override { return plugin.numPrograms(); }

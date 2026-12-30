@@ -438,6 +438,14 @@ public:
         // empty for cancel. Absent (tests, plain browser) makes setPluginArtwork refuse
         // aloud rather than silently do nothing, the same contract as pickDirectory.
         std::function<void (std::function<void (const std::string& imageFile)>)> pickImage;
+        /** Whether a command may name a file on this computer itself: setPluginArtwork's "file",
+            installLicence's and installCreatorLicence's "path", exportSupportBundle's "path".
+            Commands come from the page, and what runs in the page must not get to read or write
+            any file it can name, so the programs leave this off: the page sends the text of a
+            licence, and the native choosers (pickImage and the rest) give the service their
+            paths without passing them through the page. A test or a scripted driver that owns
+            the service turns it on. */
+        bool commandsMayNamePaths = false;
         // Applies a vendor .vstpreset file to a live instrument. The app passed the old framework's own
         // VST3 preset loader (it re-validates the class id internally); tests stub it.
         // Absent = vendor preset records refuse to load, aloud.
@@ -1598,6 +1606,9 @@ private:
     double nextLinkStatus = 0, displayedLinkTempo = 0;
     bool openClockOutput (const std::string& id);
     std::string clockOutputId, activeClockOutputId;
+    // The thread that sends the clock at its times (MidiClockSender.h); nothing while no clock
+    // output is open. The rack's clock sink holds it too.
+    std::shared_ptr<class MidiClockSender> clockSender;
     int activeAuxPair (const std::map<std::string,int>& routes) const;
     std::map<std::string,int> listenPairByOutput, talkChannelByInput;
     std::string talkOwner;
@@ -2199,6 +2210,7 @@ private:
     };
     std::map<std::string, MorphSample> morphSamples;   // partId → endpoints, sampled lazily
     std::map<std::string, std::string> morphRefusals; // partId → why the last ride could not
+    std::map<std::string, double> morphRetryAtMs;     // partId → counterMs before which a refused sampling is not tried again
     struct SoundComparisonRuntime
     {
         bool active = false;
@@ -2543,6 +2555,9 @@ private:
     ProductResult productResult;        // written by the build thread, under the lock
     ProductResult lastProduct;          // the last one finished, for the page
     std::atomic<bool> productStop { false };   // the service is going: stop Inno Setup
+    // Kills Inno Setup while the build thread is reading its output; set and cleared by that
+    // thread, called by the destructor, all under productLock.
+    std::function<void()> productKill;
     bool productBusy = false;
     bool creatorHasInstaller = false;   // Inno Setup and the script, looked at when the page asks
     bool creatorHasHelpers = false;     // the scanner and the worker, which every product needs
@@ -3059,7 +3074,8 @@ private:
     /** Closes the open device and opens `setup`, running audioCallbacks. Empty, or why not. */
     std::string setAudioDeviceSetup (const ca::AudioSetup& setup);
     /** Starts the open device again after a stop(), running audioCallbacks as before. */
-    void startAudioDevice();
+    /** Starts the open device on the whole callback list. Returns why it could not, or nothing. */
+    std::string startAudioDevice();
     /** Stops and closes the open device; the callbacks are told they stopped. */
     void closeAudioDevice();
     std::unique_ptr<cm::MidiSystem> midiSystem;

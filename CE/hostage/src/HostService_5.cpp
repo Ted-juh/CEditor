@@ -8,6 +8,7 @@
 
 #include "HostCount.h"
 #include "HostServiceAll.h"
+#include "MidiClockSender.h"
 
 #include <cassert>
 #include <cmath>
@@ -257,7 +258,8 @@ void InstrumentHostService::configureOscOutput (const cv::Value& fields)
         const auto pending = oscEdits.find (name);
         if (pending == oscEdits.end() || pending->second != request) return;
         oscEdits.erase (pending);
-        if (! allowed || stageLocked) return;
+        // Refused: the page still gets its list back, so an edit it is showing does not hang.
+        if (! allowed || stageLocked) { emitAudioDevices(); return; }
         const bool ok = updateSharedJsonObject (options.dataDirectory / ("show-osc-outputs.json"),
             [&] (cv::Object& outputs)
             {
@@ -274,7 +276,12 @@ void InstrumentHostService::configureOscOutput (const cv::Value& fields)
     if (options.askCueNetwork)
         options.askCueNetwork ("Allow cues sent to " + name + " to use " + host + ":" + std::to_string ((int) port)
             + " on this computer?", save);
-    else save (false);
+    else
+    {
+        // Nobody to ask: the output is not saved, and that is said rather than left unanswered.
+        emitError ("This program cannot ask to send cues over the network, so the OSC output was not saved.");
+        save (false);
+    }
 }
 
 fs::path InstrumentHostService::backingFile (const std::string& asset) const
@@ -355,7 +362,7 @@ void InstrumentHostService::importBackingFile (const std::string& songId)
     if (! options.pickDocumentFile || options.dataDirectory == fs::path())
     { emitError ("Open HoSTage on this computer to choose a backing file."); return; }
     auto directory = options.dataDirectory / ("Backing files");
-    options.pickDocumentFile (false, "Choose an audio or MIDI backing file", "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.mid;*.midi", {},
+    options.pickDocumentFile (false, "Choose an audio or MIDI backing file", "*.wav;*.aif;*.aiff;*.mid;*.midi", {},
         [this, token = alive, songId, directory] (const std::string& path)
         {
             if (! token->load() || path.empty() || stageLocked) return;
@@ -375,7 +382,7 @@ void InstrumentHostService::importBackingFile (const std::string& songId)
                 {
                     if (token->load() && ! stageLocked && ! isPlayer())
                     {
-                        if (! copied) emitError ("Could not import " + name + " as a backing file.");
+                        if (! copied) emitError ("Could not import " + name + " as a backing file. Choose a WAV, AIFF or MIDI file.");
                         else for (const auto& item : rack->getPerformance().setlist.items)
                         {
                             if (item.itemId != songId) continue;
@@ -466,32 +473,45 @@ bool InstrumentHostService::openClockOutput (const std::string& id)
     if (id == activeClockOutputId) return true;
     // ported: the clock's sink is the rack's (RackHost::ClockSink, over its event list).
     InstrumentRackHost::ClockSink sink;
+    std::shared_ptr<MidiClockSender> next;
     if (! id.empty())
     {
+        MidiClockSender::Send sendMessage;
         if (! listMidiOutputsNow().contains (id)) return false;
         if (options.openMidiOutput)
         {
             std::string error;
             auto destination = options.openMidiOutput (id, error);
             if (! destination) return false;
-            sink = [send = std::move (destination)] (const cr::MidiEvents& messages, double) { send (toMidiBuffer (messages)); };
+            sendMessage = [send = std::move (destination)] (const std::uint8_t* bytes, std::size_t size)
+            {
+                cm::MidiBuffer one;
+                one.addEvent (cm::MidiMessage (bytes, size), 0);
+                send (one);
+            };
         }
         else
         {
             auto output = sharedMidiPort (id);
             if (! output) return false;
-            // ported: the old output had a background thread that sent a block's messages at
-            // their times; ours sends each message as the block hands it over, in order.
-            sink = [output] (const cr::MidiEvents& messages, double)
+            sendMessage = [output] (const std::uint8_t* bytes, std::size_t size)
             {
-                for (const auto event : messages)
-                    output->send (std::span<const std::uint8_t> (event.data, (std::size_t) event.size));
+                output->send (std::span<const std::uint8_t> (bytes, size));
             };
         }
+        // ported: the old output had a background thread that sent a block's messages at their
+        // times. So has ours: the audio thread only queues them (MidiClockSender.h).
+        next = std::make_shared<MidiClockSender> (std::move (sendMessage));
+        sink = [next] (const cr::MidiEvents& messages, double rate) { next->push (messages, rate); };
     }
     rack->setClockOutput (std::move (sink));
     // The rack only keeps the sink; the hook that sends the clock has to be told it changed.
     if (engineHook) engineHook->sendClockTo (*rack);
+    // The audio thread has let go of the old sender by now (the hook stops its clock, which
+    // queues a Stop, before it takes the new sink). End its thread, Stop sent, before the
+    // sender and the port it holds can go.
+    if (clockSender) clockSender->finish();
+    clockSender = std::move (next);
     activeClockOutputId = id;
     return true;
 }
@@ -4506,13 +4526,21 @@ void InstrumentHostService::applyMorphAmount (const std::string& partId, float a
     // once the plug-in is there. The refusal is state, not a burst of errors per tick.
     if (morphSamples.find (partId) == morphSamples.end())
     {
+        // Sampling loads both sounds into the plug-in and puts the old one back. A macro riding
+        // the morph calls this thirty times a second, so after a refusal it is tried again no
+        // sooner than a second later (setting the morph's ends clears the wait).
+        const auto now = cb::counterMs();
+        if (const auto wait = morphRetryAtMs.find (partId); wait != morphRetryAtMs.end() && now < wait->second)
+            return;
         if (const auto refusal = sampleMorph (partId); ! refusal.empty())
         {
             morphRefusals[partId] = refusal;
+            morphRetryAtMs[partId] = now + 1000.0;
             return;
         }
     }
     morphRefusals.erase (partId);
+    morphRetryAtMs.erase (partId);
 
     const auto clamped = clampTo (0.0f, 1.0f, amount);
     const auto& sample = morphSamples[partId];
@@ -4639,10 +4667,18 @@ void InstrumentHostService::handleRecordingSelection(const cv::Value& payload, b
     }
     ensureLibrary();
     const auto available = libraryAvailability();
+    // The instruments are listed once, under the lock: a scan on its thread may be rewriting the
+    // catalogue while the sounds below are compared.
+    std::set<std::string> instruments;
+    {
+        const std::scoped_lock lock (catalogLock);
+        for (const auto& module : catalog->allModules())
+            for (const auto& cls : module.classes)
+                if (cls.isInstrument) instruments.insert (cls.ceId);
+    }
     const auto eligible = [&](const LibraryRecord& record) {
         if (record.hidden || record.type != "preset" || !available(record)) return false;
-        const auto* cls = findClass(record.targetCeId);
-        return cls && cls->isInstrument;
+        return instruments.count (record.targetCeId) != 0;
     };
     setProp (answer, "matches", matchesToVar(nearestSounds(*library,profile,12,eligible,{},false),profile,false));
 }

@@ -720,7 +720,11 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         for (const auto& lane : pattern->lanes)
             if (lane.type == perf::LaneType::drum) drums.push_back (&lane);
         const bool spread = pattern->kitMode == "strength" || pattern->kitMode == "pitch";
-        const auto* lane = drums[spread ? pattern->kitDrum : pad];
+        // ported: the old array answered null past its end; a vector does not. A pad beyond the
+        // pattern's drum lanes (or a kit drum kept from when it had more) is a pad that does nothing.
+        const auto drumIndex = spread ? pattern->kitDrum : pad;
+        if (drumIndex < 0 || drumIndex >= (int) drums.size()) return true;
+        const auto* lane = drums[(size_t) drumIndex];
         if (!lane) return true;
         if(pattern->kitMode=="liveMute")
         {
@@ -729,7 +733,8 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             if(auto* compiled=rack->getEngine().getSong())
             {
                 const int pi=compiled->indexOfPattern(pattern->patternId);
-                if(pi>=0)if(auto mute=compiled->patterns[(size_t)pi].lanes[(size_t)(lane-pattern->lanes.data())].liveMuted)
+                const auto li=(size_t)(lane-pattern->lanes.data());
+                if(pi>=0 && li<compiled->patterns[(size_t)pi].lanes.size())if(auto mute=compiled->patterns[(size_t)pi].lanes[li].liveMuted)
                     mute->store(liveKitMutes.count(id)!=0);
             }
             emitState();return true;
@@ -1399,7 +1404,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                             lockLane.muted = lane->muted;
                             lockLane.resizeSteps();
                             for (int stepIndex = 0; stepIndex < lockLane.steps.size(); ++stepIndex)
-                                if (lockLane.steps[stepIndex].active)
+                                if (lockLane.steps[stepIndex].active && lane->findStep (stepIndex) != nullptr)
                                 {
                                     const auto& sourceStep = lane->steps[stepIndex];
                                     auto& lockStep = lockLane.steps[stepIndex];
@@ -1473,7 +1478,10 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 step->chordNotes.clear();
                 if (const auto* notes = arrayOf (prop (payload, "chord")))
                     for (const auto& note : *notes)
+                    {
+                        if (step->chordNotes.size() >= 16) break;   // a chord, not a list without end
                         step->chordNotes.push_back (clampTo (0, 127, intOf (note)));
+                    }
             }
         }
 
@@ -1553,7 +1561,8 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                     pattern->lanes.erase (pattern->lanes.begin() + (laneIndex));
                 else
                 {
-                    lockLane.steps[stepIndex] = {};
+                    // A lock lane from a loaded rig can be shorter than its source lane.
+                    if (auto* lockStep = lockLane.findStep (stepIndex)) *lockStep = {};
                     removeEmptyLockLane (laneIndex);
                 }
             }
@@ -1573,7 +1582,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 if (lockLane.laneId != lockLaneId
                     || lockLane.lockSourceLaneId != sourceLaneId)
                     continue;
-                lockLane.steps[stepIndex] = {};
+                if (auto* lockStep = lockLane.findStep (stepIndex)) *lockStep = {};
                 removeEmptyLockLane (laneIndex);
                 removed = true;
                 break;
@@ -1680,6 +1689,19 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 }
             }
 
+            // A lock lane from a loaded rig can be shorter than its source lane: it is brought
+            // to the source's length before the step is written.
+            if (lockLane->findStep (stepIndex) == nullptr)
+            {
+                lockLane->stepCount = sourceStepCount;
+                lockLane->stepsPerBeat = sourceStepsPerBeat;
+                lockLane->resizeSteps();
+            }
+            if (lockLane->findStep (stepIndex) == nullptr)
+            {
+                emitError ("Unknown step.");
+                return true;
+            }
             auto& lockStep = lockLane->steps[stepIndex];
             lockStep.active = true;
             lockStep.value = clampTo (0.0f, 1.0f,
@@ -2104,9 +2126,27 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             if (sceneMorph.active && sceneMorph.sceneId == sceneId)
                 sceneMorph = {};
 
-            for (auto i = std::ssize (performance.setlist.items); --i >= 0;)
-                if (performance.setlist.items[i].sceneId == sceneId)
-                    performance.setlist.items.erase (performance.setlist.items.begin() + (i));
+            // The songs on this scene go with it, each as removeSetlistItem takes one out: the
+            // current song stays current by its id (or no song is, with its sections and its
+            // backing stopped), and a rig waiting for a removed song is forgotten.
+            auto& setlist = performance.setlist;
+            const auto currentId = isPositiveAndBelow (setlist.currentIndex, setlist.items.size())
+                                     ? setlist.items[setlist.currentIndex].itemId : std::string();
+            for (auto i = std::ssize (setlist.items); --i >= 0;)
+                if (setlist.items[i].sceneId == sceneId)
+                {
+                    const auto itemId = setlist.items[i].itemId;
+                    pendingSongRigs.erase (itemId);
+                    if (itemId == currentId)
+                    {
+                        if (arrangementPlaying) stopArrangementPlayback (false);
+                        selectSongBacking ({});
+                    }
+                    setlist.items.erase (setlist.items.begin() + (i));
+                }
+            setlist.currentIndex = -1;
+            for (int i = 0; i < setlist.items.size(); ++i)
+                if (setlist.items[i].itemId == currentId) setlist.currentIndex = i;
 
             const auto dropScene = [&sceneId] (perf::Arrangement& arrangement)
             {
@@ -2161,7 +2201,9 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
                                                   doubleOf (prop (payload, "morphBeats")));
         }
 
+        if (cmd == "removeScene") rack->refreshShowTranspose();
         savePerformance();
+        if (cmd == "removeScene") refreshSetlistPreloads();
         emitState();
         return true;
     }
@@ -2925,15 +2967,24 @@ bool InstrumentHostService::handleRigCommands (const std::string& cmd, const cv:
 
     if (cmd == "installLicence")
     {
-        // Either the text of the file, or a path to it. A path is what a file picker gives;
-        // the text is what a paste box gives, and somebody with a licence in an email should
-        // not have to save it first.
+        // Either the text of the file, or a path to it. The text is what a paste box gives,
+        // and somebody with a licence in an email should not have to save it first. A path is
+        // read only for a scripted driver (Options::commandsMayNamePaths): the page must not
+        // get to have any file it names read.
         auto text = textOf (prop (payload, "text"));
         if (text.empty())
         {
             const auto path = textOf (prop (payload, "path"));
             if (! path.empty())
+            {
+                if (! options.commandsMayNamePaths)
+                {
+                    emitError ("Paste the text of the licence instead of naming its file.");
+                    emitState();
+                    return true;
+                }
                 text = loadFileAsString (cb::pathFromUtf8 (path));
+            }
         }
 
         if (const auto failure = installLicence (text); ! failure.empty())
@@ -3026,7 +3077,10 @@ bool InstrumentHostService::handleRigCommands (const std::string& cmd, const cv:
             // The export is a second, explicit command. Previewing must never write anything —
             // "with user review" only means something if the review happens before the file
             // exists, and a preview that also wrote it would make the review decorative.
-            const auto path = textOf (prop (payload, "path"));
+            // A destination of the command's own is for a scripted driver
+            // (Options::commandsMayNamePaths); from the page it would be a way to write a zip
+            // over any file, so there the bundle goes to the data folder.
+            const auto path = options.commandsMayNamePaths ? textOf (prop (payload, "path")) : std::string();
             const auto destination = ! path.empty()
                                        ? cb::pathFromUtf8 (path)
                                        : options.dataDirectory / (

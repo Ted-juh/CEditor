@@ -146,7 +146,10 @@ struct Session
             [] (const clap_host_t* h) { return std::this_thread::get_id() == static_cast<Session*> (h->host_data)->audioThread.load(); }
         };
         static const clap_host_log_t log { [] (const clap_host_t*, clap_log_severity, const char*) {} };
-        static const clap_host_latency_t latency { [] (const clap_host_t* h) { static_cast<Session*> (h->host_data)->restart = true; } };
+        // The latency is only to be read again. A plug-in that wants to be stopped and started
+        // for it asks with request_restart; one that calls this from activate() was restarted
+        // for it every turn of the loop, for ever.
+        static const clap_host_latency_t latency { [] (const clap_host_t* h) { static_cast<Session*> (h->host_data)->latencyDirty = true; } };
         if (std::strcmp (name, CLAP_EXT_GUI) == 0) return &gui;
         if (std::strcmp (name, CLAP_EXT_PARAMS) == 0) return &parameters;
         if (std::strcmp (name, CLAP_EXT_TIMER_SUPPORT) == 0) return &timerSupport;
@@ -159,7 +162,7 @@ struct Session
 
     std::unique_ptr<Module> module;
     const clap_plugin_t* plugin {};
-    std::atomic<bool> callback {}, restart {}, refresh {}, flush {};
+    std::atomic<bool> callback {}, restart {}, refresh {}, flush {}, latencyDirty {};
     std::atomic<uint32_t> requestedSize {};
     clap_host_t host { CLAP_VERSION, this, "HoSTage", "HoSTage", "", "1",
         hostExtension,
@@ -319,6 +322,20 @@ const char* windowApi()
    #endif
 }
 
+/** CLAP gives stop_processing, reset and an active plug-in's flush to the audio thread, which is
+    whichever thread has the plug-in to itself for the call. The worker makes them from the
+    message thread with its audio thread held out of process(), so for their length this thread
+    is the one the plug-in is told is the audio thread. (A plug-in that checks its threads was
+    told otherwise, and the strict ones stop the program for it.) */
+struct ActingAudioThread
+{
+    explicit ActingAudioThread (Session& sessionToUse)
+        : session (sessionToUse), previous (session.audioThread.exchange (std::this_thread::get_id())) {}
+    ~ActingAudioThread() { session.audioThread.store (previous); }
+    Session& session;
+    const std::thread::id previous;
+};
+
 class ClapPlugin final : public HostedPlugin
 {
 public:
@@ -439,6 +456,7 @@ public:
         if (params)
         {
             collectParameters();
+            const ActingAudioThread acting (*session);   // an active plug-in's flush is the audio thread's
             if (! events.empty()) params->flush (plugin(), &inEvents, &outEvents);
         }
         dest.clear();
@@ -520,11 +538,20 @@ public:
     }
     void release() override
     {
-        if (processing) plugin()->stop_processing (plugin());
+        if (processing)
+        {
+            const ActingAudioThread acting (*session);
+            plugin()->stop_processing (plugin());
+        }
         if (active) plugin()->deactivate (plugin());
         processing = active = false;
     }
-    void reset() override { if (active) plugin()->reset (plugin()); }
+    void reset() override
+    {
+        if (! active) return;
+        const ActingAudioThread acting (*session);
+        plugin()->reset (plugin());
+    }
     void setNonRealtime (bool offline) override
     {
         if (const auto* render = session->extension<clap_plugin_render_t> (CLAP_EXT_RENDER))
@@ -548,6 +575,7 @@ public:
     // away from it.
     bool restartWanted() override { return session->restart.exchange (false) && active; }
     void restart() override { prepare (currentRate, maxBlock, false); }
+    bool latencyMayHaveChanged() override { return session->latencyDirty.exchange (false); }
 
     void process (ProcessCall& call) override
     {

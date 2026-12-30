@@ -803,9 +803,13 @@ public:
     /** What changed since `sinceRev`, applied to a library's records and collections directly, so
         the journal does not hear of it: it is what is stored, not a change to store. Returns how many
         records and collections this changed in memory — which is what another process wrote,
-        since this process's own writes are already there. */
+        since this process's own writes are already there. A row this sync wrote itself
+        (`ownWrites`) is read back like any other, since another process may have changed other
+        fields of it, but is not counted: it comes back unlike the copy in memory in ways that are
+        not a change (its versions' states not loaded, its numbers as the database rounds them),
+        and every write was reported as somebody else's. */
     int pull (std::vector<LibraryRecord>& records, std::vector<SmartCollection>& collections,
-              std::int64_t sinceRev)
+              std::int64_t sinceRev, const std::set<std::string>& ownWrites = {})
     {
         int changed = 0;
 
@@ -874,7 +878,8 @@ public:
                     if (! (existing == record))
                     {
                         existing = std::move (record);
-                        ++changed;
+                        if (ownWrites.count (existing.recordId) == 0)
+                            ++changed;
                     }
                 }
                 else
@@ -1538,7 +1543,7 @@ LibraryStore::SyncReport LibraryStore::run (Library& library, bool readOthers)
         }
 
         if (readOthers)
-            report.changedByOthers = d.database->pull (library.records, library.smartCollections, d.seenRev);
+            report.changedByOthers = d.database->pull (library.records, library.smartCollections, d.seenRev, written);
         transaction.commit();
 
         // Only a read moves the marks. After a write alone, this process has not seen what others

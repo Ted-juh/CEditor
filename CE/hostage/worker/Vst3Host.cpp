@@ -34,6 +34,7 @@
 #include <set>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 #if defined (__APPLE__)
@@ -1280,6 +1281,14 @@ public:
             if (processDouble) std::fill_n (call.f64[row], call.frames, 0.0);
             else std::fill_n (call.f32[row], call.frames, 0.0f);
         }
+        // A block longer than the one prepared for is played as far as that. The rest of each row
+        // still held the input: silence it.
+        if (frames < call.frames)
+            for (row = 0; row < call.channels; ++row)
+            {
+                if (processDouble) std::fill_n (call.f64[row] + frames, call.frames - frames, 0.0);
+                else std::fill_n (call.f32[row] + frames, call.frames - frames, 0.0f);
+            }
 
         // What the processor changed itself: the worker's values, and the controller next turn.
         for (int32 i = 0; i < outputChanges.used; ++i)
@@ -1306,9 +1315,25 @@ public:
         for (size_t i = 0; i < controllerDirty.size(); ++i)
             if (controllerDirty[i].exchange (false, std::memory_order_relaxed))
                 controller->setParamNormalized (parameterIds[i], getValue (i));
-        if (restartFlags.exchange (0) & (Vst::kParamValuesChanged | Vst::kParamTitlesChanged))
+        const auto flags = restartFlags.exchange (0);
+        if (flags & (Vst::kParamValuesChanged | Vst::kParamTitlesChanged))
             refreshValuesFromController();
+        if (flags & Vst::kLatencyChanged)
+            latencyRestart = latencyReread = true;
     }
+
+    // kLatencyChanged: the plug-in is stopped and started (many take their new latency only
+    // then) and the latency is read again, which the worker passes to the host. It was
+    // acknowledged and dropped, so a look-ahead switched on after the load was never lined up.
+    bool restartWanted() override { return std::exchange (latencyRestart, false) && active; }
+    void restart() override
+    {
+        prepare (currentRate, maxFrames, processDouble);
+        // A plug-in that says so again from inside setActive is answering this restart, not
+        // asking for another one.
+        restartFlags.fetch_and (~static_cast<int32> (Vst::kLatencyChanged));
+    }
+    bool latencyMayHaveChanged() override { return std::exchange (latencyReread, false); }
 
     std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
     {
@@ -1543,6 +1568,20 @@ private:
             }
             return;
         }
+        else if (kind == 0xc0)
+        {
+            // A program change picks from the program list, through the list's own parameter,
+            // as setCurrentProgram does. (It was dropped.) The list is read once, at the load.
+            const auto count = static_cast<int> (programNames.size());
+            const auto program = static_cast<int> (m.byte1());
+            if (programParameter < 0 || count <= 1 || program >= count) return;
+            const auto index = static_cast<size_t> (programParameter);
+            const double value = static_cast<double> (program) / static_cast<double> (count - 1);
+            inputChanges.add (parameterIds[index], offset, value);
+            storeValue (index, static_cast<float> (value));
+            controllerDirty[index].store (true, std::memory_order_relaxed);
+            return;
+        }
         else
             return;
         inputEvents.addEvent (e);
@@ -1620,6 +1659,7 @@ private:
     std::mutex pendingLock;
     std::vector<std::pair<Vst::ParamID, double>> pendingToProcessor;
     std::atomic<int32> restartFlags { 0 };
+    bool latencyRestart = false, latencyReread = false;   // message thread only
 
     int programParameter = -1;
     Vst::UnitID programUnit = Vst::kRootUnitId;

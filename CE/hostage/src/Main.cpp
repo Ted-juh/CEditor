@@ -466,10 +466,16 @@ public:
         // have the bridge. With a dev server, that server's pages too.
         webOptions.allowNavigation = [devUrl] (const std::string& url) { return devUrl && cw::sameOrigin (*devUrl, url); };
 
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        webOptions.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME); cw::stop(); }); };
+
         webview = std::make_unique<cw::WebView> (webOptions);
-        if (! webview->loadedOK())
+        if (! webview->loadedOK() || ! cw::WebView::runtimeAvailable())
         {
-            std::fprintf (stderr, "HoSTage could not create its web view, so it cannot show its window.\n");
+            // A window with nothing in it would say nothing, so say why, and stop.
+            cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME);
             failedToStart = true;
             return;
         }

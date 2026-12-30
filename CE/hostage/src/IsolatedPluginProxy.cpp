@@ -313,6 +313,8 @@ IsolatedPluginProxy::IsolatedPluginProxy (Metadata metadataToUse,
         ownedParameters.push_back (std::move (remote));
     }
     streamRate = initialRate;
+    pluginLatency.store (metadata.latencySamples);
+    preparedBlockSize.store (initialBlockSize);
     latencySamples.store (metadata.latencySamples + initialBlockSize);
 }
 
@@ -526,8 +528,30 @@ void IsolatedPluginProxy::launchAsync (const fs::path& workerExecutable,
                                 {
                                     LiveWorkerDiagnostics::append (
                                         diagnosticLog, "process_started", generation, pluginName);
-                                    const auto hello = connection->control->receive (15'000);
-                                    if (! hello)
+                                    // Waited for in short turns, so a worker that has died
+                                    // (a plug-in crashing as it loads) is noticed at once and
+                                    // not after the whole fifteen seconds. A turn that ran out
+                                    // keeps what it had read of the frame.
+                                    DecodeResult hello;
+                                    const auto helloDeadline = cb::counterMs() + 15'000.0;
+                                    bool workerGone = false;
+                                    for (;;)
+                                    {
+                                        hello = connection->control->receive (workerGone ? 50 : 200);
+                                        // Only a wait that ran out is worth another turn; a
+                                        // frame that is wrong is an answer.
+                                        if (hello || workerGone || cb::counterMs() >= helloDeadline
+                                            || (hello.error.find ("timed out") == std::string::npos
+                                                && hello.error.find ("incomplete") == std::string::npos))
+                                            break;
+                                        // Gone: one more short read, for the reason it may have
+                                        // written on its way out.
+                                        workerGone = ! connection->process->isRunning();
+                                    }
+                                    if (! hello && workerGone)
+                                        error = "the plug-in worker ended before it answered (exit code "
+                                                    + std::to_string (connection->process->getExitCode()) + ")";
+                                    else if (! hello)
                                         error = ! hello.error.empty() ? hello.error
                                                                       : "invalid worker handshake";
                                     else if (hello.message.type == MessageType::error)
@@ -846,7 +870,12 @@ void IsolatedPluginProxy::prepareToPlay (double sampleRate, int blockSize)
                     MessageType::prepare, 5000);
     streamRate = sampleRate;
     blockBridge->setPipelineLatency (static_cast<std::uint32_t> (blockSize), sampleRate);
-    latencySamples.store (metadata.latencySamples + blockSize, std::memory_order_release);
+    // The worker read the plug-in's latency again as it prepared: another rate or block can
+    // give another figure than the one in the handshake.
+    readWorkerLatency();
+    preparedBlockSize.store (blockSize, std::memory_order_release);
+    latencySamples.store (pluginLatency.load (std::memory_order_acquire) + blockSize, std::memory_order_release);
+    latencyChanged.store (false, std::memory_order_release);   // the rack asks latency() after a prepare
     // Seed the fallback now, while the worker's message thread is certainly free: the first
     // session save can otherwise land while an editor is being built, with nothing to hand
     // it but a failure.
@@ -1109,6 +1138,14 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
         [this] { return connection->mapping->signalInputReady(); },
         [this] (const PluginWorkerBlockBridge::Result& late) { applyWorkerParameterEvents (late); });
     applyWorkerParameterEvents (result);
+    // A plug-in whose latency changed while it plays (a look-ahead switched on): latency() answers
+    // the new figure from here, and the controlling thread hears of it from takeLatencyChanged.
+    if (readWorkerLatency())
+    {
+        latencySamples.store (pluginLatency.load (std::memory_order_acquire)
+                                  + preparedBlockSize.load (std::memory_order_acquire), std::memory_order_release);
+        latencyChanged.store (true, std::memory_order_release);
+    }
     const auto now = cb::counterMs();
     const auto period = 1000.0 * audio.frames() / streamRate;
     auto& slot = timings[result.publishedSequence % plugin_worker::dataPlaneSlotCount];
@@ -1128,6 +1165,16 @@ void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
                                    std::memory_order_release);
         workerFailed.store (true, std::memory_order_release);
     }
+}
+
+bool IsolatedPluginProxy::readWorkerLatency() noexcept
+{
+    const auto word = connection->mapping->dataPlane().getHeader()->pluginLatency.load (std::memory_order_acquire);
+    if (word == 0)
+        return false;   // the worker has not said
+    // The plug-in can write this word too: held to the most a worker reports.
+    const auto latency = static_cast<int> (std::min (word - 1, maxPluginLatencySamples));
+    return pluginLatency.exchange (latency, std::memory_order_acq_rel) != latency;
 }
 
 bool IsolatedPluginProxy::processFailed() const noexcept

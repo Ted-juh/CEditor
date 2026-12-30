@@ -8,8 +8,10 @@
 //
 // For a fixture known to reject the 64-byte probe, pass "" for the first class and
 // --expect-refusal to check that a refusal reaches the proxy.
-// With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it says so and passes: there is no
-// plug-in in the repository to run.
+// With no module (HOSTAGE_TEST_PLUGIN unset when CTest runs it) it runs the plug-in the root build
+// makes beside it, the Panel Probe's CLAP (<build folder>/plugins), so that a plain ctest loads,
+// plays and saves a real plug-in; its window is left alone then. Built alone, with no such
+// plug-in near, it prints SKIPPED and passes, having checked the scanner's argument only.
 #include "WorkerArguments.h"
 #include "ChildProcess.h"
 #include "IsolatedPluginProxy.h"
@@ -28,6 +30,19 @@
 #include <vector>
 
 using namespace conspire::host;
+
+/** The Panel Probe's CLAP as the root build leaves it, looked for from the scanner's folder up
+    (build/native/CE/hostage/Release/... to build/native/plugins); empty when it is not there. */
+static std::string builtProbePlugin (const std::string& scanner)
+{
+    std::error_code error;
+    auto folder = fs::absolute (cb::pathFromUtf8 (scanner), error).parent_path();
+    for (int level = 0; level < 6 && ! error && ! folder.empty(); ++level, folder = folder.parent_path())
+        for (const char* place : { "plugins/Panel Probe.clap", "plugins/CLAP/Panel Probe.clap" })
+            if (std::error_code missing; fs::exists (folder / place, missing))
+                return pathText (folder / place);
+    return {};
+}
 
 static std::string scanModule (const std::string& scanner, const std::string& module)
 {
@@ -61,11 +76,18 @@ int main (int argc, char* argv[])
             return 1;
         }
     }
-    if (argc < 4 || std::string (argv[3]).empty())
+    std::string module = argc >= 4 ? std::string (argv[3]) : std::string();
+    const bool ownProbe = module.empty() && argc >= 3;
+    if (ownProbe)
+        module = builtProbePlugin (argv[1]);
+    if (argc < 3 || module.empty())
     {
-        std::printf ("skip  no plug-in named (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2, or AudioUnit:system)\n");
+        std::printf ("SKIPPED  no plug-in was loaded, played or saved: none was named and the Panel Probe's CLAP is not"
+                     " built beside this test (set HOSTAGE_TEST_PLUGIN to a .vst3, .clap or .lv2, or AudioUnit:system)\n");
         return 0;
     }
+    if (ownProbe)
+        std::printf ("note  no plug-in named: running the Panel Probe this build made, %s\n", module.c_str());
     int failures = 0;
     const auto check = [&failures] (bool condition, const std::string& what)
     {
@@ -75,7 +97,7 @@ int main (int argc, char* argv[])
     };
 
     // -- the scanner ----------------------------------------------------------------------------
-    const auto output = scanModule (argv[1], argv[3]);
+    const auto output = scanModule (argv[1], module);
     const auto report = xml::parse (output);
     const xml::Element* plugin = nullptr;
     const std::string wanted = argc > 4 ? argv[4] : "";
@@ -273,7 +295,15 @@ int main (int argc, char* argv[])
     const bool display = std::getenv ("DISPLAY") != nullptr, pictured = true;
    #endif
     auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get());
-    if (proxy != nullptr && proxy->hasEditor() && display)
+    // The latency the rack lines paths up by: the plug-in's own and the one block the pipeline
+    // adds. The worker says the plug-in's again after every prepare, and that is no change.
+    if (proxy != nullptr)
+        check (processor->latency() >= 256 && ! proxy->takeLatencyChanged(),
+               "the latency is the plug-in's and one block (" + std::to_string (processor->latency())
+                   + " samples), and is not reported changed");
+    if (proxy != nullptr && proxy->hasEditor() && display && ownProbe)
+        std::printf ("skip  the editor: not opened for the build's own Panel Probe (name a plug-in to check one)\n");
+    else if (proxy != nullptr && proxy->hasEditor() && display)
     {
         check (proxy->sendEditorOpen (proxy->floatingEditorOnly() ? 0 : 1), "the editor open is accepted");
         std::string state;

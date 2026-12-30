@@ -85,11 +85,14 @@ public:
     {
         try { thread = std::thread ([this] { run(); finished.store (true); }); }
         catch (...) { return false; }
+        started = true;
         return true;
     }
     void signalThreadShouldExit() noexcept { exitRequested.store (true, std::memory_order_release); }
     bool threadShouldExit() const noexcept { return exitRequested.load (std::memory_order_acquire); }
     bool isThreadRunning() const noexcept { return thread.joinable() && ! finished.load(); }
+    /** True when it was started and its run() has not returned, joined or let go. */
+    bool stillInRun() const noexcept { return started && ! finished.load(); }
     /** Asks it to stop and waits up to `ms` (then lets it go: the process is ending). */
     void stopThread (int ms)
     {
@@ -106,6 +109,7 @@ protected:
 
 private:
     std::thread thread;
+    bool started = false;   // the starting thread's
     std::atomic<bool> exitRequested { false }, finished { false };
 };
 
@@ -185,6 +189,16 @@ cv::Value createMetadata (HostedPlugin& processor, bool crashDumpsAvailable,
     object.set ("programNames", cv::Value (std::move (programNames)));
     object.set ("parameters", parameterMetadata (processor));
     return cv::Value (std::move (object));
+}
+
+/** Message thread: the plug-in's latency, read again and left in the shared header, where the
+    proxy finds it as its blocks come back (after a prepare, a restart, or the plug-in saying
+    that it changed). */
+void publishLatency (HostedPlugin& processor, SharedDataPlaneMapping& mapping)
+{
+    const auto samples = std::clamp (processor.latencySamples(), 0, static_cast<int> (maxPluginLatencySamples));
+    mapping.dataPlane().getHeader()->pluginLatency.store (1u + static_cast<std::uint32_t> (samples),
+                                                          std::memory_order_release);
 }
 
 Message errorReply (std::uint32_t generation, std::int64_t requestId,
@@ -1055,8 +1069,9 @@ public:
                          WorkerEditorController& editorToUse,
                          std::uint32_t generationToUse, std::uint32_t maxFramesToUse,
                          std::atomic<bool>& quitToUse,
-                         std::atomic<bool>& processorControlActiveToUse, HostParameterRevisions& revisions)
-        : processor (processorToUse),
+                         std::atomic<bool>& processorControlActiveToUse, HostParameterRevisions& revisions,
+                         SharedDataPlaneMapping& mappingToUse)
+        : processor (processorToUse), mapping (mappingToUse),
           channel (channelToUse), editor (editorToUse), generation (generationToUse),
           maxFrames (maxFramesToUse), quit (quitToUse),
           processorControlActive (processorControlActiveToUse), hostRevisions (revisions)
@@ -1282,14 +1297,31 @@ private:
                 reply = errorReply (generation, requestId, "invalid worker prepare request");
             else
             {
+                bool prepared = false;
                 invokeExclusiveProcessor ([&]
                 {
                     const bool newInstance = processor.prepareReplacesInstance (sampleRate, blockSize);
                     if (newInstance) editor.closeViewForNewInstance();
-                    processor.release();
-                    processor.prepare (sampleRate, blockSize, processor.usesDouble());
+                    try
+                    {
+                        processor.release();
+                        prepared = processor.prepare (sampleRate, blockSize, processor.usesDouble());
+                    }
+                    catch (...)
+                    {
+                        // The frame's view was closed for this and there is no instance to open
+                        // one on: the frame goes too, so nothing is left that says "ready" with
+                        // no view in it while the worker winds down.
+                        if (newInstance) editor.destroyNow();
+                        throw;
+                    }
                     if (newInstance) editor.reopenViewOnNewInstance();
+                    if (prepared) publishLatency (processor, mapping);
                 });
+                // A plug-in that would not start at the new rate or block is silent from here on.
+                // That was answered as a success; the host is told, as it is at the first prepare.
+                if (! prepared)
+                    reply = errorReply (generation, requestId, "the plug-in would not prepare to play");
             }
         }
         else if (message.type == MessageType::release)
@@ -1580,6 +1612,7 @@ private:
     }
 
     HostedPlugin& processor;
+    SharedDataPlaneMapping& mapping;
     PluginWorkerControlChannel& channel;
     WorkerEditorController& editor;
     const std::uint32_t generation;
@@ -1832,6 +1865,7 @@ int main (int argc, char* argv[])
         if (! processor->prepare (sampleRate, blockSize, processor->supportsDouble()))
             throw std::runtime_error ("the plug-in would not prepare to play");
         crashReporter.reinstall();
+        publishLatency (*processor, mapping);
 
         if (! control.send (makeJsonMessage (MessageType::createReply, generation, 0,
                                              createMetadata (*processor, crashDumpsAvailable,
@@ -1859,7 +1893,7 @@ int main (int argc, char* argv[])
     HostParameterRevisions hostRevisions (processor->parameters().size());
     WorkerAudioThread audio (*processor, mapping, processorControlActive, hostRevisions);
     WorkerControlThread commands (*processor, control, editor, generation,
-                                  config.maxFrames, quit, processorControlActive, hostRevisions);
+                                  config.maxFrames, quit, processorControlActive, hostRevisions, mapping);
     const auto audioStarted = audio.startThread();
     const auto commandsStarted = audioStarted && commands.startThread();
     if (! commandsStarted)
@@ -1885,13 +1919,16 @@ int main (int argc, char* argv[])
         const auto started = counterMs();
         loop.runFor (20);
         processor->idle();
+        bool readLatency = processor->latencyMayHaveChanged();
         // A restart the plug-in asked for stops it and frees its buffers, so it is kept out of
         // idle(), which runs beside process(): the audio thread is held off as for any prepare.
         if (processor->restartWanted())
         {
             const ProcessorControl control (processorControlActive);
             processor->restart();
+            readLatency = true;
         }
+        if (readLatency) publishLatency (*processor, mapping);
         editor.checkFloatingClose();
         const auto took = static_cast<int> (counterMs() - started);
         if (took > longestDispatchMs.load (std::memory_order_relaxed))
@@ -1913,6 +1950,18 @@ int main (int argc, char* argv[])
 
     commands.stopThread (100);
     audio.stopThread (1500);
+    if (commands.stillInRun() || audio.stillInRun())
+    {
+        // A thread that missed its deadline is still inside the plug-in, or waiting on it.
+        // Destroying the plug-in under it crashed at exit, and the crash was put down to the
+        // plug-in. The process ends here instead, as the watchdog ends it; the host removes
+        // the pipe and the mapping.
+        const int code = audio.processorFailed() ? 72 : 0;
+       #if defined (_WIN32)
+        if (TerminateProcess (GetCurrentProcess(), static_cast<UINT> (code)) == FALSE)
+       #endif
+            std::_Exit (code);
+    }
     editor.destroyNow();    // message thread, and the loop is over: release the parked editor
     {
         const std::scoped_lock lock (callbackLock);

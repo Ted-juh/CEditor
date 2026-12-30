@@ -116,8 +116,9 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
         ensureLibrary();
         const auto query = libraryQueryFromVar (payload);
         const auto consumer = textOf (prop (payload, "consumer"));
-        const auto offset = std::max (0, intOf (propOr (payload, "offset", 0)));
-        const auto limit = std::max (0, intOf (propOr (payload, "limit", 0)));
+        // Both capped, so that adding them (here and in emitLibrary) cannot overflow an int.
+        const auto offset = clampTo (0, 1000000000, intOf (propOr (payload, "offset", 0)));
+        const auto limit = clampTo (0, 1000000000, intOf (propOr (payload, "limit", 0)));
         // Background consumers (for example Setlist's rack picker) must not replace the
         // Sounds browser's remembered view. They receive the same payload, tagged so the web
         // store can route it to a separate cache.
@@ -789,6 +790,13 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             const auto amount = clampTo (0.0f, 1.0f,
                                               (float) doubleOf (propOr (payload, "amount", 1.0)));
             restoreProcessorState (*instrument, before);
+            if (! refusal.empty())
+            {
+                // A state the plug-in would not take leaves nothing to blend between: the sound
+                // is back as it was, and the page is told why nothing moved.
+                emitError (refusal);
+                return true;
+            }
             const auto parameters = processorParameters (*instrument);
             for (size_t i = 0; i < valuesA.size() && i < valuesB.size(); ++i)
             {
@@ -865,6 +873,7 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             rack->setPartMorph (partId, {}, {}, {}, {});
             morphSamples.erase (partId);
             morphRefusals.erase (partId);
+            morphRetryAtMs.erase (partId);
             savePerformance();
             emitState();
             return true;
@@ -914,6 +923,7 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
         rack->setPartMorph (partId, a->recordId, a->name, b->recordId, b->name);
         morphSamples.erase (partId);
         morphRefusals.erase (partId);
+        morphRetryAtMs.erase (partId);
 
         // Read the ends now rather than on the first ride, so the first turn of the macro is
         // a turn and not a wait — and so a pair that cannot be read (the preset file gone, the
@@ -1433,14 +1443,20 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
                 user.tags.clear();
                 if (const auto* tags = arrayOf (prop (payload, "tags")))
                     for (const auto& t : *tags)
+                    {
+                        if (user.tags.size() >= 64) break;      // a page cannot grow a record without end
                         user.tags.push_back (txt::trim (textOf (t)));
+                    }
             }
             if (fields->contains ("collections"))
             {
                 user.collections.clear();
                 if (const auto* collections = arrayOf (prop (payload, "collections")))
                     for (const auto& c : *collections)
+                    {
+                        if (user.collections.size() >= 64) break;
                         user.collections.push_back (txt::trim (textOf (c)));
+                    }
             }
         }
 
@@ -3234,19 +3250,22 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
     // block is running, so a removed callback is never called once remove() returns.
     static constexpr int kSlots = 16;
 
-    void add (ca::AudioCallback* callback)
+    /** False when every slot is taken: the callback was not added, and will not be called. */
+    bool add (ca::AudioCallback* callback)
     {
-        if (callback == nullptr) return;
+        if (callback == nullptr) return true;
         ca::StreamInfo info;
         bool start = false;
         {
             const std::scoped_lock lock (guard);
             for (auto& slot : slots)
-                if (slot.load (std::memory_order_relaxed) == callback) return;
+                if (slot.load (std::memory_order_relaxed) == callback) return true;
             start = running;
             info = stream;
         }
         if (start) callback->aboutToStart (info);
+        bool placed = false;
+        {
         const std::scoped_lock lock (guard);
         // After the last used slot, so the order callbacks were added in is the order they run.
         int last = -1;
@@ -3255,10 +3274,19 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
         if (last + 1 >= kSlots && ! running)
             last = compactLocked() - 1;   // gaps closed only while no block can run
         if (last + 1 < kSlots)
+        {
             slots[(size_t) (last + 1)].store (callback, std::memory_order_release);
+            placed = true;
+        }
         else
             for (auto& slot : slots)      // full while running: the first gap
-                if (slot.load (std::memory_order_relaxed) == nullptr) { slot.store (callback, std::memory_order_release); break; }
+                if (slot.load (std::memory_order_relaxed) == nullptr)
+                { slot.store (callback, std::memory_order_release); placed = true; break; }
+        }
+        // No room: it was told it was starting and will never run, so it is told it has stopped,
+        // and the caller hears that it was not added.
+        if (! placed && start) callback->stopped();
+        return placed;
     }
 
     void remove (ca::AudioCallback* callback)
@@ -3482,7 +3510,8 @@ MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player)
 void InstrumentHostService::addAudioCallback (ca::AudioCallback* callback)
 {
     if (audioCallbacks == nullptr) audioCallbacks = std::make_shared<AudioCallbackList>();
-    audioCallbacks->add (callback);
+    if (! audioCallbacks->add (callback))
+        emitError ("Too many audio checks are running at once. Stop one and try again.");
 }
 
 void InstrumentHostService::removeAudioCallback (ca::AudioCallback* callback)
@@ -3578,14 +3607,14 @@ std::string InstrumentHostService::setAudioDeviceSetup (const ca::AudioSetup& se
     return {};
 }
 
-void InstrumentHostService::startAudioDevice()
+std::string InstrumentHostService::startAudioDevice()
 {
-    if (audioDevice == nullptr) return;
+    if (audioDevice == nullptr) return {};
     if (audioCallbacks == nullptr) audioCallbacks = std::make_shared<AudioCallbackList>();
     // The whole list, as setAudioDeviceSetup starts it: the gate is one callback among the
     // probes (line check, input learn, loopback), and a device started on the gate alone
     // would leave the rest unheard.
-    audioDevice->start (*audioCallbacks);
+    return audioDevice->start (*audioCallbacks);
 }
 
 cm::MidiSystem* InstrumentHostService::midiDevices()

@@ -1193,12 +1193,11 @@ bool InstrumentHostService::goToSetlistItem (int index)
 
         if (rackProcessorsReady())
         {
+            // The rack is this song's by now, so the song stays current: only its scene did not
+            // start, and that is said. (Going back to the old index would show the old song
+            // over the new song's rack.)
             if (! item.sceneId.empty() && ! launchScene (item.sceneId))
-            {
-                const_cast<Performance&> (rack->getPerformance()).setlist.currentIndex = previous;
-                rack->refreshShowTranspose();
-                return false;
-            }
+                emitError ("The song is loaded, but its scene could not be started. Launch it again.");
             if (! item.pageId.empty())
             {
                 currentSurfacePageId = item.pageId;
@@ -1239,7 +1238,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         if (! item.sceneId.empty() && ! launchScene (item.sceneId))
         {
             setlist.currentIndex = previous;
-            return false;
+            return refuse ("Its scene could not be started.");
         }
         if (! item.pageId.empty())
         {
@@ -1807,19 +1806,29 @@ std::vector<std::string> InstrumentHostService::currentMidiPortNames()
 {
     static std::unique_ptr<cm::MidiSystem> system;
     static bool tried = false;
+    // A MIDI system that cannot be made, or cannot list its ports just now, is no ports: this is
+    // called while the state is built, and an exception from here would take the whole state with it.
     if (! tried)
     {
         tried = true;
-        std::string problem;
-        system = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage ports", {}, problem);
+        try
+        {
+            std::string problem;
+            system = cm::MidiSystem::native() (cm::MidiSystem::defaultApi(), "HoSTage ports", {}, problem);
+        }
+        catch (...) { system.reset(); }
     }
     std::vector<std::string> names;
     if (system == nullptr)
         return names;
-    for (const auto& input : system->inputs())
-        txt::addIfNotAlreadyThere (names, input.name.displayName);
-    for (const auto& output : system->outputs())
-        txt::addIfNotAlreadyThere (names, output.name.displayName);
+    try
+    {
+        for (const auto& input : system->inputs())
+            txt::addIfNotAlreadyThere (names, input.name.displayName);
+        for (const auto& output : system->outputs())
+            txt::addIfNotAlreadyThere (names, output.name.displayName);
+    }
+    catch (...) {}
     return names;
 }
 
@@ -2987,6 +2996,31 @@ void InstrumentHostService::drainParameterEvents()
     tickMidiHealth();
     tickLibrarySync();
 
+    // A plug-in may change its latency while it plays (look-ahead switched on, oversampling).
+    // Its worker says so once; the rack then measures every path again.
+    {
+        bool latencyMoved = false;
+        const auto ask = [&] (cr::Processor* processor)
+        {
+            if (auto* worker = dynamic_cast<PluginWorkerBoundary*> (processor))
+                if (worker->takeLatencyChanged()) latencyMoved = true;
+        };
+        const auto& performance = rack->getPerformance();
+        const auto askAll = [&] (const std::vector<cr::EffectSlot>& slots)
+        {
+            for (const auto& slot : slots) ask (rack->getEffect (slot.effectId));
+        };
+        for (const auto& part : performance.parts)
+        {
+            ask (rack->getInstrument (part.partId));
+            askAll (part.effects);
+        }
+        askAll (performance.masterEffects);
+        for (const auto& chain : performance.returns) askAll (chain.effects);
+        for (const auto& chain : performance.buses)   askAll (chain.effects);
+        if (latencyMoved) rack->refreshLatency();
+    }
+
     // A dedicated small packet, not a document/state push. Draining even when the browser
     // is hidden prevents old audio from flashing on reopening. The graph only accumulates
     // atomic peaks; all JSON allocation and event delivery happens here, at UI rate.
@@ -3432,7 +3466,8 @@ fs::path InstrumentHostService::snapshotCacheFile (const PluginClassRecord& reco
     // hashed half so it is unique: a ceId is an identifier string with characters a filename
     // cannot carry, and two vendors are perfectly free to both ship a "Compressor".
     // Ported: the hash is our FNV-1a now, so thumbnails cached before are captured again.
-    const auto readable = txt::trim (legalFileName (record.name).substr (0, 40));
+    // Cut between characters: half of one is not UTF-8, and a path made from that can throw.
+    const auto readable = txt::trim (txt::substring (legalFileName (record.name), 0, 40));
     const auto unique = txt::toHexString (fnv1a64 (record.ceId + "|" + record.version));
 
     return options.dataDirectory / "plugin-thumbnails"
@@ -3588,6 +3623,7 @@ void InstrumentHostService::runScanNow(const std::vector<fs::path>& roots, const
         const std::scoped_lock lock (catalogLock);
         working = *catalog;
     }
+    const PluginCatalog before = working;   // to tell, at the end, what was changed meanwhile
 
     auto candidates = selected.empty() ? PluginScannerCoordinator::enumerateVst3Candidates(roots) : selected;
     // The modules asked of the system rather than found in a folder (macOS: the Audio Units).
@@ -3611,6 +3647,18 @@ void InstrumentHostService::runScanNow(const std::vector<fs::path>& roots, const
 
     {
         const std::scoped_lock lock (catalogLock);
+        // A quarantine cleared by hand while the scan ran is on the live catalogue only, and the
+        // copy would put it back. It is carried over, unless the scan itself judged the module
+        // again (its failures moved on from where they started).
+        for (const auto& was : before.allModules())
+        {
+            if (! was.quarantined) continue;
+            const auto* live = catalog->findModule (was.path);
+            const auto* scanned = working.findModule (was.path);
+            if (live != nullptr && ! live->quarantined
+                && scanned != nullptr && scanned->quarantined && scanned->failureCount == was.failureCount)
+                working.clearQuarantine (was.path);
+        }
         *catalog = working;
         saveCatalog();
     }

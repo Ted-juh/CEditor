@@ -69,6 +69,7 @@
 #include <mutex>
 #include <set>
 #include <stdexcept>
+#include <utility>
 #include <thread>
 #include <unordered_map>
 
@@ -768,6 +769,14 @@ public:
     int latencySamples() const override
     {
         return latencyPort >= 0 ? (int) std::max (0.0f, std::round (outputValues[(std::size_t) latencyPort].load())) : 0;
+    }
+    // The plug-in writes its latency port in every run(), and may write another figure when a
+    // look-ahead is switched: the port as the audio thread last stored it, against what was last
+    // passed on.
+    bool latencyMayHaveChanged() override
+    {
+        const auto now = latencySamples();
+        return std::exchange (reportedLatency, now) != now;
     }
     double tailSeconds() const override { return 0.0; }
     bool supportsDouble() const override { return false; }
@@ -1576,6 +1585,7 @@ private:
     std::vector<std::vector<std::uint64_t>> atomStage;  // by port: an atom input's whole block, while it is run in pieces
     std::uint32_t blockCount = 0;
     int audioIn = 0, audioOut = 0, midiInPort = -1, midiOutPort = -1, latencyPort = -1, timePort = -1;
+    int reportedLatency = -1;   // message thread only
 
     // The transport as last sent, and where it would be by the next block had nothing changed.
     struct SentPosition

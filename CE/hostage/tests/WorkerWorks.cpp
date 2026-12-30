@@ -77,6 +77,13 @@ int main()
                "the plug-ins come back as they were written");
         check (read.instrumentClasses().size() == 1 && read.effectClasses().size() == 1,
                "an instrument and an effect");
+        // A scan that names the module with the other slash, or one at its end, names the same
+        // module: it is not marked missing.
+        read.markMissingExcept ({ "\\plugins\\Stub.vst3\\" });
+        check (read.findModule ("/plugins/Stub.vst3") != nullptr && ! read.findModule ("/plugins/Stub.vst3")->missing,
+               "a present module spelt another way is not marked missing");
+        read.markMissingExcept ({ "/plugins/Other.vst3" });
+        check (read.findModule ("/plugins/Stub.vst3")->missing, "and one that is not there is");
         std::error_code ignored;
         fs::remove_all (folder, ignored);
     }
@@ -149,6 +156,11 @@ int main()
         hostMapping.signalInputReady();
         check (hostMapping.waitForOutput (5000) == WaitResult::signalled, "a block's signal goes there and back");
         audio.join();
+
+        // The plug-in's latency, as the worker leaves it for the proxy (one more than the samples).
+        check (hostMapping.dataPlane().getHeader()->pluginLatency.load() == 0, "no latency is reported before the worker says");
+        workerMapping.dataPlane().getHeader()->pluginLatency.store (1 + 64);
+        check (hostMapping.dataPlane().getHeader()->pluginLatency.load() == 65, "the worker's latency reaches the host's side");
 
         // The worker's side scribbles on the shared header, as a plug-in's wild write might. The
         // host's view keeps the sizes it was made with, and its blocks stay inside the mapping.

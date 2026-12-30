@@ -188,10 +188,14 @@ bool Library::adoptRecord (LibraryRecord record)
         record.addedAtMs = cb::nowMs();
     const auto id = record.recordId;
     records.push_back (std::move (record));
-    changes.records[id] = LibraryChanges::created;
     // The same id may have been removed since the last sync. Its removal must not outlive this:
     // the store writes records first and removals after, so it would delete the row again.
-    changes.removedRecords.erase (id);
+    // A removal that was waiting also says the store has this record's row. Then this is every
+    // field of that row changed and not a new row: marked created, a record taken out again
+    // before the next write was "never written" (removeRecord), no removal was noted, and the
+    // row came back at the next read.
+    const bool rowInStore = changes.removedRecords.erase (id) != 0;
+    changes.records[id] = rowInStore ? LibraryChanges::everything : LibraryChanges::created;
     return true;
 }
 

@@ -225,12 +225,14 @@ PluginScannerCoordinator::ScanOutcome PluginScannerCoordinator::scanModules (con
         }
         else
         {
-            // A crash or hang just cost a process; do not walk into it again unprompted.
-            // Reported errors and garbage output get options.failuresBeforeQuarantine tries.
-            const bool violent = job.status == JobStatus::timedOut
-                              || job.status == JobStatus::crashed;
-            const bool quarantineNow = violent
-                                    || priorFailures + 1 >= options.failuresBeforeQuarantine;
+            // A crash just cost a process; do not walk into it again unprompted. Reported errors
+            // and garbage output get options.failuresBeforeQuarantine tries. So does a module that
+            // did not answer in time, and at least one more pass whatever that option says: a
+            // licence dialog on the first scan hid the plug-in until the user cleared it by hand.
+            const bool quarantineNow = job.status == JobStatus::crashed
+                                    || (job.status == JobStatus::timedOut
+                                            ? priorFailures >= 1 && priorFailures + 1 >= options.failuresBeforeQuarantine
+                                            : priorFailures + 1 >= options.failuresBeforeQuarantine);
 
             catalog.recordFailure (path, fingerprint, job.detail, quarantineNow);
             ++outcome.failed;

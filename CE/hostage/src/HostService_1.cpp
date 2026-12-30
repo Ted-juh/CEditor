@@ -353,10 +353,22 @@ InstrumentHostService::~InstrumentHostService()
     if (playerThread.joinable())
         playerThread.join();   // a player half-copied is removed by the copy itself on failure
     productStop = true;        // Inno Setup is stopped; a copy finishes, or undoes itself
+    {
+        // The build thread sees the flag only between reads, and a read waits for as long as
+        // Inno Setup prints nothing: it is ended here, which ends the read.
+        const std::scoped_lock lock (productLock);
+        if (productKill) productKill();
+    }
     if (productThread.joinable())
         productThread.join();
     closeHardwarePanel();
     *alive = false;
+    // These two run jobs that end in post(), which reads `options`. Left to the members' own
+    // destruction they would be joined after `options` (declared later) is already gone.
+   #if defined (_WIN32)
+    readinessWorker.reset();
+   #endif
+    backingImports.reset();
     // Told now rather than just before the join below: everything in between is time the
     // auditioner would otherwise spend starting on the next plug-in for a service that is going.
     analysisStopRequested = true;
@@ -847,10 +859,14 @@ namespace
 
 const cv::Value& sequenceDefinition (const cv::Value& step)
 {
+    static const cv::Value missing;
+    // An action is its id, as text. Compared loosely, a number would be set against the number
+    // each id reads as, which is 0 for all of them: "action": 0 was the first command.
+    const auto& action = prop (step, "action");
+    if (! action.isString()) return missing;
     if (const auto* definitions = arrayOf (performanceCommands()))
         for (const auto& definition : *definitions)
-            if (looselyEqual (prop (definition, "id"), prop (step, "action"))) return definition;
-    static const cv::Value missing;
+            if (looselyEqual (prop (definition, "id"), action)) return definition;
     return missing;
 }
 
@@ -953,7 +969,8 @@ void InstrumentHostService::captureSequenceCommand (const cv::Value& payload)
     if (definitions == nullptr) return;
     for (const auto& def : *definitions)
     {
-        if (! looselyEqual (prop (def, "cmd"), prop (payload, "cmd"))) continue;
+        if (! prop (payload, "cmd").isString()   // a number would equal every name (each reads as 0)
+            || ! looselyEqual (prop (def, "cmd"), prop (payload, "cmd"))) continue;
         const auto target = hasProp (def, "targetField") ? textOf (prop (payload, textOf (prop (def, "targetField")))) : std::string();
         if (!sequenceTargetExists (rack->getPerformance(), textOf (prop (def, "target")), target)) continue;
         bool matches = true;
@@ -2037,7 +2054,10 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
                 const auto stream = device->info();
                 device->stop();
                 rack->prepare (stream.sampleRate,stream.bufferSize,(int) stream.activeInputs.size());
-                startAudioDevice();
+                // A device that will not start again is silent from here on: say so rather than
+                // leave the page showing a running device.
+                if (const auto why = startAudioDevice(); ! why.empty())
+                    emitError ("Audio device: " + why);
                 admitExpectedAudio();
             }
             saveAudioPreferences();
@@ -2216,8 +2236,8 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             return true;
         }
 
-        // An explicit path is the scriptable route and what the tests use; without one the
-        // native picker is asked, and its absence is said out loud rather than ignored.
+        // An explicit path is the scriptable route (Options::commandsMayNamePaths); without one
+        // the native picker is asked, and its absence is said out loud rather than ignored.
         const auto chosen = textOf (prop (payload, "file"));
         const auto apply = [this, record] (const std::string& imagePath)
         {
@@ -2247,6 +2267,12 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
 
         if (! chosen.empty())
         {
+            if (! options.commandsMayNamePaths)
+            {
+                // The page may not have the service read a file it names (Options).
+                emitError ("Choose the picture with the file chooser.");
+                return true;
+            }
             apply (chosen);
             return true;
         }
@@ -2414,7 +2440,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             clockOutputId = id;
             if (! options.dataDirectory.empty())
             {
-                cv::Value setting;
+                cv::Value setting (cv::Object {});   // an empty Value is null, and null has no object to set in
                 setting.asObject().set ("port", cv::Value (id));
                 if (! writeTextAtomically (options.dataDirectory / "midi-clock.json", cv::write (setting)))
                     emitError ("Could not remember the MIDI clock output.");
@@ -2472,8 +2498,21 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             { emitError ("Unknown audio device type."); emitAudioDevices(); return true; }
             if (requestedType != previousType)
             {
-                if (audioDevice != nullptr) { audioDevice->stop(); audioDevice->close(); audioDevice.reset(); }
-                deviceManager = ca::AudioSystem::create (requestedType);
+                // An auxiliary pair is checked against the open device, and changing the type
+                // closes it: both in one message would refuse the pair below with nothing open.
+                if (hasProp (payload, "listenPair") || hasProp (payload, "clickPair"))
+                {
+                    emitError ("Choose the audio device type first, then the auxiliary output.");
+                    emitAudioDevices();
+                    return true;
+                }
+                // The new system is made first, so a type that cannot be made leaves the old
+                // one and its device as they were.
+                auto replacement = ca::AudioSystem::create (requestedType);
+                if (replacement == nullptr)
+                { emitError ("That audio device type could not be opened."); emitAudioDevices(); return true; }
+                closeAudioDevice();     // tells the callbacks they have stopped, as every other close does
+                deviceManager = std::move (replacement);
             }
         }
         auto setup = audioDevice != nullptr ? audioDevice->setup() : defaultAudioSetup (*deviceManager);

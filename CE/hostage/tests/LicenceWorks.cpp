@@ -49,6 +49,16 @@ int main()
         options.auditionOutOfProcess = false;
         options.licenceProductId = productId;
         options.licencePublicKey = keys.publicKey;
+        // The id of the first pattern in the last state the service sent (for the kit pad below).
+        std::string patternId;
+        options.emit = [&patternId] (const std::string& event, const cv::Value& payload)
+        {
+            namespace values = conspire::values;
+            if (event != "instrumentHostState") return;
+            if (const auto* patterns = values::arrayOf (values::prop (values::prop (payload, "performance"), "patterns")))
+                if (! patterns->empty())
+                    patternId = values::textOf (values::prop (patterns->front(), "patternId"));
+        };
         host::InstrumentHostService service (options);
 
         const auto n = " (install " + std::to_string (install) + ")";
@@ -56,6 +66,40 @@ int main()
         check (! service.installLicence (otherCode).empty(), "a key for another product is refused" + n);
         check (service.installLicence (code).empty() && service.entitlements().edition == cl::Edition::pro,
                "a key for HoSTage makes it Pro" + n);
+
+        // A kit pad past the pattern's drum lanes does nothing. It used to read past the end of
+        // the list of them, which a pad on the keyboard's Groove page could do.
+        const auto send = [&service] (cv::Object command) { service.handleCommand (cv::Value (std::move (command))); };
+        {
+            cv::Object add;
+            add.set ("cmd", "addPattern");
+            add.set ("kind", "drums");
+            send (std::move (add));
+        }
+        check (! patternId.empty(), "a drum pattern is made" + n);
+        for (const int pad : { 0, 7, 8, 63, 100000 })
+        {
+            cv::Object press;
+            press.set ("cmd", "kitPad");
+            press.set ("patternId", patternId);
+            press.set ("pad", pad);
+            send (std::move (press));
+        }
+        {
+            // The kit drum is kept up to 127, whatever the pattern has; "pitch" plays that one.
+            cv::Object edit;
+            edit.set ("cmd", "setPatternOptions");
+            edit.set ("patternId", patternId);
+            edit.set ("kitDrum", 127);
+            edit.set ("kitMode", "pitch");
+            send (std::move (edit));
+            cv::Object press;
+            press.set ("cmd", "kitPad");
+            press.set ("patternId", patternId);
+            press.set ("pad", 0);
+            send (std::move (press));
+        }
+        check (true, "kit pads past the drum lanes are ignored" + n);
         fs::remove_all (data);
     }
 

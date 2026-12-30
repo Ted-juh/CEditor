@@ -37,6 +37,9 @@ inline constexpr std::uint32_t maxParameterEventsPerBlock = 4'096;
 // merely by answering thousands of getValue() calls on both sides of the bridge.
 inline constexpr size_t maxParameterInspectionsPerBlock = 1'024;
 inline constexpr std::uint32_t maxSupportedMidiBytes = 256 * 1024;
+// The most latency a worker reports for its plug-in (DataPlaneHeader::pluginLatency): over a
+// minute at 192 kHz. The host holds what it reads to this, since the plug-in can write there.
+inline constexpr std::uint32_t maxPluginLatencySamples = 1u << 24;
 
 inline constexpr size_t alignUp (size_t value, size_t alignment) noexcept
 {
@@ -111,7 +114,10 @@ struct alignas (64) DataPlaneHeader
     // One plus the smoothed processor time in tenths of a percent of the block deadline.
     // Zero means no measured block yet. Uses a previously reserved header word.
     std::atomic<std::uint32_t> processorLoad { 0 };
-    std::uint32_t reserved = 0;
+    // One plus the plug-in's own latency in samples, as the worker last read it: after every
+    // prepare, and whenever the plug-in says it changed (a look-ahead switched on, an LV2 latency
+    // port moving). Zero means the worker has not said. Was the last reserved header word.
+    std::atomic<std::uint32_t> pluginLatency { 0 };
 };
 
 // Shared blocks deliberately end on a cache-line boundary (asserted below).
