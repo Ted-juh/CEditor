@@ -927,7 +927,7 @@ public:
     {
         release();
         if (rate <= 0.0 || block <= 0) return false;
-        if (std::abs (rate - instanceRate) > 0.5 || block > instanceBlock)
+        if (prepareReplacesInstance (rate, block))
         {
             // A new instance at the new rate, with the old one's state.
             Bytes state;
@@ -940,9 +940,45 @@ public:
         processDouble = false;
         maxBlock = block;
         if (descriptor->activate) descriptor->activate (instance);
+        readLatency (block);
         active = true;
         positionDue = true;
         return true;
+    }
+    // A plug-in writes its latency port in run(), so before the first block the port holds
+    // nothing, and the host, which asks once the plug-in is prepared, was always told 0. One
+    // silent block is run for it here, then the plug-in is stopped and started again so that
+    // the first real block finds it fresh.
+    void readLatency (int frames)
+    {
+        if (latencyPort < 0) return;
+        for (std::size_t i = 0; i < parameterPort.size(); ++i)
+            control[parameterPort[i]] = denormalise (info.ports[parameterPort[i]], getValue (i));
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::audio || port.type == PortInfo::Type::cv)
+                std::fill_n (audio[p].data(), frames, 0.0f);
+            else if (port.type == PortInfo::Type::atom)
+            {
+                if (port.input) resetInputSequence (atoms[p].data());
+                else resetOutputSequence (atoms[p].data(), atomCapacity (p));
+            }
+            else if (port.type == PortInfo::Type::control && port.input && portParameter[p] < 0)
+            {
+                if (port.designation == LV2_CORE__freeWheeling) control[p] = freeWheeling;
+                else if (port.designation == LV2_PARAMETERS__sampleRate) control[p] = (float) instanceRate;
+            }
+        }
+        descriptor->run (instance, (std::uint32_t) frames);
+        if (worker) worker->endRun();
+        outputValues[(std::size_t) latencyPort].store (control[(std::size_t) latencyPort], std::memory_order_relaxed);
+        if (descriptor->deactivate) descriptor->deactivate (instance);
+        if (descriptor->activate) descriptor->activate (instance);
+    }
+    bool prepareReplacesInstance (double rate, int block) const override
+    {
+        return std::abs (rate - instanceRate) > 0.5 || block > instanceBlock;
     }
     void release() override
     {

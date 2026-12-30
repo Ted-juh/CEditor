@@ -701,6 +701,31 @@ public:
 
     void closeNow() { closeOnMessageThread(); }
 
+    /** Message thread, either side of a prepare that replaces the plug-in's instance
+        (HostedPlugin::prepareReplacesInstance). A view may hold the instance it was made on
+        (LV2's instance-access), and one left open over a rate change called into an instance
+        that had been freed. The frame stays, so HoSTage keeps the window it has; a window of
+        the plug-in's own is closed, as if by the user. */
+    void closeViewForNewInstance()
+    {
+        if (floating) destroyNow();
+        else if (frame != nullptr) frame->editor.reset();
+    }
+
+    void reopenViewOnNewInstance()
+    {
+        if (frame == nullptr || frame->editor != nullptr)
+            return;
+        try
+        {
+            if (frame->recreateEditor())
+                return;
+        }
+        catch (...) {}
+        destroyNow();
+        state.store (State::failed, std::memory_order_release);
+    }
+
     void checkFloatingClose()
     {
         if (floating && floating->startupFailed())
@@ -1259,8 +1284,11 @@ private:
             {
                 invokeExclusiveProcessor ([&]
                 {
+                    const bool newInstance = processor.prepareReplacesInstance (sampleRate, blockSize);
+                    if (newInstance) editor.closeViewForNewInstance();
                     processor.release();
                     processor.prepare (sampleRate, blockSize, processor.usesDouble());
+                    if (newInstance) editor.reopenViewOnNewInstance();
                 });
             }
         }
@@ -1857,6 +1885,13 @@ int main (int argc, char* argv[])
         const auto started = counterMs();
         loop.runFor (20);
         processor->idle();
+        // A restart the plug-in asked for stops it and frees its buffers, so it is kept out of
+        // idle(), which runs beside process(): the audio thread is held off as for any prepare.
+        if (processor->restartWanted())
+        {
+            const ProcessorControl control (processorControlActive);
+            processor->restart();
+        }
         editor.checkFloatingClose();
         const auto took = static_cast<int> (counterMs() - started);
         if (took > longestDispatchMs.load (std::memory_order_relaxed))

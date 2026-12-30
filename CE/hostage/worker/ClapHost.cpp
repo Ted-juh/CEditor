@@ -540,11 +540,14 @@ public:
             params->flush (plugin(), &inEvents, &outEvents);
         }
         if (session->callback.exchange (false)) plugin()->on_main_thread (plugin());
-        if (session->restart.exchange (false) && active)
-            prepare (currentRate, maxBlock, false);
         if (const auto size = session->requestedSize.exchange (0); size != 0 && resizeRequest)
             resizeRequest ((int) (size >> 16), (int) (size & 65535));
     }
+
+    // Not done in idle(): that runs beside process(), and this takes the plug-in and its buffers
+    // away from it.
+    bool restartWanted() override { return session->restart.exchange (false) && active; }
+    void restart() override { prepare (currentRate, maxBlock, false); }
 
     void process (ProcessCall& call) override
     {

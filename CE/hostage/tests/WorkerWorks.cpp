@@ -149,6 +149,22 @@ int main()
         hostMapping.signalInputReady();
         check (hostMapping.waitForOutput (5000) == WaitResult::signalled, "a block's signal goes there and back");
         audio.join();
+
+        // The worker's side scribbles on the shared header, as a plug-in's wild write might. The
+        // host's view keeps the sizes it was made with, and its blocks stay inside the mapping.
+        const auto hostPlane = hostMapping.dataPlane();
+        const auto* before = hostPlane.slot (1).getHeader();
+        auto* shared = workerMapping.dataPlane().getHeader();
+        shared->slotStride = 0x7fffffff;
+        shared->config.maxFrames = 0x7fffffff;
+        shared->config.maxInputChannels = 0x7fffffff;
+        shared->config.maxMidiBytes = 0x7fffffff;
+        const auto after = hostPlane.slot (1);
+        check (after.getHeader() == before && hostPlane.config().maxFrames == 512
+                   && after.inputChannel (2) == nullptr && after.inputMidiCapacity().size() == 1024
+                   && reinterpret_cast<const std::byte*> (after.outputMidiCapacity().data()) + 1024
+                          <= reinterpret_cast<const std::byte*> (hostPlane.getHeader()) + hostPlane.sizeBytes(),
+               "a header the worker overwrote does not move or resize the host's blocks");
     }
 
     std::printf (failures == 0 ? "all passed\n" : "%d failed\n", failures);

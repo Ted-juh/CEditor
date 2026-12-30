@@ -722,7 +722,8 @@ PresetChunks readPresetChunks (const std::uint8_t* data, size_t size)
     if (size < 48 || std::memcmp (data, "VST3", 4) != 0) return result;
     result.classHex = std::string (reinterpret_cast<const char*> (data + 8), 32);
     const auto listOffset = getLE (data + 40, 8);
-    if (listOffset + 8 > size || std::memcmp (data + listOffset, "List", 4) != 0) return result;
+    // Compared this way round: an offset near the top of 64 bits would wrap past the test.
+    if (listOffset > size - 8 || std::memcmp (data + listOffset, "List", 4) != 0) return result;
     const auto entries = getLE (data + listOffset + 4, 4);
     if (entries > 64 || listOffset + 8 + entries * 20 > size) return result;
     for (std::uint64_t i = 0; i < entries; ++i)

@@ -837,7 +837,7 @@ void IsolatedPluginProxy::prepareToPlay (double sampleRate, int blockSize)
 {
     if (! std::isfinite (sampleRate) || sampleRate <= 0.0 || blockSize <= 0
         || blockSize > static_cast<int> (
-            connection->mapping->dataPlane().getHeader()->config.maxFrames))
+            connection->mapping->dataPlane().config().maxFrames))
         throwFailure ("audio block exceeds the live-worker mapping");
     cv::Object object;
     object.set ("sampleRate", sampleRate);
@@ -977,7 +977,8 @@ void IsolatedPluginProxy::applyWorkerParameterEvents (const PluginWorkerBlockBri
     const auto events = block.outputParameterCapacity();
     for (std::uint32_t index = 0; index < result.outputParameterEvents; ++index)
     {
-        const auto& event = events[index];
+        // A copy: the worker can write here, so what is checked must be what is used.
+        const auto event = events[index];
         if (event.parameterIndex >= remoteParameters.size())
             continue;
         // A host write can supersede the value without cancelling the editor's touch.

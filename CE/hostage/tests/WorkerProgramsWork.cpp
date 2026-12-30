@@ -180,6 +180,20 @@ int main (int argc, char* argv[])
         }
         catch (const std::exception& e) { check (false, std::string ("state probe threw: ") + e.what()); }
     }
+    {
+        // A preset file's header whose chunk list lies past the end of 64 bits: read as a bare
+        // state at most, and never followed. The VST3 worker used to read before the buffer here.
+        std::vector<std::uint8_t> corrupt (64, 0x30);
+        corrupt[0] = 'V'; corrupt[1] = 'S'; corrupt[2] = 'T'; corrupt[3] = '3';
+        for (int i = 40; i < 48; ++i) corrupt[(size_t) i] = i == 40 ? 0xFC : 0xFF;
+        try
+        {
+            if (processor->trySetState (corrupt.data(), corrupt.size()))
+                processor->trySetState (state.data(), state.size());
+            check (! processor->getState().empty(), "a state with a corrupt chunk list leaves the worker running");
+        }
+        catch (const std::exception& e) { check (false, std::string ("corrupt state: ") + e.what()); }
+    }
     if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor.get()))
     {
         const auto parameters = proxy->getParameters();
@@ -279,6 +293,23 @@ int main (int argc, char* argv[])
             const auto png = proxy->requestEditorSnapshotPng();
             check (png.size() > 100, "its picture comes back (" + std::to_string (png.size()) + " bytes of PNG)");
         }
+        // The sample rate changes with the editor open. An LV2 plug-in is made again for the new
+        // rate, and its view with it (the view used to be left holding the instance freed).
+        try
+        {
+            processor->prepare (44100.0, 256);
+            for (int i = 0; i < 20; ++i)
+            {
+                midi.clear();
+                cr::AudioBlock audio (pointers.data(), channels, 256);
+                processor->process (audio, midi);
+                std::this_thread::sleep_for (std::chrono::microseconds (5805));
+            }
+            proxy->sendEditorStatus (state, window, width, height, stall, openMs, reused, prewarmMs, prewarmed);
+            check (! processor->getState().empty() && state != "failed",
+                   "a new sample rate with the editor open leaves the worker running: editor " + state);
+        }
+        catch (const std::exception& e) { check (false, std::string ("rate change with the editor open: ") + e.what()); }
         proxy->sendEditorClose();
     }
     // A window it has but HoSTage cannot show (an LV2 UI that needs Gtk, say) is refused, saying why.

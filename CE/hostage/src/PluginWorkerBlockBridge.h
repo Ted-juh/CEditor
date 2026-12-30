@@ -94,7 +94,7 @@ public:
     {
         if (plane)
         {
-            const auto& config = plane.getHeader()->config;
+            const auto& config = plane.config();
             activeChannels.inputs = std::min (activeChannelsToUse.inputs,
                                                config.maxInputChannels);
             activeChannels.outputs = std::min (activeChannelsToUse.outputs,
@@ -263,7 +263,8 @@ public:
             if (event.parameterIndex < hostWrites.size())
                 hostWrites[event.parameterIndex] = { sequence, event.normalizedValue };
         const auto current = plane.slotForSequence (sequence);
-        const auto& config = plane.getHeader()->config;
+        // The view's own copy: the one in the shared header is the worker's to overwrite.
+        const auto& config = plane.config();
 
         // The worker processes one block at a time and reads latestInputSequence.
         // Two wakes can coalesce. Completion of a newer block also retires an
@@ -329,9 +330,10 @@ public:
                     late.workerOutputUsed = true;
                     late.outputParameterEvents = std::min (reused->outputParameterEvents, config.maxParameterEvents);
                     // Keep gesture flags even when the host already replaced the value.
+                    // The index is read once: the worker can change it between a test and a use.
                     for (auto& event : current.outputParameterCapacity().first (late.outputParameterEvents))
-                        if (event.parameterIndex < hostWrites.size())
-                            if (const auto& write = hostWrites[event.parameterIndex]; write.sequence > oldOutput)
+                        if (const auto index = event.parameterIndex; index < hostWrites.size())
+                            if (const auto& write = hostWrites[index]; write.sequence > oldOutput)
                                 event.normalizedValue = write.value;
                     if (late.outputParameterEvents != 0) deliverLate (late);
                 }
@@ -450,6 +452,10 @@ private:
         for (std::uint32_t channel = 0; channel < activeInputs; ++channel)
         {
             auto* destination = block.inputChannel (channel);
+            // The count was written a moment ago, but into memory the worker shares: one that
+            // has since become more channels than the block holds ends the copy.
+            if (destination == nullptr)
+                break;
             if (channel < static_cast<std::uint32_t> (audio.channels()))
                 for (size_t frame = 0; frame < frames; ++frame)
                     destination[frame] = static_cast<double> (audio.channel (
@@ -463,18 +469,22 @@ private:
                             bool fromPlugin) noexcept
     {
         const auto* header = block.getHeader();
-        if (header == nullptr || header->numFrames > config.maxFrames
-            || header->numOutputChannels > config.maxOutputChannels
-            || header->outputMidiBytes > config.maxMidiBytes)
+        if (header == nullptr)
             return false;
-
+        // Each count is read once, and the copy is what is checked and used: the worker can
+        // write the header again at any moment, between a test and the read after it too.
+        const auto frames = header->numFrames;
+        const auto channels = header->numOutputChannels;
         const auto midiBytes = static_cast<size_t> (header->outputMidiBytes);
-        auto& decoded = decodeScratch;
-        if (! decodeMidi ({ block.outputMidiCapacity().data(), midiBytes }, decoded,
-                          header->numFrames))
+        if (frames > config.maxFrames || channels > config.maxOutputChannels
+            || midiBytes > config.maxMidiBytes)
             return false;
 
-        return queueFrames (header->numFrames, header->numOutputChannels,
+        auto& decoded = decodeScratch;
+        if (! decodeMidi ({ block.outputMidiCapacity().data(), midiBytes }, decoded, frames))
+            return false;
+
+        return queueFrames (frames, channels,
                             [&] (std::uint32_t channel, std::uint32_t frame)
                             {
                                 return block.outputChannel (channel)[frame];
@@ -490,28 +500,32 @@ private:
         const auto previous = plane.slotForSequence (expected);
         const auto* header = previous.getHeader();
         if (header == nullptr
-            || header->inputSequence.load (std::memory_order_acquire) != expected
-            || header->numFrames > config.maxFrames)
+            || header->inputSequence.load (std::memory_order_acquire) != expected)
+            return;
+        // Read once and held to the block's sizes, as in queueWorkerOutput: this is the host's
+        // own input, but it has lain in memory the worker can write since it was put there.
+        const auto frames = header->numFrames;
+        if (frames > config.maxFrames)
             return;
 
         if (! effect || failSilent.load (std::memory_order_relaxed))
         {
-            queueSilence (header->numFrames);
+            queueSilence (frames);
             return;
         }
 
+        const auto channels = std::min (header->numInputChannels, config.maxInputChannels);
         const auto midiBytes = std::min (header->inputMidiBytes, config.maxMidiBytes);
         auto& decoded = decodeScratch;
-        if (! decodeMidi ({ previous.inputMidiCapacity().data(), midiBytes }, decoded,
-                          header->numFrames))
+        if (! decodeMidi ({ previous.inputMidiCapacity().data(), midiBytes }, decoded, frames))
             decoded.clear();
 
-        if (! queueFrames (header->numFrames, header->numInputChannels,
+        if (! queueFrames (frames, channels,
                            [&] (std::uint32_t channel, std::uint32_t frame)
                            {
                                return previous.inputChannel (channel)[frame];
                            }, decoded, false))
-            queueSilence (header->numFrames);
+            queueSilence (frames);
     }
 
     template <typename ReadSample>
@@ -654,7 +668,7 @@ private:
     {
         if (! source)
             return {};
-        const auto& config = source.getHeader()->config;
+        const auto& config = source.config();
         return { config.maxInputChannels, config.maxOutputChannels };
     }
 

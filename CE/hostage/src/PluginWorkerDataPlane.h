@@ -333,7 +333,7 @@ public:
         for (std::uint16_t slot = 0; slot < dataPlaneSlotCount; ++slot)
             new (base + sizeof (DataPlaneHeader)
                       + static_cast<size_t> (slot) * header->slotStride) BlockHeader();
-        return DataPlaneView (memory, required);
+        return DataPlaneView (memory, required, config);
     }
 
     static DataPlaneView attach (void* memory, size_t bytes) noexcept
@@ -343,29 +343,35 @@ public:
             || bytes < sizeof (DataPlaneHeader))
             return {};
         const auto* header = static_cast<const DataPlaneHeader*> (memory);
+        // Copied before it is checked, so the sizes checked are the sizes kept.
+        const DataPlaneConfig config = header->config;
         if (header->magic != dataPlaneMagic || header->version != dataPlaneVersion
-            || header->slotCount != dataPlaneSlotCount || ! isValidConfig (header->config))
+            || header->slotCount != dataPlaneSlotCount || ! isValidConfig (config))
             return {};
-        const auto required = requiredDataPlaneBytes (header->config);
+        const auto required = requiredDataPlaneBytes (config);
         if (required == 0 || header->mappingBytes != required
-            || header->slotStride != slotBytes (header->config) || bytes < required
+            || header->slotStride != slotBytes (config) || bytes < required
             || header->workerGeneration == 0)
             return {};
-        return DataPlaneView (memory, required);
+        return DataPlaneView (memory, required, config);
     }
 
     explicit operator bool() const noexcept { return base != nullptr; }
     DataPlaneHeader* getHeader() const noexcept { return header; }
     size_t sizeBytes() const noexcept { return mappedBytes; }
+    /** The sizes the mapping was made with, as they were checked when this view was made. The
+        copy in the shared header is the other process's to scribble on (a plug-in's wild write
+        lands there as easily as anywhere), so nothing is sized or placed by reading it again. */
+    const DataPlaneConfig& config() const noexcept { return checkedConfig; }
 
     BlockView slot (std::uint32_t index) const noexcept
     {
         if (base == nullptr || index >= dataPlaneSlotCount)
             return {};
         auto* slotBase = base + sizeof (DataPlaneHeader)
-                       + static_cast<size_t> (index) * header->slotStride;
+                       + static_cast<size_t> (index) * slotStride;
         auto* block = reinterpret_cast<BlockHeader*> (slotBase);
-        return BlockView (block, header->config, slotBase + sizeof (BlockHeader));
+        return BlockView (block, checkedConfig, slotBase + sizeof (BlockHeader));
     }
 
     BlockView slotForSequence (std::uint64_t sequence) const noexcept
@@ -374,15 +380,18 @@ public:
     }
 
 private:
-    DataPlaneView (void* memory, size_t bytes) noexcept
+    DataPlaneView (void* memory, size_t bytes, const DataPlaneConfig& configToUse) noexcept
         : base (static_cast<std::byte*> (memory)),
-          header (static_cast<DataPlaneHeader*> (memory)), mappedBytes (bytes)
+          header (static_cast<DataPlaneHeader*> (memory)), mappedBytes (bytes),
+          checkedConfig (configToUse), slotStride (slotBytes (configToUse))
     {
     }
 
     std::byte* base = nullptr;
     DataPlaneHeader* header = nullptr;
     size_t mappedBytes = 0;
+    DataPlaneConfig checkedConfig;
+    size_t slotStride = 0;
 };
 
 struct MidiEncodeResult
