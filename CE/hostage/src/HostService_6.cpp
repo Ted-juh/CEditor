@@ -10,6 +10,8 @@
 #include "HostServiceAll.h"
 #include "HeldGesture.h"
 
+#include <cstring>
+
 namespace conspire::host
 {
 
@@ -48,17 +50,32 @@ void setProcessorProgram (cr::Processor& processor, int index)
         proxy->setCurrentProgram (index);
 }
 
-/** ported: the state of a VST3 plug-in, as the worker hands it over, is XML wrapped in a few
-    bytes of header (the old framework's binary XML). The XML is read from the first '<' to the
-    last '>', whatever header is in front of it. */
-std::optional<xml::Element> xmlInsideState (const std::vector<std::uint8_t>& state)
+/** The component's own state out of a VST3 plug-in's state as the worker hands it over: a
+    .vstpreset's layout (worker/Vst3Host.cpp, writePresetChunks), a header, the chunks, then a
+    list saying where each chunk is. Empty when the bytes are not that, or hold no "Comp" chunk. */
+std::vector<std::uint8_t> componentChunkOfState (const std::vector<std::uint8_t>& state)
 {
-    const std::string_view bytes (reinterpret_cast<const char*> (state.data()), state.size());
-    const auto open = bytes.find ('<');
-    const auto close = bytes.rfind ('>');
-    if (open == std::string_view::npos || close == std::string_view::npos || close < open)
-        return std::nullopt;
-    return xml::parse (bytes.substr (open, close - open + 1));
+    const auto size = (std::uint64_t) state.size();
+    const auto little = [&state] (std::uint64_t at, int bytes)
+    {
+        std::uint64_t value = 0;
+        for (int i = 0; i < bytes; ++i) value |= (std::uint64_t) state[(std::size_t) at + (std::size_t) i] << (8 * i);
+        return value;
+    };
+    if (size < 48 || std::memcmp (state.data(), "VST3", 4) != 0) return {};
+    const auto list = little (40, 8);
+    if (list > size - 8 || std::memcmp (state.data() + list, "List", 4) != 0) return {};
+    const auto entries = little (list + 4, 4);
+    if (entries > 64 || entries * 20 > size - 8 - list) return {};
+    for (std::uint64_t i = 0; i < entries; ++i)
+    {
+        const auto entry = list + 8 + i * 20;
+        if (std::memcmp (state.data() + entry, "Comp", 4) != 0) continue;
+        const auto offset = little (entry + 4, 8), length = little (entry + 12, 8);
+        if (offset > size || length > size - offset) return {};
+        return { state.begin() + (std::ptrdiff_t) offset, state.begin() + (std::ptrdiff_t) (offset + length) };
+    }
+    return {};
 }
 
 /** ported: the rack takes its MIDI as cr::MidiEvents, the service builds a cm::MidiBuffer. */
@@ -996,10 +1013,10 @@ bool InstrumentHostService::syncTyrellPresetName (const std::string& partId)
         if (! worker->readFreshState (state, error)) return false;
     }
     else state = processor->getState();
-    const auto xml = xmlInsideState (state);
-    const auto* component = xml ? xml->getChildByName ("IComponent") : nullptr;
-    std::vector<std::uint8_t> native;
-    if (! component || ! bytesFromBase64 (native, txt::trim (component->text))) return false;
+    // ported: the old wrapper kept the component's state as base64 inside XML; the worker hands
+    // over a .vstpreset's chunks (worker/Vst3Host.cpp, getState), and the component's is "Comp".
+    const auto native = componentChunkOfState (state);
+    if (native.empty()) return false;
     const auto header = txt::trim (txt::upToFirstOccurrenceOf (bytesAsText (native), "\n", false, false));
     if (! txt::startsWith (header, "#pgm=") || ! txt::endsWithIgnoreCase (header, ".h2p")) return false;
     const auto name = txt::dropLastCharacters (txt::substring (header, 5), 4);

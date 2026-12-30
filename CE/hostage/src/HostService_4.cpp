@@ -3569,6 +3569,16 @@ std::string InstrumentHostService::setAudioDeviceSetup (const ca::AudioSetup& se
     return {};
 }
 
+void InstrumentHostService::startAudioDevice()
+{
+    if (audioDevice == nullptr) return;
+    if (audioCallbacks == nullptr) audioCallbacks = std::make_shared<AudioCallbackList>();
+    // The whole list, as setAudioDeviceSetup starts it: the gate is one callback among the
+    // probes (line check, input learn, loopback), and a device started on the gate alone
+    // would leave the rest unheard.
+    audioDevice->start (*audioCallbacks);
+}
+
 cm::MidiSystem* InstrumentHostService::midiDevices()
 {
     if (midiSystem == nullptr)

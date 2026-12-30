@@ -210,20 +210,6 @@ ca::AudioSetup defaultAudioSetup (ca::AudioSystem& system)
     return setup;
 }
 
-/** Was setAudioDeviceSetup: closes the open device and opens `setup`, running `callback`.
-    Returns why not, or empty. */
-std::string reopenAudio (ca::AudioSystem* system, std::unique_ptr<ca::AudioDevice>& device,
-                         ca::AudioCallback& callback, const ca::AudioSetup& setup)
-{
-    if (system == nullptr) return "There is no audio system.";
-    if (device != nullptr) { device->stop(); device->close(); device.reset(); }
-    std::string error;
-    auto opened = system->open (setup, error);
-    if (opened == nullptr) return error.empty() ? std::string ("The audio device could not be opened.") : error;
-    if (auto why = opened->start (callback); ! why.empty()) return why;
-    device = std::move (opened);
-    return {};
-}
 } // namespace
 
 cr::MidiEvents midiEventsOf (const cm::MidiBuffer& buffer)
@@ -258,7 +244,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
       deviceGate (*player)
 {
     // Ported: the old rack owned its performance engine; the rack here is given one.
-    perf::attachToRack (*rack, std::make_shared<perf::PerformanceEngine>());
+    engineHook = perf::attachToRack (*rack, std::make_shared<perf::PerformanceEngine>());
+    // Ported: the old rack made its backing-file player itself; the rack here is given one.
+    rack->setBackingPlayer (std::make_unique<BackingFilePlayer> (rack->getEngine()));
     // First, before anything reads the data folder: a rig the user asked to bring over from
     // where an earlier build kept it comes over now, while nothing here holds it open.
     rack->attachListenDevice(options.listenDevice ? std::make_shared<ListenDeviceSink> (options.listenDevice) : nullptr);
@@ -1834,8 +1822,8 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
             {
                 auto expanded=setup;
                 addChannels (expanded.outputChannels, active, 2*(physical+1));
-                const auto error=reopenAudio (deviceManager.get(), audioDevice, *deviceGate, expanded);
-                if (! error.empty()) {reopenAudio (deviceManager.get(), audioDevice, *deviceGate, setup); emitError(error); return true;}
+                const auto error=setAudioDeviceSetup (expanded);
+                if (! error.empty()) {setAudioDeviceSetup (setup); emitError(error); return true;}
             }
             admitExpectedAudio();
             if (!rack->identifyOutput(physical)) emitError("This output is unavailable.");
@@ -2049,7 +2037,7 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
                 const auto stream = device->info();
                 device->stop();
                 rack->prepare (stream.sampleRate,stream.bufferSize,(int) stream.activeInputs.size());
-                device->start (*deviceGate);
+                startAudioDevice();
                 admitExpectedAudio();
             }
             saveAudioPreferences();
@@ -2531,12 +2519,12 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         }
         if (hasProp (payload, "sampleRate")) setup.sampleRate = doubleOf (prop (payload, "sampleRate"));
         if (hasProp (payload, "bufferSize")) setup.bufferSize = intOf (prop (payload, "bufferSize"));
-        const auto error = reopenAudio (deviceManager.get(), audioDevice, *deviceGate, setup);
+        const auto error = setAudioDeviceSetup (setup);
         if (! error.empty() || audioDevice == nullptr)
         {
             if (deviceManager->name() != previousType)
                 if (auto restored = ca::AudioSystem::create (previousType)) deviceManager = std::move (restored);
-            reopenAudio (deviceManager.get(), audioDevice, *deviceGate, previous);
+            setAudioDeviceSetup (previous);
             emitError (! error.empty() ? "Audio device: " + error : "No audio device could be opened.");
         }
         else

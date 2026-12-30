@@ -490,6 +490,8 @@ bool InstrumentHostService::openClockOutput (const std::string& id)
         }
     }
     rack->setClockOutput (std::move (sink));
+    // The rack only keeps the sink; the hook that sends the clock has to be told it changed.
+    if (engineHook) engineHook->sendClockTo (*rack);
     activeClockOutputId = id;
     return true;
 }

@@ -14,6 +14,7 @@
 #include "AudioLoopbackProbe.h"
 #include "SnapshotStore.h"
 #include "AudioFile.h"
+#include "BackingFilePlayer.h"
 #include "OneShotSampler.h"
 #include "FeedbackFinder.h"
 #include "HostShow.h"
@@ -27,6 +28,7 @@
 #include <chrono>
 #include <cmath>
 #include <set>
+#include <thread>
 #include <vector>
 
 using namespace conspire::host;
@@ -315,6 +317,37 @@ int main()
         OneShotSampler again (folder);
         again.setState (state.data(), state.size());
         check (textOf (prop (itemOf (again.settings(), 0), "asset")) == "kick.wav", "the kit comes back from its state");
+
+        // A song's stem beside the rack: silent while stopped, sounding once the clock runs,
+        // from the region's start, at a device rate that is not the file's.
+        {
+            conspire::perf::PerformanceEngine engine;
+            engine.prepare (44100, 512, 1);
+            BackingFilePlayer stems (engine);
+            stems.prepare (44100, 512);
+            check (! stems.select ({ { pathText (folder / "missing.wav"), 0.0, 0.0, false } }).empty(), "a stem that is not there is refused");
+            check (stems.select ({ { pathText (folder / "kick.wav"), 0.25, 0.75, true } }).empty(), "a stem is taken");
+            cr::AudioBuffer heard (2, 512);
+            auto heardBlock = heard.block();
+            cr::MidiEvents none (16, 64);
+            conspire::perf::MidiBuffer live;
+            const auto peakOfBlock = [&]
+            {
+                engine.processBlock (512, live);
+                stems.process (heardBlock, none);
+                float most = 0;
+                for (int i = 0; i < 512; ++i) most = std::max (most, std::abs (heard.channel (1)[i]));
+                return most;
+            };
+            check (peakOfBlock() == 0.0f, "a stem is silent while the engine is stopped");
+            engine.getTransport().start();
+            float loudest = 0;
+            for (int i = 0; i < 100; ++i) loudest = std::max (loudest, peakOfBlock());   // past the half second: it loops
+            check (loudest > 0.3f && loudest < 0.6f, "a stem sounds while the engine runs");
+            float last = 0;
+            for (int i = 0; i < 20; ++i) { std::this_thread::sleep_for (std::chrono::milliseconds (10)); last = peakOfBlock(); }
+            check (last > 0.3f, "the disk thread keeps a looping stem fed");
+        }
 
         SnapshotStore store (folder / "snapshots");
         cr::AudioBuffer render (2, 96000);

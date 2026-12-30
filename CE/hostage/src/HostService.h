@@ -2032,6 +2032,9 @@ private:
     // the per-part processors' atomics).
     mutable std::mutex catalogLock;
     Box<InstrumentRackHost> rack;
+    // The engine's hook in the rack. Kept because the MIDI clock is sent where the hook was last
+    // told to send it: openClockOutput tells it again each time the clock output changes.
+    std::shared_ptr<perf::EngineHook> engineHook;
     std::vector<std::string> userScanPaths;
     std::vector<std::string> editorTargetIds; // instrument/effect editors stacked in the docked pane
     std::vector<std::string> floatingEditorIds;   // parts whose editors float in their own windows
@@ -3048,6 +3051,8 @@ private:
     int deviceOutputChannelCount() const;
     /** Closes the open device and opens `setup`, running audioCallbacks. Empty, or why not. */
     std::string setAudioDeviceSetup (const ca::AudioSetup& setup);
+    /** Starts the open device again after a stop(), running audioCallbacks as before. */
+    void startAudioDevice();
     /** Stops and closes the open device; the callbacks are told they stopped. */
     void closeAudioDevice();
     std::unique_ptr<cm::MidiSystem> midiSystem;
