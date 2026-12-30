@@ -62,6 +62,33 @@ struct SineInstrument final : cr::Processor
     int note = -1;
 };
 
+/** 0.5 on every sample, or one that is not a number when told to; counts the note-ons and
+    note-offs it is sent. */
+struct SteadyInstrument final : cr::Processor
+{
+    void prepare (double, int) override {}
+    int inputChannels() const override { return 0; }
+    void process (cr::AudioBlock& audio, cr::MidiEvents& midi) override
+    {
+        for (const auto event : midi)
+            if (event.isNoteOn()) ++held;
+            else if (event.isNoteOff() || event.isController (123)) held = 0;
+        for (int c = 0; c < audio.channels(); ++c)
+            std::fill (audio.channel (c), audio.channel (c) + audio.frames(), spoiled ? std::nanf ("") : 0.5f);
+    }
+    bool spoiled = false;
+    int held = 0;
+};
+
+/** Passes its input through and reports whatever latency it is given. */
+struct LatentEffect final : cr::Processor
+{
+    void prepare (double, int) override {}
+    void process (cr::AudioBlock&, cr::MidiEvents&) override {}
+    int latency() const override { return samples.load(); }
+    std::atomic<int> samples { 512 };
+};
+
 /** Holds its state as bytes, and refuses a state when told to (as a plug-in may). */
 struct StateProcessor final : cr::Processor
 {
@@ -335,6 +362,83 @@ int main()
         check (failing.getInstrument (id) == nullptr && failing.takeProcessorFailures (reap).size() == 1
                && failing.takeProcessorFailures (reap).empty() && synth.consumed == 1,
                "failure drain reaches the disabled processor once");
+    }
+    // What a plug-in gets wrong must not outlast it, and edits must not be heard on other parts.
+    {
+        cr::RackHost r;
+        const auto a = r.addPart();
+        const auto b = r.addPart();
+        r.prepare (48000, blockSize, 0);
+        const auto steady = [&] (const std::string& id)
+        {
+            auto made = std::make_unique<SteadyInstrument>();
+            auto* raw = made.get();
+            r.commitLoad (id, r.beginLoad (id), std::move (made), { "test.steady", "", "Steady", "Test" });
+            return raw;
+        };
+        auto* instA = steady (a);
+        auto* instB = steady (b);
+        auto eq = r.captureState().masterEq;
+        eq.enabled = true;
+        eq.gain[1] = 6;
+        r.setMasterEq (eq.toVar());
+        play (r, {}, 64);   // the EQ settles on the steady level
+
+        // Every sample out, the first block after `edit` included.
+        const auto lowest = [&] (int blocks)
+        {
+            float left[blockSize], right[blockSize];
+            float* outs[] { left, right };
+            cr::MidiEvents none (1, 3);
+            double low = 10;
+            for (int n = 0; n < blocks; ++n)
+            {
+                r.process (nullptr, 0, outs, 2, none, blockSize);
+                for (int i = 0; i < blockSize; ++i) low = std::min (low, (double) std::min (left[i], right[i]));
+            }
+            r.collectGarbage();
+            return low;
+        };
+
+        instA->spoiled = true;
+        play (r, {}, 2);
+        instA->spoiled = false;
+        auto p = play (r, {}, 64);
+        near (p.left, 1.0, "after a block that was not a number, the output is back: left");
+
+        // B's wire into the sum waits 512 samples for A's insert; an edit elsewhere keeps what
+        // is in that wait.
+        const auto fx = r.addEffectSlot (a);
+        auto made = std::make_unique<LatentEffect>();
+        auto* latent = made.get();
+        r.commitEffectLoad (fx, r.beginEffectLoad (fx), std::move (made), { "test.latent", "", "Latent", "Test" });
+        check (r.graphLatencySamples() == 512, "an insert's latency is the rack's", r.graphLatencySamples(), 512);
+        eq.enabled = false;
+        r.setMasterEq (eq.toVar());
+        play (r, {}, 64);
+        near (lowest (4), 1.0, "two steady parts, one behind a latent insert");
+        r.addReturn ("Edit");
+        near (lowest (4), 1.0, "a routing edit drops nothing from a delayed wire");
+
+        latent->samples = 256;
+        r.refreshLatency();
+        check (r.graphLatencySamples() == 256, "a latency the plug-in changed later is read again", r.graphLatencySamples(), 256);
+
+        // B plays what A's MIDI chain sends; back on the keyboard, the note A held in it is let go.
+        r.setPartMidiSource (b, a);
+        play (r, notes ({ { 60, true } }), 2);
+        check (instB->held == 1, "a part plays another part's MIDI", instB->held, 1);
+        r.setPartMidiSource (b, {});
+        play (r, {}, 2);
+        check (instB->held == 0, "a part taken off its MIDI source lets go of what it held", instB->held, 0);
+
+        // A note-off stamped past the block's end is played at its end, not lost.
+        cr::MidiEvents late (4, 12);
+        late.noteOff (blockSize + 40, 1, 60);
+        play (r, notes ({ { 60, false }, { 60, true } }), 2);
+        check (instA->held == 1, "a note is held", instA->held, 1);
+        play (r, late, 2);
+        check (instA->held == 0, "a note-off stamped past the block still arrives", instA->held, 0);
     }
     std::printf (failures == 0 ? "rack: all passed\n" : "rack: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

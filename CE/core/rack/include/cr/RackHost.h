@@ -393,6 +393,10 @@ public:
     int masterLatencySamples() const;
     /** What the routing costs end to end, compensation included; 0 before prepare(). */
     int graphLatencySamples() const;
+    /** Main thread: a plug-in said its latency changed (a lookahead switched on, say). Asks every
+        processor for its latency again and lines the parallel paths up by the answers, while
+        playing. Every other routing change does the same on its way. */
+    void refreshLatency();
 
     /** The part's slot in document order (what the layer router addresses); -1 if unknown. */
     int partIndexFor (const std::string& partId) const;

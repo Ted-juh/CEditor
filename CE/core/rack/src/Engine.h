@@ -17,6 +17,8 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <set>
@@ -24,6 +26,24 @@
 
 namespace cr::engine
 {
+
+/** True when every sample in the block is a number: none is NaN or infinite. It reads the bits
+    (an exponent of all ones), so it holds whatever the compiler assumes about floating point. */
+inline bool allFinite (const AudioBlock& audio) noexcept
+{
+    bool bad = false;
+    for (int c = 0; c < audio.channels(); ++c)
+    {
+        const float* samples = audio.channel (c);
+        for (int i = 0; i < audio.frames(); ++i)
+        {
+            std::uint32_t bits;
+            std::memcpy (&bits, samples + i, sizeof (bits));
+            bad = bad || (bits & 0x7f800000u) == 0x7f800000u;
+        }
+    }
+    return ! bad;
+}
 
 struct Unit
 {
@@ -35,6 +55,9 @@ struct Unit
     /** The block holds max(ins, outs) channels: input in, output out. */
     virtual void run (const AudioBlock& audio, const MidiEvents* midiIn) noexcept = 0;
     virtual const MidiEvents* midiOut() const { return nullptr; }
+    /** Main thread, on a prepared unit, while it may be playing: asks a hosted processor for its
+        latency again (a plug-in may change it after prepare: a lookahead switched on, say). */
+    virtual void rereadLatency() {}
 
     /** Main thread: prepares a unit that is new, or that the rack re-prepared since (the
         generation moves on every RackHost::prepare, which runs with the audio stopped). */
@@ -154,7 +177,17 @@ struct ProcessorUnit : Unit
 
     int ins() const override     { return inputCount; }
     int outs() const override    { return outputCount; }
-    int latency() const override { return latencySamples; }
+    int latency() const override { return latencySamples.load (std::memory_order_relaxed); }
+
+    void rereadLatency() override
+    {
+        const int before = latencySamples.load (std::memory_order_relaxed);
+        int now = before;
+        guarded ([&] { now = std::max (0, processor->latency()); });
+        if (now == before) return;
+        latencyChanged (now);
+        latencySamples.store (now, std::memory_order_relaxed);
+    }
 
     template <typename Fn> void guarded (Fn&& fn) noexcept
     {
@@ -182,9 +215,15 @@ struct ProcessorUnit : Unit
     void releaseProcessor() { guarded ([&] { processor->release(); }); }
 
     std::unique_ptr<Processor> processor;
-    int inputCount = 0, outputCount = 0, latencySamples = 0;
+    int inputCount = 0, outputCount = 0;
+    // Written on the main thread (prepare, rereadLatency), which plans by it.
+    std::atomic<int> latencySamples { 0 };
     std::atomic<bool> disabled { false }, failed { false };
     MidiEvents midi;
+
+protected:
+    /** Main thread: the processor's latency is about to become `samples`. */
+    virtual void latencyChanged (int samples) { (void) samples; }
 };
 
 struct InstrumentUnit final : ProcessorUnit
@@ -211,6 +250,9 @@ struct InstrumentUnit final : ProcessorUnit
         try { auto block = audio; processor->process (block, midi); }
         catch (...) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
         if (processor->processFailed()) { trip(); audio.clear(); if (emitsMidi) produced.markLost(); return; }
+        // One sample that is not a number would stay in every filter and smoother after this
+        // unit: the block is silence instead, and the plug-in plays on when it has recovered.
+        if (! allFinite (audio)) audio.clear();
         if (emitsMidi)
         {
             const auto* own = processor->producedMidi();
@@ -258,6 +300,9 @@ struct EffectUnit final : ProcessorUnit
         const int delay = std::max (1, latency());
         dryDelay.allocate (channels, delay);
         delayIndex = 0;
+        dryLatency = latency();
+        delayChannels = channels;
+        delayPending.store (false, std::memory_order_release);
         bypassMix.allocate (channels, std::max (1, maxFrames));
         gains.assign ((size_t) std::max (1, maxFrames), 0.0);
     }
@@ -273,7 +318,18 @@ struct EffectUnit final : ProcessorUnit
             for (int c = 0; c < std::min (audio.channels(), dry.channels()); ++c)
                 std::copy (audio.channel (c), audio.channel (c) + frames, dry.channel (c));
 
-        const int lat = latency();
+        // A latency the plug-in changed while playing: the main thread made the dry delay for it.
+        if (delayPending.load (std::memory_order_acquire) && ! handoverBusy.test_and_set (std::memory_order_acquire))
+        {
+            if (delayPending.exchange (false, std::memory_order_acq_rel))
+            {
+                std::swap (dryDelay, pendingDelay);
+                dryLatency = pendingLatency;
+                delayIndex = 0;
+            }
+            handoverBusy.clear (std::memory_order_release);
+        }
+        const int lat = dryLatency;
         if (bypass && wetFeed == 0 && remainingTail == 0 && lat == 0)
             return;
         const double targetWet = requestedWet.load();
@@ -320,6 +376,9 @@ struct EffectUnit final : ProcessorUnit
             try { auto block = audio; processor->process (block, midi); }
             catch (...) { trip(); }
             if (! isDisabled() && processor->processFailed()) trip();
+            // A wet signal that is not a number is silence (see InstrumentUnit::run); the dry
+            // side, which the plug-in never touched, still goes out.
+            if (! isDisabled() && ! allFinite (audio)) audio.clear();
         }
 
         if (! isDisabled())
@@ -342,7 +401,27 @@ struct EffectUnit final : ProcessorUnit
 
     const MidiEvents* midiOut() const override { return &midi; }
 
+protected:
+    /** Main thread, perhaps while the unit plays: a dry delay of the new length is made here and
+        the audio thread takes it at its next block (the one it had comes back in its place, and
+        is freed here the next time, or with the unit). */
+    void latencyChanged (int samples) override
+    {
+        AudioBuffer fresh (std::max (1, delayChannels), std::max (1, samples));
+        while (handoverBusy.test_and_set (std::memory_order_acquire)) {}
+        std::swap (pendingDelay, fresh);
+        pendingLatency = samples;
+        delayPending.store (true, std::memory_order_release);
+        handoverBusy.clear (std::memory_order_release);
+    }
+
 private:
+    // The dry delay's length as the audio thread has it: latency() moves first, on the main
+    // thread, and the buffer follows through pendingDelay under handoverBusy.
+    int dryLatency = 0, delayChannels = 1, pendingLatency = 0;
+    AudioBuffer pendingDelay;
+    std::atomic<bool> delayPending { false };
+    std::atomic_flag handoverBusy = ATOMIC_FLAG_INIT;
     std::atomic<bool> requestedBypass { false }, failSilent { false };
     std::atomic<float> requestedWet { 1 };
     double wetLevel = 1, wetFeed = 1.0, feedStep = 1.0;
@@ -387,11 +466,36 @@ struct DelayLine
     int position = 0;
 };
 
+/** The delay lines of the plan built last, by the wire each holds back: which channel of which
+    unit into which channel of which (no unit: the device's side). The next plan takes a line
+    whose wire and length are unchanged as it is, with what is in flight, so an edit elsewhere in
+    the rack is not heard on it. Only the audio thread reads or writes a line's samples, and it
+    plays one plan at a time, so two plans may hold the same line. Main thread. */
+struct DelayKey
+{
+    std::weak_ptr<Unit> source, dest;
+    int sourceChannel = 0, destChannel = 0;
+};
+
+struct DelayKeyOrder
+{
+    bool operator() (const DelayKey& a, const DelayKey& b) const noexcept
+    {
+        if (a.source.owner_before (b.source)) return true;
+        if (b.source.owner_before (a.source)) return false;
+        if (a.dest.owner_before (b.dest)) return true;
+        if (b.dest.owner_before (a.dest)) return false;
+        return a.sourceChannel != b.sourceChannel ? a.sourceChannel < b.sourceChannel : a.destChannel < b.destChannel;
+    }
+};
+
+using DelayLines = std::map<DelayKey, std::shared_ptr<DelayLine>, DelayKeyOrder>;
+
 struct Plan
 {
     std::vector<std::shared_ptr<Unit>> keep;   // every unit this plan runs stays alive with it
     std::vector<PlanNode> nodes;               // in the order they run
-    std::vector<DelayLine> delays;
+    std::vector<std::shared_ptr<DelayLine>> delays;   // some shared with the plan before (DelayLines)
     LayerRouter::Configuration layers;
     std::uint64_t layerRevision = 0;
     MidiEvents blockMidi;                      // the block's live MIDI, which parts read
@@ -482,8 +586,11 @@ public:
 
     int outsOf (int node) const { return node >= 0 ? nodes[(size_t) node].outs : 0; }
 
-    std::unique_ptr<Plan> build (int maxFrames)
+    /** `lines`, when given, holds the delay lines of the plan built before and leaves with
+        this plan's (see DelayLines). */
+    std::unique_ptr<Plan> build (int maxFrames, DelayLines* lines = nullptr)
     {
+        DelayLines used;
         auto plan = std::make_unique<Plan>();
         plan->maxFrames = maxFrames;
         plan->blockMidi.reserve (std::max (4096, maxFrames * 16), std::max (4096, maxFrames * 16) * 3);
@@ -547,7 +654,18 @@ public:
                 if (w.delay > 0)
                 {
                     w.line = (int) plan->delays.size();
-                    plan->delays.push_back ({ std::vector<float> ((size_t) w.delay, 0.0f), 0 });
+                    const DelayKey key { nodes[(size_t) sequence[(size_t) w.source]].unit, source.unit, w.sourceChannel, w.destChannel };
+                    std::shared_ptr<DelayLine> line;
+                    if (lines != nullptr)
+                        if (const auto it = lines->find (key); it != lines->end() && (int) it->second->samples.size() == w.delay)
+                            line = it->second;
+                    if (line == nullptr)
+                    {
+                        line = std::make_shared<DelayLine>();
+                        line->samples.assign ((size_t) w.delay, 0.0f);
+                    }
+                    used[key] = line;
+                    plan->delays.push_back (std::move (line));
                 }
             }
             outLatency[(size_t) i] = inLatency + (source.unit != nullptr ? source.unit->latency() : 0);
@@ -557,6 +675,7 @@ public:
             if (source.midiFrom >= 0)
                 if (const auto* from = nodes[(size_t) source.midiFrom].unit.get()) node.midiIn = from->midiOut();
         }
+        if (lines != nullptr) *lines = std::move (used);
         return plan;
     }
 
@@ -599,6 +718,8 @@ inline void render (Plan& plan, const float* const* inputs, int numInputs, float
                     std::copy (inputs[c] + offset, inputs[c] + offset + frames, block.channel (c));
                 else
                     block.clear (c);
+            // An input that is not a number (a driver's bad block) is silence, as a plug-in's is.
+            if (! allFinite (block)) block.clear();
             continue;
         }
 
@@ -612,7 +733,7 @@ inline void render (Plan& plan, const float* const* inputs, int numInputs, float
                 for (int i = 0; i < frames; ++i) to[i] += from[i];
                 continue;
             }
-            auto& line = plan.delays[(size_t) w.line];
+            auto& line = *plan.delays[(size_t) w.line];
             const int length = (int) line.samples.size();
             for (int i = 0; i < frames; ++i)
             {

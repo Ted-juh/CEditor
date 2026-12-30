@@ -110,6 +110,8 @@ struct RackHost::Runtime
     std::array<std::shared_ptr<GainUnit>, 8> outputStages;
     std::array<int, 8> physicalOutputs;
     int graphLatency = 0;
+    // The delay lines of the plan published last, which the next plan carries over (DelayLines).
+    DelayLines delayLines;
     bool standby = false;
     // Only while loadModel runs: the instruments it keeps, which createLiveNodes puts straight
     // back into their parts (with their load tickets), so no plan is ever built without them.
@@ -213,6 +215,7 @@ void RackHost::prepare (double sampleRate, int blockSize, int numInputChannels)
     currentBlockSize = std::max (1, blockSize);
     inputChannelCount = std::max (0, numInputChannels);
     ++runtime->prepareGeneration;
+    runtime->delayLines.clear();   // a new start: nothing in flight is carried into it
     layerRouter.prepare (currentBlockSize);
     if (auto* hook = runtime->hook.load()) hook->prepare (currentSampleRate, currentBlockSize);
     prepared = true;
@@ -263,8 +266,13 @@ void RackHost::process (const float* const* inputs, int numInputs, float* const*
         const int n = std::min (plan->maxFrames, frames - offset);
         plan->blockMidi.clear();
         for (const auto event : midiIn)
-            if (event.time >= offset && event.time < offset + n)
-                plan->blockMidi.add (event.time - offset, event.data, event.size);
+        {
+            // An event stamped outside the block (late, or before it) is played at the block's
+            // nearest edge: dropped, a note-off would leave its note sounding.
+            const int time = std::clamp (event.time, 0, frames - 1);
+            if (time >= offset && time < offset + n)
+                plan->blockMidi.add (time - offset, event.data, event.size);
+        }
         if (auto* hook = rt.hook.load (std::memory_order_acquire)) hook->process (n, plan->blockMidi);
         layerRouter.process (plan->blockMidi, plan->layers, plan->layerRevision);
         render (*plan, inputs, numInputs, outputs, numOutputs, offset, n);
@@ -407,7 +415,14 @@ bool RackHost::removePart (const std::string& partId)
     for (auto& other : model.parts)
     {
         if (other.duckSourcePartId == partId) other.duckSourcePartId.clear();
-        if (other.midiSourcePartId == partId) other.midiSourcePartId.clear();   // back to the keyboard
+        if (other.midiSourcePartId != partId) continue;
+        other.midiSourcePartId.clear();   // back to the keyboard
+        // What the removed part left sounding in this one is never released by the keyboard.
+        if (auto* fed = runtime->find (other.partId))
+        {
+            fed->midi->filter.requestPanic();
+            if (fed->stage) fed->stage->requestPanic();
+        }
     }
     applyMixerState();
     syncEngineBindings();
@@ -1089,8 +1104,15 @@ bool RackHost::setPartMidiSource (const std::string& partId, const std::string& 
         for (const auto& group : model.layerGroups)
             for (const auto& member : group.members)
                 if (member.partId == partId) return false;
+    const bool changed = part->midiSourcePartId != sourcePartId;
     part->midiSourcePartId = sourcePartId;
     refreshLayerRouting();
+    // The notes the old source was holding are never released by the new one: let them go.
+    if (auto* lp = runtime->find (partId); changed && lp != nullptr)
+    {
+        lp->midi->filter.requestPanic();
+        if (lp->stage) lp->stage->requestPanic();
+    }
     rewireAudio();
     return true;
 }
@@ -1351,6 +1373,11 @@ int RackHost::masterLatencySamples() const
 int RackHost::graphLatencySamples() const
 {
     return prepared ? runtime->graphLatency : 0;
+}
+
+void RackHost::refreshLatency()
+{
+    rewireAudio();   // every rewire asks each processor again and lines the paths up afresh
 }
 
 // -- macros and pages ------------------------------------------------------------------------------
@@ -2103,6 +2130,8 @@ void RackHost::rewireAudio()
     {
         if (unit == nullptr) return -1;
         unit->prepareOnce (currentSampleRate, currentBlockSize, rt.prepareGeneration);
+        // A plug-in may have changed its latency since: every plan is lined up by today's.
+        unit->rereadLatency();
         return b.add (unit);
     };
     const auto insertNode = [&] (const EffectSlot& slot) -> int
@@ -2396,7 +2425,7 @@ void RackHost::rewireAudio()
         for (int side = 0; side < 2; ++side) b.wire (stage, side, Builder::output, 2 * pair + side);
     }
 
-    auto plan = b.build (currentBlockSize);
+    auto plan = b.build (currentBlockSize, &rt.delayLines);
     plan->layers = layerRouter.configuration();
     plan->layerRevision = layerRouter.revision();
     rt.graphLatency = plan->latency;
