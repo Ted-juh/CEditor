@@ -215,8 +215,9 @@
   // shared trackViewportMetrics measurement.
   $effect(() => {
     scale;
-    canvasPanel?.width;
-    canvasPanel?.height;
+    // Reading the panel here would force layout even on a dirty flag change.
+    scaledPanelWidth;
+    scaledPanelHeight;
     metrics.width;
     metrics.height;
     if (zoomContainerEl && viewportEl) {
