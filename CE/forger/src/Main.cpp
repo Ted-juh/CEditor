@@ -16,6 +16,7 @@
 #include "FileAccess.h"
 #include "Platform.h"
 
+#include "cb/Environment.h"
 #include "cb/Files.h"
 #include "cv/Json.h"
 
@@ -46,7 +47,7 @@ constexpr int closeAnswerMilliseconds = 4000;
 
 void log (const std::string& text)
 {
-    static const bool enabled = std::getenv ("FORGER_LOG") != nullptr;
+    static const bool enabled = cb::environment ("FORGER_LOG").has_value();
     if (enabled)
         std::fprintf (stderr, "[Forger] %s\n", text.c_str());
 }
@@ -165,9 +166,9 @@ public:
        #endif
 
         cw::WebView::Options options;
-        options.developerTools = std::getenv ("FORGER_DEBUG") != nullptr;
-        const auto devUrl = std::getenv ("FORGER_DEV_URL");
-        if (devUrl == nullptr || *devUrl == 0)
+        options.developerTools = cb::environment ("FORGER_DEBUG").has_value();
+        const auto devUrl = cb::environment ("FORGER_DEV_URL").value_or ("");
+        if (devUrl.empty())
             options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
 
         webview = std::make_unique<cw::WebView> (options);
@@ -194,7 +195,7 @@ public:
             }
             return {};
         });
-        webview->navigate (devUrl != nullptr ? std::string (devUrl) : std::string());
+        webview->navigate (devUrl);
         window->setContent (*webview);
         window->setVisible (true);
     }

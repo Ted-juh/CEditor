@@ -834,9 +834,9 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& 
                                     pitch=clampTo(0,127,pitch+keyDown-lane.lineRoot);
                                     if(lane.lineDiatonic)
                                     {
-                                        const int mask=lane.minorScale?0x5ad:0xab5;
+                                        const int scaleMask=lane.minorScale?0x5ad:0xab5;
                                         const int pc=(pitch-lane.scaleRoot+132)%12;
-                                        if(!(mask&(1<<pc)))pitch=std::max(0,pitch-1);
+                                        if(!(scaleMask&(1<<pc)))pitch=std::max(0,pitch-1);
                                     }
                                 }}
                             else
