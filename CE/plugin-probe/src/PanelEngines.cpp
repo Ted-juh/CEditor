@@ -191,6 +191,7 @@ struct Player final : Engines
 
     void resumeScripts() override
     {
+        runtime.tickAnimations (monotonicMs());   // the clock, before a handler can start one
         if (std::exchange (nativeRestorePending, false)) runtime.onDawRestoreState (dawState);
     }
 
@@ -650,7 +651,8 @@ struct Player final : Engines
 
     int timerPeriod() const override
     {
-        return !touchUntil.empty() || timers.isTicking() || decoder.nextDue() ? TimerManager::tickMs : 0;
+        return !touchUntil.empty() || timers.isTicking() || decoder.nextDue() || runtime.animationRunning()
+            ? TimerManager::tickMs : 0;
     }
 
     static double seconds()
@@ -870,6 +872,10 @@ struct Player final : Engines
     void dispatch (bool closed, Position next) override
     {
         endTouches (!closed);
+        // ce.anim: the runtime keeps the list and this hands it the clock, first, so that an
+        // animation a handler starts below begins at now and not at the last tick (the timer
+        // stops while nothing needs it). While the page is open its own runtime animates.
+        if (closed) runtime.tickAnimations (monotonicMs());
         auto prior = std::exchange (position, next);
         if (closed && (prior.playing != next.playing || std::abs (prior.bpm - next.bpm) > 0.001))
             runtime.dispatchEvent ("onTransport", "panel", transportInfo());
