@@ -349,6 +349,94 @@ int main()
             check (last > 0.3f, "the disk thread keeps a looping stem fed");
         }
 
+        // Two stems follow the transport together. Each file is a ramp in one channel, so a
+        // sample heard says which frame of the file it is: the left channel is the first stem's
+        // place and the right channel the second's.
+        {
+            std::vector<float> ramp (48000), quiet (48000, 0.0f);
+            for (size_t i = 0; i < ramp.size(); ++i) ramp[i] = 0.9f * (float) i / 48000.0f;
+            const float* onLeft[] { ramp.data(), quiet.data() };
+            const float* onRight[] { quiet.data(), ramp.data() };
+            check (audiofile::writeWav16 (folder / "ramp-left.wav", onLeft, 2, 48000, 48000)
+                   && audiofile::writeWav16 (folder / "ramp-right.wav", onRight, 2, 48000, 48000), "two ramps are written");
+            conspire::perf::PerformanceEngine engine;
+            engine.prepare (44100, 512, 1);
+            BackingFilePlayer stems (engine);
+            stems.prepare (44100, 512);
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.25, 0.75, true },
+                                   { pathText (folder / "ramp-right.wav"), 0.25, 0.75, true } }).empty(), "two stems are taken");
+            cr::AudioBuffer heard (2, 512);
+            auto heardBlock = heard.block();
+            cr::MidiEvents none (16, 64);
+            conspire::perf::MidiBuffer live;
+            // What the ramp reads `frames` device frames after the region's start (at 0.25 s).
+            const auto rampAfter = [] (int frames) { return 0.9f * (0.25f + (float) frames / 44100.0f); };
+            // Plays a block that starts `since` frames after Play: how many of its frames sounded,
+            // or -1 when one of them was not at the transport's place or the two stems differed.
+            const auto soundingIn = [&] (int since)
+            {
+                engine.processBlock (512, live);
+                stems.process (heardBlock, none);
+                int sounding = 0;
+                for (int i = 0; i < 512; ++i)
+                {
+                    const auto first = heard.channel (0)[i], second = heard.channel (1)[i];
+                    if (first == 0.0f && second == 0.0f) continue;
+                    if (first != second || std::abs (first - rampAfter (since + i)) > 0.001f) return -1;
+                    ++sounding;
+                }
+                return sounding;
+            };
+            engine.getTransport().start();
+            check (soundingIn (0) == 512, "the stems start at the region's start, together");
+            bool kept = true;
+            for (int i = 1; i < 30; ++i) kept = soundingIn (i * 512) == 512 && kept;
+            check (kept, "the stems run on with the transport");
+
+            // Play again while playing: the transport goes back to its top, and so do the stems.
+            // The disk thread has to read the start again, so some blocks are silent; what sounds
+            // after them is where the transport is by then, in both stems.
+            engine.getTransport().start();
+            int sounded = 0, lastBlock = 0;
+            bool inPlace = true;
+            for (int i = 0; i < 40; ++i)             // 40 blocks: short of the loop's end
+            {
+                lastBlock = soundingIn (i * 512);
+                inPlace = inPlace && lastBlock >= 0;
+                sounded += std::max (0, lastBlock);
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            }
+            check (inPlace, "a second Play restarts the stems, sample for sample together");
+            check (sounded > 0 && lastBlock == 512, "the stems sound again after the second Play");
+
+            // The playhead moved while playing: the stems go as far as it went.
+            const auto tempo = engine.getTransport().getTempo();
+            engine.getTransport().setPosition (engine.getTransport().getPositionPpq() - tempo / 60.0 * 0.2);   // 0.2 s back
+            const int ahead = 40 * 512 - 8820;
+            sounded = 0;
+            inPlace = true;
+            for (int i = 0; i < 3; ++i)
+            {
+                lastBlock = soundingIn (ahead + i * 512);
+                inPlace = inPlace && lastBlock >= 0;
+                sounded += std::max (0, lastBlock);
+                std::this_thread::sleep_for (std::chrono::milliseconds (20));
+            }
+            check (inPlace && sounded > 0, "the stems follow a jump of the playhead");
+
+            // A loop of a few frames is taken at once (it used to be a seek for each repeat), and
+            // a stem that does not loop plays to its last frame and is then silent.
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.5, 0.5001, true } }).empty(), "a loop of a few frames is taken");
+            engine.processBlock (512, live);
+            stems.process (heardBlock, none);
+            check (std::abs (heard.channel (0)[300] - 0.45f) < 0.001f, "a loop of a few frames sounds");
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.5, 0.5 + 100.0 / 48000.0, false } }).empty(), "a short stem is taken");
+            engine.processBlock (512, live);
+            stems.process (heardBlock, none);
+            // 100 file frames are 91.875 device frames: frame 91 lies in the last file frame.
+            check (heard.channel (0)[91] > 0.1f && heard.channel (0)[93] == 0.0f, "a stem that does not loop plays its last frame and stops");
+        }
+
         SnapshotStore store (folder / "snapshots");
         cr::AudioBuffer render (2, 96000);
         for (int i = 0; i < 96000; ++i) render.channel (0)[i] = render.channel (1)[i] = 0.5f * (float) std::sin (2 * pi * 440 * i / 48000.0);

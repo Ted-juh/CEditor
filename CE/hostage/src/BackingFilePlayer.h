@@ -21,10 +21,20 @@
 // The song owns the trim and loop. Disk reads run ahead on one thread of the player's, and each
 // stem advances at its original speed, independently of the performance tempo.
 //
+// Where the stems are. The player counts one position for all its stems, in the device's frames
+// since the stems' start, and every stem reads its file where that position says. The position
+// follows the transport: it runs while the transport plays, goes back to the start when the
+// transport starts from its top (Play, also while playing), and moves with the playhead when the
+// playhead jumps (a block that does not start where the one before ended), by the jump's length
+// at the tempo of the moment. Continue carries on where the stems stopped, as before.
+//
 // Threads. select(), prepare() and release() are the main thread's. process() is the audio
 // thread's: it takes `audible` only by trying, and plays nothing for a block it could not take
-// it in. The disk thread fills each stem's ring ahead of where the audio thread reads; the two
-// meet only through the ring's two counters and the rewind request.
+// it in. The disk thread fills each stem's ring ahead of where the audio thread reads. A jump is
+// one request for all the stems (`wanted`), met for all of them at once (`served`), so they come
+// back together; until then the block is silent, and the position goes on counting, so the stems
+// come back where the transport is by then and not where it was. A stem the disk could not keep
+// up with is silent for what is missing and joins in again at the position, not behind it.
 //
 // Files are the ones AudioFile.h reads (WAV and AIFF). A stem is brought to the device's rate
 // by reading between two frames in a straight line, with nothing to take out what a slower rate
@@ -87,8 +97,11 @@ public:
     {
         const std::scoped_lock diskLock (diskGuard);
         const Audible guard (audible, true);
+        const auto before = outputRate;
         outputRate = rate > 0.0 ? rate : 44100.0;
         for (auto& stem : stems) stem->step = stem->fileRate / outputRate;
+        // The position is in the device's frames: keep it at the same moment of the stems.
+        position = (std::int64_t) std::llround ((double) position * outputRate / before);
         prepared = true;
     }
 
@@ -104,13 +117,33 @@ public:
         const auto& time = engine.lastBlockTime();
         const Audible guard (audible, false);
         if (! guard.taken || stems.empty() || ! prepared) return;
-        if (time.justStarted && time.startPpq == 0)
-            for (auto& stem : stems) stem->rewind();
         if (! time.playing) return;
         const int offset = std::clamp (time.leadingSamples, 0, audio.frames());
-        const int channels = std::min (2, audio.channels());
-        for (auto& stem : stems)
-            stem->addTo (audio, channels, offset);
+        const int count = audio.frames() - offset;
+
+        if (! placed)
+            placed = true;                     // new stems play from their start, where select() left them
+        else if (const auto moved = time.startPpq - expectedPpq; std::abs (moved) > 1.0e-9)
+        {
+            // The playhead is not where the last block left it. The top is the stems' start;
+            // anywhere else is as far from here as the playhead went.
+            const auto frames = time.ppqPerSample > 0.0 ? moved / time.ppqPerSample : 0.0;
+            if (time.startPpq <= 0.0) seek (0);
+            else if (std::abs (frames) >= (double) smallestJump)
+                seek (std::max<std::int64_t> (0, position + (std::int64_t) std::llround (frames)));
+        }
+        expectedPpq = time.endPpq;
+
+        // Asked once for the whole block and all the stems: a jump the disk thread meets
+        // half-way through this block starts every stem with the next one.
+        if (wanted.load() == served.load())
+        {
+            const int channels = std::min (2, audio.channels());
+            for (auto& stem : stems)
+                stem->addTo (audio, channels, offset, position);
+            played = played || count > 0;
+        }
+        position += count;
     }
 
     int outputChannels() const override { return 2; }
@@ -124,44 +157,68 @@ private:
         static constexpr std::uint64_t mask = ringFrames - 1;
         static constexpr int chunk = 8192;
 
-        Stem() : left (ringFrames), right (ringFrames), readLeft (chunk), readRight (chunk) {}
+        Stem() : left (ringFrames), right (ringFrames), readLeft (chunk), readRight (chunk),
+                 heldLeft (chunk), heldRight (chunk) {}
 
         // -- disk thread (and select(), before the stem is audible) ----------------------------
-        /** Reads ahead until the ring is full or the stem has ended. True if it read anything. */
-        bool fill()
+        /** Starts the ring again at a frame of the stem. `begin` goes first: the audio thread
+            reads `written` and then `begin`, so it never sees the new end with the old start. */
+        void moveTo (std::int64_t frame)
         {
-            // A rewind the audio thread asked for: start again from the stem's first frame. The
-            // audio thread leaves the ring alone until `served` says the request is met.
-            if (const auto asked = wanted.load(); asked != served.load())
-            {
-                next = 0;
-                ended = false;
-                written.store (0);
-                consumed.store (0);
-                served.store (asked);
-            }
+            next = frame;
+            ended = false;
+            begin.store (frame);
+            written.store (frame);
+        }
+
+        /** Reads ahead until the ring is full or the stem has ended, or for `most` chunks. True
+            if it read anything. */
+        bool fill (int most = 1 << 30)
+        {
+            // The audio thread has got past what was read (a slow disk): read on from where it
+            // is, not from where the reading was, or the stem would stay that far behind.
+            if (const auto at = needed.load(); at > written.load()) moveTo (at);
             bool any = false;
-            while (! ended)
+            while (! ended && most-- > 0)
             {
-                const auto used = written.load() - consumed.load();
-                const auto room = ringFrames - used;
-                if (room < (std::uint64_t) chunk) break;
-                auto count = (int) std::min<std::int64_t> (chunk, length - next);
-                if (count <= 0)
+                const auto kept = std::max (needed.load(), begin.load());
+                const auto room = (std::int64_t) ringFrames - (written.load() - kept);
+                if (room < (std::int64_t) chunk) break;
+                // `next` counts on through a loop's repeats; a stem that does not loop ends.
+                if (! loop && next >= length) { ended = true; break; }
+                const auto within = loop ? next % length : next;
+                int got = 0;
+                if (loop && length <= (std::int64_t) chunk)
                 {
-                    if (! loop) { ended = true; break; }
-                    next = 0;
-                    continue;
+                    // A loop a chunk long or less is read once and repeated from memory; read a
+                    // piece at a time, a loop of a few frames would be a seek for each repeat.
+                    if (! held)
+                    {
+                        if (file.read (first, (int) length, heldLeft.data(), heldRight.data()) < (int) length)
+                        { ended = true; break; }
+                        held = true;
+                    }
+                    got = chunk;
+                    for (int i = 0; i < got; ++i)
+                    {
+                        const auto from = (std::size_t) ((within + i) % length);
+                        readLeft[(std::size_t) i] = heldLeft[from];
+                        readRight[(std::size_t) i] = heldRight[from];
+                    }
                 }
-                const int got = file.read (first + next, count, readLeft.data(), readRight.data());
-                if (got <= 0) { ended = true; break; }   // a file that went away plays out as silence
+                else
+                {
+                    const auto count = (int) std::min<std::int64_t> (chunk, length - within);
+                    got = file.read (first + within, count, readLeft.data(), readRight.data());
+                    if (got <= 0) { ended = true; break; }   // a file that went away plays out as silence
+                }
                 const auto at = written.load();
                 for (int i = 0; i < got; ++i)
                 {
-                    left[(std::size_t) ((at + (std::uint64_t) i) & mask)] = readLeft[(std::size_t) i];
-                    right[(std::size_t) ((at + (std::uint64_t) i) & mask)] = readRight[(std::size_t) i];
+                    left[(std::size_t) ((std::uint64_t) (at + i) & mask)] = readLeft[(std::size_t) i];
+                    right[(std::size_t) ((std::uint64_t) (at + i) & mask)] = readRight[(std::size_t) i];
                 }
-                written.store (at + (std::uint64_t) got);
+                written.store (at + got);
                 next += got;
                 any = true;
             }
@@ -169,34 +226,32 @@ private:
         }
 
         // -- audio thread --------------------------------------------------------------------
-        void rewind() noexcept
+        /** Adds the stem to the block from `offset` on, the first of those frames being the
+            player's frame `position`. Where the ring does not hold a frame, that frame is silent. */
+        void addTo (cr::AudioBlock& audio, int channels, int offset, std::int64_t position) noexcept
         {
-            // Nothing played since the stem was last at its start: it is there already.
-            if (wanted.load() == served.load() && consumed.load() == 0 && fraction == 0.0) return;
-            fraction = 0.0;
-            wanted.fetch_add (1);
-        }
-
-        void addTo (cr::AudioBlock& audio, int channels, int offset) noexcept
-        {
-            if (wanted.load() != served.load()) return;      // the rewind has not been read yet
-            auto at = consumed.load();
-            const auto end = written.load();
+            const auto end = written.load();                 // before `begin`: see moveTo()
+            const auto start = begin.load();
             auto* outLeft = audio.channel (0);
             auto* outRight = channels > 1 ? audio.channel (1) : nullptr;
+            auto at = (std::int64_t) 0;
             for (int n = offset; n < audio.frames(); ++n)
             {
-                if (at + 1 >= end) break;                    // read up to: silence until there is more
-                const auto a = (std::size_t) (at & mask), b = (std::size_t) ((at + 1) & mask);
-                const auto mix = (float) fraction;
-                outLeft[n] += left[a] + mix * (left[b] - left[a]);
-                if (outRight != nullptr) outRight[n] += right[a] + mix * (right[b] - right[a]);
-                fraction += step;
-                const auto whole = (std::uint64_t) fraction;
-                fraction -= (double) whole;
-                at = std::min (at + whole, end);
+                const auto where = (double) (position + (n - offset)) * step;
+                at = (std::int64_t) where;
+                if (at < start || at >= end) continue;
+                // The frame after the last of a stem that does not loop is silence; any other
+                // frame not read yet leaves this one out.
+                const bool last = ! loop && at + 1 >= length;
+                if (! last && at + 1 >= end) continue;
+                const auto a = (std::size_t) ((std::uint64_t) at & mask), b = (std::size_t) ((std::uint64_t) (at + 1) & mask);
+                const auto mix = (float) (where - (double) at);
+                const auto nextLeft = last ? 0.0f : left[b], nextRight = last ? 0.0f : right[b];
+                outLeft[n] += left[a] + mix * (nextLeft - left[a]);
+                if (outRight != nullptr) outRight[n] += right[a] + mix * (nextRight - right[a]);
             }
-            consumed.store (at);
+            // What the next block starts with: the disk thread keeps everything from here on.
+            needed.store ((std::int64_t) ((double) (position + (audio.frames() - offset)) * step));
         }
 
         audiofile::Stream file;
@@ -206,11 +261,13 @@ private:
         double step = 1.0;                     // file frames per output frame
         std::vector<float> left, right;        // the ring
         std::vector<float> readLeft, readRight;
-        std::atomic<std::uint64_t> written { 0 }, consumed { 0 };   // frames, since the last rewind
-        std::atomic<std::uint32_t> wanted { 0 }, served { 0 };      // rewinds asked for and done
-        std::int64_t next = 0;                 // disk thread: the region's next frame to read
+        std::vector<float> heldLeft, heldRight; // a short loop, whole (see fill())
+        bool held = false;
+        // Frames of the stem, counted from the region's start and on through a loop's repeats.
+        // The ring holds begin..written; the audio thread wants `needed` and after.
+        std::atomic<std::int64_t> begin { 0 }, written { 0 }, needed { 0 };
+        std::int64_t next = 0;                 // disk thread: the next frame to read
         bool ended = false;                    // disk thread: nothing more to read
-        double fraction = 0.0;                 // audio thread: how far between two frames
     };
 
     /** `audible` guards the stems against the audio thread: taken for sure by the main thread,
@@ -232,6 +289,22 @@ private:
         const std::scoped_lock diskLock (diskGuard);
         const Audible guard (audible, true);
         stems.swap (next);
+        // The new stems are at their start, read from there, and owe no jump.
+        position = 0;
+        placed = played = false;
+        served.store (wanted.load());
+    }
+
+    /** Audio thread: all the stems to one frame of the player's, together. */
+    void seek (std::int64_t frame) noexcept
+    {
+        // Nothing played since the stems were last put at their start: they are there already.
+        const bool there = frame == 0 && position == 0 && ! played && wanted.load() == served.load();
+        position = frame;
+        if (there) return;
+        played = false;
+        target.store (frame);
+        wanted.fetch_add (1);
     }
 
     std::string fail (const cr::RackHost::BackingFileRegion& region, const std::string& reason)
@@ -247,10 +320,25 @@ private:
         while (! stopping)
         {
             bool any = false;
+            // A jump the audio thread asked for: every stem to its frame and the first of it
+            // read, and only then `served`, so the audio thread takes them all up in one block.
+            if (const auto asked = wanted.load(); asked != served.load())
+            {
+                const auto frame = target.load();
+                for (auto& stem : stems)
+                {
+                    const auto at = (std::int64_t) ((double) frame * stem->step);
+                    stem->needed.store (at);
+                    stem->moveTo (at);
+                }
+                for (auto& stem : stems) stem->fill (4);
+                served.store (asked);
+                any = true;
+            }
             for (auto& stem : stems) any = stem->fill() || any;
             // Nothing to read: look again shortly (the audio thread cannot wake this thread),
             // or at once when select() says there are new stems.
-            if (! any) wake.wait_for (lock, std::chrono::milliseconds (stems.empty() ? 250 : 5));
+            if (! any) wake.wait_for (lock, std::chrono::milliseconds (stems.empty() ? 250 : 2));
         }
     }
 
@@ -263,6 +351,19 @@ private:
     std::vector<std::unique_ptr<Stem>> stems;
     double outputRate = 44100.0;
     bool prepared = false;
+
+    // A jump shorter than this many frames is left alone: a playhead that follows a host or an
+    // outside clock can land a little off where the last block ended, block after block.
+    static constexpr std::int64_t smallestJump = 64;
+    // Audio thread (the main thread too, holding `audible`): where the stems are, in output
+    // frames since their start; where the transport's last playing block ended; whether these
+    // stems have had a playing block; whether anything was played since the last jump.
+    std::int64_t position = 0;
+    double expectedPpq = 0.0;
+    bool placed = false, played = false;
+    // A jump: the frame to go to, how many were asked for and how many the disk thread has met.
+    std::atomic<std::int64_t> target { 0 };
+    std::atomic<std::uint32_t> wanted { 0 }, served { 0 };
 };
 
 } // namespace conspire::host
