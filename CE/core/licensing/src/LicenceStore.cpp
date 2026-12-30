@@ -140,17 +140,22 @@ bool LicenceStore::activatedHere() const
                         [&] (const Activation& a) { return a.fingerprint == fingerprint; });
 }
 
-std::string LicenceStore::install (std::string_view code, std::int64_t now)
+LicenceStore::InstallResult LicenceStore::install (std::string_view code, std::int64_t now)
 {
     const auto candidate = verifyCode (code, publicKey, productId, now, released);
     const bool notIncluded = candidate.state == LicenceStatus::State::notIncluded;
     if (! candidate.verified() && ! notIncluded)
-        return candidate.detail.empty() ? std::string ("This licence could not be verified.") : candidate.detail;
+        return { candidate.detail.empty() ? std::string ("This licence could not be verified.") : candidate.detail, false };
 
     std::string trimmed;
     for (char c : code)
         if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
             trimmed += c;
+
+    const auto cannotWrite = [this]
+    {
+        return InstallResult { "The licence could not be written to " + cb::utf8FromPath (licenceFile()), false };
+    };
 
     // A genuine code this build is too new for is kept all the same: it is the customer's, and
     // a version it includes reads it from here. The machines that version recorded stay with
@@ -159,19 +164,25 @@ std::string LicenceStore::install (std::string_view code, std::int64_t now)
     {
         const auto stored = cb::readFile (licenceFile());
         const bool sameCode = stored && *stored == trimmed + "\n";
+
+        // But not in place of a different licence that works in this build: that one and the
+        // machines recorded against it would be lost for a code that unlocks nothing here.
+        if (! sameCode && stored && verifyCode (*stored, publicKey, productId, now, released).verified())
+            return { candidate.detail + " The licence already installed here works with this version and was kept.", false };
+
         if (! sameCode && ! cb::writeFileAtomically (licenceFile(), trimmed + "\n"))
-            return "The licence could not be written to " + cb::utf8FromPath (licenceFile());
+            return cannotWrite();
         if (! sameCode)
         {
             activationList.clear();
             saveActivations();
         }
         refresh (now);
-        return candidate.detail;
+        return { candidate.detail, true };
     }
 
     if (! cb::writeFileAtomically (licenceFile(), trimmed + "\n"))
-        return "The licence could not be written to " + cb::utf8FromPath (licenceFile());
+        return cannotWrite();
 
     // A new licence starts a new seat record: the machines that used the old one did not buy this.
     activationList.clear();

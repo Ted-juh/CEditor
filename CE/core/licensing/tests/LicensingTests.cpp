@@ -224,9 +224,9 @@ int main()
         std::filesystem::remove_all (folder);
         cl::LicenceStore store (folder, keys.publicKey, "com.example.hostage", 0);
         check (store.entitlements().edition == Edition::free, "store: free with nothing installed");
-        check (store.install (code, now).empty() && store.entitlements().edition == Edition::pro && store.activatedHere(),
+        check (store.install (code, now).message.empty() && store.entitlements().edition == Edition::pro && store.activatedHere(),
                "store: a good code installs and activates this machine");
-        check (! store.install ("MO1.e30.AAAA", now).empty() && store.entitlements().edition == Edition::pro,
+        check (store.install ("MO1.e30.AAAA", now).failed() && store.entitlements().edition == Edition::pro,
                "store: a bad code is refused and the good one stays");
         cl::LicenceStore reopened (folder, keys.publicKey, "com.example.hostage", 0);
         check (reopened.status().verified() && reopened.seatsUsed() == 1, "store: read back from disk");
@@ -241,7 +241,7 @@ int main()
         const auto why = newer.activateHere (now);
         check (why == newer.status().detail && ! why.empty() && newer.seatsUsed() == 1,
                "store: a build the licence does not include takes no seat, and says why");
-        check (newer.install (code, now) == newer.status().detail && newer.seatsUsed() == 1,
+        check (newer.install (code, now).kept && newer.install (code, now).message == newer.status().detail && newer.seatsUsed() == 1,
                "store: the same code pasted again keeps the older build's seat record");
         std::filesystem::remove_all (folder);
 
@@ -249,14 +249,30 @@ int main()
         // finds it; a forged one still is not.
         cl::LicenceStore fresh (folder, keys.publicKey, "com.example.hostage", after);
         const auto notice = fresh.install (code, now);
-        check (! notice.empty() && fresh.status().state == State::notIncluded && std::filesystem::exists (fresh.licenceFile())
+        check (notice.kept && ! notice.failed() && ! notice.message.empty() && fresh.status().state == State::notIncluded && std::filesystem::exists (fresh.licenceFile())
                    && fresh.entitlements().edition == Edition::free && fresh.seatsUsed() == 0,
                "store: a newer build keeps a genuine code it does not include, and says it runs free");
-        check (! fresh.install ("MO1.e30.AAAA", now).empty() && fresh.status().state == State::notIncluded,
-               "store: a bad code does not replace it there either");
+        const auto forged = fresh.install ("MO1.e30.AAAA", now);
+        check (forged.failed() && ! forged.kept && fresh.status().state == State::notIncluded,
+               "store: a bad code does not replace it there either, and is an error though the kept one is not");
         cl::LicenceStore older (folder, keys.publicKey, "com.example.hostage", 0);
         check (older.status().state == State::licensed && older.entitlements().edition == Edition::pro,
                "store: an included build finds the code the newer one kept");
+        std::filesystem::remove_all (folder);
+
+        // A code this build is too new for does not push out a different one that works here.
+        auto lasting = sample (Edition::pro);
+        lasting.updatesUntil = "2030-01-01";
+        lasting.orderId = "#000777";
+        const auto lastingCode = cl::issueCode (lasting, keys.privateKey);
+        cl::LicenceStore holder (folder, keys.publicKey, "com.example.hostage", after);
+        check (holder.install (lastingCode, now).message.empty() && holder.status().verified() && holder.seatsUsed() == 1,
+               "store: a licence that includes the newer build installs there");
+        const auto tooOld = holder.install (code, now);
+        cl::LicenceStore again (folder, keys.publicKey, "com.example.hostage", after);
+        check (tooOld.failed() && holder.status().verified() && holder.status().document.orderId == "#000777"
+                   && holder.seatsUsed() == 1 && again.status().document.orderId == "#000777" && again.seatsUsed() == 1,
+               "store: a too-old code is refused over a working licence, which stays with its seats");
         std::filesystem::remove_all (folder);
     }
 

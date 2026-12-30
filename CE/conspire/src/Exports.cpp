@@ -301,7 +301,12 @@ void Exports::toolchainStatus()
             if (parsed.isObject()) return bridge.emit ("toolchainStatus", parsed);
         }
         catch (...) {}
-        if (bridge.log) bridge.log ("The toolchain status could not be read (exit code " + std::to_string (code) + ").");
+        // Ended at its deadline, or wrote something that is not the answer: the page is told so
+        // under the event it asked for, and is not left with a request nothing ever answers.
+        const auto why = "The toolchain status could not be read (exit code " + std::to_string (code) + ").";
+        if (bridge.log) bridge.log (why);
+        bridge.emit ("toolchainStatus", cv::Value (cv::Object { { "error", why }, { "nodeMissing", false },
+                                                                { "languages", cv::Array {} } }));
     };
     // It only looks at what is installed, and the page shows nothing while it waits. A status
     // that never came back would also keep every later request from being asked at all.

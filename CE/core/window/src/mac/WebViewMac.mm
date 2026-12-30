@@ -260,11 +260,15 @@ struct MacView final : WebView::Impl
                                                        decisionHandler: (void (^) (WKNavigationActionPolicy)) decide
 {
     (void) webView;
+    const std::string address (action.request.URL.absoluteString.UTF8String ?: "");
     // A file the page saves (a link with `download`, to a blob or data address of its own).
     // WebKit keeps nothing unless it is told to take it as a download, and then asks where.
+    // Only from an address the view lets the page go to, and only while there is a view: a
+    // link to anywhere else is not fetched and written to disk because it says `download`,
+    // and goes on below as the link it is.
     if (@available (macOS 11.3, *))
     {
-        if (action.shouldPerformDownload)
+        if (action.shouldPerformDownload && view != nullptr && view->allows (address))
         {
             decide (WKNavigationActionPolicyDownload);
             return;
@@ -274,13 +278,12 @@ struct MacView final : WebView::Impl
     {
         // A link asking for a window of its own: the system's browser for an outside address,
         // nothing for anything else (opensInSystemBrowser says why).
-        if (view != nullptr && action.request.URL != nil
-            && cw::opensInSystemBrowser (view->home(), std::string (action.request.URL.absoluteString.UTF8String ?: "")))
+        if (view != nullptr && action.request.URL != nil && cw::opensInSystemBrowser (view->home(), address))
             [[NSWorkspace sharedWorkspace] openURL: action.request.URL];
         decide (WKNavigationActionPolicyCancel);
         return;
     }
-    const bool allowed = view == nullptr || view->allows (std::string (action.request.URL.absoluteString.UTF8String ?: ""));
+    const bool allowed = view == nullptr || view->allows (address);
     decide (allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 

@@ -31,7 +31,7 @@ int main()
     service.poll();
     check (world->heard (output).empty(), "a dry run sends nothing");
 
-    service.handle ("startBulkDumpSend", cv::parse (R"({"bulkSendId":"b","hex":"F0 41 10 00 11 22 33 F7","chunkSizeBytes":4,"chunkDelayMs":0,"dryRun":false})"));
+    service.handle ("startBulkDumpSend", cv::parse (R"({"bulkSendId":"b","hex":"F0 41 10 00 11 22 33 F7","chunkSizeBytes":4,"chunkDelayMs":0,"dryRun":false,"nakHex":"F0 41 15 F7","retries":1})"));
     check (replies.at ("bulkDumpSendStarted").find ("status")->asString() == "running", "a real send runs");
     service.poll();
     service.poll();
@@ -53,11 +53,25 @@ int main()
     service.poll();
     check (world->heard (output).size() == 2, "the send's own two chunks and nothing between them");
 
-    // A NAK is for the send that is waiting for its answer: send "b", long finished, is not sent again.
+    // A NAK is for the send that is waiting for its answer: send "b", finished and never answered,
+    // would take it too and has a retry left, but is not sent again.
     service.handle ("ingestIncomingMidiMessage", cv::parse (R"({"hex":"F0 41 15 F7"})"));
     service.handle ("getBulkDumpSends", {});
     for (const auto& job : replies.at ("bulkDumpSends").asArray())
         check ((job.find ("status")->asString() == "running") == (job.find ("bulkSendId")->asString() == "c"), "only the waiting send is retried");
+
+    // And once another send has gone to the role, "c" waits no longer: what looks like a NAK then
+    // is not its answer, and does not fail it.
+    service.poll();
+    service.poll();
+    service.handle ("startBulkDumpSend", cv::parse (R"({"bulkSendId":"e","hex":"F0 41 10 00 F7","chunkDelayMs":0,"dryRun":false})"));
+    service.poll();
+    service.handle ("ingestIncomingMidiMessage", cv::parse (R"({"hex":"F0 41 15 F7"})"));
+    service.handle ("getBulkDumpSends", {});
+    for (const auto& job : replies.at ("bulkDumpSends").asArray())
+        if (job.find ("bulkSendId")->asString() == "c")
+            check (job.find ("status")->asString() == "complete" && job.find ("ackStatus")->asString() == "retrying",
+                   "a finished send stops waiting when a newer one has been sent");
 
     // The monitor goes out as what is new, and keeps only the start of a long message.
     service.handle ("getMidiMonitorEvents", {});

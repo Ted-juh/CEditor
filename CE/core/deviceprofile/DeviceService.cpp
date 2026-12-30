@@ -215,6 +215,9 @@ struct Mapping
     // The "Simulated synth" destination: what is sent to it is answered into the inbox.
     std::unique_ptr<SimulatedSynth> simulator;
     Clock::time_point deadline {};
+    // How far the slot a dump names lies from the slot the scan asked for, from the last answer
+    // taken (a dump may count from 0 where the list counts from 1, or within its bank).
+    std::optional<double> slotShift;
 };
 
 bool isMidiCi (View bytes)
@@ -803,11 +806,17 @@ struct DeviceService::Impl
         };
         // Only the role's newest send that is still running or still waiting for its answer hears
         // it. Every send is kept for the page's list, and a finished one that took the reply too
-        // would be queued whole again by a NAK meant for the send after it.
+        // would be queued whole again by a NAK meant for the send after it. A finished send waits
+        // only while nothing real has been sent to the role since: its answer never came, and a
+        // later message that looks like a NAK is not about it.
+        int newest = 0;
+        for (auto& [id, job] : bulkSends)
+            if (job.deviceRole == role && ! job.dryRun) newest = std::max (newest, job.order);
         BulkSend* waiting = nullptr;
         for (auto& [id, job] : bulkSends)
         {
-            const bool open = sending (job) || job.ackStatus == "waiting" || job.ackStatus == "retrying";
+            const bool open = sending (job)
+                              || ((job.ackStatus == "waiting" || job.ackStatus == "retrying") && job.order == newest);
             if (job.deviceRole == role && ! job.dryRun && ! job.cancelled && open
                 && (waiting == nullptr || job.order > waiting->order)) waiting = &job;
         }
@@ -1196,6 +1205,11 @@ struct DeviceService::Impl
             if (values) { entry.set ("values", *values); ++done; }
             else ++failed;
             m.deadline = {};
+            // Counted before the next request goes out: if that throws, the entry just settled is
+            // not left settled and uncounted, to be asked for a second time.
+            s.set ("completed", done);
+            s.set ("failed", failed);
+            s.set ("pending", int (entries.size()) - done - failed);
         }
         if (done + failed < int (entries.size()))
         {
@@ -1219,18 +1233,34 @@ struct DeviceService::Impl
     // Whether a dump can be the answer the scan is waiting for. Every slot's answer is the same kind
     // of dump, so one that comes after its slot timed out would be taken for the next slot's, and
     // every name after it would sit one slot off. A dump that says which slot it is (a value under
-    // the scan's slot variable) is held to the slot asked; one that does not say is taken as before.
-    static bool answersAwaitedSlot (const Mapping& m, const Object& values)
+    // the scan's slot variable) is refused when it names the slot that has just timed out; one that
+    // does not say is taken as before.
+    //
+    // The number in the dump need not be the number asked for: a device may count from 0 where the
+    // list counts from 1, or start again in each bank. So the two are not held equal. The distance
+    // between them is kept from each answer taken, and the late answer is known by naming, at that
+    // distance, the slot before this one.
+    static bool answersAwaitedSlot (Mapping& m, const Object& values)
     {
         if (m.deadline == Clock::time_point{}) return false;       // nothing has been asked
         const auto* told = values.find (text (m.scan, "slotVariable"));
         const auto* entries = m.scan.find ("entries");
         if (told == nullptr || entries == nullptr) return true;
+        const auto& list = entries->asArray();
         const auto at = std::size_t (integer (m.scan, "completed") + integer (m.scan, "failed"));
-        if (at >= entries->asArray().size()) return false;
-        const auto* asked = entries->asArray()[at].asObject().find ("slot");
+        if (at >= list.size()) return false;
+        const auto* asked = list[at].asObject().find ("slot");
         if (asked == nullptr || ! told->isNumber() || ! asked->isNumber()) return true;
-        return told->asNumber() == asked->asNumber();
+        const auto shift = told->asNumber() - asked->asNumber();
+        if (m.slotShift && shift != *m.slotShift && at > 0)
+        {
+            const auto& before = list[at - 1].asObject();
+            const auto* slot = before.find ("slot");
+            if (text (before, "status") == "failed" && slot != nullptr && slot->isNumber()
+                && told->asNumber() - *m.slotShift == slot->asNumber()) return false;
+        }
+        m.slotShift = shift;
+        return true;
     }
 
     Object scan (const std::string& role, const std::string& id, const Object& p, bool dry)
@@ -1255,6 +1285,7 @@ struct DeviceService::Impl
             {"timeoutMs", integer (def, "timeoutMs", 2000)}, {"expectedDumpId", text (sub (def, "response"), "dump")},
             {"total", int (entries.size())}, {"running", !dry}, {"status", dry ? "preview" : "running"}, {"entries", entries}});
         m.deadline = {};
+        m.slotShift.reset();
         advance (m);
         return m.scan;
     }

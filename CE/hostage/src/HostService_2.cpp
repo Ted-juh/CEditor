@@ -1122,9 +1122,8 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
             emitError ("Products are built in CONspire, the HoSTage creator; this program has no use for a Creator licence.");
         else if (! creatorLicenceRequired())
             emitError ("This CONspire does not ask for a Creator licence; Build product is open.");
-        else if (const auto failure = ensureCreatorLicence().install (text);
-                 ! failure.empty() && ensureCreatorLicence().status().state != cl::LicenceStatus::State::notIncluded)
-            emitError (failure);   // a kept licence that does not include this version is in the state, not an error
+        else if (const auto result = ensureCreatorLicence().install (text); result.failed())
+            emitError (result.message);   // a kept licence that does not include this version is in the state, not an error
         emitState();
         return true;
     }

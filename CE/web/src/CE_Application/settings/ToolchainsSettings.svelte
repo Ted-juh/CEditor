@@ -33,6 +33,8 @@
 
   onMount(() => {
     unsub.push(onToolchainStatus((s) => {
+      // A check that failed says why and brings no list: keep the one showing.
+      if (s && s.error) { log = [...log.slice(-200), String(s.error)]; return; }
       languages = (s && s.languages) || [];
       nodeMissing = !!(s && s.nodeMissing);
     }));

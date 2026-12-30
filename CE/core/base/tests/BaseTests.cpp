@@ -108,6 +108,21 @@ int main()
         bool gone = false;
         for (int i = 0; i < 200 && ! gone; ++i) { gone = std::system (alive.c_str()) != 0; std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
         check (! tree.isRunning() && gone, "kill ends the program and the child it started");
+
+        // Also when the program has ended and left its child running, and when the child takes
+        // no notice of being asked to stop (the shell hands that on to what it starts).
+        cb::ChildProcess left;
+        check (left.start ({ "/bin/sh", "-c", "trap '' TERM; sleep 60 & echo $!" }), "a program that leaves a child behind started");
+        said.clear();
+        for (int i = 0; i < 500 && said.find ('\n') == std::string::npos; ++i) { said += left.read(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        for (int i = 0; i < 500 && left.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        const auto orphanAlive = "ps -o state= -p " + std::to_string (std::atoi (said.c_str())) + " | grep -qv Z";
+        check (std::atoi (said.c_str()) > 0 && ! left.isRunning() && left.exitCode() == 0 && std::system (orphanAlive.c_str()) == 0,
+               "the program has ended and its child runs on");
+        left.kill();
+        gone = false;
+        for (int i = 0; i < 200 && ! gone; ++i) { gone = std::system (orphanAlive.c_str()) != 0; std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        check (gone && left.exitCode() == 0, "kill ends a child left behind by a program that has ended");
        #endif
     }
 

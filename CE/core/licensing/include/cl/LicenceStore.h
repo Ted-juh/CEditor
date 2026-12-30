@@ -46,14 +46,25 @@ public:
     int seatsUsed() const { return static_cast<int> (activationList.size()); }
     int seatsAllowed() const;
 
-    // Installs a code. Empty on success, otherwise the reason it was refused. A code that does
-    // not verify is never written, so it cannot replace a good one.
+    // What install() did. An empty message is a licence installed. `kept` with a message is news,
+    // not a failure: the code was stored, and the message says why this version runs free. Any
+    // other message is the reason nothing was changed, and is shown as an error.
+    struct InstallResult
+    {
+        std::string message;
+        bool kept = false;
+
+        bool failed() const { return ! message.empty() && ! kept; }
+    };
+
+    // Installs a code. A code that does not verify is never written, so it cannot replace a
+    // good one.
     //
-    // One answer is not a refusal: a genuine code that this build is too new for (notIncluded)
-    // IS written, so the customer keeps it and a version it includes finds it there, and the
-    // answer is the sentence that says this version runs as the free edition. status() tells
-    // the two apart.
-    std::string install (std::string_view code, std::int64_t now = nowMillis());
+    // A genuine code that this build is too new for (notIncluded) IS written, so the customer
+    // keeps it and a version it includes finds it there; the answer is `kept`, with the sentence
+    // that says this version runs as the free edition. It never replaces a different licence
+    // that works here: that is refused, and the working one stays with its seat record.
+    InstallResult install (std::string_view code, std::int64_t now = nowMillis());
 
     // Takes the licence off this install. The code the customer was sent still works elsewhere.
     void remove();

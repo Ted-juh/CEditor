@@ -1,7 +1,9 @@
 #include "cb/Process.h"
 #include "cb/Files.h"
 
+#include <chrono>
 #include <cstdlib>
+#include <thread>
 
 #if defined(_WIN32)
  #define WIN32_LEAN_AND_MEAN
@@ -145,9 +147,13 @@ bool ChildProcess::isRunning()
 
 void ChildProcess::kill()
 {
-    if (! isRunning())
+    if (processHandle == nullptr)
         return;
-    if (jobHandle == nullptr || ! TerminateJobObject (jobHandle, 1))
+    // The job is held by its handle, so it can be nobody else's: it is ended also when the
+    // program itself has gone, for the programs it started and left running.
+    if (jobHandle != nullptr && TerminateJobObject (jobHandle, 1))
+        return;
+    if (isRunning())
         TerminateProcess (processHandle, 1);
 }
 
@@ -167,7 +173,8 @@ fs::path findOnPath (const std::string& name)
 ChildProcess::~ChildProcess()
 {
     if (readFd >= 0) ::close (readFd);
-    if (pid > 0 && ! finishedWith)
+    // Collected only here (isRunning() says why), and only if it has ended.
+    if (pid > 0)
         ::waitpid (pid, nullptr, WNOHANG);
 }
 
@@ -194,6 +201,13 @@ bool ChildProcess::start (const std::vector<std::string>& command, const fs::pat
     {
         // A group of its own, which every program it starts joins: kill() ends the group.
         ::setpgid (0, 0);
+        // Nothing to read: there is no way to send it input, and a program in a group of its own
+        // that read the terminal this one was started from would be stopped for it (SIGTTIN).
+        if (const int nothing = ::open ("/dev/null", O_RDONLY); nothing >= 0)
+        {
+            ::dup2 (nothing, STDIN_FILENO);
+            if (nothing != STDIN_FILENO) ::close (nothing);
+        }
         ::dup2 (fds[1], STDOUT_FILENO);
         ::dup2 (fds[1], STDERR_FILENO);
         ::close (fds[0]); ::close (fds[1]);
@@ -231,24 +245,45 @@ bool ChildProcess::isRunning()
 {
     if (pid <= 0 || finishedWith)
         return false;
-    int status = 0;
-    const auto r = ::waitpid (pid, &status, WNOHANG);
-    if (r == 0)
+    // Asked without collecting it (WNOWAIT). A program that has ended and not been collected
+    // keeps its id, and that id is also its group's: until this object goes, no other program
+    // can be given either, so kill() can never reach a stranger. Collected when it was found
+    // ended, the id could go to a new program once the group was empty, and to a new group.
+    siginfo_t info {};   // cleared first: not every system clears it when there is nothing to tell
+    int r = 0;
+    do r = ::waitid (P_PID, static_cast<id_t> (pid), &info, WEXITED | WNOHANG | WNOWAIT);
+    while (r != 0 && errno == EINTR);
+    if (r == 0 && info.si_pid == 0)
         return true;
-    if (r == pid)
-        finishedWith = WIFEXITED (status) ? WEXITSTATUS (status) : 128 + (WIFSIGNALED (status) ? WTERMSIG (status) : 0);
+    if (r == 0)
+        finishedWith = info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status;
     else
-        finishedWith = -1;
+        finishedWith = -1;   // not ours to ask about any more: something else collected it
     return false;
 }
 
 void ChildProcess::kill()
 {
-    if (! isRunning())
+    // Also when the program itself has ended: what it started may still be running in its
+    // group, and the group is still this object's (isRunning()). Not when the program was
+    // collected by something else, since then its id may be another program's by now.
+    if (pid <= 0)
+        return;
+    const bool wasRunning = isRunning();
+    if (finishedWith && *finishedWith == -1)
         return;
     // The whole group; the program alone where it has no group of its own.
-    if (::kill (-pid, SIGTERM) != 0)
-        ::kill (pid, SIGTERM);
+    const auto signalAll = [this] (int signal)
+    {
+        if (::kill (-pid, signal) != 0)
+            ::kill (pid, signal);
+    };
+    signalAll (SIGTERM);
+    // A moment to end in its own way, then ended whatever it is doing: a program that ignores
+    // the first signal, or hangs in handling it, would otherwise run on.
+    for (int i = 0; i < 20 && ! (wasRunning && ! isRunning()); ++i)
+        std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    signalAll (SIGKILL);
 }
 
 fs::path findOnPath (const std::string& name)
