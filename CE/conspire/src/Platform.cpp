@@ -159,7 +159,11 @@ void revealInFileManager (const fs::path& file)
             return;
         }
     }
-    ShellExecuteW (nullptr, L"open", file.parent_path().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    // Only a folder, and only to look into: "open" on anything else runs it, and the parent of a
+    // path that does not exist can be a program ("C:\Windows\System32\calc.exe\x").
+    const auto folder = file.parent_path();
+    if (fs::is_directory (folder, error))
+        ShellExecuteW (nullptr, L"explore", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 bool askYesNo (void* parentWindow, const std::string& title, const std::string& question,
@@ -253,6 +257,9 @@ void revealInFileManager (const fs::path& file)
 {
     std::error_code error;
     const auto folder = fs::is_directory (file, error) ? file : file.parent_path();
+    // Only a folder: the default program for anything else is not a file manager.
+    if (! fs::is_directory (folder, error))
+        return;
     if (gchar* uri = g_filename_to_uri (folder.c_str(), nullptr, nullptr))
     {
         g_app_info_launch_default_for_uri (uri, nullptr, nullptr);

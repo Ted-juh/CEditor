@@ -33,6 +33,9 @@ public:
     /** An installed CONspire's ready-built player templates (templates/ beside the program, with
         tools/scripts/export-panel-template.mjs), or empty in a source tree. */
     static std::filesystem::path installedTemplates();
+    // Whether `file` is inside a folder exports are written to (the two buildVst3 uses), so the
+    // page may ask for it to be shown in the file manager, also after a restart.
+    static bool isExportOutput (const std::filesystem::path& file);
 
     // What each export is stamped with, under "exportEdition" in its panel: { edition, order }
     // (Licence::exportStamp). Unset: nothing is stamped (the tests).

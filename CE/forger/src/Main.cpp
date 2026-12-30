@@ -23,6 +23,7 @@
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
+#include "cw/PagePath.h"
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -108,17 +109,21 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
         path.resize (query);
 
-    auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
-    if (relative.empty() || *relative.begin() == "..")
+    // Only what is inside the page's folder (cw/PagePath.h): the page chooses this path.
+    const auto file = cw::fileUnderRoot (webRoot, path);
+    if (! file)
+    {
+        log ("refused: " + path);
         return {};
+    }
 
-    auto bytes = cb::readFile (webRoot / relative);
+    auto bytes = cb::readFile (*file);
     if (! bytes)
     {
         log ("not found: " + path);
         return {};
     }
-    return Resource { std::move (*bytes), mimeType (relative) };
+    return Resource { std::move (*bytes), mimeType (*file) };
 }
 
 // "Knob" and "Knob.json" both become "Knob.mo-component.json"; "Knob.mo-component.json" stays.
@@ -170,6 +175,9 @@ public:
         const auto devUrl = cb::environment ("FORGER_DEV_URL").value_or ("");
         if (devUrl.empty())
             options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
+        // The view shows the program's own page and nothing else: a page from anywhere else
+        // would have the bridge, and the page it replaced would go without a word.
+        options.allowNavigation = [devUrl] (const std::string& url) { return cw::sameOrigin (devUrl, url); };
 
         webview = std::make_unique<cw::WebView> (options);
         if (! webview->loadedOK())

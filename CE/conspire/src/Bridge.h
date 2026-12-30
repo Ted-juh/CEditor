@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -29,6 +30,7 @@ public:
     // runScript is called on the main thread only. post runs work on the main thread; without one
     // the work runs at once, which is what a test wants.
     Bridge (RunScript runScript, Post post = {});
+    ~Bridge();
 
     // One handler for each event from the page. A second one for the same name replaces the first.
     void on (std::string name, Handler handler);
@@ -60,6 +62,10 @@ private:
     bool ready = false;
     std::vector<std::string> waiting;
     std::vector<std::string> unhandled;
+
+    // Cleared when the bridge goes: work that was posted and has not run yet is then dropped.
+    // Read and cleared on the main thread only.
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 
     void send (std::string script);
 };

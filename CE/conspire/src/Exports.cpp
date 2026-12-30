@@ -3,9 +3,11 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <random>
 #include <system_error>
+#include <vector>
 
 namespace conspire
 {
@@ -92,6 +94,27 @@ fs::path Exports::installedTemplates()
             && fs::is_regular_file (base / "tools" / "scripts" / "export-panel-template.mjs", e))
             return base / "templates";
     return {};
+}
+
+bool Exports::isExportOutput (const fs::path& file)
+{
+    std::error_code e;
+    const auto asked = fs::weakly_canonical (file, e);
+    if (e || ! file.is_absolute())
+        return false;
+    std::vector<fs::path> folders { cb::dataFolder ("CONspire") / "Exports" };
+    if (const auto root = sourceRoot(); ! root.empty())
+        folders.push_back (root / "export-out");
+    for (const auto& folder : folders)
+    {
+        const auto base = fs::weakly_canonical (folder, e);
+        if (e || base.empty())
+            continue;
+        const auto [inBase, inAsked] = std::mismatch (base.begin(), base.end(), asked.begin(), asked.end());
+        if (inBase == base.end())
+            return true;
+    }
+    return false;
 }
 
 fs::path Exports::findNode()

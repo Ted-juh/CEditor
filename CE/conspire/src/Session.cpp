@@ -194,7 +194,10 @@ Session::Session (Bridge& b, std::filesystem::path folder, Host h)
     });
     bridge.on ("revealFile", [this] (const cv::Value& p)
     {
-        if (auto file = absolutePath (text (p, "filePath")); ! file.empty() && host.reveal)
+        // Only a file the page may read, or something an export wrote: the file manager is asked
+        // to show it, and on some systems showing a path it was not meant to see starts a program.
+        if (auto file = absolutePath (text (p, "filePath")); ! file.empty() && host.reveal
+            && (access.canRead (file) || Exports::isExportOutput (file)))
             host.reveal (file);
     });
     bridge.on ("setInterfaceZoom", [this] (const cv::Value& p)
@@ -260,11 +263,14 @@ cv::Value Session::stringList (const char* key) const
 
 void Session::setStringList (const char* key, const cv::Value& payload)
 {
+    // Every path kept here is granted as a document at the next start (loadSettings), so the page
+    // may list only what it may already read: a document the person opened or saved.
     cv::Array paths;
     if (payload.isArray())
         for (auto& v : payload.asArray())
             if (v.isString())
-                paths.push_back (v);
+                if (auto file = absolutePath (v.asString()); ! file.empty() && access.canRead (file))
+                    paths.push_back (v);
     settings.set (key, cv::Value (std::move (paths)));
     saveSettings();
 }

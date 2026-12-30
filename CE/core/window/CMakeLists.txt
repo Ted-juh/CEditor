@@ -24,7 +24,7 @@ if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../value" value)
 endif()
 
-add_library (ce_window STATIC src/WebView.cpp)
+add_library (ce_window STATIC src/WebView.cpp src/PagePath.cpp)
 target_include_directories (ce_window PUBLIC include)
 target_compile_features (ce_window PUBLIC cxx_std_20)
 target_link_libraries (ce_window PUBLIC cv_value)

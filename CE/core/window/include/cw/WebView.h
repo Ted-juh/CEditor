@@ -64,7 +64,8 @@ public:
         bool acceptsFirstClick = false;
 
         // The program's own pages: the path asked for ("/", "/assets/app.js"), with any query.
-        // Return nothing for "not found".
+        // Return nothing for "not found". A program that serves a folder finds the file with
+        // cw::fileUnderRoot (cw/PagePath.h), which keeps the request inside that folder.
         std::function<std::optional<Resource> (const std::string& path)> fetchResource;
 
         // Asked before the page goes to an address outside homeURL(); false stops it.
