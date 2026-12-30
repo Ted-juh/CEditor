@@ -86,7 +86,7 @@ working, ready for review, merged.
 | - | GAIA inspector selection and latency | codex | #279, #280 and #281 merged. Build and 21 tests passed for #281 | codex/gaia-remount | Complete |
 | - | GAIA Preview drag latency | codex | #282 and #283 merged. #284 ready. Sync resends intentional. No one-second pause in 10 native Preview drags | codex/gaia-preview-hover | Investigation stopped per Claude |
 | - | GAIA open, save, undo and redo | codex | #289 ready after #285. #290–293 ready, #293 after #292. Eight Linux saves before acknowledgment, serialization 44%, file write 1.5% | codex/gaia-edit-ownership | GAIA speed work paused per Claude pending Windows timings and next assignment |
-| - | Installed Linux suite and HoSTage | codex | Working. Building 4b14371 with #284–293 in isolation | local package check | Test launchers, notices, Free and Pro exports, loading and removal |
+| - | Installed Linux suite and HoSTage | codex | On hold by Michael. Five launches and six exports done. Editor checks incomplete, removal pending | #294, #295 | No tests until Michael resumes |
 | - | HoSTage Sounds, setlists, scenes, Stage, MIDI modules, CTRL49 simulation | codex | Linux walkthrough complete. MIDI module edits checked visually | conspire, #273 merged | 1915Z and 1937Z reports, no hardware |
 | - | Untrack generated folders | codex | Claude approved. Ignore rules checked | `codex/untrack-output`, merged #258 at ea8f78a4 | - |
 | - | .NET hosting notices | codex | Claude approved. Compared both upstream headers and four generated files | `codex/hosting-notices`, merged #259 at 64ccd174 | - |
