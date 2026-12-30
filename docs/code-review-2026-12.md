@@ -303,7 +303,7 @@ that need a Mac or a lifecycle decision (`hb7` 2, 4 to 8, 10, 12); and the maint
 
 Five read-only reviews of the 3,600 lines the second round changed, each given the fixer's own
 account and told to check it. No crash and no data loss was found, and the two rewrites (the
-backing player, the clock sender) were found sound line by line. **Nothing below is fixed yet.**
+backing player, the clock sender) were found sound line by line. What was done about each is in the section after the table.
 All of it is from reading, but for T7 and T12, which were tried in Python. Nothing was compiled
 for MSVC or macOS.
 
@@ -337,3 +337,37 @@ against the real transport, the clock sender's queue and its replacement, the gu
 path and ids, every module on a list of thirty standard-library imports, the AU's MIDI-out
 seqlock, the job object and process group, `alwaysAllowed`, and that `commandsMayNamePaths`
 breaks no flow the page has.
+
+### What was done about the third round (2026-12-30)
+
+Checked after all of it: the whole Linux build, all 66 tests, the Python engine's tests in a
+build with Python on, and the web bundle. No Windows or macOS code was compiled, but for a
+MinGW syntax check of `Process.cpp`.
+
+| # | Outcome |
+| --- | --- |
+| T1 | Fixed. A too-old code is refused over a licence that works here, which stays with its seats. Test. |
+| T2 | Fixed. `LicenceStore::install` answers with an `InstallResult` (the words, and whether the code was kept as news); the three callers no longer read the store's state to decide. Tests. |
+| T3 | Fixed. On a jump Humanize and Strum start the player's own waiting notes at once (`PendingEvents::restartAt`) and end each once at key-up. Tests for both; the rhythm re-strum goes the same way and has no test of its own. |
+| T4 | Fixed. The modules' clock keeps the transport's own block end and allows half a block of slack; under host sync the transport's slope follows the host's tempo unclamped. The arpeggiator has the same slack. A seek of under half a block is no longer a jump. Nothing in `CE/` calls `applyHostPosition` today, so the host path is held by its test alone. |
+| T5 | Fixed. A latency notice restarts a VST3 plug-in only if the figure moved, or the last such restart was over two seconds ago. A plug-in that posts the notice at every activation: 729,307 activations before, 7 after. |
+| T6 | Fixed. A restart whose prepare fails ends the worker with the code a failed block gives, so the host knows. CLAP and VST3. |
+| T7 | Fixed. Nothing under a `site-packages` or `dist-packages` folder is read or loaded; in a venv the base Python's folders are asked for. Tried on Linux with 3.12 and 3.13 only. |
+| T8 | Fixed. Subclasses of text and numbers (enum members), `True`, `False` and `None` are named without running the script's code; any other key is left out, and the log says so once. |
+| T9 | Fixed. A walk stops on a pending error, and every bridge function hands a pending error on, so the watchdog's stop is not swallowed. The host call still runs once with the cut-short value before the script stops. |
+| T10 | Fixed. A block the audio thread skipped is owed and applied at the next, with no seek. The test fails on the old header. Frames owed across a change of sample rate are not rescaled. |
+| T11 | Written down in the player's header and in known issues; not changed. |
+| T12 | Fixed. `tempfile.gettempdir()` and every way of making a temporary file give the same refusal. |
+| T13 | Fixed. The clock hands the sender each block's length, and the sender times blocks one after another, at most a block ahead, starting again after a stall. The header says a tick can be one or two milliseconds late. Tests with a made-up port. |
+| T14 | Fixed. The pending release goes first; a carried block's note-ons older than a block are dropped with their note-offs. Tests. |
+| T15 | Fixed. `isNoteOn`, `isNoteOff` and `isController` read the masked bytes, in the rack and in `MidiRelease.h`. |
+| T16 | Fixed. `queue()` takes a whole list or none of it. Test. |
+| T17 | Fixed off Windows: `kill()` ends the group though its first program has gone (TERM, then KILL after 200 ms), and the child's input is `/dev/null`. Test. The Windows half ends the job object and is not compiled. |
+| T18 | Fixed, one part in part. A finished send is open only while it is the newest to its role (test); a scan's entry is settled before the next request goes out. The slot check now learns how the device numbers its slots from the answers it takes, so a late answer to a scan's first slot is still taken; no profile we ship uses the check. |
+| T19 | Fixed. A check that ends without an answer sends the page its reason, and the settings pane shows it and keeps its list. |
+| T20 | Fixed, not compiled. |
+| T21 | Fixed: the kill hook's guard, the pipe's ten-millisecond pause (its effect on Windows untried), the channel's destructor, a program change by channel (untried on a plug-in of several parts), a moving latency taken only after a tenth of a second at rest, `CoreMidi.cpp` and `Vst3Loop.cpp` (neither compiled), the library folder's path. |
+| T22 | Fixed: the kit-pad test reads what a pad muted; the stem test holds to five frames; the bulk-send test fails on the old code; the worker test depends on the plug-in it loads and a skip shows as skipped; new tests for the clock sender, `commandsMayNamePaths`, a key held across a jump and a too-old code over a working one. Not tested: `setPluginArtwork`'s refusal. |
+
+Left as it was: the extra note-offs Echo and Length send on a jump or a change of mode, which
+no instrument should mind.

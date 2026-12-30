@@ -490,3 +490,5 @@ something the program does with every profile, which the larger library makes ea
 - **None of the macOS code written in the review has been compiled**: `AudioUnit.cpp` (MIDI out),
   `Vst3Host.cpp` (bundle entry), `NamedPipe.cpp`, `WebViewMac.mm`, `PlatformMac.mm`. This leaves
   the list when the Mac VM has built them.
+- **A backing file after a tempo change.** A jump in the song moves the stems by the jump's length at the tempo of the moment. In a song that has changed tempo, a jump lands them in the wrong place; at one tempo it is exact.
+- **MIDI clock out** can send a tick one or two milliseconds late, never early.
