@@ -1168,12 +1168,12 @@
         <PropertyToggle value={true} />
       </PropertyCell>
       <PropertyCell label="CLAP" span={2}
-                    hint="Also build a .clap next to the .vst3. Requires export from a source checkout with a C++ build environment.">
+                    hint="Also build a .clap next to the .vst3. The installed app needs the matching template.">
         <PropertyToggle value={exportClap}
                         onchange={() => setExportSetting('exportClap', !exportClap)} />
       </PropertyCell>
       <PropertyCell label="LV2" span={2}
-                    hint="Also build an .lv2 bundle. Requires export from a source checkout with a C++ build environment.">
+                    hint="Also build an .lv2 bundle. The installed app needs the matching template.">
         <PropertyToggle value={exportLv2}
                         onchange={() => setExportSetting('exportLv2', !exportLv2)} />
       </PropertyCell>
@@ -1182,7 +1182,7 @@
         <span class="export-build-note">gated</span>
       </PropertyCell>
       <PropertyCell span={4}>
-        <span class="export-build-note">The installed app exports VST3 with Lua, JavaScript and TypeScript. Additional formats and native script runtimes require the compiling exporter.</span>
+        <span class="export-build-note">The installed app exports VST3, CLAP and LV2 when their templates are installed. It supports Lua, JavaScript and TypeScript. Native script runtimes require the compiling exporter.</span>
       </PropertyCell>
     </PropertySection>
 
