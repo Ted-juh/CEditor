@@ -16,8 +16,9 @@
    * prefab instance's overrides.
    */
   import { activePanel, selectedComponentIds } from '../stores/panels.js';
-  import { activeControlSet, controlSetSources, makeControlLookOwn, resetControlLookToSet } from '../stores/controlSets.js';
-  import { getControlSet } from '../models/controlSets.js';
+  import { activeControlSet, makeControlLookOwn, resetControlLookToSet } from '../stores/controlSets.js';
+  import { controlSetLibrary } from '../stores/controlSetLibrary.js';
+  import { getControlSet, normalizeControlSetList } from '../models/controlSets.js';
   import { setOwnership } from '../models/controlSetOwnership.js';
   import { controlOverrides, describeLookValue } from '../models/setFromControl.js';
   import { requestApplyToSet } from '../stores/setFromControl.js';
@@ -29,27 +30,34 @@
 
   let keepColourRoles = $state(true);
 
+  // Save replaces the panel to clear its dirty flag. Keep the inputs to
+  // ownership stable while the selection, controls and sets are unchanged.
+  let panelControls = $derived($activePanel?.controls);
+  let panelSets = $derived($activePanel?.controlSets);
+  let panelSet = $derived($activeControlSet);
+  let sources = $derived({ document: normalizeControlSetList(panelSets), library: $controlSetLibrary });
+  let controlId = $derived(control?._children?.Core?.id);
   let ids = $derived.by(() => {
-    const id = control?._children?.Core?.id;
+    const id = controlId;
     const selected = [...($selectedComponentIds ?? [])];
     return selected.includes(id) ? selected : (id ? [id] : []);
   });
-  let controls = $derived(ids.map((id) => findControlById($activePanel?.controls ?? [], id)).filter((entry) => entry?._children?.Core));
-  let ownerships = $derived(controls.map((entry) => setOwnership(entry, $activeControlSet, $controlSetSources)));
+  let controls = $derived(ids.map((id) => findControlById(panelControls ?? [], id)).filter((entry) => entry?._children?.Core));
+  let ownerships = $derived(controls.map((entry) => setOwnership(entry, panelSet, sources)));
   let detachedCount = $derived(ownerships.filter((entry) => entry.detached).length);
   let allDetached = $derived(ownerships.length > 0 && detachedCount === ownerships.length);
   let overrideCount = $derived(ownerships.reduce((sum, entry) => sum + entry.own.size, 0));
-  let setName = $derived(ownerships[0]?.set?.name ?? $activeControlSet?.name ?? '');
+  let setName = $derived(ownerships[0]?.set?.name ?? panelSet?.name ?? '');
   let assigned = $derived(String(control?._children?.Core?.controlSetId ?? '').trim() !== '');
   let detachedFrom = $derived.by(() => {
     const id = ownerships.find((entry) => entry.detached)?.detached ?? '';
-    return id ? (getControlSet(id, $controlSetSources)?.name ?? id) : '';
+    return id ? (getControlSet(id, sources)?.name ?? id) : '';
   });
   let rolesLinked = $derived(controls.some((entry) => entry._children.Core.detachedColourRoles === true));
   let several = $derived(controls.length > 1);
   // One control: its overrides by name, to revert or apply one at a time.
   let overrides = $derived(!several && controls[0] && !detachedCount
-    ? controlOverrides(controls[0], $activeControlSet, $controlSetSources).entries
+    ? controlOverrides(controls[0], panelSet, sources).entries
     : []);
   let listOpen = $state(true);
 </script>
