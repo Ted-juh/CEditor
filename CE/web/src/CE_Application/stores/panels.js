@@ -1415,9 +1415,17 @@ export function applyPanelSavedPayload(payload) {
   const updates = { filePath: payload.filePath, modified: false };
   if (payload.name) updates.name = payload.name;
 
-  panels.update(list =>
-    list.map(p => p.id === panelId ? { ...panelWithBoundScripts(p), ...updates } : p)
-  );
+  // Even returning the same array from a Svelte store update wakes the inspector.
+  // Skip the write altogether on a repeat save. A dirty script workspace can
+  // still replace the embedded scripts even when the panel itself is clean.
+  const list = get(panels);
+  const panel = list.find(p => p.id === panelId);
+  if (panel) {
+    const bound = panelWithBoundScripts(panel);
+    if (bound !== panel || Object.keys(updates).some(key => panel[key] !== updates[key])) {
+      panels.set(list.map(p => p === panel ? { ...bound, ...updates } : p));
+    }
+  }
   markPanelBoundScriptWorkspaceSaved(panelId);
 
   // No markContextSaved() call here on purpose: history.js imports this module, so importing it

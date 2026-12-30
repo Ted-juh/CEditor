@@ -133,3 +133,33 @@ test('a successful script workspace save marks it saved', () => {
   }), true);
   assert.equal(document().modified, false);
 });
+
+test('a repeat save keeps the panel and does not wake panel subscribers', () => {
+  const panel = seedPanel();
+  const payload = { panelId: String(PANEL_ID), filePath: panel().filePath, name: panel().name };
+  let notifications = 0;
+  const stop = panels.subscribe(() => notifications++);
+  try {
+    applyPanelSavedPayload(payload);
+    const saved = panel();
+    assert.equal(saved.modified, false);
+    assert.equal(notifications, 2, 'initial subscription and clearing the dirty flag');
+    applyPanelSavedPayload(payload);
+    assert.equal(panel(), saved);
+    assert.equal(notifications, 2);
+  } finally {
+    stop();
+  }
+});
+
+test('a clean panel can still have a pending deletion in its script editor', () => {
+  const panel = seedPanel({ modified: false, scripts: [{ id: 'old' }] });
+  scriptDocuments.set([{ id: 'bound', panelId: String(PANEL_ID), scripts: [], modified: true }]);
+  try {
+    applyPanelSavedPayload({ panelId: String(PANEL_ID), filePath: panel().filePath });
+    assert.deepEqual(panel().scripts, []);
+    assert.equal(get(scriptDocuments)[0].modified, false);
+  } finally {
+    scriptDocuments.set([]);
+  }
+});
