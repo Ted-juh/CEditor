@@ -1062,6 +1062,13 @@ export function onInstrumentHostError(callback) {
   return () => hostBackend().removeEventListener(token);
 }
 
+/** The edition holds no more plug-ins, and somebody just tried to add one. */
+export function onInstrumentHostPluginLimit(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostPluginLimit', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 export function onInstrumentHostLineCheck(callback) {
   if (!isHostAvailable()) return () => {};
   const token = hostBackend().addEventListener('instrumentHostLineCheck', callback);

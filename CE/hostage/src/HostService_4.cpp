@@ -1685,6 +1685,8 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             return true;
         }
         std::string partId;
+        if (action == "add" && ! record->targetCeId.empty() && refusedByPluginLimit())
+            return true;
         if (action == "add")
             partId = rack->addPart();
         else if (action == "replace")
@@ -2541,6 +2543,7 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
 {
     std::string descriptionXml, refusal;
     ClassInfoForCommit info;
+    bool pluginLimit = false;
 
     // Emitting under catalogLock would deadlock — buildStatePayload takes the same lock —
     // so refusals are carried out of the block and spoken after it.
@@ -2554,7 +2557,10 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
         else if (ceId == OneShotSampler::classId)
         {
             if(!rack->partHasInstrument(partId) && loadedPartCount()>=entitlements().maxLoadedParts)
+            {
                 refusal="The rack has reached its loaded instrument limit.";
+                pluginLimit = true;
+            }
             else info={ceId,{},"Sample pads","HoSTage"};
         }
         else if (record == nullptr || module == nullptr)
@@ -2582,6 +2588,7 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
             // §26.2's free tier loads "one plug-in". Replacing the one already loaded is not
             // an extra plug-in and is deliberately allowed — the free edition is a product
             // somebody uses, not a demonstration they get one shot at.
+            pluginLimit = true;
             refusal = allowed.maxLoadedParts == 1
                         ? "The " + allowed.label() + " edition loads one plug-in at a time. "
                           "Replace the one already loaded, or unload it first — the keyboard, "
@@ -2600,7 +2607,10 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     {
         if (completion != nullptr)
             completion (false, refusal);
-        emitError (refusal);
+        // Somebody loading a plug-in (its edit has a name) gets the popup; a rack being restored,
+        // which may ask once for each of its parts, only the line.
+        if (! pluginLimit || edit.label.empty() || ! refusedByPluginLimit())
+            emitError (refusal);
         emitState();
         return;
     }

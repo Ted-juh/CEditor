@@ -3678,6 +3678,24 @@ void InstrumentHostService::emitError (const std::string& message)
     }
 }
 
+bool InstrumentHostService::refusedByPluginLimit (int adding)
+{
+    const auto allowed = entitlements();
+    if (loadedPartCount() + adding <= allowed.maxLoadedParts)
+        return false;
+
+    if (isPlayer() || cl::hasPro (allowed.edition) || options.emit == nullptr)
+    {
+        emitError ("The rack has reached its loaded instrument limit.");
+        return true;
+    }
+    ++sequenceErrorCount;
+    cv::Object obj;
+    obj.set ("maxLoadedParts", allowed.maxLoadedParts);
+    options.emit ("instrumentHostPluginLimit", cv::Value (std::move (obj)));
+    return true;
+}
+
 cv::Value InstrumentHostService::buildStatePayload()
 {
     cv::Array instruments;

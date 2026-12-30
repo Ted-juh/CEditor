@@ -36,7 +36,7 @@
   import {
     hostState,
     undoHostEdit, redoHostEdit, jumpHostHistory,
-    hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
+    hostMidiActivity, hostSurface, hostScanLog, hostLastError, hostProOffer, hostSaveNotice, hostAudioDevices, initInstrumentHostBridge,
     filterInstruments, filterEffects, pollPluginFolders, scanNoticedModules, dismissPluginNotice, scanForInstruments, addScanPath, browseScanPath, removeScanPath, clearQuarantine,
     addRackPart, addLiveInput, mapNamedInput, configureLiveInput, muteInputs, editSelectedParts, removeRackPart, moveRackPart, focusRackPart, setKnobsFollow, loadInstrument, unloadInstrument,
     setPartMixer, setPartMidiRules, hostPanic, openEditor, closeEditor, floatEditor, closeEditorWindow,
@@ -134,6 +134,7 @@
   import HostShowsPanel from './HostShowsPanel.svelte';
   import ReliabilityPanel from './ReliabilityPanel.svelte';
   import LicencePanel from './LicencePanel.svelte';
+  import HostProOffer from './HostProOffer.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
   import RehearsePanel from './RehearsePanel.svelte';
@@ -888,6 +889,9 @@
 <div class="host-workspace" style={skinStyle(programSkin)} data-skin={programSkin} ondragover={e => { if (draggingFile(e)) e.preventDefault(); }}
      ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock={(layout) => nativeDockVisible = layout.visible}>
   {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
+  {#if $hostProOffer}
+    <HostProOffer onclose={() => hostProOffer.set(false)} onenterkey={() => (activeUtility = 'licence')} />
+  {/if}
   <header class="host-header">
     <div class="host-brand">
       <span class="host-logo-frame">

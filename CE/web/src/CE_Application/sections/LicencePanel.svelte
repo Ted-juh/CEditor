@@ -77,8 +77,8 @@
       <div class="actions">
         {#if pasteOpen}
           <textarea bind:value={paste} rows="4" spellcheck="false"
-                    aria-label="Licence file contents"
-                    placeholder="Paste the contents of your .celicence file"></textarea>
+                    aria-label="Licence key"
+                    placeholder="Paste your licence key"></textarea>
           <div class="actions">
             <button type="button" onclick={submitPaste} data-testid="licence-install">Install</button>
             <button type="button" class="ghost" onclick={() => (pasteOpen = false)}>Cancel</button>
