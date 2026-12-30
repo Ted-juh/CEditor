@@ -422,7 +422,7 @@
   :global(#app) { height: 100%; }
   .app { display: flex; flex-direction: column; height: 100%; }
   header, footer { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #202227; }
-  header { border-bottom: 1px solid #2e3138; white-space: nowrap; }
+  header { border-bottom: 1px solid #2e3138; white-space: nowrap; flex-wrap: wrap; }
   footer { border-top: 1px solid #2e3138; font-size: 12px; }
   h1 { font-size: 15px; margin: 0; font-weight: 600; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #9ca3af; margin: 0 0 8px; }
