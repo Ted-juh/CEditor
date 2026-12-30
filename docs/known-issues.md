@@ -450,3 +450,36 @@ something the program does with every profile, which the larger library makes ea
   represents C-2...G9`; a profile's display has a number range or a choice, so they show 0 - 127,
   the printed text in the description. Closing it means a note display mode (the number as a note
   name, with the octave the document numbers from).
+
+## Left open by the December 2026 code review
+
+[The review](code-review-2026-12.md) fixed its 36 ranked findings. These it found and did not fix.
+
+- **A plug-in's latency change after load never reaches the rack.** The worker has no message for
+  it and nothing calls `RackHost::refreshLatency()`, so a change is picked up only at the next
+  routing edit. Closing it means a worker-to-host message and one call in `IsolatedPluginProxy`.
+- **A rack wire whose delay length changes restarts empty**, which is one click on that edit.
+  Closing it means a short fade, or carrying the old line's tail over.
+- **WASAPI exclusive mode with input and output both open can stop the stream**: the loop does not
+  know which event woke it and may render before the render period has passed
+  (`WasapiAudioSystem.cpp`). Read, never run.
+- **ALSA `stop()` can hang on a stalled device**, and `devices()` drops a device that is open
+  (`AlsaAudioSystem.cpp`).
+- **Ending a child process leaves its own children running** (`cb/Process.cpp`): a cancelled export
+  leaves cmake and the compilers behind. A Job Object on Windows, a process group elsewhere.
+- **Python panel scripts have no sandbox.** Waiting on a decision: sandbox, warn on load, or accept.
+- **The licence's "updates until" date is display only** and follows the machine's clock. Waiting
+  on a decision whether it should bind.
+- **Bridge calls are accepted from any frame**, and page responses carry
+  `Access-Control-Allow-Origin: *`. The views no longer navigate away from their own page, which
+  closes the way in that was found; the check on the message's source is still missing.
+- **A web view that fails to start shows nothing on Windows**: the message goes to stderr in a
+  program with no console.
+- **Saved window bounds are wrong** for a maximised window, on a second screen with another scale,
+  and after a monitor is unplugged (`AppWindowWin32.cpp`).
+- **A JSON object with tens of thousands of keys parses in quadratic time** (80,000 keys: 11 s).
+- **All Lua scripts of a panel share one state**, so one can overwrite another's globals, and
+  `collectgarbage("stop")` lets one grow memory without bound.
+- **None of the macOS code written in the review has been compiled**: `AudioUnit.cpp` (MIDI out),
+  `Vst3Host.cpp` (bundle entry), `NamedPipe.cpp`, `WebViewMac.mm`, `PlatformMac.mm`. This leaves
+  the list when the Mac VM has built them.
