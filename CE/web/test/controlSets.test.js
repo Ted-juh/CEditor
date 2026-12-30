@@ -443,3 +443,39 @@ test('a script reads the colour the set gives it, never the reference', () => {
     activePanelId.set(null);
   }
 });
+
+test('shared frozen literals keep identity but frozen references still follow the set', () => {
+  const literal = Object.freeze({ colour: 'FF123456' });
+  const token = Object.freeze({ colour: '{custom.accent}' });
+  const tree = Object.freeze({ parts: Object.freeze([literal, token]) });
+  const missing = { tokens: {} };
+  assert.equal(resolveControlTokens(tree, missing), tree);
+  for (const colour of ['FF123ABC', 'FFABC123']) {
+    const set = { tokens: { 'custom.accent': colour } };
+    const resolved = resolveControlTokens(tree, set);
+    assert.equal(resolved.parts[0], literal);
+    assert.equal(resolved.parts[1].colour, colour);
+  }
+});
+
+test('a frozen wrapper does not hide changes in a mutable child or getter', () => {
+  const child = { colour: 'FF123456' };
+  const tree = Object.freeze({ parts: Object.freeze([child]) });
+  const dynamic = Object.freeze({ get colour() { return child.colour; } });
+  for (const item of [tree, dynamic]) assert.equal(resolveControlTokens(item, ember), item);
+  child.colour = '{accent}';
+  assert.equal(resolveControlTokens(tree, ember).parts[0].colour, resolveToken('accent', ember));
+  assert.equal(resolveControlTokens(dynamic, ember).colour, resolveToken('accent', ember));
+});
+
+test('a second control sharing a frozen literal drawing skips the drawing walk', () => {
+  let visits = 0;
+  const drawing = new Proxy(Object.freeze({ colour: 'FF123456' }), {
+    ownKeys(target) { visits++; return Reflect.ownKeys(target); },
+  });
+  assert.equal(resolveControlTokens({ drawing }, ember).drawing, drawing);
+  const first = visits;
+  assert.ok(first > 0);
+  assert.equal(resolveControlTokens({ drawing }, ivory).drawing, drawing);
+  assert.equal(visits, first);
+});

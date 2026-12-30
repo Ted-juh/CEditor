@@ -690,20 +690,35 @@ export function isColourKey(key) {
   return key === 'colour' || key.endsWith('Colour') || key.endsWith('.colour') || key === 'cellBg' || key.endsWith('.cellBg');
 }
 
-function resolveNode(node, set, stats) {
+// A loaded panel shares frozen defaults and drawings. Skip a subtree on later visits only
+// when every object in it is frozen and it contains no colour references, even unresolved
+// ones. The result then holds across set changes. A frozen parent alone is not sufficient.
+const frozenLiterals = new WeakSet();
+
+// Frozen accessors can still return different values, as can holes in a sparse array.
+function fixedValue(node, key, value) {
+  const descriptor = Object.getOwnPropertyDescriptor(node, key);
+  return descriptor != null && Object.hasOwn(descriptor, 'value')
+    && (!value || typeof value !== 'object' || frozenLiterals.has(value));
+}
+
+function resolveNode(node, set) {
+  if (!node || typeof node !== 'object' || frozenLiterals.has(node)) return node;
+  let reusable = Object.isFrozen(node);
   if (Array.isArray(node)) {
     let copy = null;
     for (let index = 0; index < node.length; index += 1) {
-      const next = resolveNode(node[index], set, stats);
-      if (next !== node[index]) {
+      const value = node[index];
+      const next = resolveNode(value, set);
+      if (reusable) reusable = fixedValue(node, index, value);
+      if (next !== value) {
         if (!copy) copy = node.slice();
         copy[index] = next;
       }
     }
+    if (reusable) frozenLiterals.add(node);
     return copy ?? node;
   }
-  if (!node || typeof node !== 'object') return node;
-
   let copy = null;
   for (const key of Object.keys(node)) {
     const value = node[key];
@@ -711,17 +726,18 @@ function resolveNode(node, set, stats) {
     if (typeof value === 'string') {
       if (isColourKey(key) && isTokenReference(value)) {
         next = resolveColourValue(value, set);
-        if (next === value) stats.unresolved.push(tokenNameOf(value));
-        else stats.resolved += 1;
+        reusable = false;
       }
     } else if (value && typeof value === 'object') {
-      next = resolveNode(value, set, stats);
+      next = resolveNode(value, set);
     }
+    if (reusable) reusable = fixedValue(node, key, value);
     if (next !== value) {
       if (!copy) copy = { ...node };
       copy[key] = next;
     }
   }
+  if (reusable) frozenLiterals.add(node);
   return copy ?? node;
 }
 
@@ -737,7 +753,7 @@ function resolveNode(node, set, stats) {
  */
 export function resolveControlTokens(control, set = BASE_CONTROL_SET) {
   if (!control || typeof control !== 'object') return control;
-  return resolveNode(control, set ?? BASE_CONTROL_SET, { resolved: 0, unresolved: [] });
+  return resolveNode(control, set ?? BASE_CONTROL_SET);
 }
 
 /** The token names referenced anywhere in a tree, each once, in first-seen order. */
