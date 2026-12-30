@@ -213,6 +213,34 @@ int main()
     runtime.dispatchEvent ("onAfter", "panel", cv::Value());
     check (txt::contains (host.logs, "after ok"), "Guard: next dispatch runs clean after a watchdog trip");
 
+    // The time limit also stops a loop in the __str__ of a value the host is handed, inside a dict
+    // with more to convert: the rest is not converted and the call fails as stopped.
+    {
+        errors.clear();
+        host.logs.clear();
+        cv::Array slow;
+        slow.push_back (makeScript ("pySlowStr", "onSlow", "*",
+            "class Slow:\n"
+            "    def __str__(self):\n"
+            "        while True:\n"
+            "            pass\n"
+            "class Counted:\n"
+            "    def __str__(self): log(\"converted on\"); return \"counted\"\n"
+            "def onSlow(value):\n"
+            "    try:\n"
+            "        set(\"slow\", {\"a\": Slow(), \"b\": Counted(), \"c\": [Counted()]})\n"
+            "    except Exception as caught:\n"
+            "        log(\"caught \" + type(caught).__name__)\n"
+            "    log(\"went on\")\n"));
+        runtime.loadScripts (cv::Value (slow));
+        runtime.dispatchEvent ("onSlow", "panel", cv::Value());
+        const auto said = txt::join (errors, "\n");
+        const auto logged = txt::join (host.logs, " | ");
+        check (txt::contains (said, "pySlowStr") && txt::contains (said, "script stopped") && host.logs.empty(),
+               "Guard: a loop in a value's __str__ inside a dict is stopped, and the script with it (got "
+                   + said + " / " + logged + ")");
+    }
+
     // A script's top-level statements are on the clock too, so a runaway one is stopped as it loads.
     // The app's prelude before them is not (loadScript says why), so it cannot use up their time.
     {
@@ -843,7 +871,7 @@ int main()
             "    except Exception as other:\n"
             "        set(name, type(other).__name__ + \": \" + str(other))\n"
             "def onTick(value):\n"
-            "    import os, sys, json, sqlite3, socket\n"
+            "    import os, sys, json, sqlite3, socket, enum, sysconfig\n"
             "    def run(): import subprocess; subprocess.run([\"true\"])\n"
             "    def low(): import _posixsubprocess; _posixsubprocess.fork_exec()\n"
             "    def again():\n"
@@ -861,6 +889,21 @@ int main()
             "    def beside(): open(os.path.join(sys.base_prefix, \"conspire-guard.txt\"), \"rb\")\n"
             "    def passwords(): open(\"/etc/passwd\" if os.name != \"nt\" else \"C:/Windows/win.ini\", \"rb\")\n"
             "    def zoneWrite(): open(\"/usr/share/zoneinfo/conspire-guard\", \"ab\")\n"
+            "    def under(*names): return lambda: open(os.path.join(sysconfig.get_path(\"stdlib\"), *names), \"rb\")\n"
+            "    def folder():\n"
+            "        import tempfile\n"
+            "        try:\n"
+            "            set(\"folderSaid\", \"named \" + str(tempfile.gettempdir()))\n"
+            "        except PermissionError as said:\n"
+            "            set(\"folderSaid\", str(said))\n"
+            "    def late():\n"
+            "        import importlib\n"
+            "        late = importlib.import_module(\"tempfile\")\n"
+            "        try:\n"
+            "            late.mkdtemp()\n"
+            "        except PermissionError as said:\n"
+            "            set(\"lateSaid\", str(said))\n"
+            "            raise\n"
             "    def temporary():\n"
             "        import tempfile\n"
             "        try:\n"
@@ -888,9 +931,18 @@ int main()
             "            def __init__(self, held): self.held = held\n"
             "            def __str__(self): self.held.clear(); return \"odd\"\n"
             "            __hash__ = object.__hash__\n"
-            "        class Text(str): pass\n"
-            "        held = {\"a\": 1, 2: \"two\", 2.5: 3, True: 4}\n"
-            "        held[Odd(held)] = 5; held[Text(\"sub\")] = 6; held[(1, 2)] = 7\n"
+            "        class Text(str):\n"
+            "            def __str__(self): raise RuntimeError(\"a key's own __str__ was run\")\n"
+            "            __repr__ = __str__\n"
+            "        class Whole(int):\n"
+            "            def __str__(self): raise RuntimeError(\"a key's own __str__ was run\")\n"
+            "            __repr__ = __str__\n"
+            "        class Colour(enum.IntEnum): RED = 7\n"
+            "        held = {\"a\": 1}\n"
+            "        held[\"v\"] = Odd(held)\n"
+            "        held.update({2: \"two\", 2.5: 3, True: 4})\n"
+            "        held[Odd(held)] = 5; held[Text(\"sub\")] = 6; held[(1, 2)] = 7; held[b\"raw\"] = 8\n"
+            "        held[Whole(9)] = 9; held[Colour.RED] = 10; held[None] = 11\n"
             "        row = [1]\n"
             "        row += [Odd(row), 3, 4]\n"
             "        set(\"keys\", held)\n"
@@ -911,6 +963,14 @@ int main()
             "    attempt(\"passwords\", passwords)\n"
             "    attempt(\"zoneWrite\", zoneWrite)\n"
             "    attempt(\"temporary\", temporary)\n"
+            "    attempt(\"late\", late)\n"
+            "    attempt(\"folder\", folder)\n"
+            "    attempt(\"packages\", under(\"site-packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"packagesDeep\", under(\"site-packages\", \"some\", \"conspire-guard.so\"))\n"
+            "    attempt(\"packagesCase\", under(\"Site-Packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"distPackages\", under(\"dist-packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"packagesAlike\", under(\"site-packages-not\", \"conspire-guard.py\"))\n"
+            "    attempt(\"libraryFile\", under(\"json\", \"__init__.py\"))\n"
             "    attempt(\"spooled\", spooled)\n"
             "    attempt(\"zones\", zones)\n"
             "    attempt(\"types\", types)\n"
@@ -924,7 +984,8 @@ int main()
         // beside: a file in Python's folder that is not of its library (all of /usr, where Python
         // is the system's). zoneWrite: the system's files that may be read may not be written.
         for (const char* refused : { "system", "run", "low", "again", "native", "connect", "write", "lowWrite", "read", "remove",
-                                     "database", "uri", "beside", "passwords", "zoneWrite", "temporary" })
+                                     "database", "uri", "beside", "passwords", "zoneWrite", "temporary", "late",
+                                     "packages", "packagesDeep", "packagesCase", "distPackages" })
             check (toJson (host.values[refused]) == "\"refused\"",
                    txt::of ("A panel script is refused: ") + refused + " (got " + toJson (host.values[refused]) + ")");
         // zones, types, systemFiles: what zoneinfo, mimetypes and platform read of the system.
@@ -934,11 +995,31 @@ int main()
                    txt::of ("A panel script still has: ") + allowed + " (got " + toJson (host.values[allowed]) + ")");
         check (txt::contains (toJson (host.values["temporarySaid"]), "may not make a temporary file"),
                "A temporary file is refused in words that say so (got " + toJson (host.values["temporarySaid"]) + ")");
-        // A dict's keys are named only when they are exactly text, a number or a bool; a key whose
-        // name would be the script's own __str__ is left out, and that __str__, which empties the
-        // dict or the list being read, is survived where it is a value.
-        check (toJson (host.values["keys"]) == "{\"a\":1,\"2\":\"two\",\"2.5\":3,\"True\":4}",
-               "Only plain keys of a dict are named (got " + toJson (host.values["keys"]) + ")");
+        // late: tempfile brought in by importlib, which the hook hears no import of, is told the
+        // same. folder: asked where temporary files go, it names no folder a script could use.
+        check (txt::contains (toJson (host.values["lateSaid"]), "may not make a temporary file")
+                   && txt::contains (toJson (host.values["folderSaid"]), "may not make a temporary file"),
+               "tempfile brought in by importlib refuses in the same words, and names no folder (got "
+                   + toJson (host.values["lateSaid"]) + " " + toJson (host.values["folderSaid"]) + ")");
+        // packages…: what is installed in a folder inside the library's own is not the library.
+        // The hook answers before the file is looked for, so none has to be there. A folder whose
+        // name only begins the same is the library's, and a file missing from it is just missing.
+        check (txt::startsWith (textOf (host.values["packagesAlike"]), "FileNotFoundError")
+                   && toJson (host.values["libraryFile"]) == "\"done\"",
+               "The library's own files are still read beside its site-packages (got "
+                   + toJson (host.values["packagesAlike"]) + " " + toJson (host.values["libraryFile"]) + ")");
+        // A dict's keys are named when their name can be read without the script's code: text, a
+        // number, a bool, None, and subclasses of text and whole numbers (an IntEnum's members),
+        // whose own __str__ is not asked. A tuple, bytes or an object as a key is left out with its
+        // value, and the script is told once. A value's __str__ that empties the dict being read
+        // ("v") loses none of the keys after it, and one that empties a list ends the list there.
+        check (toJson (host.values["keys"]) == "{\"a\":1,\"v\":\"odd\",\"2\":\"two\",\"2.5\":3,\"True\":4,\"sub\":6,\"9\":9,\"7\":10,\"None\":11}",
+               "A dict's keys are named without running the script's code (got " + toJson (host.values["keys"]) + ")");
+        {
+            int told = 0;
+            for (const auto& line : host.logs) if (txt::contains (line, "a key of type Odd was left out")) ++told;
+            check (told == 1, "Keys left out of a dict are told of once (got " + txt::join (host.logs, " | ") + ")");
+        }
         check (toJson (host.values["row"]) == "[1,\"odd\"]",
                "A list emptied by an item's own __str__ while it is read ends there (got " + toJson (host.values["row"]) + ")");
     }
