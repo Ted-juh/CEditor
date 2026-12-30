@@ -55,6 +55,8 @@ Windows; `tools/scripts/mac-checks.sh` on the Mac). Every program has a "HasNoJu
 CONspire opens, HoSTage scans, plays VST3s, runs a CLAP effect as an insert, shows editors floating
 and docked. After #255 (MSVC warnings) he has not yet reported his build.
 
+**HOLD (Michael, 2026-12-30 05:5xZ): no tests of any kind until Michael says so. Codex finishes its current build, then stops. The hourly hub check is off.**
+
 ## Open right now
 
 | What | Who | State |
