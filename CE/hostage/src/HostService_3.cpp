@@ -108,8 +108,12 @@ perf::Pattern blockPattern (const perf::SongTrack& track, const std::string& nam
 {
     auto pattern = perf::Pattern::create (name);
     if (track.kind == "drums")
-        for (int pitch : { 36, 38, 42, 46, 39, 45, 49, 51 })
+        for (const auto& [pitch, drum] : std::initializer_list<std::pair<int, const char*>> { { 36, "Kick" }, { 38, "Snare" },
+                 { 42, "Closed hat" }, { 46, "Open hat" }, { 39, "Clap" }, { 45, "Tom" }, { 49, "Crash" }, { 51, "Ride" } })
+        {
             pattern.lanes.push_back (perf::drumLane (pitch, track.partId, 10));
+            pattern.lanes.back().name = drum;
+        }
     else
     {
         perf::Lane lane;

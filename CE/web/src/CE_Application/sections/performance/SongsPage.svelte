@@ -235,7 +235,7 @@
           <div class="timeline-head">
             <span class="label">Sections{song.sections.length ? ` · ${totalBars(song.sections)} bars` : ''}</span>
             {#if song.sections.length}
-              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a section or a block to move it · click to open it'}</span>
+              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a section or a block to move it · Ctrl+drag a block to use it in both · click to open it'}</span>
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}

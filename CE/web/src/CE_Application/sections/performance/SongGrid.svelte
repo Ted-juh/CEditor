@@ -161,7 +161,6 @@
                   class:carried={carry?.moved && carry.from === section.sceneId && carry.trackId === track.trackId}
                   class:now={playing && performance.arrangement.currentIndex === index && clip}
                   aria-label={`${track.name} in ${section.name}: ${clip ? clip.name : 'empty'}`}
-                  title={clip ? 'Click to edit · drag to another section · Ctrl+drag to use it in both' : 'Click to write something here'}
                   onpointerdown={(e) => blockDown(e, track, section, clip)} onpointermove={blockMove} onpointerup={blockUp} onpointercancel={() => (carry = null)}
                   onclick={(e) => { if (e.detail === 0) onpick({ kind: 'block', trackId: track.trackId, itemId: section.itemId }); }}>
             {#if clip}
