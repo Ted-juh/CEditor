@@ -1,5 +1,6 @@
 #include "HostCount.h"
 #include "Ctrl49SurfaceBroker.h"
+#include "Ctrl49EffectPage.h"
 #include "Ctrl49LuaStrip.h"
 #include "Ctrl49RackDisplay.h"
 #include "Ctrl49ScreenLayout.h"
@@ -772,6 +773,83 @@ const perf::MidiSlot* Ctrl49SurfaceBroker::chainModule() const
     return nullptr;
 }
 
+void Ctrl49SurfaceBroker::openChainBlock (const std::string& part, const std::string& block)
+{
+    chainEditor.open (part, block);
+    if (const auto* fx = service.getRackHost().getPerformance().findEffect (block))
+        if (host::builtin::findEffect (fx->pluginCeId) != nullptr) chainEditor.page = 1;
+}
+
+int Ctrl49SurfaceBroker::lastChainEffectPage() const
+{
+    const auto* fx = service.getRackHost().getPerformance().findEffect (chainEditor.slotId);
+    if (fx == nullptr) return 0;
+    const auto pages = effectPages (fx->pluginCeId, [&] (const std::string& id) { return service.builtInSetting (fx->effectId, id); });
+    return pages ? (int) pages->knobs.size() : 1;
+}
+
+std::vector<uint8_t> Ctrl49SurfaceBroker::chainEffectPage (int encoder, int delta, int pad)
+{
+    auto& edit = chainEditor;
+    const auto& rig = service.getRackHost().getPerformance();
+    std::string owner;
+    const auto* fx = rig.findEffect (edit.slotId, &owner);
+    if (fx == nullptr || owner != edit.partId || edit.page < 1) return {};
+    const auto id = fx->effectId;
+    const EffectSettings setting = [&] (const std::string& key) { return service.builtInSetting (id, key); };
+    const auto pages = effectPages (fx->pluginCeId, setting);
+    if (! pages || ! setting (pages->knobs[0][1].id)) return {};      // the second knob: a setting on every one of them
+
+    const bool following = edit.following && service.chainFollowsSelection();
+    // A control page someone made for this effect is what the knobs then follow, as with a plug-in.
+    if (following && ! service.chainParameters (id, edit.parameterGroup, false, true).authoredPage.empty()) return {};
+    const auto page = clampTo (0, (int) pages->knobs.size() - 1, edit.page - 1);
+
+    const auto send = [&] (const char* cmd, const std::vector<std::pair<const char*, cv::Value>>& values)
+    {
+        cv::Object command;
+        command.set ("cmd", cmd);
+        for (const auto& [key, value] : values) command.set (key, value);
+        service.handleCommand (cv::Value (command));
+    };
+    const auto put = [&] (const std::string& key, float position)
+    { send ("setParameter", { { "partId", id }, { "id", key }, { "value", clampTo (0.0f, 1.0f, position) } }); };
+
+    if (delta != 0 && isPositiveAndBelow (encoder, 8))
+    {
+        const auto& knob = pages->knobs[(size_t) page][(size_t) encoder];
+        if (knob.id == "@mix")
+            send ("setEffectMix", { { "partId", edit.partId }, { "effectId", id }, { "mix", clampTo (0.0f, 1.0f, fx->mix + 0.01f * (float) delta) } });
+        else if (const auto now = setting (knob.id))    // one step is the next choice, or a 127th of the way
+            put (knob.id, now->position + (float) delta / (now->choices > 1 ? (float) (now->choices - 1) : 127.0f));
+    }
+    if (pad == 0)
+        send ("setEffectBypassed", { { "partId", edit.partId }, { "effectId", id }, { "bypassed", ! fx->bypassed } });
+    else if (pad == 6 && following)
+    {
+        edit.following = false;
+        send ("setKnobsFollow", { { "enabled", false } });
+    }
+    else if (pad > 0 && pad <= (int) pages->pads.size())
+    {
+        const auto& key = pages->pads[(size_t) pad - 1].id;
+        if (const auto now = setting (key)) put (key, now->position > 0.5f ? 0.0f : 1.0f);
+    }
+    if (delta != 0 || pad >= 0) return {};      // the next redraw shows what came of it
+
+    std::vector<std::string> inserts;
+    for (const auto& block : service.chainBlocks (owner)) if (rig.findEffect (block)) inserts.push_back (block);
+    EffectPageState state;
+    state.page = page;
+    state.mix = fx->mix;
+    state.on = ! fx->bypassed;
+    state.tempo = service.surfaceTransport().tempo;
+    state.following = following;
+    state.right = (pages->knobs.size() > 1 ? "Page " + txt::of (page + 1) + " of " + txt::of ((int) pages->knobs.size()) + "    " : std::string())
+                + (following ? "Following    " : "") + "Effect " + txt::of (indexIn (inserts, id) + 1) + " of " + txt::of ((int) inserts.size());
+    return buildEffectPayload (fx->pluginCeId, *pages, state, setting);
+}
+
 std::vector<uint8_t> Ctrl49SurfaceBroker::chainAudioPage (int encoder, int delta, int pad)
 {
     auto& edit = chainEditor;
@@ -973,7 +1051,12 @@ void Ctrl49SurfaceBroker::releaseChainPad(int pad)
 void Ctrl49SurfaceBroker::editChain (int encoder,int delta,int pad)
 {
     const auto* slot=chainModule();
-    if (!slot) { chainAudioPage(delta ? encoder : -1,delta,pad); return; }
+    if (!slot)
+    {
+        if (! chainEffectPage().empty()) chainEffectPage (encoder, delta, pad);
+        else chainAudioPage (delta ? encoder : -1, delta, pad);
+        return;
+    }
     cv::Value command (cv::Object {}); auto* fields = &command.asObject();
     if (slot->type == "articulation")
     {
@@ -1130,7 +1213,7 @@ void Ctrl49SurfaceBroker::openDestination (const Destination& d, const Pages& l)
     {
         const auto& performance=service.getRackHost().getPerformance();
         const auto blocks=service.chainBlocks(performance.focusedPartId);
-        chainEditor.open(performance.focusedPartId,blocks[0]);
+        openChainBlock(performance.focusedPartId,blocks[0]);
     }
     if (d.id == "presets") openPartPresets();
     if (d.id == "rack") rackCursorPart = service.getRackHost().getPerformance().focusedPartId;
@@ -1281,7 +1364,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
         if (shown=="chain")
         {
             const auto [part,slot]=service.requestedChainModule();
-            chainEditor.open(part,slot);
+            openChainBlock(part,slot);
             chainEditor.following = service.chainFollowsSelection();
         }
         const auto target = shown=="groove" ? layout.groove : shown=="beatbox" ? layout.beatbox : shown=="steps" ? layout.steps : shown=="duck" ? layout.duck : shown=="samples" ? layout.samples : shown=="keys" ? layout.keys : shown=="energy" ? layout.energy : shown=="line" ? layout.line : shown=="drums" ? layout.drums : shown=="kit" ? layout.kit : shown=="pattern" ? layout.pattern : shown=="chain" ? layout.chain : shown == "lineCheck" ? layout.lineCheck : shown == "practice" ? layout.practice : shown == "eq" ? layout.eq : shown == "rack" ? layout.rack : shown == "cue" ? layout.cue : shown == "live" ? layout.live
@@ -1444,7 +1527,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 if(!modules.empty())
                 {
                     const int index=clampTo(0,(int) modules.size()-1,indexIn (modules, chainEditor.slotId)+(value<64?value:value-128));
-                    if(modules[index]!=chainEditor.slotId) chainEditor.open(chainEditor.partId,modules[index]);
+                    if(modules[index]!=chainEditor.slotId) openChainBlock(std::string(chainEditor.partId),modules[index]);
                 }
                 return;
             }
@@ -1458,7 +1541,7 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                         chainEditor.step=clampTo(0,31,chainEditor.step+(cc==32?8:-8));
                 }
                 else if (performance.findEffect(chainEditor.slotId) && (cc==29 || cc==31))
-                    chainEditor.page=cc==29?0:1;
+                    chainEditor.page=clampTo(0,lastChainEffectPage(),chainEditor.page+(cc==29?-1:1));
                 return;
             }
             if (previousPage == layout.meters && ! deskMix.empty() && cc == 34)
@@ -3070,8 +3153,13 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                     stage.push_back ((uint8_t) (pitch < 0 ? 128 : pitch));
                 }
         }
-        if (!slot) stage=chainAudioPage();
         stageCall=(!slot || module || chording) ? "set_module" : "set_chain";
+        if (!slot)
+        {
+            stage = chainEffectPage();
+            if (! stage.empty()) stageCall = "set_effect";
+            else stage = chainAudioPage();
+        }
     }
     else if (reducer.page()==layout.lineCheck)
     {

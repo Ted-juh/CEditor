@@ -38,6 +38,7 @@
   import {groups,controllerPages} from '../screen/controllerPages.js';
   import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import ControllerPageManager from './ControllerPageManager.svelte';
+  import { readEffectPads } from '../screen/ctrl49EffectPage.js';
   let {onManage = null} = $props();
   const navRows = $derived(controllerPages($hostState));
   const navGroup = $derived($ctrl49Screen.activeGroup ?? (kind==='chooser' ? $ctrl49Screen.chooserGroup : navRows.find(r=>r.id===(kind==='control'?$ctrl49Screen.pageId:kind))?.group ?? (kind==='help' || kind==='browse' ? 3 : 0)));
@@ -146,6 +147,7 @@
       if (x < 6 || x >= 478 || (x-6)%118 >= 113 || y < 32 || y >= 32+2*row || (y-32)%row >= row-(compact ? 3 : 5)) return -1;
       return Math.floor((x-6)/118) + 4*Math.floor((y-32)/row);
     }
+    if ($ctrl49Screen.call === 'set_effect') return y>=188 && y<244 && x>=4 && x<476 && !slots[Math.floor((x-4)/59)]?.unused ? Math.floor((x-4)/59) : -1;
     if ($ctrl49Screen.call === 'set_chain') return y>=182 && y<247 && x>=4 && x<476 ? Math.floor((x-4)/118)+(y>=214?4:0) : -1;
     if ($ctrl49Screen.call === 'set_feedback') return -1;
     if ($ctrl49Screen.call === 'set_channel') {
@@ -357,6 +359,7 @@
   const firstStep = $derived(live && live.cursor >= 8 ? 8 : 0);
   const practicePads = ['Play / stop','Restart','Wait','Loop','Left hand','Right hand','Both hands','Back'];
   const modulePads=$derived.by(()=>{
+    if($ctrl49Screen.call==='set_effect') return readEffectPads($ctrl49Screen.payload);
     if($ctrl49Screen.call!=='set_module') return null;
     const bytes=$ctrl49Screen.payload;
     let i=0;
@@ -375,7 +378,7 @@
   const desk = $derived($ctrl49Screen.call === 'set_meters' ? readMetersPayload($ctrl49Screen.payload) : null);
   const finder = $derived($ctrl49Screen.call === 'set_feedback');
   const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
-  const rowLabel = $derived($ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
+  const rowLabel = $derived($ctrl49Screen.call === "set_effect" ? "Effect switches" : $ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
   const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
   const padIdle = (index) => modulePads ? !modulePads[index]?.name : finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
                                        || (cuePick && index === 0));

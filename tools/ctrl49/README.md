@@ -151,9 +151,9 @@ kept beside its soundcheck. Over five seconds without preloading reads as slow, 
 preload on" when the setlist preloads nothing.
 
 **The page script has grown with them.** `Hostage_MultiKnob.lua` was 9 KB on `main` and is
-about 70 KB now, with all seven, the knob page work and the intro above. HoSTage uploads it
-without comments and indentation (`Ctrl49LuaStrip.h`): about 47 KB, inside the 58 KB Rig full
-build that ran on the keyboard.
+about 120 KB now, with every page since. HoSTage uploads it without comments and indentation
+(`Ctrl49LuaStrip.h`): about 81 KB, where 128 KB has loaded and run on the keyboard ("Script size",
+below).
 [`hardware-checklist.md`](hardware-checklist.md) is how to find out how far it can grow.
 
 Checks: `node --test test/ctrl49Preview.test.js` (payload bytes, and that every function the

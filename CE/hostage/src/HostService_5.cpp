@@ -2010,6 +2010,13 @@ std::vector<std::string> InstrumentHostService::chainBlocks (const std::string& 
     return ids;
 }
 
+std::optional<builtin::SettingView> InstrumentHostService::builtInSetting (const std::string& effectId,
+                                                                           const std::string& settingId) const
+{
+    const auto* effect = rack->getEffect (effectId);
+    return effect != nullptr ? builtin::settingOf (*effect, settingId) : std::nullopt;
+}
+
 InstrumentHostService::ChainParameterPage InstrumentHostService::chainParameters (
     const std::string& target, int group, bool pinned, bool follow)
 {

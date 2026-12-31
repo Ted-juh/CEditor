@@ -5,6 +5,7 @@
 // of those types are Boxes (HostTypes.h) until then, and inline bodies that called into them now
 // live in the .cpp (PORTING.md lists them).
 #include "HostTypes.h"
+#include "BuiltInEffects.h"
 #include "HostForward.h"
 #include "InterfaceChannelMap.h"
 #include "InterfaceMidiMap.h"
@@ -648,6 +649,9 @@ public:
     };
     ChainParameterPage chainParameters (const std::string& target, int group, bool pinned, bool follow = false);
     std::vector<std::string> chainBlocks (const std::string& owner) const;
+    /** A setting of one of HoSTage's own effects, for its page on the keyboard. Nothing for a
+        plug-in's effect, or for one that is not loaded. */
+    std::optional<builtin::SettingView> builtInSetting (const std::string& effectId, const std::string& settingId) const;
 
     /** The display projection for one page — empty for an unknown pageId. */
     std::vector<SurfaceSlot> surfaceSlots (const std::string& pageId) const;

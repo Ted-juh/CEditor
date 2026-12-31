@@ -361,7 +361,10 @@ Rack tab or on its Mixer strip opens the same three pages for its effects.
 **Built-in effects** (decision 3: limiter, tuner, click and count-in, file player, input trim;
 later the channel strip for the desk) are HoSTage's own, so each gets a designed page like the
 MIDI modules', not the generic EFFECT page: TUNER and LIMITER are designed in the live inputs
-section below; the others when they are built.
+section below; the others when they are built. Reverb, Delay, Compressor and EQ have theirs
+(`Ctrl49EffectPage.h`): a picture of what the effect does, its on and off and its other switches on
+the pads, eight settings with their values under it. The chain opens such an effect on that page;
+Left goes to EFFECTS.
 
 **What it needs:**
 
