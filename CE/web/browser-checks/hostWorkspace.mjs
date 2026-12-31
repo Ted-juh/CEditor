@@ -372,6 +372,11 @@ try {
 
   // Mixer: pan and sends as knobs.
   await page.getByRole('button', { name: 'Mixer', exact: true }).first().click();
+  // A strip lists its part's effects, and a light there is the same switch as everywhere.
+  const stripEffect = page.getByTestId('mixer-part-strip').first().getByTestId('strip-effect').first();
+  const wasOn = await stripEffect.getByRole('switch').getAttribute('aria-checked') === 'true';
+  await stripEffect.getByRole('switch').click();
+  await stripEffect.getByRole('switch', {checked:!wasOn}).waitFor();
   const mixerPan = page.getByTestId('mixer-pan').first();
   await mixerPan.press('ArrowLeft');
   assert.ok((await part0()).pan < 0, 'the mixer pan knob turns');

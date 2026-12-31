@@ -3,6 +3,10 @@
   import ModulationTarget from './ModulationTarget.svelte';
   import HostConfirmButton from './HostConfirmButton.svelte';
   import { onMount } from 'svelte';
+
+  // An effect clicked, or + (`@addEffect`): the part it is on, '' for a bus, a return or the master.
+  let { onOpenEffect = () => {} } = $props();
+
   /**
    * HostMixerPanel.svelte — the whole rack as one mixing desk.
    *
@@ -17,7 +21,7 @@
     hostAudioDevices, hostCanvasDrag, addEffect, transferChainBlock, hostState, focusRackPart, setPartMixer, setSendLevel, setMonitorSend, setMonitorPan, setReturnLevel, setPreFaderSend, setReturnOutput, listenStrip,
     setMasterLevel, setPartOutputPair,
     addBus, removeBus, renameBus, setBusLevel, setBusDestination, setPartDestination,
-    busDestinationWouldLoop, setGroupSwitch, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
+    busDestinationWouldLoop, setGroupSwitch, setEffectBypassed, startFeedbackFinder, stopFeedbackFinder, applyFeedbackNotch, clearFeedbackNotch,
   } from '../stores/instrumentHost.js';
   import DeskTalkbackButton from './DeskTalkbackButton.svelte';
   import DeskChannelStrip from './DeskChannelStrip.svelte';
@@ -58,6 +62,12 @@
     || (chain.outputPair > 0 ? bank === 'Monitor mixes' : bank === 'Buses and returns')));
   const showBuses = $derived(bank === 'All' || bank === 'Buses and returns');
   const showChannel = $derived(focused?.liveInput && visibleParts.includes(focused));
+
+  // Every strip keeps the same room for its effects, so that the faders stay in line: as many as
+  // the fullest strip has, up to four; more scroll inside their own box.
+  const chains = $derived([...visibleParts, ...(showBuses ? buses : []), ...visibleReturns].map((strip) => strip.effects)
+    .concat([mix ? mix.effects : $hostState.rack.masterEffects]));
+  const effectRows = $derived(Math.min(4, Math.max(...chains.map((effects) => effects.length))) + 1);
 
   let dropTarget = $state('');
   function attachInsert(node, id) {
@@ -109,6 +119,25 @@
   </div>
 {/snippet}
 
+{#snippet stripEffects(effects, name, partId)}
+  <div class="strip-effects" role="group" aria-label={`Effects on ${name}`} data-testid="strip-effects">
+    <div class="effect-list">
+      {#each effects as effect (effect.effectId)}
+        {@const label = effect.pluginName || 'Effect'}
+        <span class="effect" class:off={effect.bypassed} class:missing={effect.unresolved} data-testid="strip-effect">
+          <button type="button" class="ctl light" role="switch" aria-checked={!effect.bypassed} aria-label={`${label} on`}
+                  title={effect.bypassed ? 'Off: click to switch it on' : 'On: click to switch it off'}
+                  onclick={() => setEffectBypassed(effect.effectId, !effect.bypassed)}><i></i></button>
+          <button type="button" class="ctl name" title={`${label}${effect.unresolved ? ' (missing)' : ''}: show its settings`}
+                  onclick={() => onOpenEffect(partId, effect.effectId)}>{label}</button>
+        </span>
+      {/each}
+    </div>
+    <button type="button" class="ctl add" title={`Add an effect to ${name}`} aria-label={`Add an effect to ${name}`}
+            disabled={$hostState.stageLocked} onclick={() => onOpenEffect(partId, '@addEffect')}>{effects.length > 4 ? `+ (${effects.length} in all)` : effects.length ? '+' : '+ Effect'}</button>
+  </div>
+{/snippet}
+
 {#snippet levelControl(id, label, accessibleLabel, value, change, parameterId = "@gain", meterId = id)}
   <div class="level-control">
     <ModulationTarget targetId={id} {parameterId} label={accessibleLabel} enabled={parts.some(part => part.partId === id)}>
@@ -128,7 +157,7 @@
     onclick={()=>listenStrip(id)}>Listen</button>
 {/snippet}
 
-<div class="mixer" data-testid="host-mixer" style={`--mixer-upper-height:${40 + returns.length * 30}px`}>
+<div class="mixer" data-testid="host-mixer" style={`--mixer-upper-height:${40 + returns.length * 30}px;--mixer-effects-height:${effectRows * 28}px`}>
   <div class="mixer-heading"><h2>Mixer</h2><span>OUTPUT · dBFS</span>
     <label>Bank <select bind:value={bank}>
       {#each ['All','Inputs','Parts','Buses and returns','Monitor mixes'] as name}<option>{name}</option>{/each}
@@ -184,6 +213,7 @@
           <HostStereoMeter id={'@input:' + part.partId} label="Input before inserts" clipLabel="CLIP"
             reading={$hostMeters.channels['@input:' + part.partId]} />
         {/if}
+        {@render stripEffects(part.effects, stripTitle(part), part.partId)}
         <div class="strip-upper">
         <ModulationTarget targetId={part.partId} parameterId="@pan" label="Pan" enabled={!mix}>
         <span class="pan">
@@ -260,11 +290,12 @@
         <input type="text" class="strip-name editable-name" value={bus.name}
                aria-label="Bus name" title="Rename group bus"
                onchange={(e) => renameBus(bus.busId, e.currentTarget.value)} />
-        <span class="strip-kind" title="The bus's effects are listed in the dock's Rack tab">
-          bus{bus.effects.length ? ` · ${bus.effects.length} fx` : ''}
+        <span class="strip-kind">
+          bus
           {#if bus.latencyMs > 0.05}<br />+{bus.latencyMs.toFixed(1)} ms{/if}
         </span>
         </div>
+        {@render stripEffects(bus.effects, bus.name, '')}
         <div class="strip-upper"></div>
         {@render levelControl(bus.busId, `Bus · ${bus.name}`, `Bus level — ${bus.name}`, bus.level,
           (level) => setBusLevel(bus.busId, level))}
@@ -289,8 +320,9 @@
       <div class="strip return" use:attachInsert={chain.returnId} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === chain.returnId}>
         <div class="strip-header">
         <span class="strip-name" title={`Return — ${chain.name}`}>{chain.name}</span>
-        <span class="strip-kind">return{chain.effects.length ? ` · ${chain.effects.length} fx` : ''}</span>
+        <span class="strip-kind">return</span>
         </div>
+        {@render stripEffects(chain.effects, chain.name, '')}
         <div class="strip-upper">
           {#if outputPairs > 1 || chain.outputPair > 0}
             <select aria-label={'Output for '+chain.name} value={chain.outputPair || 0}
@@ -309,11 +341,13 @@
       </div>
     {/each}
 
-    <div class="strip master" use:attachInsert={'master'} class:drop-target={!!$hostCanvasDrag.kind && dropTarget === 'master'}>
+    <div class="strip master" use:attachInsert={mix?.returnId ?? 'master'}
+         class:drop-target={!!$hostCanvasDrag.kind && dropTarget === (mix?.returnId ?? 'master')}>
       <div class="strip-header">
       <span class="strip-name">{mix?.name ?? 'Master'}</span>
       <span class="strip-kind">{$hostState.rack.masterLatencyMs.toFixed(1)} ms</span>
       </div>
+      {@render stripEffects(mix ? mix.effects : $hostState.rack.masterEffects, mix?.name ?? 'Master', '')}
       <div class="strip-upper"><span class="strip-kind">Output {(mix?.outputPair ?? 0)*2+1}–{(mix?.outputPair ?? 0)*2+2}</span></div>
       {#if mix}
         {@const destination = mix.returnId}
@@ -365,6 +399,21 @@
            padding: 10px 8px; min-width: 98px; flex: none; }
   .strip-header { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
   .strip-upper { height: var(--mixer-upper-height); display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; flex: none; }
+  .strip-effects { height: var(--mixer-effects-height); width: 116px; flex: none; display: flex; flex-direction: column; gap: 3px; }
+  .effect-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .effect-list:empty { display: none; }
+  .strip-effects .ctl { margin: 0; padding: 0; min-width: 0; min-height: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .effect { flex: none; height: 25px; box-sizing: border-box; display: flex; border: 1px solid var(--host-line, #35404a); border-radius: 4px; background: var(--host-surface-raised, #202830); }
+  .effect:hover { border-color: var(--host-accent-strong, #79b9ee); }
+  .strip-effects .light { flex: none; width: 22px; display: grid; place-items: center; }
+  .light i { width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--host-text-faint, #65717c); }
+  .light[aria-checked='true'] i { border: 0; background: var(--host-active, #58a879); }
+  .strip-effects .name { flex: 1; padding-right: 5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .effect.off { border-style: dashed; background: none; color: var(--host-text-soft, #8d9aa5); }
+  .effect.missing { border-color: var(--host-danger-line, #7a4a4a); color: var(--host-danger, #e8b5b5); }
+  .strip-effects .add { flex: none; height: 25px; box-sizing: border-box; border: 1px dashed var(--host-line-strong, #56626e); border-radius: 4px; color: var(--host-text-soft, #aab5be); }
+  .strip-effects .add:hover:enabled { border-color: var(--host-accent-strong, #79b9ee); color: var(--host-accent-strong, #79b9ee); }
+  .strip-effects .ctl:focus-visible { outline: 2px solid var(--host-accent-strong, #79b9ee); outline-offset: -2px; }
   .level-control { display: flex; align-items: stretch; justify-content: center; gap: 12px; margin-top: 24px; }
   .peak-reading { font-size: 11px; color: var(--host-text-soft); font-variant-numeric: tabular-nums; }
   .strip.focused { border-color: var(--skin-primary, #67abe3); box-shadow: inset 0 0 0 1px var(--skin-primary, #3d81c4); }
