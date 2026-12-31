@@ -10,7 +10,6 @@
    */
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
-  import PropertyToggle from '../../properties/PropertyToggle.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
   import {
     ARP_MODES, RATE_CHOICES, LANE_LENGTHS, ARP_PATTERNS, laneLength, resizeLane, setLaneCell,
@@ -120,10 +119,6 @@
       </div>
       <div class="mf"><span class="lbl">Octaves</span>
         <Segmented options={OCTAVES} value={arp.octaves} label="Arpeggiator octaves" testid="arp-octaves" onchange={(v) => set({ octaves: v })} />
-      </div>
-      <div class="mf"><span class="lbl">Hold</span>
-        <PropertyToggle compact label={arp.latch ? 'Latched' : 'Latch'} value={arp.latch} ariaLabel="Latch the held chord"
-                        onchange={(on) => set({ latch: on })} />
       </div>
     </div>
     <div class="grid">

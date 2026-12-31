@@ -190,7 +190,7 @@ struct ChainEditor
                 case 3: return gate();
                 case 4: return swing();
                 case 5: return integer ("tempo","Tempo",values::roundToInt(tempo),20,300);
-                case 6: return flag ("latch","Latch",a.latch);
+                case 6: return flag ("latch","Hold",a.latch);
                 default: return scale();
             }
         }
