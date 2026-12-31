@@ -369,7 +369,7 @@
       <header><strong>{name}</strong>
         {@render power(name, moduleOn(slot), (on) => switchModule(slot, on))}
         {#if slot.type === 'arp' || slot.type === 'sequencer'}
-          <button type="button" class="ctl hold" data-testid="arp-hold" aria-pressed={slot.arp.latch}
+          <button type="button" class="hold" data-testid="arp-hold" aria-pressed={slot.arp.latch}
                   title="Keeps playing your last chord after you let go. A new chord takes over."
                   onclick={() => setMidiSlotOptions(part.partId, slot.slotId, { latch: !slot.arp.latch })}>Hold</button>
         {/if}
