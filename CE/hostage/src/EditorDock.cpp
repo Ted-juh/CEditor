@@ -18,10 +18,7 @@
 #include "EditorDock.h"
 
 #if defined (_WIN32)
- #ifndef NOMINMAX
-  #define NOMINMAX
- #endif
- #include <windows.h>
+ #include "DockBar.h"
 #elif defined (__linux__)
  #include <gtk/gtk.h>
  #include <gdk/gdkx.h>
@@ -29,7 +26,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <utility>
 
 namespace conspire::host
@@ -110,14 +106,11 @@ Rect inset (const Rect& r, int by)
 
 LRESULT CALLBACK dockProc (HWND, UINT, WPARAM, LPARAM);
 
-struct BarState { bool shown = false; int content = -1, page = -1; };
-
 struct NativeCard
 {
     HWND header = nullptr;      // a child of the pane
-    HWND bar = nullptr;         // a child of the pane: a scroll bar control
+    HWND bar = nullptr;         // a child of the pane: a DockBar
     HWND holder = nullptr;      // a child of the main window, so it can go out over the page
-    BarState barState;
     std::wstring title;
     bool retract = false, collapsed = false;
     int shift = 0;              // the header is drawn this far up (cut at the pane's top)
@@ -206,7 +199,6 @@ struct EditorDock::Native
     HWND main = nullptr, web = nullptr;
     HWND pane = nullptr;        // the dark ground; the headers, the cards' bars and the stack's bar are its children
     HWND downBar = nullptr;
-    BarState downState;
     bool updating = false;      // placing: moving windows and setting bars sends messages back
     Placed last;                // what was placed, for the wheel
 
@@ -235,8 +227,7 @@ struct EditorDock::Native
         SetWindowLongPtrW (web, GWL_STYLE, GetWindowLongPtrW (web, GWL_STYLE) | WS_CLIPSIBLINGS);
         pane = make (main, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
         if (pane != nullptr)
-            downBar = CreateWindowExW (0, L"SCROLLBAR", L"", WS_CHILD | SBS_VERT, 0, 0, 1, 1,
-                                       pane, nullptr, GetModuleHandleW (nullptr), nullptr);
+            downBar = DockBar::make (pane, true);
     }
 
     ~Native()
@@ -307,8 +298,7 @@ struct EditorDock::Native
     {
         card.ui.title = wide (card.title);
         card.ui.header = make (pane, WS_CHILD | WS_CLIPSIBLINGS);
-        card.ui.bar = CreateWindowExW (0, L"SCROLLBAR", L"", WS_CHILD | SBS_HORZ, 0, 0, 1, 1,
-                                       pane, nullptr, GetModuleHandleW (nullptr), nullptr);
+        card.ui.bar = DockBar::make (pane, false);
         card.ui.holder = make (main, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
     }
 
@@ -341,21 +331,6 @@ struct EditorDock::Native
             // thread to answer, so a plug-in that has stopped answering stops the host with it.
             // ASYNCWINDOWPOS posts the request and returns.
             SetWindowPos (child, nullptr, 0, 0, card.width, card.height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    }
-
-    static void setBar (HWND control, BarState& state, int content, int page, int position)
-    {
-        SCROLLINFO info { sizeof (info), SIF_POS };
-        if (state.content != content || state.page != page || ! state.shown)
-        {
-            info.fMask |= SIF_RANGE | SIF_PAGE;
-            info.nMin = 0;
-            info.nMax = std::max (0, content - 1);
-            info.nPage = (UINT) std::max (1, page);
-        }
-        info.nPos = position;
-        SetScrollInfo (control, SB_CTL, &info, TRUE);
-        state = { true, content, page };
     }
 
     /** Places a child of the pane at `r` (in the main window's units), or hides it. */
@@ -517,7 +492,7 @@ struct EditorDock::Native
 
         // The pane's children, in its own units.
         if (p.down)
-            setBar (downBar, downState, p.stackContent, p.stackPage, p.stackPosition);
+            DockBar::set (downBar, p.stackContent, p.stackPage, p.stackPosition);
         inPane (downBar, p.down, p.downBar, p.pane);
         for (size_t i = 0; i < docked.size(); ++i)
         {
@@ -532,7 +507,7 @@ struct EditorDock::Native
             }
             inPane (ui.header, slot.shown, slot.header, p.pane);
             if (slot.across)
-                setBar (ui.bar, ui.barState, slot.content, slot.page, slot.position);
+                DockBar::set (ui.bar, slot.content, slot.page, slot.position);
             inPane (ui.bar, slot.barShown, slot.bar, p.pane);
             if (slot.holderShown)
                 if (auto child = GetWindow (ui.holder, GW_CHILD); child != nullptr)
@@ -578,25 +553,6 @@ struct EditorDock::Native
                 return owner.cards[i].get();
         }
         return nullptr;
-    }
-
-    /** Where a scroll bar control's message asks the bar to go; nothing for the end of a drag. */
-    static std::optional<int> requested (HWND control, int code)
-    {
-        SCROLLINFO info { sizeof (info), SIF_ALL };
-        GetScrollInfo (control, SB_CTL, &info);
-        switch (code)
-        {
-            case SB_LINEUP:        return info.nPos - lineStep;
-            case SB_LINEDOWN:      return info.nPos + lineStep;
-            case SB_PAGEUP:        return info.nPos - (int) info.nPage;
-            case SB_PAGEDOWN:      return info.nPos + (int) info.nPage;
-            case SB_THUMBTRACK:
-            case SB_THUMBPOSITION: return info.nTrackPos;
-            case SB_TOP:           return 0;
-            case SB_BOTTOM:        return info.nMax;
-            default:               return std::nullopt;
-        }
     }
 
     void paintHeader (HWND window, const Card& card)
@@ -681,7 +637,7 @@ struct EditorDock::Native
             case WM_HSCROLL:
                 if (auto* card = cardWith (reinterpret_cast<HWND> (l), false, false, true))
                 {
-                    if (const auto to = requested (card->ui.bar, LOWORD (w)))
+                    if (const auto to = DockBar::at (card->ui.bar, LOWORD (w)))
                         owner.scrollAcross (*card, *to);
                     result = 0;
                     return true;
@@ -690,7 +646,7 @@ struct EditorDock::Native
             case WM_VSCROLL:
                 if (reinterpret_cast<HWND> (l) != downBar)
                     return false;
-                if (const auto to = requested (downBar, LOWORD (w)))
+                if (const auto to = DockBar::at (downBar, LOWORD (w)))
                     owner.scrollStack (*to);
                 result = 0;
                 return true;
@@ -769,9 +725,13 @@ struct EditorDock::Native
             gtk_widget_show (web);
         }
         // The old pane's bars were 24 thick, to be easy to grab: the bars are given that room,
-        // and their sliders a little more than a theme's thinnest.
+        // and their sliders more than a theme's thinnest, in the colours DockBar has on Windows: a
+        // card's bar slides its editor out, so it must be easy to see beside any editor.
         css = gtk_css_provider_new();
-        gtk_css_provider_load_from_data (css, "scrollbar.hostage-dock slider { min-width: 12px; min-height: 12px; }", -1, nullptr);
+        gtk_css_provider_load_from_data (css, "scrollbar.hostage-dock, scrollbar.hostage-dock trough { background-color: #232a31; }"
+                                              "scrollbar.hostage-dock slider { min-width: 12px; min-height: 12px; background-color: #5b9bd5; }"
+                                              "scrollbar.hostage-dock slider:hover { background-color: #79b9ee; }"
+                                              "scrollbar.hostage-dock slider:active { background-color: #9ccef6; }", -1, nullptr);
         if (auto* screen = gdk_screen_get_default())
             gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
         downAdjustment = gtk_adjustment_new (0, 0, 1, lineStep, 1, 1);
