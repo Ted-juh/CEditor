@@ -6,8 +6,8 @@
     <rect x="16" y="45" width="20" height="20" rx="4" stroke-width="3.5"/>
     <path d="M57 16v48" stroke-width="3.5"/>
   </g>
-  <path d="M26 26L57 40.500L26 55" fill="none" stroke="#11191f" stroke-width="6"/>
+  <path d="M26 26L57 40.5L26 55" fill="none" stroke="#11191f" stroke-width="6"/>
   <rect x="47" y="34" width="20" height="13" rx="3.5" fill="#38d3f0"/>
-  <path d="M26 26L57 40.500L26 55" fill="none" stroke="#ff4d4f" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M26 26L57 40.5L26 55" fill="none" stroke="#ff4d4f" stroke-width="2.8" stroke-linejoin="round"/>
   <g fill="#ff4d4f" stroke="#11191f" stroke-width="1.5"><circle cx="26" cy="26" r="5"/><circle cx="57" cy="40.5" r="5"/><circle cx="26" cy="55" r="5"/></g>
 </svg>
