@@ -3,7 +3,7 @@
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
   import { hostRackIssues } from '../stores/hostPartIssues.js';
-  let { onInspectPart = () => {}, onOpenEffect = () => {} } = $props();
+  let { onInspectPart = () => {}, onOpenChain = () => {}, onFocusPart = () => {} } = $props();
   /**
    * HostRackCanvas.svelte — the signal path as a picture you can rewire (rack-canvas plan,
    * stages 2 and 3).
@@ -22,7 +22,7 @@
    * into a routing the service would turn down.
    */
   import {
-    hostState, focusRackPart, loadInstrument, addEffect, setPartDestination, setBusDestination,
+    hostState, loadInstrument, addEffect, setPartDestination, setBusDestination,
     rackCanvasLayout, canvasDropTargets, hostCanvasDrag, CANVAS_NODE_W, CANVAS_NODE_H, CANVAS_EFFECT_H,
     setCanvasPosition, clearCanvasPositions,
     openEditor, closeEditor, floatEditor, closeEditorWindow, unloadInstrument, removeRackPart, setEffectBypassed,
@@ -71,10 +71,13 @@
 
   const editedIn = {
     part: 'Drag onto a bus or the master to route it · drop an effect here to insert it',
-    bus: 'Group bus — drag it onto another bus or the master · drop an effect here to insert it',
-    return: 'Send return — drop an effect here; its chain lives in the dock’s Rack tab',
-    master: 'Master chain — drop an effect here; it also lives in the dock’s Rack tab',
+    bus: 'Group bus — click for its effects and level · drag it onto another bus or the master · drop an effect here to insert it',
+    return: 'Send return — click for its effects and level · drop an effect here to insert it',
+    master: 'Master — click for its effects, its EQ and its level · drop an effect here to insert it',
   };
+  // The drawing calls the master's box one thing and the service its chain another.
+  const chainOf = (nodeId) => (nodeId === '@master' ? 'master' : nodeId);
+  const activate = (node) => (node.kind === 'part' ? onFocusPart(node.id) : onOpenChain(chainOf(node.id)));
 
   // Where inside the box the drag started. Without it the box jumps so its top-left corner
   // lands under the pointer, which looks like the drop went somewhere you did not aim.
@@ -170,9 +173,7 @@
     if (drag.kind === 'part') setPartDestination(drag.id, node.id === '@master' ? '' : node.id);
     else if (drag.kind === 'bus') setBusDestination(drag.id, node.id === '@master' ? '' : node.id);
     else if (drag.kind === 'instrument' && node.kind === 'part') loadInstrument(node.id, drag.id);
-    // The master's chain is addressed by name, not by a node id — the one place where what
-    // the drawing calls a box and what the service calls a chain differ.
-    else if (drag.kind === 'effect') addEffect(node.id === '@master' ? 'master' : node.id, drag.id);
+    else if (drag.kind === 'effect') addEffect(chainOf(node.id), drag.id);
     dragEnd();
   }
 
@@ -197,14 +198,8 @@
       <!-- A part node used to BE a <button>, which is no longer possible now that it carries
            buttons of its own — a button inside a button is not a tree a browser will build.
            role, tabindex and the Enter/Space handler put back exactly what the element gave
-           up, and the box keeps its click-to-focus.
-
-           Both ignores below are the analyser losing a ternary, not a11y being waived: role
-           and tabindex are driven by the SAME `isPart`, so the element that carries a
-           tabindex is always the one that carries role="button" and the key handler, and a
-           bus, return or master node is a plain group. -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+           up, and the box keeps its click-to-focus. A bus, a return and the master open
+           their chain in the dock the same way. -->
       <div class={`node ${node.kind}`}
            class:focused={node.focused}
            class:muted={node.muted}
@@ -215,18 +210,16 @@
            data-testid={`canvas-node-${node.id}`}
            title={label}
            aria-label={label}
-           role={isPart ? 'button' : 'group'}
-           tabindex={isPart ? 0 : undefined}
+           role="button"
+           tabindex="0"
            draggable="true"
            style={`left:${node.x}px;top:${node.y}px;width:${CANVAS_NODE_W}px;height:${CANVAS_NODE_H}px`}
            ondragstart={(e) => dragStart(e, node)}
            ondragend={dragEnd}
            ondragover={(e) => dragOver(e, node)}
            ondrop={(e) => drop(e, node)}
-           onclick={isPart ? () => focusRackPart(node.id) : undefined}
-           onkeydown={isPart
-                        ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusRackPart(node.id); } }
-                        : undefined}>
+           onclick={() => activate(node)}
+           onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); activate(node); } }}>
         <span class="node-head">
           {#if isPart && (node.hasInstrument || node.unresolved)}
             <PluginTile ceId={node.ceId} name={node.title} vendor={node.subtitle} size={20} />
@@ -296,7 +289,7 @@
                       title={effect.bypassed ? 'Off: click to switch it on' : 'On: click to switch it off'}
                       onclick={() => setEffectBypassed(effect.effectId, !effect.bypassed)}><i></i></button>
               <button type="button" class="ctl name" title={`${name}: show its settings in the dock`}
-                      onclick={() => onOpenEffect(isPart ? node.id : '', effect.effectId)}>{name}</button>
+                      onclick={() => onOpenChain(chainOf(node.id), effect.effectId)}>{name}</button>
             </span>
           {/each}
         </div>

@@ -78,9 +78,11 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => window.mutateTargets('remove'));
   assert.equal(await page.getByLabel('Parameter target').inputValue(), 'part-2');
-  for (const [testId, owner, effectId] of [['host-master-fx', 'Master', 'master-fx'], ['host-return-fx', 'Return · Space', 'return-fx']]) {
-    await page.getByTestId('dock-tab-rack').click();
-    await page.getByTestId(testId).getByLabel('Inspect insert 1 Delay parameters').click();
+  for (const [chainId, owner, effectId] of [['master', 'Master', 'master-fx'], ['space', 'Return · Space', 'return-fx']]) {
+    await page.getByTestId('dock-tab-chain').click();
+    await page.getByLabel('Showing the chain of').selectOption(chainId);
+    await page.getByTestId('host-chain').locator('nav').getByRole('button', { name: /^Delay/ }).click();
+    await page.getByTestId('host-chain').getByRole('button', { name: /^All settings/ }).click();
     assert.equal(await page.getByTestId('target-owner').innerText(), owner);
     assert.equal(await page.getByLabel('Parameter target').inputValue(), effectId);
     assert.equal(await page.getByLabel('Editing part', { exact: true }).count(), 0);

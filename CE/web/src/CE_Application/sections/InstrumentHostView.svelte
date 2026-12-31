@@ -9,7 +9,6 @@
   import SoundMark from './SoundMark.svelte';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
-  import MasterEq from './MasterEq.svelte';
   import { hostNativeDock, setNativeDockVisible, nativeDockHoverFlyOut, setNativeDockHoverFlyOut } from './hostNativeDock.js';
   const nativeDockSupported = !!hostInitialisationData()?.hostDockLayout?.[0];
   let nativeDockVisible = $state(true);
@@ -58,11 +57,9 @@
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
-    reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
+    addEffect, openEffectEditor, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
-    addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
-    addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel, showSurfaceStagePage,
+    addMacroTarget, addReturn, addBus, setSendLevel,
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram, setPluginMidiOutput,
     hostKeyboardMode, showPartRange, showKeyboardPlay, partColor,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
@@ -80,9 +77,7 @@
   import { selectAllOnFocus } from '../utils/selectOnFocus.js';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import ParamBar from '../components/controls/ParamBar.svelte';
-  import {effectMeasurements} from '../stores/hostMeters.js';
   import LiveInputTools from "./LiveInputTools.svelte";
-  import EffectReading from './EffectReading.svelte';
   import Knob from '../components/controls/Knob.svelte';
   import HostAppearance from './HostAppearance.svelte';
   import { skinStyle, palettes } from '../utils/hostageSkin.js';
@@ -100,7 +95,7 @@
   import HostCommandPalette from './HostCommandPalette.svelte';
   let commandPaletteOpen = $state(false);
   import HostZoneEditor from './HostZoneEditor.svelte';
-  import MacroTargetBand from './MacroTargetBand.svelte';
+  import MacrosTab from './MacrosTab.svelte';
   import PerformancePanel from './PerformancePanel.svelte';
   import HostMixerPanel from './HostMixerPanel.svelte';
   import LayerGroupsPanel from './LayerGroupsPanel.svelte';
@@ -112,7 +107,7 @@
   import HostPartIdentity from './HostPartIdentity.svelte';
   import HostPartPicker from './HostPartPicker.svelte';
   import { hostPartTitle as partTitle, hostPartLabel, hostEffectTargets,
-    hostTargetContext } from '../utils/hostTargetContext.js';
+    hostTargetContext, sharedChain } from '../utils/hostTargetContext.js';
   import ChevronUp from 'lucide-svelte/icons/chevron-up';
   import ChevronDown from 'lucide-svelte/icons/chevron-down';
   import AppWindow from 'lucide-svelte/icons/app-window';
@@ -339,6 +334,7 @@
   let dockOpen = $state(true);
   let dockTab = $state('sounds');
   let chainSelected = $state('');     // the block open in the Chain tab
+  let chainSharedId = $state('');     // 'master', a return or a bus, when Chain shows that and not the part
   let dockExpanded = $state(false);
   let soundCatalogueOpen = $state(false);
   let soundsDockActive = $derived(dockOpen && dockTab === 'sounds');
@@ -624,7 +620,6 @@
         : 'Audio off (browser preview)'
   );
 
-  const latencySuffix = (ms) => (ms >= 0.05 ? ` · ${ms.toFixed(1)} ms` : '');
 
   // Tabs a part actually has. Routing stays offered whenever a part is focused — hardware,
   // sends and extra outs all live there and any of them can appear at any moment — but the
@@ -633,14 +628,15 @@
     { id: 'sounds', label: 'Sounds' },
     ...(focusedPart
           ? [...(focusedPart.liveInput ? [] : [{ id: 'zone', label: 'Zone' }]), { id: 'chain', label: 'Chain' }, { id: 'routing', label: 'Routing' }]
-          : []),
+          : [{ id: 'chain', label: 'Chain' }]),
     ...(paramTargetId ? [{ id: 'params', label: 'Params' }] : []),
-    { id: 'rack', label: 'Rack' },
+    { id: 'macros', label: 'Macros' },
   ]);
 
   // What the dock is editing, on the tab bar, so the answer is in one fixed place however far
   // the body has been scrolled.
-  let dockSubject = $derived(dockTab === 'rack' ? 'Master, returns and macros'
+  let dockSubject = $derived(dockTab === 'macros' ? 'Macros'
+                             : dockTab === 'chain' && chainShared ? chainShared.name
                              : dockTab === 'params' ? (paramTargetName || 'Parameters')
                              : focusedPart ? partTitle(focusedPart) : 'Nothing focused');
 
@@ -648,7 +644,7 @@
   // whose parameters you were reading is the ordinary way to get here.
   $effect(() => {
     if (!dockTabs.some((tab) => tab.id === dockTab))
-      dockTab = dockTabs[0]?.id ?? 'rack';
+      dockTab = dockTabs[0].id;
   });
 
   $effect(() => {
@@ -658,11 +654,12 @@
     const contentStamp = [
       dockTab, buildContentHeight, focusedPartId, paramTargetId,
       focusedPart?.midiChain?.length ?? 0,
-      dockTab === 'chain' ? chainSelected : '',
-      focusedPart?.effects?.length ?? 0,
+      dockTab === 'chain' ? `${chainShared?.id ?? ''}/${chainSelected}/${$hostState.rack.masterEq.mode}` : '',
+      (chainShared ?? focusedPart)?.effects?.length ?? 0,
       visibleParameters.length,
       $hostState.rack.returns.length,
       $hostState.rack.macros.length,
+      dockTab === 'macros' ? `${selectedMacro?.macroId}/${selectedMacro?.targets.length}` : '',
     ].join(':');
     contentStamp;
     // Not while the grip is held: a state push mid-drag would re-fit the dock and snap it back
@@ -707,12 +704,6 @@
     newScanPath = '';
   }
 
-  // --- dragging an insert to reorder the chain ---------------------------------------------
-  //
-  // The chain's order IS the signal's order, and until now there was no way to change it at
-  // all: no arrows, no drag, nothing. The only fix for putting the compressor after the
-  // reverb was to delete both and add them back the other way round.
-  //
   let selectedIds = $state([]);
   let selectionAnchor = '';
   let selectedParts = $derived(parts.filter(part => selectedIds.includes(part.partId)));
@@ -736,6 +727,7 @@
   }
   let lastRackNote = $state(null);
   function focusBuildPart(partId, fields = {}) {
+    chainSharedId = '';
     focusRackPart(partId, { ...fields, followKnobs: hostMode === 'build' });
   }
   /** Opens one block of a part's chain in the dock: an effect clicked on its rack row. */
@@ -746,11 +738,45 @@
     dockOpen = true;
   }
   /** The same from the canvas or the mixer, where it may be a bus's, a return's or the master's. */
-  function openEffect(partId, blockId) {
-    if (partId) { openChainBlock(partId, blockId); return; }
-    dockTab = 'rack';
+  function openChain(id, blockId = '') {
+    if (parts.some((part) => part.partId === id)) { openChainBlock(id, blockId); return; }
+    chainSharedId = id;
+    chainSelected = blockId;
+    dockTab = 'chain';
     dockOpen = true;
   }
+  // What Chain shows instead of the part in focus. With no part there is still the master.
+  let chainShared = $derived(sharedChain($hostState.rack, chainSharedId)
+                             ?? (focusedPart ? null : sharedChain($hostState.rack, 'master')));
+  function showChain(id) {
+    if (parts.some((part) => part.partId === id)) focusBuildPart(id, { followEditor: false });
+    else { chainSharedId = id; chainSelected = ''; }
+  }
+  // Another part picked anywhere, on the keyboard's screen or in the mixer, is the one to show.
+  // A part that only lit up because it was played is not: you may be playing to hear the master.
+  let playedPartId = '';
+  let lastFocusedId = '';
+  $effect(() => {
+    const id = focusedPartId;
+    if (id === lastFocusedId) return;
+    if (lastFocusedId && id !== playedPartId) untrack(() => (chainSharedId = ''));
+    lastFocusedId = id;
+    playedPartId = '';
+  });
+  // A return or a bus added from the dock opens at once, ready for its first effect.
+  let awaitingShared = null;
+  function addShared(kind) {
+    awaitingShared = [...$hostState.rack.returns.map((r) => r.returnId), ...$hostState.rack.buses.map((b) => b.busId)];
+    if (kind === 'bus') addBus(); else addReturn();
+  }
+  $effect(() => {
+    const ids = [...$hostState.rack.returns.map((r) => r.returnId), ...$hostState.rack.buses.map((b) => b.busId)];
+    if (!awaitingShared) return;
+    const added = ids.find((id) => !awaitingShared.includes(id));
+    if (!added) return;
+    awaitingShared = null;
+    openChain(added, '@addEffect');
+  });
   let pinDock = $state(false);
   let soloActive = $derived(parts.some(part => part.solo));
   $effect(() => {
@@ -765,8 +791,10 @@
       if (hostMode !== 'build' || buildWorkspace !== 'rack') return;
       lastRackNote = hit;
       const first = parts.find(part => rackNoteStatus(part, hit, soloActive) === 'Sounding');
-      if (!pinDock && first && first.partId !== focusedPartId)
-        focusBuildPart(first.partId, { followEditor: false });
+      if (!pinDock && first && first.partId !== focusedPartId) {
+        playedPartId = first.partId;
+        focusRackPart(first.partId, { followEditor: false, followKnobs: true });
+      }
     });
   });
   let hoveredPart = $state('');
@@ -823,58 +851,6 @@
     else loadLibraryRecord(id, 'focused', partId);
     hostCanvasDrag.set({ kind: '', id: '', label: '' });
   }
-  // The grip is what is draggable, not the whole row: a row full of buttons that also drags
-  // makes every button press feel like it might do something else. reorderIndexForDrop owns
-  // the one piece of arithmetic worth a test — the off-by-one when a row travels downwards.
-  let fxDrag = $state({ id: '', overId: '', after: false });
-
-  function fxDragStart(event, effectId, source, label) {
-    hostCanvasDrag.set({kind:'insert',id:effectId,source,label});
-    fxDrag = { id: effectId, overId: '', after: false };
-    event.dataTransfer?.setData('text/plain', effectId);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
-  }
-
-  function fxDragEnd() { hostCanvasDrag.set({kind:'',id:'',label:''}); fxDrag = { id: '', overId: '', after: false }; }
-
-  /** Which half of the row the pointer is in — the difference between "before this" and
-      "after this", which is the whole vocabulary of a reorder. */
-  const inLowerHalf = (event) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    return event.clientY > box.top + box.height / 2;
-  };
-
-  function fxDragOver(event, chain, overId) {
-    if ($hostCanvasDrag.kind === 'effect') {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
-      fxDrag = {...fxDrag, overId, after:inLowerHalf(event)};
-      return;
-    }
-    if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;   // not this chain
-    event.preventDefault();
-    // Must match the source's effectAllowed or the browser cancels the drop in silence.
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    fxDrag = { ...fxDrag, overId, after: inLowerHalf(event) };
-  }
-
-  function fxDrop(event, chain, overId, chainId) {
-    if ($hostCanvasDrag.kind === 'effect') {
-      event.preventDefault(); event.stopPropagation();
-      const index = chain.findIndex(effect => effect.effectId === overId) + (inLowerHalf(event) ? 1 : 0);
-      addEffect(chainId,$hostCanvasDrag.id,index);
-      fxDragEnd();
-      return;
-    }
-    if (!fxDrag.id || !chain.some((e) => e.effectId === fxDrag.id)) return;
-    event.preventDefault();
-    const index = reorderIndexForDrop(chain.findIndex((e) => e.effectId === fxDrag.id),
-                                      chain.findIndex((e) => e.effectId === overId),
-                                      inLowerHalf(event));
-    if (index >= 0) moveEffect(fxDrag.id, index);
-    fxDragEnd();
-  }
-
 </script>
 
 <svelte:window onkeydown={(event) => {
@@ -1589,7 +1565,7 @@
     </main>
   {:else if buildWorkspace === 'mixer'}
     <main class="primary-workspace" data-testid="host-primary-mixer">
-      <HostMixerPanel onOpenEffect={(partId, blockId) => { buildWorkspace = 'rack'; openEffect(partId, blockId); }} />
+      <HostMixerPanel onOpenEffect={(partId, blockId) => { buildWorkspace = 'rack'; openChain(partId, blockId); }} />
     </main>
   {:else if buildWorkspace === 'layers'}
     <main class="primary-workspace" data-testid="host-primary-layers">
@@ -1637,7 +1613,7 @@
 
       {#if rackView === 'canvas'}
         <HostRackCanvas onInspectPart={inspectPartIssue}
-                        onOpenEffect={openEffect} />
+                        onOpenChain={openChain} onFocusPart={focusBuildPart} />
       {/if}
 
       {#if selectedParts.length && rackView === 'list'}
@@ -1857,7 +1833,7 @@
           </div>
         </div>
         <PartEffects effects={part.effects} part={partTitle(part)}
-                     selected={dockOpen && dockTab === 'chain' && part.partId === focusedPartId ? chainSelected : ''}
+                     selected={dockOpen && dockTab === 'chain' && !chainShared && part.partId === focusedPartId ? chainSelected : ''}
                      onopen={(effectId) => openChainBlock(part.partId, effectId)}
                      onadd={() => openChainBlock(part.partId, '@addEffect')}
                      ondragover={(e) => allowPartDrop(e, part.partId)}
@@ -2174,7 +2150,7 @@
                 data-testid={`dock-tab-${tab.id}`}
                 onclick={() => selectDockTab(tab.id)}>{tab.label}</button>
       {/each}
-      {#if !dockOpen || dockTab === 'rack'}
+      {#if !dockOpen}
         <span class="dock-subject">{dockSubject}</span>
       {:else if dockTab !== 'sounds'}
         <!-- Keeps Mark, the size and the collapse button at the right on every tab. -->
@@ -2219,7 +2195,7 @@
       </div>
     {/if}
     {#if dockOpen}
-      {#if dockTab !== 'rack' && !(dockTab === 'chain' && focusedPart)}
+      {#if dockTab !== 'macros' && dockTab !== 'chain'}
         <div class="dock-target-context" data-testid="dock-target-context">
           {#if dockTab === 'params' && paramContext && !paramContext.part}
             <span class="target-owner" data-testid="target-owner">{paramContext.ownerLabel}</span>
@@ -2254,104 +2230,7 @@
       {/if}
       <div class="dock-body" data-testid="dock-body" bind:this={dockBodyElement}>
         <div class="dock-body-content" bind:this={dockContentElement}>
-        <!-- Declared before anything renders it: the insert chain is drawn three times
-             here (the master, each return, each bus) and it is one shape. A part's is in ChainView. -->
-          {#snippet effectChain(chain, chainId, title, testId)}
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="fx-chain" class:drop-ready={$hostCanvasDrag.kind === 'effect'}
-                 ondragover={e => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
-                 ondrop={e => { if ($hostCanvasDrag.kind === 'effect') {
-                   e.preventDefault(); addEffect(chainId,$hostCanvasDrag.id); fxDragEnd(); } }}
-                 data-testid={testId ?? 'host-master-fx'}>
-              <div class="fx-head">
-                <strong>{title}</strong>
-                <select value="" aria-label={`Add an effect to ${title}`}
-                        onchange={(e) => { if (e.currentTarget.value) addEffect(chainId, e.currentTarget.value); e.currentTarget.value = ''; }}>
-                  <option value="" disabled>+ Add effect…</option>
-                  {#each $hostState.effectClasses as effectClass (effectClass.ceId)}
-                    <option value={effectClass.ceId}>{effectClass.name} — {effectClass.vendor}</option>
-                  {/each}
-                </select>
-              </div>
-              {#each chain as effect, index (effect.effectId)}
-                <!-- Controls first, name after. The buttons are what you came to press and
-                     they are in the same place on every row, so the mouse travels a fixed
-                     short distance instead of chasing however long a plug-in's name is. -->
-                <div class="fx-row" class:bypassed={effect.bypassed} class:unresolved={effect.unresolved}
-                     class:drop-before={fxDrag.overId === effect.effectId && !fxDrag.after}
-                     class:drop-after={fxDrag.overId === effect.effectId && fxDrag.after}
-                     class:lifted={fxDrag.id === effect.effectId}
-                     data-testid="fx-row"
-                     role="presentation"
-                     ondragover={(e) => fxDragOver(e, chain, effect.effectId)}
-                     ondrop={(e) => fxDrop(e, chain, effect.effectId, chainId)}>
-                  <!-- The order of an insert chain is the order of the signal, and until now
-                       it could only be set by removing everything after the mistake and
-                       adding it again. Drag the grip, or use the arrows — the arrows are not
-                       a leftover, they are the keyboard's version of the same move. -->
-                  <span class="fx-grip" draggable="true" title="Drag to reorder" aria-hidden="true"
-                        ondragstart={(e) => fxDragStart(e, effect.effectId, chainId, effect.pluginName)}
-                        ondragend={fxDragEnd}>⠿</span>
-                  <button type="button" class="ghost" disabled={index === 0}
-                          aria-label={`Move ${effect.pluginName} earlier in the chain`}
-                          title="Move earlier in the chain"
-                          onclick={() => moveEffect(effect.effectId, index - 1)}>▲</button>
-                  <button type="button" class="ghost" disabled={index === chain.length - 1}
-                          aria-label={`Move ${effect.pluginName} later in the chain`}
-                          title="Move later in the chain"
-                          onclick={() => moveEffect(effect.effectId, index + 1)}>▼</button>
-                  <button type="button" title="Show this insert on the controller"
-                    onclick={() => showSurfaceStagePage('chain',{partId:chainId,slotId:effect.effectId})}>CTRL49</button>
-                  {#if $effectMeasurements[effect.effectId]}
-                    <EffectReading reading={$effectMeasurements[effect.effectId]} />
-                  {/if}
-                  <label>Mix
-                    <input type="range" min="0" max="100" value={Math.round(effect.mix * 100)}
-                      aria-label={`Wet mix for ${effect.pluginName}`}
-                      onchange={e => setEffectMix(effect.effectId, Number(e.currentTarget.value) / 100)} />
-                    {Math.round(effect.mix * 100)}%
-                  </label>
-                  <label>On failure
-                    <select value={effect.failSilent ? 'silent' : 'dry'}
-                      onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
-                      <option value="dry">Pass dry</option><option value="silent">Silence</option>
-                    </select>
-                  </label>
-                  <PropertyToggle compact label="Byp" value={effect.bypassed} ariaLabel={`Bypass ${effect.pluginName}`}
-                                  onchange={(on) => setEffectBypassed(effect.effectId, on)} />
-                  {#if !effect.builtIn}
-                  <button type="button" class="toggle" disabled={!effect.hasProcessor}
-                          class:on={editorIsOpen(effect.effectId)}
-                          title={floatingOnly(effect.effectId) ? floatingHint : "Show the effect's own interface"}
-                          onclick={() => toggleEffectEditor(effect.effectId)}>Editor</button>
-                  <button type="button" class="toggle"
-                          class:on={$hostState.floatingEditorPartIds.includes(effect.effectId)}
-                          disabled={!effect.hasProcessor}
-                          title={floatingOnly(effect.effectId) ? floatingHint : "Pop this effect's interface out into its own window"}
-                          onclick={() => ($hostState.floatingEditorPartIds.includes(effect.effectId)
-                                            ? closeEditorWindow(effect.effectId)
-                                            : floatEditor(effect.effectId))}>⧉</button>
-                  {/if}
-                  <button type="button" class="toggle" disabled={!effect.hasProcessor}
-                          class:on={paramTargetId === effect.effectId}
-                          aria-label={`Inspect insert ${index + 1} ${effect.pluginName} parameters`}
-                          title="Inspect this effect's parameters"
-                          onclick={() => { paramTargetId = effect.effectId; selectDockTab('params'); }}>P</button>
-                  <button type="button" class="ghost danger" class:confirming={pendingDestructive === `effect:${effect.effectId}`}
-                          title={pendingDestructive === `effect:${effect.effectId}` ? 'Click again to confirm' : 'Remove this effect'}
-                          onclick={() => guardedAction(`effect:${effect.effectId}`, () => removeEffect(effect.effectId))}>
-                    {pendingDestructive === `effect:${effect.effectId}` ? 'Confirm' : '×'}
-                  </button>
-                  <span class="fx-name" title={effect.pluginVendor}>
-                    <PluginTile ceId={effect.pluginCeId} name={effect.pluginName} vendor={effect.pluginVendor} size={24} />
-                    <span>{String(index + 1).padStart(2, '0')} · {effect.pluginName || 'Loading…'}{#if effect.unresolved} (missing){/if}</span>
-                  </span>
-                </div>
-              {/each}
-            </div>
-          {/snippet}
-
-        {#if !focusedPart && dockTab !== 'rack' && dockTab !== 'surface' && dockTab !== 'sounds'}
+        {#if !focusedPart && !['chain', 'macros', 'surface', 'sounds'].includes(dockTab)}
           <div class="empty-hint">Focus a rack part to edit it.</div>
         {/if}
 
@@ -2368,11 +2247,11 @@
                           onset={(fields) => setPartMidiRules(focusedPart.partId, fields)} />
         {/if}
         {:else if dockTab === 'chain'}
-        {#if focusedPart}
-          <ChainView part={focusedPart} bind:selected={chainSelected} bind:paramTargetId
+        {#if focusedPart || chainShared}
+          <ChainView part={focusedPart} shared={chainShared} bind:selected={chainSelected} bind:paramTargetId
                      patterns={hostMode === 'build' && !$hostState.stageLocked} routingLocked={routingEditDisabled}
                      editorOpen={editorIsOpen} {floatingOnly}
-                     onpart={(id) => focusBuildPart(id, { followEditor: false })}
+                     onshow={showChain} onaddshared={addShared}
                      onparams={() => (dockTab = 'params')} onrouting={() => (dockTab = 'routing')}
                      onedit={toggleEditor} oneffectedit={toggleEffectEditor} onfloat={toggleFloating}
                      ongesture={startParameterGesture} ongestureend={finishParameterGesture} />
@@ -2782,8 +2661,9 @@
           {#if focusedPart && !focusedPart.hardware && $hostState.rack.returns.length === 0
                && focusedPart.outputChannels <= 2}
             <div class="empty-hint">
-              Nothing to route yet — add a return for sends, or use a multi-output instrument
-              for extra pairs. Group buses live in the Mixer.
+              Nothing to route yet. Send this part to an effect that several parts share:
+              <button type="button" onclick={() => addShared('return')}>+ Return</button>
+              Instruments with more than one pair of outputs are routed here too.
             </div>
           {/if}
         {:else if dockTab === 'params'}
@@ -2963,107 +2843,8 @@
             </div>
           </div>
         {/if}
-        {:else if dockTab === 'rack'}
-        <MasterEq />
-        {@render effectChain($hostState.rack.masterEffects, 'master',
-                             `Master effects${latencySuffix($hostState.rack.masterLatencyMs)}`)}
-        <!-- Shared send/return buses (Stage 5): each return is one more effect chain, fed by
-             the per-part send sliders above, rejoining ahead of the master inserts. -->
-        <div class="returns" data-testid="host-returns">
-          <div class="fx-head">
-            <strong>Returns</strong>
-            <button type="button" onclick={() => addReturn()} data-testid="host-add-return">+ Return</button>
-          </div>
-          {#each $hostState.rack.returns as ret (ret.returnId)}
-            <div class="return-block">
-              <div class="fx-head">
-                <input type="text" class="send-name editable-name" value={ret.name}
-                       aria-label="Return name" title="Rename return"
-                       onchange={(e) => renameReturn(ret.returnId, e.currentTarget.value)} />
-                <span class="return-level" title="Return level: drag up or down, double-click for 0 dB">
-                  <Knob value={ret.level} min={0} max={2} reset={1} size={28} label={`${ret.name} level`}
-                        testid="return-level" format={(v) => (v <= 0.001 ? '-∞ dB' : `${(20 * Math.log10(v)).toFixed(1)} dB`)}
-                        onchange={(v) => setReturnLevel(ret.returnId, v)} />
-                  <small>{ret.level <= 0.001 ? '-∞' : (20 * Math.log10(ret.level)).toFixed(1)} dB</small>
-                </span>
-                <button type="button" class="ghost danger" class:confirming={pendingDestructive === `return:${ret.returnId}`}
-                        title={pendingDestructive === `return:${ret.returnId}` ? 'Click again to confirm' : 'Remove this return (its sends go with it)'}
-                        onclick={() => guardedAction(`return:${ret.returnId}`, () => removeReturn(ret.returnId))}>
-                  {pendingDestructive === `return:${ret.returnId}` ? 'Confirm' : '×'}
-                </button>
-              </div>
-              {@render effectChain(ret.effects, ret.returnId, `${ret.name} effects`, 'host-return-fx')}
-            </div>
-          {/each}
-        </div>
-        <!-- Group buses: each one an effect chain that the parts routed into it pass through.
-             Effects reach a bus by being dropped on it in the canvas, and this is the one place
-             they can be reordered, bypassed and removed — the mixer strip only counts them. -->
-        {#if $hostState.rack.buses.length > 0}
-          <div class="returns" data-testid="host-buses">
-            <div class="fx-head"><strong>Buses</strong></div>
-            {#each $hostState.rack.buses as bus (bus.busId)}
-              <div class="return-block">
-                {@render effectChain(bus.effects, bus.busId,
-                                     `${bus.name} effects${latencySuffix(bus.latencyMs)}`, 'host-bus-fx')}
-              </div>
-            {/each}
-          </div>
-        {/if}
-        <!-- Stage 5 macros: one value fanning across parts and effects, always through the
-             central parameter path. Select a macro, then add targets from the parameter view. -->
-        <div class="macros" data-testid="host-macros">
-          <div class="fx-head">
-            <strong>Macros</strong>
-            <button type="button" onclick={() => addMacro()} data-testid="host-add-macro">+ Macro</button>
-          </div>
-          {#each $hostState.rack.macros as macro (macro.macroId)}
-            <div class="macro-row" class:on={selectedMacro?.macroId === macro.macroId}>
-              <input type="text" class="macro-name" value={macro.name}
-                     aria-label="Macro name" title="Select or rename this macro"
-                     onfocus={() => (selectedMacroId = macro.macroId)}
-                     onclick={() => (selectedMacroId = macro.macroId)}
-                     onchange={(e) => renameMacro(macro.macroId, e.currentTarget.value)} />
-              <!-- The macro's value: a knob that sends as you turn and settles once you let go. -->
-              <Knob value={macro.value} min={0} max={1} reset={0} step={0.001} size={30} label={macro.name}
-                    testid="macro-knob" format={(v) => `${Math.round(v * 100)}%`}
-                    onchange={(v) => setMacroValue(macro.macroId, v)}
-                    oncommit={(v) => setMacroValue(macro.macroId, v, true)} />
-              <span class="macro-value">{Math.round(macro.value * 100)}%</span>
-              <button type="button" class="ghost danger" class:confirming={pendingDestructive === `macro:${macro.macroId}`}
-                      title={pendingDestructive === `macro:${macro.macroId}` ? 'Click again to confirm' : 'Remove this macro'}
-                      onclick={() => guardedAction(`macro:${macro.macroId}`, () => removeMacro(macro.macroId))}>
-                {pendingDestructive === `macro:${macro.macroId}` ? 'Confirm' : '×'}
-              </button>
-            </div>
-            {#if macro.targets.length > 0}
-              <div class="macro-targets">
-                {#each macro.targets as target (target.targetId + target.parameterId)}
-                  <span class="macro-target" class:unresolved={!target.resolved}
-                        title={target.resolved ? `${target.displayName} on ${target.targetName}`
-                                               : 'unresolved — the target no longer carries this plug-in'}>
-                    <span class="macro-target-name">
-                      {target.displayName} — {target.targetName || 'missing'}
-                    </span>
-                    <!-- The range as a band: drag its ends, past each other to reverse it. -->
-                    <button type="button" disabled={!target.resolved} onclick={() => rangeCommand('startRangeCapture',{macroId:macro.macroId,targetId:target.targetId,parameterId:target.parameterId})}>Show the range</button>
-                    <MacroTargetBand {target} position={macro.value}
-                                     onset={(fields) => setMacroTargetOptions(
-                                       macro.macroId, target.targetId, target.parameterId, fields)} />
-                    <button type="button" class="ghost danger"
-                            class:confirming={pendingDestructive === `macro-target:${macro.macroId}:${target.targetId}:${target.parameterId}`}
-                            title={pendingDestructive === `macro-target:${macro.macroId}:${target.targetId}:${target.parameterId}`
-                              ? 'Click again to confirm' : 'Remove this macro target'}
-                            onclick={() => guardedAction(`macro-target:${macro.macroId}:${target.targetId}:${target.parameterId}`,
-                              () => removeMacroTarget(macro.macroId, target.targetId, target.parameterId))}>
-                      {pendingDestructive === `macro-target:${macro.macroId}:${target.targetId}:${target.parameterId}` ? 'Confirm' : '×'}
-                    </button>
-                  </span>
-                {/each}
-              </div>
-            {/if}
-          {/each}
-        </div>
+        {:else if dockTab === 'macros'}
+        <MacrosTab bind:selected={selectedMacroId} />
         {/if}
         </div>
       </div>
@@ -3559,9 +3340,6 @@
   }
   /* Inside the dock these blocks are the content, not one more section in a stack: the rule
      that separated them from what came above has nothing above it any more. */
-  .dock-body-content > .fx-chain:first-of-type,
-  .dock-body-content > .macros:first-of-type,
-  .dock-body-content > .returns:first-of-type,
   .dock-body-content > .sends:first-of-type,
   .dock-body-content > .outputs:first-of-type,
   .dock-body-content > .hw-config:first-of-type { border-top: none; padding-top: 0; }
@@ -3812,7 +3590,7 @@
     font-variant-numeric: tabular-nums;
   }
   button.toggle.warn { color: var(--host-danger, #e4b3b3); border-color: var(--host-danger-line, #7a4a4a); }
-  .fx-chain, .macros, .sends, .outputs, .returns, .hw-config {
+  .sends, .outputs, .hw-config {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -3821,12 +3599,7 @@
   }
   .send-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .send-name { flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  input.editable-name { box-sizing: border-box; min-width: 0; }
   .send-row input[type='range'] { flex: 1; min-width: 60px; }
-  .return-block { display: flex; flex-direction: column; gap: 4px; }
-  .return-block .fx-chain { border-top: none; padding-top: 0; margin-left: 8px; }
-  .return-level { display: inline-flex; align-items: center; gap: 6px; }
-  .return-level small { font: 11px var(--host-font-mono, monospace); color: var(--host-text-soft); min-width: 52px; }
   .hw-error {
     padding: 4px 8px;
     border: 1px solid var(--host-danger-line, #7a4a4a);
@@ -3916,48 +3689,6 @@
   }
   .tile-button:hover { outline: 1px solid var(--skin-primary, #5b9bd5); outline-offset: 1px; }
   .tile-revert { flex: none; padding: 0 3px; font-size: 12px; line-height: 16px; }
-
-  .fx-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-  /* The insertion line is drawn on the row the pointer is over, on the side it will land —
-     an inset shadow rather than a real element, so the rows never shift while you aim. */
-  .fx-row.drop-before { box-shadow: inset 0 2px 0 0 var(--skin-primary, #5b9bd5); }
-  .fx-row.drop-after  { box-shadow: inset 0 -2px 0 0 var(--skin-primary, #5b9bd5); }
-  .fx-row.lifted { opacity: 0.45; }
-  .fx-grip {
-    flex: none;
-    cursor: grab;
-    padding: 0 2px;
-    color: var(--skin-dim, #6d7883);
-    font-size: 13px;
-    line-height: 1;
-    user-select: none;
-  }
-  .fx-grip:hover { color: var(--skin-text, #d6dbe0); }
-  .fx-row .ghost { flex: none; padding: 2px 6px; font-size: 11px; line-height: 18px; }
-  /* Running is green, bypassed is red. Struck-through text said "deleted" — the one state
-     this row can never be in — and it took reading the Byp button to find out otherwise. */
-  .fx-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--skin-on, #8fc4a8); overflow: hidden; white-space: nowrap; }
-  .fx-name > span { overflow: hidden; text-overflow: ellipsis; }
-  .fx-row.bypassed .fx-name { color: #d68a8a; }
-  .fx-row.unresolved .fx-name { color: var(--host-danger, #d6a3a3); font-style: italic; }
-  .macro-row { display: flex; align-items: center; gap: 8px; }
-  .macro-row.on .macro-name { color: var(--skin-text, #d6dbe0); border-color: var(--skin-primary, #5b9bd5); }
-  .macro-name { box-sizing: border-box; flex: 0 0 112px; min-width: 0; font-size: 12px; }
-  .macro-value { font: 600 12px var(--host-font-mono, monospace); color: var(--host-text-soft); min-width: 38px; }
-  /* One target a row: its name, the band it drives, remove. */
-  .macro-targets { display: flex; flex-direction: column; gap: 4px; margin-left: 8px; }
-  .macro-target {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid var(--skin-gridS, #3b4652);
-    border-radius: 3px;
-    padding: 3px 6px;
-    font-size: 11px;
-    color: var(--skin-label, #9aa5b1);
-  }
-  .macro-target-name { flex: 0 0 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .macro-target.unresolved { color: var(--host-danger, #d6a3a3); border-color: var(--host-danger-line, #7a4a4a); }
 
   .pages {
     --slot-action-size: 28px;

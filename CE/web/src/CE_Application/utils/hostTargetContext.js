@@ -12,6 +12,16 @@ export function hostPartTitle(part) {
 export const hostPartNumber = (index) => index >= 0 ? String(index + 1).padStart(2, '0') : '—';
 export const hostPartLabel = (part, index) => `${hostPartNumber(index)} · ${hostPartTitle(part)}`;
 
+/** A chain that belongs to no one part: the master's ('master'), a return's or a bus's. Null for
+    anything else, so a return that was removed stops being shown. */
+export function sharedChain(rack, id) {
+  if (id === 'master') return { id, kind: 'master', name: 'Master', effects: rack.masterEffects ?? [] };
+  const ret = (rack.returns ?? []).find((r) => r.returnId === id);
+  if (ret) return { ...ret, id, kind: 'return' };
+  const bus = (rack.buses ?? []).find((b) => b.busId === id);
+  return bus ? { ...bus, id, kind: 'bus' } : null;
+}
+
 /** Resolve ownership by stable IDs, never by plug-in name or current keyboard focus. */
 export function hostEffectTargets(rack) {
   const owners = [

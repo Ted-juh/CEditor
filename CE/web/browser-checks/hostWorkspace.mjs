@@ -385,7 +385,7 @@ try {
 
   // Macros and returns: the macro is a knob, each target a band whose ends you drag.
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
-  await page.getByTestId('dock-tab-rack').click();
+  await page.getByTestId('dock-tab-macros').click();
   await page.getByTestId('host-add-macro').click();
   const macroId = (await state()).rack.macros.at(-1).macroId;
   const partId = (await state()).rack.parts[0].partId;
@@ -418,22 +418,24 @@ try {
   await showRange.getByRole('button',{name:'Done'}).click();
   assert.equal((await macro()).targets[0].rangeMin,(await macro()).targets[0].rangeMax,'taking both endpoints at the same position produces a fixed range');
   if (process.env.HOST_SCREENSHOTS) await page.getByTestId('host-macros').screenshot({ path: `${process.env.HOST_SCREENSHOTS}/macros.png` });
-  await page.getByTestId('macro-knob').last().press('ArrowUp');
+  await page.getByTestId('macro-value').getByRole('slider').press('ArrowUp');
   assert.ok((await macro()).value > 0, 'the macro knob turns');
-  await page.getByTestId('host-add-return').click();
-  const returnLevel = page.getByTestId('return-level').last();
-  const level = (await state()).rack.returns.at(-1).level;
-  await returnLevel.press('ArrowDown');
-  assert.ok((await state()).rack.returns.at(-1).level < level, 'a return level is a knob');
 
-  // A bus's effects, in the same tab: added, reordered, bypassed and removed. Effects dropped on a
-  // bus in the canvas used to be out of reach once they were there — the mixer only counted them.
-  await page.evaluate(async () => {
-    const store = await import('/src/CE_Application/stores/instrumentHost.js');
-    store.addBus('Synths');
-  });
-  const busFx = page.getByTestId('host-bus-fx').last();
-  await busFx.scrollIntoViewIfNeeded();
+  // Chain shows the shared chains too: a return just added opens there, and so does a bus, whose
+  // effects are added, reordered, switched off and removed like a part's.
+  await page.getByTestId('dock-tab-chain').click();
+  const showing = page.getByLabel('Showing the chain of');
+  await showing.selectOption('master');
+  await page.getByTestId('chain-add-return').click();
+  await showing.locator('option:checked', { hasText: 'Return' }).waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: /^Level/ }).click();
+  const level = (await state()).rack.returns.at(-1).level;
+  await page.getByRole('spinbutton', { name: 'Level', exact: true }).press('ArrowDown');
+  assert.ok((await state()).rack.returns.at(-1).level < level, 'a return level goes down');
+
+  await page.getByTestId('chain-add-bus').click();
+  await showing.locator('option:checked', { hasText: 'Bus' }).waitFor({ state: 'attached' });
+  const busChain = page.getByTestId('host-chain');
   const busEffects = async () => (await state()).rack.buses.at(-1).effects;
   // Wait for the state to agree rather than read it the instant after a click.
   const busNames = async (want) => {
@@ -445,18 +447,17 @@ try {
     }
     return names;
   };
-  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-reverb');
-  await busFx.getByRole('combobox', {name:/Add an effect/}).selectOption('mock-comp');
-  assert.deepEqual(await busNames(['Sweet Reverb', 'Big Comp']), ['Sweet Reverb', 'Big Comp'], 'effects are added to the bus');
-  await busFx.getByRole('button', { name: 'Move Big Comp earlier in the chain' }).click();
+  await busChain.locator('[data-effect-class="mock-reverb"]').click();
+  assert.deepEqual(await busNames(['Sweet Reverb']), ['Sweet Reverb'], 'an effect is added to the bus');
+  await busChain.getByRole('button', { name: 'Add an effect', exact: true }).click();
+  await busChain.locator('[data-effect-class="mock-comp"]').click();
+  assert.deepEqual(await busNames(['Sweet Reverb', 'Big Comp']), ['Sweet Reverb', 'Big Comp'], 'and another');
+  await busChain.getByRole('button', { name: /Earlier/ }).click();
   assert.deepEqual(await busNames(['Big Comp', 'Sweet Reverb']), ['Big Comp', 'Sweet Reverb'], 'and reordered');
-  await busFx.getByLabel('On failure').first().selectOption('silent');
-  assert.equal((await busEffects())[0].failSilent, true, 'failure policy follows the chosen insert');
-  await busFx.getByLabel('Bypass Sweet Reverb').click();
-  assert.equal((await busEffects()).find((e) => e.pluginName === 'Sweet Reverb').bypassed, true, 'and bypassed');
-  const removeComp = busFx.locator('.fx-row').first().getByTitle('Remove this effect');
-  await removeComp.click();
-  await busFx.locator('.fx-row').first().getByTitle('Click again to confirm').click();
+  await busChain.getByRole('button', { name: 'Off', exact: true }).first().click();
+  assert.equal((await busEffects()).find((e) => e.pluginName === 'Big Comp').bypassed, true, 'and switched off');
+  await busChain.getByRole('button', { name: 'Remove this effect', exact: true }).click();
+  await busChain.getByRole('button', { name: 'Confirm: Remove this effect', exact: true }).click();
   assert.deepEqual(await busNames(['Sweet Reverb']), ['Sweet Reverb'], 'and removed, after the second click');
 
   // Try as player: the editor runs its show the way a player will. Making pages, describing a

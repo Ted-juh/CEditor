@@ -189,14 +189,17 @@ In **Utilities → Appearance**, choose colours independently for the CTRL49, th
 ### The dock
 
 The dock along the bottom has the tabs **Sounds**, **Zone**, **Chain**, **Routing**, **Params**
-and **Rack**. Zone, Chain, Routing and Params appear when a part is selected. Click the open tab again to fold the dock away; drag its top edge to resize it
+and **Macros**. Zone and Routing appear when a part is selected; without one, Chain shows the master. Click the open tab again to fold the dock away; drag its top edge to resize it
 (double-click it to fit), and use **↗** to enlarge it. The part picker in the dock chooses which part
 you are editing.
 
 - **Zone** — the part's key range and velocity range, its MIDI **Channel** (Omni or 1–16) and
   **Transpose** (up to 60 semitones either way). **● learn range by playing** sets the range from the
   lowest and highest key you play; **every key** opens it up again.
-- **Chain** — one row of blocks in the order the sound is made: where the notes come from, the modules
+- **Chain** — **Showing**, at the left, chooses whose chain you see: a part's, the **Master**'s, or that of a
+  return or a bus. A click on an effect in the rack or the Mixer opens it here too.
+
+  It is one row of blocks in the order the sound is made: where the notes come from, the modules
   that change them, the instrument, the effects, and **Out**. Click a block and its settings open
   below the row. The light on a block switches it on and off; drag a block, or use **◀ Earlier** and
   **Later ▶**, to change the order; the **+** in each group adds one there.
@@ -241,6 +244,15 @@ you are editing.
   momentary pedal is held and closes it on release.
 
   **Drums** and **Line**, at the right, open this part's drum and note patterns.
+
+  The master, a return and a bus have no notes and no instrument; their first block shows what comes in.
+  For a return that is how much each part sends to it, for a bus the parts that go through it, and for
+  the master the level of everything that goes straight to it. **Out** holds the level and, for a bus,
+  where it goes. **+ Return** makes effects that several parts share; **+ Bus** makes a group whose parts
+  go through its effects and level together. The master also has the [Master EQ](#master-eq).
+
+  In the picture of an EQ you can drag the numbered points: sideways for the tone, up or down for louder
+  or softer. Hold Shift for fine steps; double-click a point for 0 dB.
 - **Routing** — the part's sends to the return buses (once there are returns) and, for instruments
   with several outputs, where each output goes. For a hardware synth this tab holds its settings
   (see [External synths](#external-synths)).
@@ -249,10 +261,9 @@ you are editing.
   ones. On each row: **↺**
   resets it, **→** puts it on a control page, **M+** adds it to a macro, **⚡** learns it to a knob on
   your controller ("click, then move a control on your MIDI keyboard"), **☆** pins it.
-- **Rack** — what belongs to the rack as a whole: **Master effects**; **Returns** (**+ Return**, each
-  with its level and its own effects); **Buses**, once there are any, each with its own effects to
-  add, reorder, bypass or remove; and **Macros** (**+ Macro**): one knob that moves several
-  parameters, each over its own range.
+- **Macros** — a macro is one knob that moves several settings, each over its own range. **+** makes one;
+  **Learn a new macro** makes one from the settings you move. Click a macro to set its value, its name,
+  and how far each setting goes.
 
 ### External synths
 
@@ -333,8 +344,8 @@ the returns, and the **Master** strip with its latency, output and CPU load. **+
 — a group that several parts can be routed into. **Clear peaks** resets the peak readings.
 
 Every strip lists its effects in the order the sound goes through them. The light switches one on or
-off. A click on its name takes you to its settings in the Rack's dock: the **Chain** tab for a part,
-the **Rack** tab for a bus, a return or the master. **+** adds one. With more than four, the list
+off. A click on its name takes you to its settings in the Rack's dock: the **Chain** tab,
+showing that part, bus, return or the master. **+** adds one. With more than four, the list
 scrolls and says how many there are.
 
 ## 7. Layers
@@ -529,10 +540,10 @@ See [Editor and player](#2-getting-around).
 
 ### Master EQ
 
-Open **Rack** in the main workspace, then **Rack** in the bottom dock. Master EQ
-in **Parametric** mode has a low shelf, two bell bands and a high shelf, each with frequency, gain and
-width (Q). **Enabled** switches the EQ on; it is bypassed by default. **Output
-gain** trims the equalized mix. These settings are saved with the rack.
+Open **Rack** in the main workspace, then **Chain** in the bottom dock, and choose **Master** under
+**Showing**. With **4 points** the Master EQ has a low shelf, two bell bands and a high shelf. Drag a
+numbered point in the picture, or set its **Frequency**, **Gain** and **Width** beside it. **On** switches
+the EQ on; it is off by default. **Output** trims the equalized mix, and **Flat** puts all four points back at 0 dB. These settings are saved with the rack.
 
 The EQ processes the stereo master mix after master effects and before the
 master fader. Parts routed directly to additional hardware outputs do not pass
@@ -543,7 +554,7 @@ page. In Parametric mode, E1 selects the band, E2 frequency, E3 gain, E4 Q and E
 clockwise to enable EQ, anticlockwise to bypass it. The cursor buttons also select
 the band. The dock and controller edit the same settings.
 
-In **Graphic** mode, choose **Bands** in the Rack tab or press the CTRL49 data
+In **Graphic** mode, choose **Bands** in the dock or press the CTRL49 data
 dial, scroll past the presets to a band count, and press to select. Four bands
 give you bass and treble shelves plus two broad middle bands. Eight, sixteen
 and thirty-two bands offer progressively narrower frequency adjustments.
