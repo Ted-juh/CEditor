@@ -47,7 +47,7 @@
   </div>
   {#if !clip}
     <div class="empty">
-      <button type="button" class="primary" data-testid="song-block-new" onclick={() => block('new', { bars: track.kind === 'chords' ? Math.min(8, section.bars) : track.kind === 'drums' ? 1 : 2 })}>+ New block</button>
+      <button type="button" class="primary" data-testid="song-block-new" onclick={() => block('new', { bars: track.kind === 'chords' ? Math.min(4, section.bars) : track.kind === 'drums' ? 1 : 2 })}>+ New block</button>
       {#if others.length}<span>or play one it has already:</span>{/if}
       {#each others as other (other.clipId)}
         <button type="button" onclick={() => block('put', { clipId: other.clipId })}>{other.name}</button>
