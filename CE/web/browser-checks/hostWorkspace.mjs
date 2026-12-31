@@ -172,7 +172,14 @@ try {
   await chain.getByTitle('Add a note module').click();
   await page.locator('[data-module-type=echo]').waitFor();
   await chain.getByTitle('Add an effect').click();
-  await page.locator('[data-effect-class]').first().waitFor();
+  await page.locator('[data-effect-class]').first().click();
+  await page.getByTestId('dock-tab-sounds').click();
+  // The rack row names the part's effects: the light switches one, the name opens it in Chain.
+  const rowEffect = page.getByTestId('part-effect').first();
+  await rowEffect.getByRole('switch', {checked:true}).click();
+  await rowEffect.getByRole('switch', {checked:false}).waitFor();
+  await rowEffect.getByRole('button').click();
+  await page.getByTestId('chain-effect').first().locator('.selected, [aria-pressed=true]').first().waitFor();
   await page.getByTestId('dock-tab-sounds').click();
 
   await page.getByTestId('host-utility-appearance').click();

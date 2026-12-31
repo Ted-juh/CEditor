@@ -4787,6 +4787,9 @@ export function rackCanvasLayout(rack) {
   const columnX = (column) => CANVAS_PAD + column * (CANVAS_NODE_W + CANVAS_GAP_X);
 
   const effectCount = (chain) => (Array.isArray(chain) ? chain.length : 0);
+  // By name, in the order the sound goes through them; one that is off says so.
+  const effectNames = (chain) => (Array.isArray(chain) ? chain : [])
+    .map((e) => `${e.pluginName || 'Effect'}${e.bypassed ? ' (off)' : ''}`).join(' → ');
   const nodes = [
     ...parts.map((part) => ({
       id: part.partId,
@@ -4799,21 +4802,21 @@ export function rackCanvasLayout(rack) {
       subtitle: part.unresolved ? 'missing'
                 : part.pluginVendor || (part.hasInstrument ? '' : 'no instrument'),
       midi: effectCount(part.midiChain),
-      inserts: effectCount(part.effects),
+      inserts: effectCount(part.effects), insertNames: effectNames(part.effects),
       unresolved: part.unresolved === true,
       muted: part.mute === true || part.enabled === false,
       focused: part.partId === rack?.focusedPartId,
     })),
     ...buses.map((bus) => ({
       id: bus.busId, kind: 'bus', title: bus.name || 'Bus', subtitle: 'group',
-      midi: 0, inserts: effectCount(bus.effects), unresolved: false, muted: false, focused: false,
+      midi: 0, inserts: effectCount(bus.effects), insertNames: effectNames(bus.effects), unresolved: false, muted: false, focused: false,
     })),
     ...returns.map((ret) => ({
       id: ret.returnId, kind: 'return', title: ret.name || 'Return', subtitle: 'send return',
-      midi: 0, inserts: effectCount(ret.effects), unresolved: false, muted: false, focused: false,
+      midi: 0, inserts: effectCount(ret.effects), insertNames: effectNames(ret.effects), unresolved: false, muted: false, focused: false,
     })),
     { id: '@master', kind: 'master', title: 'Master', subtitle: 'output 1/2',
-      midi: 0, inserts: effectCount(rack?.masterEffects), unresolved: false, muted: false,
+      midi: 0, inserts: effectCount(rack?.masterEffects), insertNames: effectNames(rack?.masterEffects), unresolved: false, muted: false,
       focused: false },
   ];
 

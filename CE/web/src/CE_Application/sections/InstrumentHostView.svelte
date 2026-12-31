@@ -108,6 +108,7 @@
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
   import HostPartCost from './HostPartCost.svelte';
+  import PartEffects from './PartEffects.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import HostPartPicker from './HostPartPicker.svelte';
   import { hostPartTitle as partTitle, hostPartLabel, hostEffectTargets,
@@ -736,6 +737,13 @@
   let lastRackNote = $state(null);
   function focusBuildPart(partId, fields = {}) {
     focusRackPart(partId, { ...fields, followKnobs: hostMode === 'build' });
+  }
+  /** Opens one block of a part's chain in the dock: an effect clicked on its rack row. */
+  function openChainBlock(partId, blockId) {
+    focusBuildPart(partId, { followEditor: false });
+    chainSelected = blockId;
+    dockTab = 'chain';
+    dockOpen = true;
   }
   let pinDock = $state(false);
   let soloActive = $derived(parts.some(part => part.solo));
@@ -1796,6 +1804,9 @@
                         onclick={() => walkPartPreset(part.partId, 1)}>›</button>
               </span>
             {/if}
+            <PartEffects effects={part.effects} part={partTitle(part)}
+                         onopen={(effectId) => openChainBlock(part.partId, effectId)}
+                         onadd={() => openChainBlock(part.partId, '@addEffect')} />
             <div class="part-controls">
             {#if !part.liveInput}
             <button type="button" class="toggle range-button"
@@ -3670,7 +3681,7 @@
                  font-size: 12px; color: var(--skin-label, #aab4bd); }
   .part-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
-  .part-controls { flex: 1; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+  .part-controls { flex: 0 1 auto; margin-left: auto; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 
   .instrument-list { display: flex; flex-direction: column; gap: 4px; }
   .instrument {

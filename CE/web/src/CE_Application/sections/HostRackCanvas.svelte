@@ -236,8 +236,9 @@
         </span>
         <span class="node-meta">
           {#if node.midi > 0}<span class="badge midi" title={`${node.midi} MIDI modules`}>♪{node.midi}</span>{/if}
-          {#if node.inserts > 0}<span class="badge fx" title={`${node.inserts} inserts`}>fx{node.inserts}</span>{/if}
-          <span class="node-sub">{node.subtitle}</span>
+          {#if node.inserts > 0}<span class="badge fx" title={`Effects: ${node.insertNames}`}>fx{node.inserts}</span>{/if}
+          <span class="node-sub" class:effects={node.inserts > 0} title={node.inserts > 0 ? `Effects: ${node.insertNames}` : undefined}
+                >{node.inserts > 0 && !node.unresolved ? node.insertNames : node.subtitle}</span>
           {#if isPart}
             <HostPartIssueIcons issues={$hostRackIssues[node.id]}
                                 onInspect={(issue) => onInspectPart(node.id, issue)} />
@@ -398,6 +399,7 @@
     color: var(--skin-dim, #7d8894); font-size: 10px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .node-sub.effects { color: var(--skin-on, #8fc4a8); font-size: 12px; }
   .badge {
     flex: none;
     border-radius: 3px;

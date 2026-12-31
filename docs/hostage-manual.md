@@ -176,6 +176,8 @@ left, then buses, then the master, with returns in a band of their own.
 - Drop an effect on a part, a bus, a return or the master to add it there.
 - **Reset layout** forgets the places you dragged boxes to.
 
+Both show a part's effects. In the List they are named on the part's row, in the order the sound goes through them: click the light to switch one on or off, its name to open its settings in the dock's **Chain** tab, and **+** to add one. The Canvas names them in the box.
+
 Drag an instrument or sound onto a rack row to replace that part. Drop between rows to add a part there. Dropping onto a key splits the rack at that key. Bass takes the lower keys, other sounds take the upper keys, and a pad offers a layer. Hold Shift while dragging to flip the split or change the pad to a split. Drop directly on a part’s coloured keyboard band to copy its range. Undo restores the original zones and sound together.
 
 The grip reorders a part. Its Duplicate button copies the sound, zone and inserts into the row below. Tick several parts to set their channel, transpose, output or insert together. Drag an insert or MIDI module to another row to move it. Hold Ctrl during the drop to copy it.
