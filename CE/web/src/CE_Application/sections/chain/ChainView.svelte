@@ -20,10 +20,12 @@
   import Segmented from '../../components/controls/Segmented.svelte';
   import MidiModuleEditor from './MidiModuleEditor.svelte';
   import PluginSettings from './PluginSettings.svelte';
+  import BuiltInEffect from './BuiltInEffect.svelte';
   import { hostPartTitle, hostPartLabel } from '../../utils/hostTargetContext.js';
   import {
-    MODULE_HINTS, moduleSummary, moduleOn, moduleSwitch, levelToDb, dbToLevel, dbLabel, LEVEL_OFF,
+    MODULE_HINTS, EFFECT_HINTS, moduleSummary, moduleOn, moduleSwitch, levelToDb, dbToLevel, dbLabel, LEVEL_OFF,
   } from '../../utils/chainView.js';
+  import { effectKindOf, effectKindsIn } from '../../utils/effectKinds.js';
   import { effectMeasurements } from '../../stores/hostMeters.js';
   import {
     hostState, hostParameters, hostCanvasDrag, hostModuleActivity, midiSlotTypes, midiSlotLabels,
@@ -111,7 +113,15 @@
     return () => audition('', id);
   });
   let effectSearch = $state('');
-  let effectChoices = $derived(filterEffects($hostState.effectClasses, effectSearch));
+  let effectKind = $state('');            // '' shows every kind
+  let found = $derived(filterEffects($hostState.effectClasses, effectSearch));
+  let kinds = $derived(effectKindsIn(found));
+  let kindShown = $derived(kinds.some((k) => k.id === effectKind) ? effectKind : '');
+  let effectChoices = $derived(kindShown ? found.filter((e) => effectKindOf(e) === kindShown) : found);
+  let choiceGroups = $derived([
+    { label: 'Made by HoSTage', items: effectChoices.filter((e) => e.builtIn) },
+    { label: 'Your plug-ins', items: effectChoices.filter((e) => !e.builtIn) }]);
+  $effect(() => { if (current !== '@addEffect') { effectKind = ''; effectSearch = ''; } });
   const focusSelect = (node) => { node.focus({ preventScroll: true }); };
 
   // --- dragging a block to another place ---------------------------------------------------------
@@ -304,7 +314,7 @@
       {@const name = effect.pluginName || 'Loading…'}
       <header><strong>{name}</strong>
         {@render power(name, !effect.bypassed, (on) => setEffectBypassed(effect.effectId, !on))}
-        {@render windowButtons(effect.effectId, effect.hasProcessor, () => oneffectedit(effect.effectId))}
+        {#if !effect.builtIn}{@render windowButtons(effect.effectId, effect.hasProcessor, () => oneffectedit(effect.effectId))}{/if}
         {#if $effectMeasurements[effect.effectId]}<EffectReading reading={$effectMeasurements[effect.effectId]} />{/if}
         {@render moving(effects, (index) => moveEffect(effect.effectId, index), effect.effectId)}
         <HostConfirmButton identity={JSON.stringify([part.partId, effect.effectId])} title="Remove this effect"
@@ -312,7 +322,9 @@
       </header>
       <div class="columns">
         <div class="wide">
-          {#if effect.hasProcessor}
+          {#if effect.hasProcessor && effect.builtIn}
+            {#key effect.effectId}<BuiltInEffect {effect} {tempo} onstart={ongesture} onend={ongestureend} />{/key}
+          {:else if effect.hasProcessor}
             {#key effect.effectId}<PluginSettings targetId={effect.effectId} {name} onstart={ongesture} onend={ongestureend} />{/key}
           {:else}
             <p class="note">{effect.unresolved ? `${name} is not installed on this computer.` : 'The plug-in is not running.'}</p>
@@ -335,9 +347,11 @@
                             onchange={(v) => { if (!routingLocked) setPartMixer(part.partId, { insertBlend: v / 100 }); }} /></div>
             {/if}
           </div>
+          {#if !effect.builtIn}
           <div class="field"><span>If it stops working</span>
             <Segmented options={[{ value: false, label: 'Pass the dry sound' }, { value: true, label: 'Silence' }]} value={!!effect.failSilent}
                        label="If it stops working" onchange={(v) => setEffectFailSilent(effect.effectId, v)} /></div>
+          {/if}
           {#if !player}
             <div class="field"><span>Learn from a pedal</span>
               <div class="buttons">
@@ -388,13 +402,26 @@
                onfocus={(e) => e.currentTarget.select()}
                onkeydown={(e) => { if (e.key === 'Enter' && effectChoices.length === 1) addEffect(part.partId, effectChoices[0].ceId); }} />
       </header>
-      <div class="choices many" role="group" aria-label="Effects">
-        {#each effectChoices as item (item.ceId)}
-          <button type="button" class="ctl choice" data-effect-class={item.ceId} onclick={() => addEffect(part.partId, item.ceId)}>
-            <b>{item.name}</b><span>{item.vendor}</span></button>
-        {:else}
-          <p class="note">{$hostState.effectClasses.length ? 'Nothing matches the search.' : 'No effect plug-ins found yet. Scan for them in Health.'}</p>
+      <div class="kinds" role="group" aria-label="Kind of effect">
+        <button type="button" class="ctl" aria-pressed={!kindShown} onclick={() => (effectKind = '')}>All</button>
+        {#each kinds as kind (kind.id)}
+          <button type="button" class="ctl" aria-pressed={kindShown === kind.id} onclick={() => (effectKind = kind.id)}>{kind.label} <i>{kind.count}</i></button>
         {/each}
+      </div>
+      <div class="many">
+        {#each choiceGroups as group (group.label)}
+          {#if group.items.length}
+            <h4>{group.label}</h4>
+            <div class="choices" role="group" aria-label={group.label}>
+              {#each group.items as item (item.ceId)}
+                <button type="button" class="ctl choice" data-effect-class={item.ceId} onclick={() => addEffect(part.partId, item.ceId)}>
+                  <b>{item.name}</b><span>{item.builtIn ? EFFECT_HINTS[item.ceId] : item.vendor}</span></button>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+        {#if !effectChoices.length}<p class="note">Nothing matches the search.</p>{/if}
+        {#if !$hostState.effectClasses.some((e) => !e.builtIn)}<p class="note">No effect plug-ins found yet. Scan for them in Health.</p>{/if}
       </div>
 
     {:else if current === '@out'}
@@ -507,7 +534,15 @@
   .note { margin: 0; font-size: 13px; color: var(--host-text-dim, #8d99a5); }
   .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
   /* A plug-in collection can be any size: the list scrolls, the dock does not. */
-  .choices.many { max-height: 236px; overflow-y: auto; }
+  .many { max-height: 236px; overflow-y: auto; }
+  .many h4 { margin: 0 0 6px; }
+  .many .choices + h4 { margin-top: 12px; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .kinds button { height: 32px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--host-line, #3b4652); background: var(--host-surface-raised, #20272e);
+                  font: 500 13px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer; }
+  .kinds button:hover { border-color: var(--host-accent, #5b9bd5); }
+  .kinds button[aria-pressed='true'] { border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); }
+  .kinds i { font-style: normal; font-weight: 400; color: var(--host-text-dim, #8d99a5); }
   .choice { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 8px 12px; text-align: left; cursor: pointer;
             border: 1px solid var(--host-line-soft, #2c353e); border-radius: 5px; background: var(--host-surface-raised, #20272e);
             font: 13px var(--host-font, sans-serif); color: var(--host-text-dim, #8d99a5); }

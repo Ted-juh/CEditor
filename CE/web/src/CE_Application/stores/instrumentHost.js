@@ -66,6 +66,7 @@ import {
 } from '../bridge/bridge.js';
 import { stageCommandAllowed } from '../utils/stageLock.js';
 import { editorOnlyCommand, editorOnlyRefusal } from '../utils/hostageRole.js';
+import { BUILT_IN_EFFECTS, builtInParameters, builtInText } from '../utils/builtInEffects.js';
 import { rackLabelPayload, rackStatePayload, performanceLabelPayload, performanceStatePayload,
          soundcheckPayload, layersPayload, discoverPayload, discoverFirstRow, cuePayload,
          changesPayload, channelPayload, metersPayload, metersFirstPart, metersNudgeVolume, livePayload, liveNextRate, liveNextMode,
@@ -2513,7 +2514,12 @@ export function filterParameters(parameters, query) {
 }
 
 const MOCK_WAVES = ['Saw', 'Square', 'Sine'];
-const mockParamText = (d, value) => {
+const mockCeId = (id) => { const rack = get(hostState).rack;
+  return [rack.masterEffects, ...[rack.parts, rack.returns, rack.buses].flat().map((chain) => chain.effects)].flat()
+    .find((e) => e.effectId === id)?.pluginCeId ?? ''; };
+const mockParamText = (d, value, ceId = '') => {
+  const own = builtInText(ceId, d.id, value);
+  if (own !== null) return own;
   if (d.id === 'wave') return MOCK_WAVES[Math.min(2, Math.round(value * 2))];
   if (d.boolean) return value >= 0.5 ? 'On' : 'Off';
   return value.toFixed(2);
@@ -4533,6 +4539,7 @@ const normalizeEffectSlot = (e) => ({
   pluginCeId: String(e?.pluginCeId ?? ''),
   pluginName: String(e?.pluginName ?? ''),
   pluginVendor: String(e?.pluginVendor ?? ''),
+  builtIn: e?.builtIn === true,
   failSilent: e?.failSilent === true,
   mix: Math.max(0, Math.min(1, Number(e?.mix ?? 1))),
   bypassed: e?.bypassed === true,
@@ -4949,6 +4956,9 @@ function normalizePluginClass(i) {
     // Which picture is showing: "custom" (one the user chose), "vendor" (shipped with the
     // plug-in), "capture" (its editor, photographed) or empty for the generated tile.
     artworkSource: String(i?.artworkSource ?? ''),
+    // What the plug-in says it is ("Fx|Reverb"), and whether HoSTage made it itself.
+    category: String(i?.category ?? ''),
+    builtIn: i?.builtIn === true,
   };
 }
 
@@ -5586,8 +5596,9 @@ export function mockHostState() {
       { ceId: 'mock-strings', name: 'String Machine', vendor: 'Tape Labs', version: '1.1' },
     ],
     effectClasses: [
-      { ceId: 'mock-reverb', name: 'Sweet Reverb', vendor: 'Mock Audio', version: '1.0' },
-      { ceId: 'mock-comp', name: 'Big Comp', vendor: 'Tape Labs', version: '2.2' },
+      ...Object.entries(BUILT_IN_EFFECTS).map(([ceId, own]) => ({ ceId, name: own.name, vendor: 'HoSTage', category: own.category, builtIn: true })),
+      { ceId: 'mock-reverb', name: 'Sweet Reverb', vendor: 'Mock Audio', version: '1.0', category: 'Fx|Reverb' },
+      { ceId: 'mock-comp', name: 'Big Comp', vendor: 'Tape Labs', version: '2.2', category: 'Fx|Dynamics' },
     ],
     modules: [
       { path: 'C:\\Program Files\\Common Files\\VST3\\MockAudio.vst3', numClasses: 2, numInstruments: 2 },
@@ -6811,7 +6822,8 @@ function applyMockEdit(state, payload) {
     const slot = normalizeHostState({ rack: { masterEffects: [{
       effectId: nextMockId('mock-fx'),
       pluginCeId: effectClass.ceId, pluginName: effectClass.name, pluginVendor: effectClass.vendor,
-      hasProcessor: true,
+      hasProcessor: true, builtIn: effectClass.builtIn,
+      mix: next.rack.returns.some((r) => r.returnId === payload.chainId) ? 1 : BUILT_IN_EFFECTS[effectClass.ceId]?.mix ?? 1,
     }] } }).rack.masterEffects[0];
     if (payload.chainId === 'master') next.rack.masterEffects.push(slot);
     else if (part(payload.chainId)) part(payload.chainId).effects.push(slot);
@@ -9895,7 +9907,7 @@ function send(payload) {
                       ...state.rack.buses.flatMap((b) => b.effects)]
         .find((e) => e.effectId === payload.partId);
       hostParameters.set(effect?.hasProcessor
-        ? normalizeHostParameters({ partId: payload.partId, parameters: [
+        ? normalizeHostParameters({ partId: payload.partId, parameters: effect.builtIn ? builtInParameters(effect.pluginCeId) : [
             { id: 'wet', index: 0, name: 'Wet', value: 1, text: '1.00', defaultValue: 1 }] })
         : emptyHostParameters());
       return;
@@ -9914,7 +9926,7 @@ function send(payload) {
             const value = byName >= 0 && d.numSteps > 1
               ? byName / (d.numSteps - 1)
               : Math.min(1, Math.max(0, Number.parseFloat(payload.text) || 0));
-            return { ...d, value, text: mockParamText(d, value) };
+            return { ...d, value, text: mockParamText(d, value, mockCeId(payload.partId)) };
           }),
         };
       });
@@ -9943,7 +9955,7 @@ function send(payload) {
             const value = payload.cmd === 'resetParameter'
               ? d.defaultValue
               : Math.min(1, Math.max(0, Number(payload.value ?? 0)));
-            return { ...d, value, text: mockParamText(d, value) };
+            return { ...d, value, text: mockParamText(d, value, mockCeId(payload.partId)) };
           }),
         };
       });

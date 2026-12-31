@@ -247,6 +247,17 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     engineHook = perf::attachToRack (*rack, std::make_shared<perf::PerformanceEngine>());
     // Ported: the old rack made its backing-file player itself; the rack here is given one.
     rack->setBackingPlayer (std::make_unique<BackingFilePlayer> (rack->getEngine()));
+    // HoSTage's own effects are made here and everything else by the program's instantiator, so
+    // every place that loads a class (an insert, a rack, a song made ready ahead) can load them.
+    if (options.instantiate != nullptr)
+        options.instantiate = [plugins = std::move (options.instantiate), transport = &rack->getEngine().getTransport()]
+            (const std::string& description, double sampleRate, int blockSize, InstantiateCallback done)
+        {
+            if (auto own = builtin::createEffect (description, [transport] { return transport->getTempo(); }))
+                done (std::move (own), {});
+            else
+                plugins (description, sampleRate, blockSize, std::move (done));
+        };
     // First, before anything reads the data folder: a rig the user asked to bring over from
     // where an earlier build kept it comes over now, while nothing here holds it open.
     rack->attachListenDevice(options.listenDevice ? std::make_shared<ListenDeviceSink> (options.listenDevice) : nullptr);
@@ -2746,7 +2757,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             const ScopedValueSetter<bool> restoring (restoringEditHistory, true);
             for (const auto& id : selected)
             {
-                const auto insert = rack->addEffectSlot (id);
+                const auto insert = addEffectSlotFor (id, ceId);
                 if (! insert.empty()) requestEffect (insert, ceId);
             }
             historyRestorationPending = historyPendingLoads > 0;

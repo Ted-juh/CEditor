@@ -1139,6 +1139,16 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
     return false;
 }
 
+std::string InstrumentHostService::addEffectSlotFor (const std::string& chainId, const std::string& ceId)
+{
+    const auto effectId = rack->addEffectSlot (chainId);
+    const auto& returns = rack->getPerformance().returns;
+    const bool onReturn = std::any_of (returns.begin(), returns.end(), [&] (const auto& chain) { return chain.returnId == chainId; });
+    if (const auto mix = builtin::mixWhenInserted (ceId); ! effectId.empty() && ! onReturn && mix < 1.0f)
+        rack->setEffectMix (effectId, mix);
+    return effectId;
+}
+
 bool InstrumentHostService::handleModulationCommands (const std::string& cmd, const cv::Value& payload)
 {
 
@@ -1147,7 +1157,7 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
         const auto chainId = textOf (prop (payload, "chainId"));
         const auto ceId = textOf (prop (payload, "ceId"));
 
-        const auto effectId = rack->addEffectSlot (chainId);
+        const auto effectId = addEffectSlotFor (chainId, ceId);
         if (effectId.empty())
         {
             emitError ("Unknown effect chain.");
