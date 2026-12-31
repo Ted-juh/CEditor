@@ -323,15 +323,19 @@ Where the library comes from, and the previews, are set in the **Library** utili
 
 ## 6. Mixer
 
-One strip per part: a pan knob, a send knob for each return, a fader with a meter (double-click it for
+One strip per part: its effects, a pan knob, a send knob for each return, a fader with a meter (double-click it for
 0 dB), its gain and peak level, and **M** (mute), **S** (solo) and **On**. When there are buses, a menu
 on each strip chooses where it goes; when the product has more than one pair of outputs
 ([Product](#product)), another chooses which.
 
-After the parts come the buses (each with its name, effects count, latency, level and destination),
-the returns, and the **Master** strip with its latency, output and CPU load. A bus's effects are
-listed in the dock's **Rack** tab. **+ Bus** adds a bus
+After the parts come the buses (each with its name, latency, level and destination),
+the returns, and the **Master** strip with its latency, output and CPU load. **+ Bus** adds a bus
 — a group that several parts can be routed into. **Clear peaks** resets the peak readings.
+
+Every strip lists its effects in the order the sound goes through them. The light switches one on or
+off. A click on its name takes you to its settings in the Rack's dock: the **Chain** tab for a part,
+the **Rack** tab for a bus, a return or the master. **+** adds one. With more than four, the list
+scrolls and says how many there are.
 
 ## 7. Layers
 

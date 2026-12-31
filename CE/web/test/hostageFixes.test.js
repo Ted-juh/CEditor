@@ -42,7 +42,9 @@ test('a bus\'s effects can be reordered, bypassed and removed, in the dock\'s Ra
     'each bus gets the same effect chain as the master and the returns');
   // The host already took a bus id wherever it takes a chain (InstrumentRackHost::chainFor), so
   // the chain's add, move, bypass and remove reach it unchanged.
-  assert.match(source('sections/HostMixerPanel.svelte'), /title="The bus's effects are listed in the dock's Rack tab"/);
+  // The mixer's bus strip lists them, and a click on one opens that tab.
+  assert.match(source('sections/HostMixerPanel.svelte'), /\{@render stripEffects\(bus\.effects, bus\.name, ''\)\}/);
+  assert.match(view, /function openEffect\(partId, blockId\) \{\s*if \(partId\) \{[^}]*\}\s*dockTab = 'rack';/);
 });
 
 test('a Screen Builder tab closes from its ×, and asks before throwing changes away', async () => {

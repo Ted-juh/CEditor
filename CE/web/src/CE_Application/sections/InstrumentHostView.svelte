@@ -745,6 +745,12 @@
     dockTab = 'chain';
     dockOpen = true;
   }
+  /** The same from the canvas or the mixer, where it may be a bus's, a return's or the master's. */
+  function openEffect(partId, blockId) {
+    if (partId) { openChainBlock(partId, blockId); return; }
+    dockTab = 'rack';
+    dockOpen = true;
+  }
   let pinDock = $state(false);
   let soloActive = $derived(parts.some(part => part.solo));
   $effect(() => {
@@ -1583,7 +1589,7 @@
     </main>
   {:else if buildWorkspace === 'mixer'}
     <main class="primary-workspace" data-testid="host-primary-mixer">
-      <HostMixerPanel />
+      <HostMixerPanel onOpenEffect={(partId, blockId) => { buildWorkspace = 'rack'; openEffect(partId, blockId); }} />
     </main>
   {:else if buildWorkspace === 'layers'}
     <main class="primary-workspace" data-testid="host-primary-layers">
@@ -1631,10 +1637,7 @@
 
       {#if rackView === 'canvas'}
         <HostRackCanvas onInspectPart={inspectPartIssue}
-                        onOpenEffect={(partId, effectId) => {
-                          if (partId) { openChainBlock(partId, effectId); return; }
-                          dockTab = 'rack'; dockOpen = true;     // a bus's, a return's or the master's
-                        }} />
+                        onOpenEffect={openEffect} />
       {/if}
 
       {#if selectedParts.length && rackView === 'list'}
