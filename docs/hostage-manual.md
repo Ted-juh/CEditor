@@ -393,7 +393,12 @@ first, decide afterwards.
 **+ Pattern** adds a pattern; **+ Clip** on its row makes a clip from it, for the launcher.
 
 A pattern is made of **lanes**. **+ Add lane…** adds a note, chord, drum, CC or parameter lane. Note
-and chord lanes are a piano roll, drum lanes a step grid, CC and parameter lanes a row of bars. For
+and chord lanes are a piano roll, drum lanes a step grid, CC and parameter lanes a row of bars.
+In the piano roll, click an empty place to put a note there, and keep dragging to make it longer; click
+a note to remove it, drag it to move it, or drag its end to change its length. You hear each note on the
+lane's own part. In a chord lane, notes above or below a chord join it, and its name stands over it.
+**Major** or **Minor**, with a **Key**, shows only the notes of that key. The other note lanes show as
+small pictures: click one to open it. For
 each lane you set the number of **Steps** (1–64), **Steps per beat**, the **Part** it plays, its **Note**
 or **CC**, **Glide**, a **Euclid** rhythm, and **Clear**; **Mute** silences it. Once the pattern has a
 clip (**+ Clip**), **● Capture** records into a lane from your keyboard.

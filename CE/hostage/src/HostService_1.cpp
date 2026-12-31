@@ -467,7 +467,7 @@ namespace
             "addMidiSlot", "splitLegacyShaping", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
             "setPatternOptions", "splitKitOutputs", "recallSampleKit", "enableLineGlide", "evenKitLevels", "configureSamplePad", "loadSamplePad", "keepBeatboxTake", "keepPatternEnergy", "kitEraseSteps", "setPatternEnergy", "doubleBuildPattern", "importDrumBars", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
-            "clearLane", "euclidFill", "setStep", "toggleStep", "setStepParameterLock",
+            "clearLane", "euclidFill", "setStep", "setSteps", "toggleStep", "setStepParameterLock",
             "setStepCcLock", "removeStepLock", "clearStepLocks", "addClip", "removeClip",
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",

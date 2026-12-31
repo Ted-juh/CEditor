@@ -12,6 +12,7 @@
   let { lane, playing = -1, selected = -1, gutterLeft = 0, gutterRight = 0, onset = () => {}, onselect = () => {} } = $props();
 
   const rows = $derived(stepRowsFor(lane.type));
+  const beside = $derived(gutterLeft >= 60);      // room for the names beside the rows, not on them
   let drag = null;
   let hover = $state(null);           // { row, index } under the pointer, for the readout
 
@@ -48,7 +49,7 @@
   }
   const up = () => (drag = null);
   const readout = (row) => {
-    if (hover?.row !== row) return STEP_ROWS[row].label;
+    if (hover?.row !== row) return beside ? '' : STEP_ROWS[row].label;
     const step = lane.steps[hover.index];
     const spec = STEP_ROWS[row];
     return step?.active ? `${spec.label} · ${spec.format(step[spec.field])}` : `${spec.label} · rest`;
@@ -59,6 +60,7 @@
   {#each rows as row (row)}
     {@const spec = STEP_ROWS[row]}
     <div class="row">
+      {#if beside}<span class="side" style:width={`${gutterLeft - 8}px`} style:left={`${-gutterLeft}px`}>{spec.label}</span>{/if}
       <span class="name" class:live={hover?.row === row}>{readout(row)}</span>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="bars" class:bipolar={spec.bipolar} data-testid={`step-row-${row}`}
@@ -88,7 +90,8 @@
   .row { position: relative; }
   /* The name sits on the row without hiding it: text with a shadow, no backing. */
   .name { position: absolute; left: 4px; top: 1px; z-index: 1; pointer-events: none; white-space: nowrap;
-          font: 10px var(--host-font-mono, monospace); color: var(--skin-label, #9aa5ae); text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+          font: 12px var(--host-font-mono, monospace); color: var(--skin-label, #9aa5ae); text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+  .side { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; font-size: 12px; color: var(--skin-label, #98a4ae); }
   .name.live { color: var(--skin-primary, #f0b47d); }
   .bars { display: flex; gap: 1px; height: 28px; touch-action: none; cursor: crosshair; user-select: none; }
   .bars.bipolar { background: linear-gradient(#0000 calc(50% - 0.5px), var(--skin-gridS, #3a434b) calc(50% - 0.5px), var(--skin-gridS, #3a434b) calc(50% + 0.5px), #0000 calc(50% + 0.5px)); }

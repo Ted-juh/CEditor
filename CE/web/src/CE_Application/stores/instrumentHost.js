@@ -8293,6 +8293,12 @@ function applyMockEdit(state, payload) {
     }));
     return next;
   }
+  if (cmd === 'setSteps') {
+    let all = next;
+    for (const step of payload.steps ?? [])
+      all = applyMockCommand(all, { cmd: 'setStep', patternId: payload.patternId, laneId: payload.laneId, ...step });
+    return all;
+  }
   if (cmd === 'setStep' || cmd === 'toggleStep') {
     const target = lane(payload.patternId, payload.laneId);
     const step = target?.steps[Number(payload.index ?? -1)];
@@ -11342,6 +11348,10 @@ export const euclidFill = (patternId, laneId, pulses, rotation = 0) =>
   send({ cmd: 'euclidFill', patternId, laneId, pulses, rotation });
 export const setStep = (patternId, laneId, index, fields) =>
   send({ cmd: 'setStep', patternId, laneId, index, ...fields });
+/** Hear notes on a lane's own part, briefly: what writing them sounds like. */
+export const laneNotes = (patternId, laneId, notes) => send({ cmd: 'laneNotes', patternId, laneId, notes });
+/** Several steps in one edit, each { index, ...fields }: a moved note is one thing to undo. */
+export const setSteps = (patternId, laneId, steps) => send({ cmd: 'setSteps', patternId, laneId, steps });
 export const toggleStep = (patternId, laneId, index) =>
   send({ cmd: 'toggleStep', patternId, laneId, index });
 export const setStepParameterLock = (patternId, laneId, index, targetId, parameterId, value) =>

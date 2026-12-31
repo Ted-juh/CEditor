@@ -709,6 +709,36 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 if (auto* step=lane->findStep(intOf (index))) step->active=false;
         recompilePerformance(); savePerformance(); emitState(); return true;
     }
+    // Notes heard while they are written: on the lane's own part, whatever the keyboard plays. They
+    // end by themselves, as a pad's do, so none can hang.
+    if (cmd == "laneNotes")
+    {
+        if (! entitlements().allows (cl::Feature::patternEngine)) return true;
+        const auto* pattern = rack->getPerformance().findPattern (textOf (prop (payload, "patternId")));
+        const auto* lane = pattern != nullptr ? pattern->findLane (textOf (prop (payload, "laneId"))) : nullptr;
+        const auto* notes = arrayOf (prop (payload, "notes"));
+        if (lane == nullptr || notes == nullptr || lane->targetPartId.empty()) return true;
+        cm::MidiBuffer midi;
+        std::vector<int> pitches;
+        for (const auto& note : *notes)
+            if (const auto pitch = clampTo (0, 127, intOf (note)); pitches.size() < 16 && std::find (pitches.begin(), pitches.end(), pitch) == pitches.end())
+                pitches.push_back (pitch);
+        for (auto it = drumReleases.begin(); it != drumReleases.end();)
+            if (it->part == lane->targetPartId && it->channel == lane->channel && std::find (pitches.begin(), pitches.end(), it->note) != pitches.end())
+            {
+                midi.addEvent (cm::MidiMessage::noteOff (it->channel, it->note), 0);
+                it = drumReleases.erase (it);
+            }
+            else ++it;
+        const auto velocity = (std::uint8_t) clampTo (1, 127, intOf (propOr (payload, "velocity", 100)));
+        for (const auto pitch : pitches)
+            midi.addEvent (cm::MidiMessage::noteOn (lane->channel, pitch, velocity), 0);
+        if (rack->sendPartMidi (lane->targetPartId, rackEvents (midi)))
+            for (const auto pitch : pitches)
+                drumReleases.push_back ({ lane->targetPartId, lane->channel, pitch, cb::counterMs() + 350, pattern->patternId, 0 });
+        return true;
+    }
+
     if (cmd == "kitPad")
     {
         if (!requireFeature (cl::Feature::patternEngine)) return true;
@@ -1437,66 +1467,80 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         return true;
     }
 
-    if (cmd == "setStep" || cmd == "toggleStep")
+    // setSteps is several setSteps' worth in one edit: a note moved, or drawn longer, touches more
+    // than one step, and is one thing to undo.
+    if (cmd == "setStep" || cmd == "toggleStep" || cmd == "setSteps")
     {
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         auto* pattern = performance.findPattern (textOf (prop (payload, "patternId")));
         auto* lane = pattern != nullptr
                        ? pattern->findLane (textOf (prop (payload, "laneId")))
                        : nullptr;
-        auto* step = lane != nullptr ? lane->findStep (intOf (propOr (payload, "index", -1)))
-                                     : nullptr;
-        if (step == nullptr)
+
+        std::vector<cv::Value> edits;
+        if (cmd != "setSteps")
+            edits.push_back (payload);
+        else if (const auto* several = arrayOf (prop (payload, "steps")))
+            edits.assign (several->begin(), several->end());
+
+        bool known = lane != nullptr && ! edits.empty();
+        for (const auto& edit : edits)
+            known = known && lane->findStep (intOf (propOr (edit, "index", -1))) != nullptr;
+        if (! known)
         {
             emitError ("Unknown step.");
             return true;
         }
 
-        if (cmd == "toggleStep")
+        for (const auto& edit : edits)
         {
-            step->active = ! step->active;
-            if (step->active && lane->type == perf::LaneType::note && step->note == 0)
-                step->note = 60;
-        }
-        else if (const auto* fields = objectOf (payload))
-        {
-            if (hasProp (fields, "active"))      step->active = boolOf (prop (payload, "active"));
-            if (hasProp (fields, "note"))        step->note = clampTo (0, 127, intOf (prop (payload, "note")));
-            if (hasProp (fields, "velocity"))    step->velocity = clampTo (1, 127, intOf (prop (payload, "velocity")));
-            if (hasProp (fields, "value"))       step->value = clampTo (0.0f, 1.0f, (float) doubleOf (prop (payload, "value")));
-            if (hasProp (fields, "gate"))        step->gate = clampTo (0.05f, 4.0f, (float) doubleOf (prop (payload, "gate")));
-            if (hasProp (fields, "microtiming")) step->microtiming = clampTo (-0.5f, 0.5f, (float) doubleOf (prop (payload, "microtiming")));
-            if (hasProp (fields, "probability")) step->probability = clampTo (0, 100, intOf (prop (payload, "probability")));
-            if (hasProp (fields, "ratchets"))    step->ratchets = clampTo (1, 8, intOf (prop (payload, "ratchets")));
-            if(hasProp (fields, "accent"))step->accent=boolOf (prop (payload, "accent"));
-            if(hasProp (fields, "slide"))step->slide=boolOf (prop (payload, "slide"));
-            if (hasProp (fields, "tie"))         step->tie = boolOf (prop (payload, "tie"));
-            if (hasProp (fields, "every"))       step->conditionEvery = clampTo (1, 16, intOf (prop (payload, "every")));
-            if (hasProp (fields, "offset"))      step->conditionOffset = clampTo (0, 15, intOf (prop (payload, "offset")));
-            if (hasProp (fields, "chord"))
+            auto* step = lane->findStep (intOf (prop (edit, "index")));
+            if (cmd == "toggleStep")
             {
-                step->chordNotes.clear();
-                if (const auto* notes = arrayOf (prop (payload, "chord")))
-                    for (const auto& note : *notes)
-                    {
-                        if (step->chordNotes.size() >= 16) break;   // a chord, not a list without end
-                        step->chordNotes.push_back (clampTo (0, 127, intOf (note)));
-                    }
+                step->active = ! step->active;
+                if (step->active && lane->type == perf::LaneType::note && step->note == 0)
+                    step->note = 60;
             }
-        }
-
-        // Probability, conditions and timing belong to the trig. A lock on that trig must
-        // make the same decision at the same instant, not fire when its note did not.
-        for (auto& lockLane : pattern->lanes)
-            if (lockLane.lockSourceLaneId == lane->laneId)
-                if (auto* lockStep = lockLane.findStep (intOf (propOr (payload, "index", -1)));
-                    lockStep != nullptr && lockStep->active)
+            else if (const auto* fields = objectOf (edit))
+            {
+                if (hasProp (fields, "active"))      step->active = boolOf (prop (edit, "active"));
+                if (hasProp (fields, "note"))        step->note = clampTo (0, 127, intOf (prop (edit, "note")));
+                if (hasProp (fields, "velocity"))    step->velocity = clampTo (1, 127, intOf (prop (edit, "velocity")));
+                if (hasProp (fields, "value"))       step->value = clampTo (0.0f, 1.0f, (float) doubleOf (prop (edit, "value")));
+                if (hasProp (fields, "gate"))        step->gate = clampTo (0.05f, 4.0f, (float) doubleOf (prop (edit, "gate")));
+                if (hasProp (fields, "microtiming")) step->microtiming = clampTo (-0.5f, 0.5f, (float) doubleOf (prop (edit, "microtiming")));
+                if (hasProp (fields, "probability")) step->probability = clampTo (0, 100, intOf (prop (edit, "probability")));
+                if (hasProp (fields, "ratchets"))    step->ratchets = clampTo (1, 8, intOf (prop (edit, "ratchets")));
+                if(hasProp (fields, "accent"))step->accent=boolOf (prop (edit, "accent"));
+                if(hasProp (fields, "slide"))step->slide=boolOf (prop (edit, "slide"));
+                if (hasProp (fields, "tie"))         step->tie = boolOf (prop (edit, "tie"));
+                if (hasProp (fields, "every"))       step->conditionEvery = clampTo (1, 16, intOf (prop (edit, "every")));
+                if (hasProp (fields, "offset"))      step->conditionOffset = clampTo (0, 15, intOf (prop (edit, "offset")));
+                if (hasProp (fields, "chord"))
                 {
-                    lockStep->microtiming = step->microtiming;
-                    lockStep->probability = step->probability;
-                    lockStep->conditionEvery = step->conditionEvery;
-                    lockStep->conditionOffset = step->conditionOffset;
+                    step->chordNotes.clear();
+                    if (const auto* notes = arrayOf (prop (edit, "chord")))
+                        for (const auto& note : *notes)
+                        {
+                            if (step->chordNotes.size() >= 16) break;   // a chord, not a list without end
+                            step->chordNotes.push_back (clampTo (0, 127, intOf (note)));
+                        }
                 }
+            }
+
+            // Probability, conditions and timing belong to the trig. A lock on that trig must
+            // make the same decision at the same instant, not fire when its note did not.
+            for (auto& lockLane : pattern->lanes)
+                if (lockLane.lockSourceLaneId == lane->laneId)
+                    if (auto* lockStep = lockLane.findStep (intOf (propOr (edit, "index", -1)));
+                        lockStep != nullptr && lockStep->active)
+                    {
+                        lockStep->microtiming = step->microtiming;
+                        lockStep->probability = step->probability;
+                        lockStep->conditionEvery = step->conditionEvery;
+                        lockStep->conditionOffset = step->conditionOffset;
+                    }
+        }
 
         recompilePerformance();
         savePerformance();
