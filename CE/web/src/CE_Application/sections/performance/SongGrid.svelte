@@ -5,7 +5,7 @@
    * you clicked underneath.
    */
   import { barsFromDrag, dropIndex, sceneColour } from '../../utils/songSections.js';
-  import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, patternBeats, patternOf } from '../../utils/songGrid.js';
+  import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, leadTrack, patternBeats, patternOf } from '../../utils/songGrid.js';
   import { notesOf } from '../../utils/noteGrid.js';
   import { chordName } from '../../utils/chordBuilder.js';
   import { hostPartTitle } from '../../utils/hostTargetContext.js';
@@ -15,6 +15,7 @@
   // picked: { kind: 'section', itemId } | { kind: 'track', trackId } | { kind: 'block', trackId, itemId }
 
   const distinct = $derived(distinctSections(song));
+  const lead = $derived(leadTrack(song));
   const colour = (section) => sceneColour(distinct.findIndex((s) => s.sceneId === section.sceneId));
   const beatsPerBar = $derived((performance.transport.timeSignatureNumerator * 4) / (performance.transport.timeSignatureDenominator || 4) || 4);
   const others = $derived(performance.scenes.filter((s) => !s.songId && !distinct.some((d) => d.sceneId === s.sceneId)));
@@ -146,7 +147,7 @@
 
     {#each song.tracks as track, row (track.trackId)}
       <div class="row">
-        <button type="button" class="track" class:picked={isPicked('track', track.trackId)} data-testid="song-track" title="Name and instrument · Alt+↑/↓ moves it"
+        <button type="button" class="track" class:leads={track.trackId === lead?.trackId} class:follows={lead && track.follow !== 'off'} class:picked={isPicked('track', track.trackId)} data-testid="song-track" title={`${track.follow !== 'off' && lead ? 'Follows the chords · ' : ''}Name and instrument · Alt+↑/↓ moves it`}
                 onclick={() => onpick({ kind: 'track', trackId: track.trackId })} onkeydown={(e) => trackKey(e, row)}>
           <b>{track.name}</b><small>{sourceOf(track)}</small>
         </button>
@@ -203,6 +204,7 @@
   .edge::after { content: ''; position: absolute; right: 4px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: #0d111588; }
   .add { height: 46px; font-size: 13px; }
   .track { height: 48px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 4px 10px; min-width: 0; }
+  :global(.host-workspace.host-workspace.host-workspace) .grid .track.leads, :global(.host-workspace.host-workspace.host-workspace) .grid .track.follows { border-left: 4px solid #b99a45; }
   .track b { font-size: 14px; } .track small { font-size: 12px; color: var(--skin-label, #98a4ae); }
   .track b, .track small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(.host-workspace.host-workspace) .track.picked { box-shadow: 0 0 0 2px #79b9ee; }

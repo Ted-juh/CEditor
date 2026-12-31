@@ -153,6 +153,37 @@ namespace
     }
 }
 
+int followedNote (int note, SongRole::Follow follow, const CompiledChord& chord) noexcept
+{
+    const auto has = [&chord] (int pitch) { return (chord.classes & (1 << ((pitch % 12 + 12) % 12))) != 0; };
+    if (follow == SongRole::Follow::off || chord.classes == 0) return note;
+    if (follow == SongRole::Follow::nearest)
+    {
+        for (int away = 0; away <= 6; ++away)
+        {
+            if (note - away >= 0 && has (note - away)) return note - away;
+            if (note + away <= 127 && has (note + away)) return note + away;
+        }
+        return note;
+    }
+    const int degree = note % 12;
+    int plays = degree;
+    // The chord's own third, fifth and seventh; every other note keeps its distance to the root.
+    const auto first = [&] (std::initializer_list<int> choices)
+    {
+        for (const int choice : choices)
+            if (has (chord.root + choice)) { plays = choice; return; }
+    };
+    if (degree == 3)       first ({ 3, 4, 5, 2 });
+    else if (degree == 4)  first ({ 4, 3, 5, 2 });
+    else if (degree == 7)  first ({ 7, 6, 8 });
+    else if (degree == 10) first ({ 10, 11, 9 });
+    else if (degree == 11) first ({ 11, 10, 9 });
+    // To the nearer side, so a line stays in the register it was written in.
+    const int up = chord.root > 6 ? chord.root - 12 : chord.root;
+    return clampTo (0, 127, note - degree + up + plays);
+}
+
 std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
                                            const std::vector<Clip>& clips,
                                            const CompileContext& context)
@@ -167,6 +198,25 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
             compiledPattern.energy = std::make_shared<std::atomic<int>> (pattern.energy);
         compiledPattern.patternId = pattern.patternId;
         compiledPattern.lengthPpq = pattern.lengthPpq();
+
+        for (const auto& lane : pattern.lanes)
+        {
+            if (lane.type != LaneType::chord) continue;
+            compiledPattern.chordsLengthPpq = lane.lengthPpq();
+            for (int i = 0; i < std::min ((int) lane.steps.size(), lane.stepCount); ++i)
+            {
+                const auto& step = lane.steps[(size_t) i];
+                if (! step.active || step.tie) continue;
+                auto notes = step.chordNotes;
+                notes.push_back (step.note);
+                CompiledChord chord;
+                chord.ppq = (double) i / std::max (1, lane.stepsPerBeat);
+                chord.root = MidiFxSettings::chordRootOf (notes);
+                for (const int note : notes) chord.classes |= (std::uint16_t) (1 << (note % 12));
+                compiledPattern.chords.push_back (chord);
+            }
+            break;
+        }
 
         std::vector<const Lane*> playbackLanes;
         for(const auto& row:pattern.lanes)playbackLanes.push_back(&row);
@@ -382,6 +432,7 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
         compiled.fillPatternIndex = song->indexOfPattern (clip.fillPatternId);
         compiled.launchQuantize = clip.launchQuantize;
         compiled.loop = clip.loop;
+        if (! clip.trackId.empty() && context.songRoleFor) compiled.role = context.songRoleFor (clip.trackId);
         compiled.bypassMidiFx = clip.frozenMidi;
         compiled.followAfterLoops = clip.followAfterLoops;
         const auto action = (clip.followAction.empty() || clip.followAction == "none")

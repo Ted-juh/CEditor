@@ -681,7 +681,7 @@ void PerformanceEngine::renderClip (int clipIndex, const CompiledSong& song,
 {
     auto& state = clips[(size_t) clipIndex];
     const auto& clip = song.clips[(size_t) clipIndex];
-    if (!isPositiveAndBelow (clip.patternIndex, (int) song.patterns.size())) return;
+    if (clip.role.silent || !isPositiveAndBelow (clip.patternIndex, (int) song.patterns.size())) return;
     const auto& basePattern = song.patterns[(size_t) clip.patternIndex];
     clipStart = std::max (clipStart, state.startPpq.load());
     if (clipEnd <= clipStart) return;
@@ -730,6 +730,30 @@ void PerformanceEngine::renderClip (int clipIndex, const CompiledSong& song,
                          patternFor (state.fillPatternIndex >= 0 ? clip.fillPatternIndex : -1),
                          block, numSamples,
                          clipStart, clipEnd, clip.bypassMidiFx);
+}
+
+const CompiledChord* PerformanceEngine::chordAt (const CompiledSong& song, int songIndex, double beat) const noexcept
+{
+    const int count = std::min (maxClips, (int) song.clips.size());
+    for (int i = 0; i < count; ++i)
+    {
+        const auto& clip = song.clips[(size_t) i];
+        const auto& state = clips[(size_t) i];
+        if (! clip.role.leads || clip.role.song != songIndex || ! state.active
+            || ! isPositiveAndBelow (clip.patternIndex, (int) song.patterns.size())) continue;
+        const auto& pattern = song.patterns[(size_t) clip.patternIndex];
+        if (pattern.chords.empty() || pattern.chordsLengthPpq <= 0.0) continue;
+        const double local = std::fmod (std::max (0.0, beat - state.startPpq.load()) + timingEpsilon, pattern.chordsLengthPpq);
+        // Before the first one it is still the last: the block goes round.
+        const auto* chord = &pattern.chords.back();
+        for (const auto& next : pattern.chords)
+        {
+            if (next.ppq > local + timingEpsilon) break;
+            chord = &next;
+        }
+        return chord;
+    }
+    return nullptr;
 }
 
 void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& song,const CompiledPattern& pattern,
@@ -850,6 +874,14 @@ void PerformanceEngine::renderPatternWindow (int clipIndex, const CompiledSong& 
                                     }
                                 pitch=best;
                             }
+                        }
+                        if (const auto& role = song.clips[(size_t) clipIndex].role;
+                            role.follow != SongRole::Follow::off && lane.type == LaneType::note)
+                        {
+                            // Where it is written, not where swing puts it: that decides its chord.
+                            const auto written = launchBeat + loopStartPpq + (double) event.sourceStep / std::max (1, lane.stepsPerBeat);
+                            if (const auto* leading = chordAt (song, role.song, written))
+                                pitch = followedNote (pitch, role.follow, *leading);
                         }
                         emitNote (lane.partIndex, clipIndex, event.channel, (std::uint8_t)pitch,
                                   (std::uint8_t)clampTo(1,127,event.data2*lane.drumLevel/100), absolute + event.durationPpq, offset, postFx,lane.chokeGroup,absolute,(int)(&pattern-song.patterns.data()), event.portamento);

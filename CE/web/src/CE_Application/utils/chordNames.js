@@ -19,19 +19,28 @@ const NAMED = [
 ];
 export const sameSet = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** What the notes are as a chord: its root and bass, 0 to 11, and what stands behind the root in its
+    name; suffix null when it is no chord we know. */
+export function findChord(notes) {
+  const sorted = [...new Set((notes ?? []).map(Number))].sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  const classes = [...new Set(sorted.map(pc))];
+  const bass = pc(sorted[0]);
+  if (classes.length === 1) return { root: bass, bass, suffix: '' };
+  // The bass first: a chord is named from its lowest note when that works.
+  for (const root of [bass, ...classes.filter((c) => c !== bass)]) {
+    const intervals = [...new Set(classes.map((c) => pc(c - root)))].sort((a, b) => a - b);
+    const hit = NAMED.find(([set]) => sameSet(set.map(pc).sort((a, b) => a - b), intervals));
+    if (hit) return { root, bass, suffix: hit[1] };
+  }
+  return { root: bass, bass, suffix: null };
+}
+
 /** A name for any notes: "Cm7", "F/C", or the note names when it is not a chord we know. */
 export function chordName(notes) {
   const sorted = [...new Set((notes ?? []).map(Number))].sort((a, b) => a - b);
   if (sorted.length === 0) return '—';
-  const classes = [...new Set(sorted.map(pc))];
-  if (classes.length === 1) return NOTE_NAMES[classes[0]];
-  const bass = pc(sorted[0]);
-  // The bass first: a chord is named from its lowest note when that works.
-  const roots = [bass, ...classes.filter((c) => c !== bass)];
-  for (const root of roots) {
-    const intervals = [...new Set(classes.map((c) => pc(c - root)))].sort((a, b) => a - b);
-    const hit = NAMED.find(([set]) => sameSet(set.map(pc).sort((a, b) => a - b), intervals));
-    if (hit) return `${NOTE_NAMES[root]}${hit[1]}${root === bass ? '' : `/${NOTE_NAMES[bass]}`}`;
-  }
+  const { root, bass, suffix } = findChord(sorted);
+  if (suffix !== null) return `${NOTE_NAMES[root]}${suffix}${root === bass ? '' : `/${NOTE_NAMES[bass]}`}`;
   return sorted.map((n) => NOTE_NAMES[pc(n)]).join('·');
 }

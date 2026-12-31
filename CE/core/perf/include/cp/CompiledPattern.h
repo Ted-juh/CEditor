@@ -88,8 +88,31 @@ struct CompiledLane
     std::vector<CompiledEvent> events;   // sorted by ppq
 };
 
+/** One chord of a chords block, on the grid it was written on: which notes it has, and its root. */
+struct CompiledChord
+{
+    double ppq = 0.0;
+    std::uint16_t classes = 0;    // bit 0 = C
+    int root = 0;                 // 0 = C
+};
+
+/** What a clip's track is to its song: whose song, whether it leads, whether it follows. */
+struct SongRole
+{
+    enum class Follow : std::uint8_t { off = 0, nearest, root };
+    int song = -1;                // -1 = the clip belongs to no song
+    bool leads = false, silent = false;
+    Follow follow = Follow::off;
+};
+
+/** A written note as it sounds over `chord`. nearest: the closest note of the chord, the lower of
+    two. root: written as if the chord were C, so C is its root, E its third and G its fifth. */
+int followedNote (int note, SongRole::Follow follow, const CompiledChord& chord) noexcept;
+
 struct CompiledPattern
 {
+    std::vector<CompiledChord> chords;   // its first chord lane, for the tracks that follow it
+    double chordsLengthPpq = 0.0;
     std::shared_ptr<std::atomic<int>> energy;
     std::string patternId;
     double lengthPpq = 4.0;       // the longest lane: what "one loop of this clip" means
@@ -110,6 +133,7 @@ struct CompiledClip
     int followAfterLoops = 0;
     FollowAction followAction = FollowAction::none;
     std::uint32_t followSeed = 1;
+    SongRole role;
     bool bypassMidiFx = false;     // rendered/frozen events join after the part's MIDI chain
 };
 
@@ -176,6 +200,8 @@ struct CompileContext
         (§18.8.7): an unresolved lane is marked, never retargeted by name. */
     std::function<bool (const std::string& targetId, const std::string& parameterId,
                         const std::string& expectedCeId)> parameterResolves;
+    /** What the track a clip stands on is to its song. */
+    std::function<SongRole (const std::string& trackId)> songRoleFor;
 };
 
 /** Compiles patterns and clips into the real-time form. Never called from the audio thread. */

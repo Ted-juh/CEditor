@@ -17,6 +17,7 @@
   import { TRACK_KINDS, freshName } from '../../utils/songGrid.js';
   import SongGrid from './SongGrid.svelte';
   import BlockEditor from './BlockEditor.svelte';
+  import TrackChords from './TrackChords.svelte';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import { hostPartLabel, hostPartTitle } from "../../utils/hostTargetContext.js";
@@ -276,7 +277,7 @@
                 <div class="field">Plays
                   <Segmented options={TRACK_KINDS} value={adding.kind} label="What the track plays" testid="song-track-kind" onchange={(kind) => (adding.kind = kind)} />
                 </div>
-              {/if}
+              {:else}<TrackChords {song} {track} />{/if}
               <span class="spacer"></span>
               {#if isNew}
                 <button type="button" class="primary" data-testid="song-track-add" onclick={addTrack}>Add track</button>

@@ -272,7 +272,7 @@
 //      from its last saved identity/state. Effects pass dry audio; instruments fall silent.)
 //   addArrangementItem {sceneId,name?} | removeArrangementItem {itemId}
 //   setArrangementItem {itemId,name?,sceneId?,bars?} | moveArrangementItem {itemId,index}
-//   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?}
+//   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?,follow?: off|nearest|root,silent?}
 //   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,fromSceneId?}
 //   setSongBlock {songId,trackId,sceneId,action: new|put|move|own|length|remove,bars?,clipId?,fromSceneId?}
 //   setArrangementOptions {loop?} | startArrangement {index?} | stopArrangement

@@ -4191,6 +4191,7 @@ export function normalizePerformance(payload) {
         tracks: (Array.isArray(i?.tracks) ? i.tracks : []).map((t) => ({
           trackId: String(t?.trackId ?? ''), name: String(t?.name ?? ''), partId: String(t?.partId ?? ''),
           kind: ['chords', 'drums'].includes(t?.kind) ? t.kind : 'notes',
+          follow: ['nearest', 'root'].includes(t?.follow) ? t.follow : 'off', silent: t?.silent === true,
         })),
         sectionsLoop: i?.sectionsLoop === true,
       })),

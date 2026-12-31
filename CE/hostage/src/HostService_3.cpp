@@ -233,6 +233,9 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
     if (cmd == "setSongTrack")
     {
         if (const auto name = txt::trim (textOf (prop (payload, "name"))); ! name.empty()) track->name = name;
+        if (const auto follow = textOf (prop (payload, "follow")); follow == "off" || follow == "nearest" || follow == "root")
+            track->follow = follow;
+        track->silent = boolOf (propOr (payload, "silent", track->silent));
         if (const auto partId = textOf (prop (payload, "partId")); ! partId.empty() && partId != track->partId)
         {
             track->partId = partId;

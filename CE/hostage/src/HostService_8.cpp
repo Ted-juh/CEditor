@@ -3520,6 +3520,8 @@ cv::Value InstrumentHostService::performancePayload() const
             t.set ("name",    track.name);
             t.set ("partId",  track.partId);
             t.set ("kind",    track.kind);
+            t.set ("follow",  track.follow);
+            t.set ("silent",  track.silent);
             tracks.push_back (cv::Value (std::move (t)));
         }
         i.set ("tracks", tracks);

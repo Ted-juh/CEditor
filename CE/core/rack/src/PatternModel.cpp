@@ -144,63 +144,85 @@ MidiFxSettings::ChordType MidiFxSettings::chordTypeFromName (const std::string& 
     return ChordType::off;
 }
 
+namespace
+{
+    /** What a set of notes is as a chord: its root, and what stands behind it in the name.
+        suffix is null when it is no chord we know. */
+    struct FoundChord { int root = 0, bass = 0; const char* suffix = nullptr; };
+
+    FoundChord findChord (const std::vector<int>& notes)
+    {
+        // Simplest first, so a plain triad is never called something exotic (as chordNames.js).
+        struct Named { std::initializer_list<int> intervals; const char* suffix; };
+        static const Named named[] {
+            { { 0, 4, 7 }, "" }, { { 0, 3, 7 }, "m" }, { { 0, 7 }, "5" }, { { 0, 4, 7, 10 }, "7" },
+            { { 0, 4, 7, 11 }, "maj7" }, { { 0, 3, 7, 10 }, "m7" }, { { 0, 2, 7 }, "sus2" },
+            { { 0, 5, 7 }, "sus4" }, { { 0, 4, 7, 9 }, "6" }, { { 0, 3, 7, 9 }, "m6" },
+            { { 0, 2, 4, 7 }, "add9" }, { { 0, 2, 3, 7 }, "madd9" }, { { 0, 2, 4, 7, 10 }, "9" },
+            { { 0, 2, 4, 7, 11 }, "maj9" }, { { 0, 2, 3, 7, 10 }, "m9" }, { { 0, 3, 6 }, "dim" },
+            { { 0, 4, 8 }, "aug" }, { { 0, 3, 6, 10 }, "m7b5" }, { { 0, 3, 6, 9 }, "dim7" },
+            { { 0, 5, 7, 10 }, "7sus4" }, { { 0, 3, 7, 11 }, "m(maj7)" },
+        };
+        if (notes.empty())
+            return {};
+        auto lowest = notes[0];
+        std::uint16_t classes = 0;
+        for (const auto note : notes)
+        {
+            lowest = std::min (lowest, note);
+            classes |= (std::uint16_t) (1 << (((note % 12) + 12) % 12));
+        }
+        const auto bass = ((lowest % 12) + 12) % 12;
+        if ((classes & (classes - 1)) == 0)
+            return { bass, bass, "" };
+
+        const auto rotated = [classes] (int root)
+        {
+            std::uint16_t set = 0;
+            for (int c = 0; c < 12; ++c)
+                if ((classes & (1 << c)) != 0)
+                    set |= (std::uint16_t) (1 << ((c - root + 12) % 12));
+            return set;
+        };
+        for (int attempt = 0; attempt < 13; ++attempt)
+        {
+            const auto root = attempt == 0 ? bass : attempt - 1;
+            if ((attempt > 0 && root == bass) || (classes & (1 << root)) == 0)
+                continue;
+            const auto set = rotated (root);
+            for (const auto& n : named)
+            {
+                std::uint16_t wanted = 0;
+                for (const auto i : n.intervals)
+                    wanted |= (std::uint16_t) (1 << (i % 12));
+                if (wanted == set)
+                    return { root, bass, n.suffix };
+            }
+        }
+        return { bass, bass, nullptr };
+    }
+}
+
 std::string MidiFxSettings::chordNameOf (const std::vector<int>& notes)
 {
     static const char* names[] { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
-    // Simplest first, so a plain triad is never called something exotic (as chordBuilder.js).
-    struct Named { std::initializer_list<int> intervals; const char* suffix; };
-    static const Named named[] {
-        { { 0, 4, 7 }, "" }, { { 0, 3, 7 }, "m" }, { { 0, 7 }, "5" }, { { 0, 4, 7, 10 }, "7" },
-        { { 0, 4, 7, 11 }, "maj7" }, { { 0, 3, 7, 10 }, "m7" }, { { 0, 2, 7 }, "sus2" },
-        { { 0, 5, 7 }, "sus4" }, { { 0, 4, 7, 9 }, "6" }, { { 0, 3, 7, 9 }, "m6" },
-        { { 0, 2, 4, 7 }, "add9" }, { { 0, 2, 3, 7 }, "madd9" }, { { 0, 2, 4, 7, 10 }, "9" },
-        { { 0, 2, 4, 7, 11 }, "maj9" }, { { 0, 2, 3, 7, 10 }, "m9" }, { { 0, 3, 6 }, "dim" },
-        { { 0, 4, 8 }, "aug" }, { { 0, 3, 6, 10 }, "m7b5" }, { { 0, 3, 6, 9 }, "dim7" },
-        { { 0, 5, 7, 10 }, "7sus4" }, { { 0, 3, 7, 11 }, "m(maj7)" },
-    };
     if (notes.empty())
         return "-";
-    auto lowest = notes[0];
-    std::uint16_t classes = 0;
-    for (const auto note : notes)
-    {
-        lowest = std::min (lowest, note);
-        classes |= (std::uint16_t) (1 << (((note % 12) + 12) % 12));
-    }
-    const auto bass = ((lowest % 12) + 12) % 12;
-    if ((classes & (classes - 1)) == 0)
-        return names[bass];
-
-    const auto rotated = [classes] (int root)
-    {
-        std::uint16_t set = 0;
-        for (int c = 0; c < 12; ++c)
-            if ((classes & (1 << c)) != 0)
-                set |= (std::uint16_t) (1 << ((c - root + 12) % 12));
-        return set;
-    };
-    for (int attempt = 0; attempt < 13; ++attempt)
-    {
-        const auto root = attempt == 0 ? bass : attempt - 1;
-        if ((attempt > 0 && root == bass) || (classes & (1 << root)) == 0)
-            continue;
-        const auto set = rotated (root);
-        for (const auto& n : named)
-        {
-            std::uint16_t wanted = 0;
-            for (const auto i : n.intervals)
-                wanted |= (std::uint16_t) (1 << (i % 12));
-            if (wanted == set)
-                return std::string (names[root]) + n.suffix
-                     + (root == bass ? std::string() : "/" + std::string (names[bass]));
-        }
-    }
+    const auto found = findChord (notes);
+    if (found.suffix != nullptr)
+        return std::string (names[found.root]) + found.suffix
+             + (found.root == found.bass ? std::string() : "/" + std::string (names[found.bass]));
     std::vector<std::string> parts;
     auto sorted = notes;
     std::sort (sorted.begin(), sorted.end());
     for (const auto note : sorted)
         addIfNotAlreadyThere (parts, names[((note % 12) + 12) % 12]);
     return txt::join (parts, ".");
+}
+
+int MidiFxSettings::chordRootOf (const std::vector<int>& notes)
+{
+    return findChord (notes).root;
 }
 
 std::string MidiFxSettings::setChordName (int index) const
@@ -1885,6 +1907,8 @@ cv::Value setlistToVar (const Setlist& setlist)
             t->setProperty ("name",    track.name);
             t->setProperty ("partId",  track.partId);
             t->setProperty ("kind",    track.kind);
+            t->setProperty ("follow",  track.follow);
+            t->setProperty ("silent",  track.silent);
             tracks.push_back (toValue (t));
         }
         i->setProperty ("tracks", tracks);
@@ -1933,9 +1957,11 @@ bool setlistFromVar (const cv::Value& stored, Setlist& out)
                 for (const auto& t : *tracks)
                 {
                     SongTrack track { getProp (t, "trackId", {}).toString(), getProp (t, "name", {}).toString(),
-                                      getProp (t, "partId", {}).toString(), getProp (t, "kind", {}).toString() };
+                                      getProp (t, "partId", {}).toString(), getProp (t, "kind", {}).toString(),
+                                      getProp (t, "follow", {}).toString(), (bool) getProp (t, "silent", false) };
                     if (track.trackId.empty()) continue;
                     if (track.kind != "chords" && track.kind != "drums") track.kind = "notes";
+                    if (track.follow != "nearest" && track.follow != "root") track.follow = "off";
                     item.tracks.push_back (std::move (track));
                 }
             out.items.push_back (std::move (item));

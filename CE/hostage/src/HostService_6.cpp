@@ -4008,6 +4008,30 @@ void InstrumentHostService::recompilePerformance()
         return targetClassCeId (targetId) == expectedCeId;
     };
 
+    // A song's first chords track leads; its notes tracks follow as they were told to.
+    context.songRoleFor = [&performance] (const std::string& trackId)
+    {
+        perf::SongRole role;
+        for (size_t i = 0; i < performance.setlist.items.size(); ++i)
+        {
+            bool led = false;
+            for (const auto& track : performance.setlist.items[i].tracks)
+            {
+                const bool leads = ! led && track.kind == "chords";
+                led = led || leads;
+                if (track.trackId != trackId) continue;
+                role.song = (int) i;
+                role.leads = leads;
+                role.silent = track.kind == "chords" && track.silent;
+                if (track.kind == "notes")
+                    role.follow = track.follow == "nearest" ? perf::SongRole::Follow::nearest
+                                : track.follow == "root" ? perf::SongRole::Follow::root : perf::SongRole::Follow::off;
+                return role;
+            }
+        }
+        return role;
+    };
+
     auto song=perf::compileSong(performance.patterns,performance.clips,context);
     for(auto& compiled:song->patterns)if(auto* source=performance.findPattern(compiled.patternId))
         for(int i=0;i<source->lanes.size();++i)

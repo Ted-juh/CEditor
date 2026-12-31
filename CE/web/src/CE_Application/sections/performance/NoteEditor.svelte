@@ -14,9 +14,11 @@
   import { HOST_SCALES, NOTE_NAMES, noteLabel, chordName } from '../../utils/chordBuilder.js';
   import { notesOf, copySteps, changedSteps, placeNote, removeNote, setLength, lengthOf, coveredBy, pitchesOf, starts } from '../../utils/noteGrid.js';
 
-  let { lane, playing = -1, selected = -1, locked = () => false, scrollbar = $bindable(0),
+  let { lane, playing = -1, selected = -1, locked = () => false, scrollbar = $bindable(0), degrees = false,
         onedit = () => {}, onselect = () => {}, onhear = () => {} } = $props();
 
+  // degrees: the lane is written as if the chord were C, so those rows say what they are of it.
+  const label = (pitch) => { const name = degrees && { 0: 'Root', 4: '3rd', 7: '5th', 11: '7th' }[pitch % 12]; return name ? `${name} ${Math.floor(pitch / 12) - 1}` : noteLabel(pitch); };
   const ROW = 26, KEYS = 64, LOWEST = 21, HIGHEST = 108;      // the 88 keys
   const chord = $derived(lane.type === 'chord');
   let draft = $state(null);         // the steps while a drag lasts, and until the change is back
@@ -188,7 +190,7 @@
         {#each rows as pitch (pitch)}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="key" class:black={[1, 3, 6, 8, 10].includes(pitch % 12)} class:out={!inKey(pitch)} style:height={`${ROW}px`} title="Press to hear it"
-                onpointerdown={(e) => { e.preventDefault(); onhear([pitch]); }}>{noteLabel(pitch)}</span>
+                onpointerdown={(e) => { e.preventDefault(); onhear([pitch]); }}>{label(pitch)}</span>
         {/each}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -208,7 +210,7 @@
           {#each note.pitches as pitch (pitch)}
             <span class="note" class:playing={playing >= note.index && playing < note.index + note.length} class:selected={selected === note.index}
                   data-testid="note" style:left={`${(note.index / count) * 100}%`} style:width={`${(note.length / count) * 100}%`}
-                  style:top={`${rowOf.get(pitch) * ROW + 2}px`} style:height={`${ROW - 4}px`} style:--loud={0.5 + note.step.velocity / 254}><b>{noteLabel(pitch)}</b></span>
+                  style:top={`${rowOf.get(pitch) * ROW + 2}px`} style:height={`${ROW - 4}px`} style:--loud={0.5 + note.step.velocity / 254}><b>{label(pitch)}</b></span>
           {/each}
         {/each}
       </div>

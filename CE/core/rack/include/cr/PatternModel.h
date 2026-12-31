@@ -455,6 +455,10 @@ struct SongTrack
 {
     std::string trackId, name, partId;
     std::string kind { "notes" };       // notes | chords | drums
+    // The song's first chords track leads. A notes track can go along with it: "nearest" plays the
+    // chord note closest to what is written, "root" reads what is written as if the chord were C.
+    std::string follow { "off" };       // off | nearest | root
+    bool silent = false;                // chords: lead the others without being heard
 };
 
 struct SetlistItem
@@ -661,6 +665,8 @@ struct MidiFxSettings
         we know. ASCII (b and #), because the CTRL49 screen is. chordBuilder.js is the
         browser's copy and names the same notes the same way. */
     static std::string chordNameOf (const std::vector<int>& notes);
+    /** The root of that chord, 0 (C) to 11; the lowest note's when it is no chord we know. */
+    static int chordRootOf (const std::vector<int>& notes);
     /** The set chord's own label, else the name of its notes. */
     std::string setChordName (int index) const;
 

@@ -485,6 +485,15 @@ each other. Where they cross is a block: what that track plays in that section.
   already.
 - Drag a block to another section to move it, and hold Ctrl to use it in both. A block that plays in
   more places changes in all of them; **Make this one different** gives the section its own copy.
+- **Chords.** A block on a **Chords** track shows its chords as boxes. Choose the **Key** and click a
+  chord to add it, a bar long. Drag a box to move it and its end to change its length. Click one to
+  make it another chord: from the key, or with its own root, kind, lowest note and octave.
+  **Notes** shows them in the piano roll.
+- **Follow the chords.** The song's first **Chords** track leads: change a chord there and every track
+  that follows changes with it. On a **Notes** track, **Nearest** plays the closest note of the chord.
+  **Root** is for a bass or a riff: write it as if the chord were C, and C plays the chord's root, E
+  its third and G its fifth. In a section without chords the track plays what is written. Turn the
+  Chords track's **Sound** off to have it lead without being heard.
 - Leave a place empty to play it yourself. **All settings** opens the block under **Patterns**, with
   swing, energy and every setting of a step.
 

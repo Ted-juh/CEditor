@@ -289,6 +289,8 @@ private:
     void finishClip (int index, const CompiledSong& song, double beat, int offset, bool follow);
     void renderClip (int clipIndex, const CompiledSong& song, const Transport::BlockTime& block,
                      int numSamples, double clipStart, double clipEnd);
+    /** The chord the song's leading track has at `beat`; null when it has none there. */
+    const CompiledChord* chordAt (const CompiledSong& song, int songIndex, double beat) const noexcept;
     void renderPatternWindow (int clipIndex, const CompiledSong& song,const CompiledPattern& pattern,
                               const Transport::BlockTime& block, int numSamples,
                               double clipStart, double clipEnd, bool postFx);

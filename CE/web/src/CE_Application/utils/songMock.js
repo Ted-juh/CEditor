@@ -31,13 +31,15 @@ export function songCommand(perf, payload, normalize, mint) {
   }
   if (cmd === 'addSongTrack') {
     song.tracks.push({ trackId: mint('mock-track'), name: payload.name || `Track ${song.tracks.length + 1}`,
-      partId: payload.partId ?? '', kind: payload.kind || 'notes' });
+      partId: payload.partId ?? '', kind: payload.kind || 'notes', follow: 'off', silent: false });
     return;
   }
   const track = song.tracks.find((t) => t.trackId === payload.trackId);
   if (!track) return;
   if (cmd === 'setSongTrack') {
     if (payload.name) track.name = payload.name;
+    if (payload.follow) track.follow = payload.follow;
+    if (payload.silent !== undefined) track.silent = payload.silent;
     if (payload.partId) {
       track.partId = payload.partId;
       for (const clip of perf.clips.filter((c) => c.trackId === track.trackId))

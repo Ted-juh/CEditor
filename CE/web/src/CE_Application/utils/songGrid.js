@@ -3,6 +3,7 @@
  * they cross. The same block can stand in several sections; it is then one block, changed once.
  */
 import { notesOf } from './noteGrid.js';
+import { findChord } from './chordNames.js';
 
 export const SECTION_NAMES = ['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Break', 'Solo', 'Outro'];
 export const TRACK_KINDS = [{ value: 'notes', label: 'Notes' }, { value: 'chords', label: 'Chords' }, { value: 'drums', label: 'Drums' }];
@@ -62,4 +63,34 @@ export function playingStep(clip, pattern, lane) {
   if (!clip?.active || !pattern) return -1;
   const beats = lane.stepCount / Math.max(1, lane.stepsPerBeat);
   return Math.floor((((clip.phase * patternBeats(pattern)) % beats) / beats) * lane.stepCount) % lane.stepCount;
+}
+
+/** The track the others follow: the song's first chords track. */
+export const leadTrack = (song) => song?.tracks.find((t) => t.kind === 'chords') ?? null;
+
+/** The chords of a section, as sets of notes, in the order they are written. */
+export function sectionChords(performance, song, sceneId) {
+  const lead = leadTrack(song);
+  const pattern = lead && patternOf(performance, blockAt(performance, sceneId, lead.trackId));
+  const lane = pattern?.lanes.find((l) => l.type === 'chord');
+  return lane ? notesOf(lane.steps, true).map((n) => n.pitches) : [];
+}
+
+/** followedNote in PatternCompiler.cpp: a written note as it sounds over a chord. */
+export function followedNote(note, follow, chord) {
+  if (!chord?.length || (follow !== 'nearest' && follow !== 'root')) return note;
+  const classes = new Set(chord.map((n) => n % 12));
+  const has = (n) => classes.has(((n % 12) + 12) % 12);
+  if (follow === 'nearest') {
+    for (let away = 0; away <= 6; away += 1) {
+      if (note - away >= 0 && has(note - away)) return note - away;
+      if (note + away <= 127 && has(note + away)) return note + away;
+    }
+    return note;
+  }
+  const { root } = findChord(chord);
+  const degree = note % 12;
+  const choices = { 3: [3, 4, 5, 2], 4: [4, 3, 5, 2], 7: [7, 6, 8], 10: [10, 11, 9], 11: [11, 10, 9] }[degree] ?? [];
+  const plays = choices.find((c) => has(root + c)) ?? degree;
+  return Math.max(0, Math.min(127, note - degree + (root > 6 ? root - 12 : root) + plays));
 }
