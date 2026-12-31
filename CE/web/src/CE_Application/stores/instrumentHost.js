@@ -2718,7 +2718,7 @@ export function normalizeLicence(payload) {
   // native side reads it: a licence from a future build must leave the product usable rather
   // than showing a word the panel cannot explain.
   const editions = ['free', 'pro'];
-  const states = ['unlicensed', 'licensed', 'updatesExpired', 'sunsetUnlocked',
+  const states = ['unlicensed', 'licensed', 'updatesExpired', 'notIncluded', 'sunsetUnlocked',
                   'wrongProduct', 'tampered'];
 
   // The label follows the edition, never a word of its own: a payload naming an old edition, or

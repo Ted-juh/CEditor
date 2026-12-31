@@ -99,6 +99,27 @@ int main (int argc, char** argv)
         check (problem.empty() && txt::startsWith (bytes, std::string ("PK\x03\x04", 4))
                && txt::contains (bytes, "\"stateBlobBytes\": 8") && ! txt::contains (bytes, "QUJDRA=="),
                "the support bundle is a zip, and the state blob is redacted");
+        // A session cut off half-way cannot have its state taken out. It is left out, with a
+        // note in its place, unless the user chose to send state: then it goes in as it stands.
+        {
+            const auto cut = folder / "cut";
+            fs::create_directories (cut);
+            writeTextAtomically (cut / "session-performance.json", R"({"parts":[{"stateBlob":"QUJDRA==")");
+            SupportBundle damaged (cut, SupportBundleContents { "HoSTage", "0.1", "test" });
+            const auto without = cut / "without.zip";
+            const auto with = cut / "with.zip";
+            SupportBundleOptions sendState;
+            sendState.includeStateBlobs = true;
+            const auto first = damaged.writeTo (without, {});
+            const auto second = damaged.writeTo (with, sendState);
+            const auto kept = loadFileAsString (without);
+            const auto sent = loadFileAsString (with);
+            check (first.empty() && txt::contains (kept, "session-performance.json.damaged.json")
+                   && txt::contains (kept, "readingStoppedAtByte") && ! txt::contains (kept, "QUJDRA=="),
+                   "a damaged session is left out of the bundle, with a note that says so");
+            check (second.empty() && txt::contains (sent, "session-performance.json.raw") && txt::contains (sent, "QUJDRA=="),
+                   "with state included, the damaged session goes in as it stands");
+        }
         std::error_code ignored;
         if (argc <= 1) fs::remove_all (folder, ignored);
         else { fs::remove (folder / "session-performance.json", ignored); fs::remove (folder, ignored); }

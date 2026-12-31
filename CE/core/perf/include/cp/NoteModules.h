@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -52,6 +53,9 @@ public:
 
     void clear() noexcept       { count = 0; }
     bool isEmpty() const noexcept { return count == 0; }
+    /** How many more events fit. A module asks before it queues a note-on, so that the
+        note-off that has to follow it is never the event that is refused. */
+    int room() const noexcept     { return capacity - count; }
 
     bool add (double ppq, const MidiMessage& message) noexcept
     {
@@ -136,6 +140,72 @@ public:
         count = kept;
     }
 
+    /** The position has jumped to `startPpq`, and every time queued here is a beat of the
+        position that was left. What the player played still has to be heard, so:
+
+        - a note-on still waiting starts now, and the note-offs queued after it keep their
+          distance from it, counted from `startPpq` (at least `shortest`), so a key already let
+          go plays its length and a key still down sounds until its key-up comes;
+        - a note-on with a later note-on of the same note behind it gives way to that one, and
+          takes the note-off queued between the two with it;
+        - a note-off whose note-on is not waiting ends something already sounding: it goes now.
+
+        Every note-on that goes out here has its note-off kept or still to come from its key,
+        and none that is dropped leaves one behind. */
+    void restartAt (MidiBuffer& out, double startPpq, double shortest) noexcept
+    {
+        enum : std::uint8_t { asQueued, stays, dropped };
+        std::array<std::uint8_t, capacity> fate {};
+
+        auto sameNote = [] (const MidiMessage& a, const MidiMessage& b)
+        {
+            return a.getChannel() == b.getChannel() && a.getNoteNumber() == b.getNoteNumber();
+        };
+
+        int kept = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            const auto event = events[(size_t) i];
+            if (fate[(size_t) i] == stays)
+            {
+                events[(size_t) kept++] = event;
+                continue;
+            }
+            if (fate[(size_t) i] == dropped)
+                continue;
+            if (! event.message.isNoteOn())
+            {
+                out.addEvent (event.message, 0);
+                continue;
+            }
+
+            auto next = i + 1;
+            while (next < count && ! (events[(size_t) next].message.isNoteOn()
+                                      && sameNote (events[(size_t) next].message, event.message)))
+                ++next;
+
+            if (next < count)
+            {
+                for (int j = i + 1; j < next; ++j)
+                    if (events[(size_t) j].message.isNoteOff() && sameNote (events[(size_t) j].message, event.message))
+                    {
+                        fate[(size_t) j] = dropped;
+                        break;
+                    }
+                continue;
+            }
+
+            out.addEvent (event.message, 0);
+            for (int j = i + 1; j < count; ++j)
+                if (events[(size_t) j].message.isNoteOff() && sameNote (events[(size_t) j].message, event.message))
+                {
+                    events[(size_t) j].ppq = startPpq + std::max (shortest, events[(size_t) j].ppq - event.ppq);
+                    fate[(size_t) j] = stays;
+                }
+        }
+        count = kept;
+    }
+
 private:
     struct Event { double ppq = 0.0; MidiMessage message; };
     std::array<Event, capacity> events {};
@@ -147,16 +217,92 @@ private:
 struct ModuleClock
 {
     double localPpq = 0.0;
+    double lastSpan = 0.0;      // beats the block before this one covered
 
-    struct Window { double start; double end; };
+    /** `jumped` is true when this block does not begin where the last one ended: Play (the
+        free count gives way to the transport's position), a seek, a loop coming round.
+        Everything a module has queued is timed in the old position's beats, so a note-off
+        queued before the jump would wait for a beat that may be minutes away, or never come.
+        A module that queues flushes its note-offs when it sees this; Echo drops the repeats
+        it invented, Strum and Humanize start the player's own waiting notes at once. */
+    struct Window { double start; double end; bool jumped; };
 
     Window advance (const Transport::BlockTime& block, int numSamples) noexcept
     {
         const auto span = block.ppqPerSample * (double) numSamples;
         const auto start = block.playing ? block.startPpq : localPpq;
-        localPpq = start + span;
-        return { start, localPpq };
+        // Where the last block ended is the transport's own figure (its endPpq), so a block
+        // of no samples, which the insert rack runs as one sample long, moves nothing. Half a
+        // block of slack on top: a host that ramps its tempo, or plays at one the transport
+        // does not take, starts each block a little off where the last one's slope pointed,
+        // and that is not a seek. A real seek of under half a block leaves what is queued
+        // within half a block of its time. The longer of this block and the last is the
+        // measure, so the short block is not held to its own length.
+        const auto jumped = block.playing
+                            && std::abs (start - localPpq)
+                                 > std::max ({ 1.0e-8, block.ppqPerSample, std::max (span, lastSpan) * 0.5 });
+        lastSpan = span;
+        // A block the transport starts part-way through (leadingSamples) covers fewer beats
+        // than its length, and the next block begins where those end.
+        localPpq = block.playing ? block.endPpq : start + span;
+        return { start, start + span, jumped };
     }
+};
+
+/** One bit per note of each channel: which notes a module is answerable for. */
+class NoteSet
+{
+public:
+    static bool valid (int channel, int note) noexcept
+    {
+        return channel >= 1 && channel <= 16 && isPositiveAndBelow (note, 128);
+    }
+
+    void set (int channel, int note) noexcept
+    {
+        if (valid (channel, note))
+            bits[(size_t) (channel - 1)][(size_t) (note >> 6)] |= (std::uint64_t) 1 << (note & 63);
+    }
+
+    bool has (int channel, int note) const noexcept
+    {
+        return valid (channel, note)
+            && (bits[(size_t) (channel - 1)][(size_t) (note >> 6)] & ((std::uint64_t) 1 << (note & 63))) != 0;
+    }
+
+    /** False when the note was not in the set. */
+    bool clear (int channel, int note) noexcept
+    {
+        if (! has (channel, note))
+            return false;
+        bits[(size_t) (channel - 1)][(size_t) (note >> 6)] &= ~((std::uint64_t) 1 << (note & 63));
+        return true;
+    }
+
+    void clearAll() noexcept
+    {
+        for (auto& channel : bits)
+            channel = {};
+    }
+
+    /** Sends a note-off for every note in the set, and empties it. */
+    void releaseAll (MidiBuffer& out, int position) noexcept
+    {
+        for (int channel = 0; channel < 16; ++channel)
+            for (int half = 0; half < 2; ++half)
+            {
+                auto& word = bits[(size_t) channel][(size_t) half];
+                while (word != 0)
+                {
+                    const auto bit = std::countr_zero (word);
+                    out.addEvent (MidiMessage::noteOff (channel + 1, half * 64 + bit), position);
+                    word &= word - 1;
+                }
+            }
+    }
+
+private:
+    std::array<std::array<std::uint64_t, 2>, 16> bits {};
 };
 
 //==================================================================================================
@@ -208,6 +354,8 @@ public:
     {
         out.clear();
         const auto window = clock.advance (block, numSamples);
+        if (window.jumped)
+            allNotesOff (out, 0);      // the repeats still to come belonged to the old position
         pending.flushDue (out, window.start, window.end, block, numSamples);
 
         const auto count = repeats.load();
@@ -242,6 +390,11 @@ public:
                                           : message.getNoteNumber() + repeat * climb;
                 if (! isPositiveAndBelow (note, 128) || velocity < 1.0f)
                     break;      // off the keyboard or below hearing: stop, do not wrap
+
+                // A repeat is queued whole or not at all: its note-on never goes in without
+                // room for the note-off that ends it.
+                if (pending.room() < 2)
+                    break;
 
                 if (shortening)
                     length *= 0.75;
@@ -419,6 +572,18 @@ public:
     {
         out.clear();
         const auto window = clock.advance (block, numSamples);
+        if (window.jumped)
+        {
+            // The strokes still to come were timed at the old position. They are the
+            // player's notes, so they start now (a re-strum whose note-offs have gone out must
+            // get its note-ons), and what was to end ends now or after its own length. A chord
+            // still being gathered is dealt from here, and the rhythm counts from here.
+            pending.restartAt (out, window.start, block.ppqPerSample);
+            for (int i = 0; i < collecting; ++i)
+                collected[(size_t) i].at = collected[(size_t) i].offAt = window.start;
+            collectUntil = window.start;
+            lastStrumAt = window.start;
+        }
         pending.flushDue (out, window.start, window.end, block, numSamples);
 
         // Spreading nothing must not cost the collection window's latency. A strum turned off
@@ -476,7 +641,7 @@ public:
                     if (releaseDelay <= 0.0)
                         out.addEvent (message, metadata.samplePosition);
                     else
-                        pending.add (at + releaseDelay, message);
+                        queueOff (at + releaseDelay, message, out, metadata.samplePosition);
                     goto nextEvent;
                 }
             }
@@ -497,6 +662,10 @@ public:
             {
                 if (t <= lastStrumAt + tick * 0.5)
                     continue;      // too close to the stroke you played
+                // A stroke goes in whole (every note's off, then every note's on) or waits
+                // for the next tick.
+                if (pending.room() < ringingCount * 2)
+                    continue;
                 restrum (t);
                 lastStrumAt = t;
             }
@@ -534,6 +703,16 @@ private:
         std::uint8_t count = 0;
     };
 
+    /** Queues a note-off. With no room left the note ends now instead, and a start of it
+        still waiting is taken out, so nothing is left sounding with no end queued. */
+    void queueOff (double ppq, const MidiMessage& off, MidiBuffer& out, int position) noexcept
+    {
+        if (pending.add (ppq, off))
+            return;
+        pending.removeNoteOns (off.getChannel(), off.getNoteNumber());
+        out.addEvent (off, position);
+    }
+
     bool releaseStrings (int channel, int note, double at, MidiBuffer& out, int position) noexcept
     {
         if (channel < 1 || channel > 16 || ! isPositiveAndBelow (note, 128))
@@ -548,7 +727,7 @@ private:
             const auto off = MidiMessage::noteOff (channel, emitted);
             double delay = 0.0;
             if (takeReleaseDelay (channel, emitted, delay) && delay > 0.0)
-                pending.add (at + delay, off);
+                queueOff (at + delay, off, out, position);
             else
                 out.addEvent (off, position);
         }
@@ -559,7 +738,7 @@ private:
     /** Guitar mode: replaces the collected chord with its six-string voicing. Every string
         note inherits the velocity, timing and (if it already came) the release of the key
         that owns it, and each key remembers its strings for a note-off that comes later. */
-    void voiceOnStrings() noexcept
+    void voiceOnStrings (MidiBuffer& out) noexcept
     {
         if (collecting <= 0)
             return;
@@ -580,7 +759,7 @@ private:
             {
                 double ignored = 0.0;
                 takeReleaseDelay (key.getChannel(), old.notes[k], ignored);
-                pending.add (collectUntil, MidiMessage::noteOff (key.getChannel(), old.notes[k]));
+                queueOff (collectUntil, MidiMessage::noteOff (key.getChannel(), old.notes[k]), out, 0);
             }
             old.count = 0;
         }
@@ -722,7 +901,7 @@ private:
                   ModuleClock::Window window) noexcept
     {
         if (guitar.load())
-            voiceOnStrings();
+            voiceOnStrings (out);
 
         // Insertion sort by pitch: sixteen notes at most, and no allocation.
         for (int i = 1; i < collecting; ++i)
@@ -764,6 +943,10 @@ private:
             noteOn = MidiMessage::noteOn (noteOn.getChannel(), noteOn.getNoteNumber(),
                                                  (std::uint8_t) velocity);
 
+            // A key already let go needs room for its note-off as well as its note-on, or it
+            // is not played: a note-on must never go in without the note-off that ends it.
+            if (pending.room() < (waiting.hasNoteOff ? 2 : 1))
+                continue;
             if (pending.add (collectUntil + strokeDelay, noteOn))
             {
                 rememberReleaseDelay (noteOn.getChannel(), noteOn.getNoteNumber(), totalDelay);
@@ -918,6 +1101,17 @@ public:
     {
         out.clear();
         const auto window = clock.advance (block, numSamples);
+        if (window.jumped)
+        {
+            // Delayed notes not yet started are notes the player played: they start now, and
+            // a release already queued for one follows it after the note's own length. Note-offs
+            // for notes already sounding go now. A key still down keeps its delay, counted
+            // from here: its old times are beats of the position that was left, and would
+            // put its release minutes away.
+            pending.restartAt (out, window.start, block.ppqPerSample);
+            for (auto& entry : delays)
+                entry.sourceOnPpq = entry.scheduledOnPpq = window.start;
+        }
         pending.flushDue (out, window.start, window.end, block, numSamples);
 
         const auto jitter = timingPpq.load();
@@ -958,10 +1152,19 @@ public:
                     lastAttackAt = at;
                     lastAttackDelay = delay;
                 }
+                // With no slot left to remember its delay in, or no room for both its note-on
+                // and the note-off of every note already delayed, the note goes through as
+                // played: its note-off then finds nothing remembered and follows it at once.
                 const auto index = slotFor (message.getChannel(), message.getNoteNumber());
-                if (index >= 0)
-                    delays[(size_t) index] = { message.getChannel(), message.getNoteNumber(),
-                                              delay, at, at + delay };
+                if (index < 0 || pending.room() < activeDelays + 2)
+                {
+                    out.addEvent (message, metadata.samplePosition);
+                    continue;
+                }
+                if (delays[(size_t) index].note < 0)
+                    ++activeDelays;
+                delays[(size_t) index] = { message.getChannel(), message.getNoteNumber(),
+                                          delay, at, at + delay };
 
                 auto velocity = (int) message.getVelocity() + (onBeat ? accent : 0);
                 if (velocityJitter > 0)
@@ -981,7 +1184,9 @@ public:
                 const auto timing = takeTiming (message.getChannel(), message.getNoteNumber());
                 if (timing.note < 0)
                 {
-                    pending.add (at, message);
+                    // Not one of ours. The room left belongs to the delayed notes' offs.
+                    if (pending.room() <= activeDelays || ! pending.add (at, message))
+                        out.addEvent (message, metadata.samplePosition);
                     continue;
                 }
 
@@ -993,7 +1198,13 @@ public:
                 // shortening. The delayed on must still sound for at least one sample.
                 releaseAt = std::max ({ at, timing.scheduledOnPpq + block.ppqPerSample,
                                         releaseAt });
-                pending.add (releaseAt, message);
+                if (! pending.add (releaseAt, message))
+                {
+                    // Room was kept for this, so it should not happen; if it does, the note
+                    // ends now and its start, if still waiting, is taken out.
+                    pending.removeNoteOns (message.getChannel(), message.getNoteNumber());
+                    out.addEvent (message, metadata.samplePosition);
+                }
                 continue;
             }
 
@@ -1009,6 +1220,7 @@ public:
         pending.flushAll (out, position);
         for (auto& entry : delays)
             entry.note = -1;
+        activeDelays = 0;
     }
 
 private:
@@ -1039,6 +1251,7 @@ private:
             {
                 const auto found = entry;
                 entry.note = -1;
+                activeDelays = std::max (0, activeDelays - 1);
                 return found;
             }
         return {};      // never heard its note-on: send its off now rather than not at all
@@ -1047,6 +1260,7 @@ private:
     ModuleClock clock;
     PendingEvents pending;
     std::array<Delay, 32> delays {};
+    int activeDelays = 0;      // entries of `delays` in use: note-offs still to be queued
     Random random { 0x5eed1234 };
     std::atomic<double> timingPpq { 0.0 };
     std::atomic<int> velocityAmount { 0 };
@@ -1116,29 +1330,16 @@ public:
 
     void allNotesOff (MidiBuffer&, int) noexcept
     {
-        for (auto& word : dropped)
-            word = 0;
+        dropped.clearAll();
     }
 
 private:
-    void mark (int channel, int note) noexcept
-    {
-        if (isPositiveAndBelow (note, 128) && channel >= 1 && channel <= 16)
-            dropped[(size_t) (channel - 1)] |= (std::uint64_t) 1 << (note % 64);
-    }
+    // A bit for each of the 128 notes: sharing one between a note and the note 64 above it
+    // let a dropped low note swallow the high one's note-off.
+    void mark (int channel, int note) noexcept          { dropped.set (channel, note); }
+    bool clearMark (int channel, int note) noexcept     { return dropped.clear (channel, note); }
 
-    bool clearMark (int channel, int note) noexcept
-    {
-        if (! isPositiveAndBelow (note, 128) || channel < 1 || channel > 16)
-            return false;
-        const auto bit = (std::uint64_t) 1 << (note % 64);
-        if ((dropped[(size_t) (channel - 1)] & bit) == 0)
-            return false;
-        dropped[(size_t) (channel - 1)] &= ~bit;
-        return true;
-    }
-
-    std::array<std::uint64_t, 16> dropped {};
+    NoteSet dropped;
     Random random { 0x1a2b3c4d };
     ModuleClock clock;
     std::atomic<float> probability { 1.0f };
@@ -1167,11 +1368,33 @@ public:
     {
         out.clear();
         const auto window = clock.advance (block, numSamples);
-        pending.flushDue (out, window.start, window.end, block, numSamples);
 
         const auto length = lengthPpq.load();
         const auto holding = legato.load();
         const auto rule = mode.load();
+
+        // A different way of ending notes cannot end the ones the old way began: a note
+        // waiting for its key would have that key-up swallowed, a held legato note would
+        // have nothing left to release it. So a change lets go of everything first, and the
+        // keys still down then end as a keyboard's would.
+        if (holding != lastHolding || rule != lastRule || (length > 0.0) != lastHadLength)
+        {
+            pending.flushAll (out, 0);
+            sounding.releaseAll (out, 0);
+            lastHolding = holding;
+            lastRule = rule;
+            lastHadLength = length > 0.0;
+        }
+
+        if (window.jumped)
+        {
+            // The planned ends were beats of the position that was left: they happen now.
+            // A key still down counts its "at least" from here.
+            pending.flushAll (out, 0);
+            for (auto& channel : startedAt)
+                channel.fill (window.start);
+        }
+        pending.flushDue (out, window.start, window.end, block, numSamples);
 
         for (const auto metadata : in)
         {
@@ -1179,22 +1402,35 @@ public:
             const auto at = window.start + (double) metadata.samplePosition * block.ppqPerSample;
             const auto channel = message.getChannel();
             const auto note = message.getNoteNumber();
-            const auto tracked = channel >= 1 && channel <= 16 && isPositiveAndBelow (note, 128);
+            const auto tracked = NoteSet::valid (channel, note);
 
             if (message.isNoteOn())
             {
                 if (holding)
-                    releaseSounding (out, metadata.samplePosition);
-
-                out.addEvent (message, metadata.samplePosition);
-                remember (channel, note);
-                if (tracked)
-                    startedAt[(size_t) (channel - 1)][(size_t) note] = at;
+                    sounding.releaseAll (out, metadata.samplePosition);
 
                 // Fixed and "at most" both plan the end now; "at most" lets an earlier key-up
-                // win (below). "At least" decides at key-up.
-                if (! holding && length > 0.0 && rule != atLeast)
-                    pending.add (at + length, MidiMessage::noteOff (channel, note));
+                // win (below). "At least" decides at key-up. With no room to plan the end, the
+                // note is left alone and ends when its key comes up.
+                if (! holding && length > 0.0 && rule != atLeast
+                    && ! pending.add (at + length, MidiMessage::noteOff (channel, note)))
+                {
+                    out.addEvent (message, metadata.samplePosition);
+                    continue;
+                }
+
+                out.addEvent (message, metadata.samplePosition);
+                sounding.set (channel, note);
+                if (tracked)
+                    startedAt[(size_t) (channel - 1)][(size_t) note] = at;
+                continue;
+            }
+
+            // A note-off for a note this module did not take charge of (played before a
+            // change of settings, or with no room to plan its end) is the keyboard's.
+            if (message.isNoteOff() && ! sounding.has (channel, note))
+            {
+                out.addEvent (message, metadata.samplePosition);
                 continue;
             }
 
@@ -1203,30 +1439,33 @@ public:
                 // Let go before the cut: end it now and forget the planned end. After the cut
                 // it has already ended, and this off belongs to nothing.
                 if (pending.removeNoteOff (channel, note))
-                {
                     out.addEvent (message, metadata.samplePosition);
-                    forget (channel, note);
-                }
+                sounding.clear (channel, note);
                 continue;
             }
 
-            if (message.isNoteOff() && ! holding && length > 0.0 && rule == atLeast && tracked)
+            if (message.isNoteOff() && ! holding && length > 0.0 && rule == atLeast)
             {
                 // A tap shorter than the length rings on to it; a longer note ends as played.
                 const auto earliest = startedAt[(size_t) (channel - 1)][(size_t) note] + length;
-                if (at < earliest)
-                    pending.add (earliest, message);
-                else
+                if (at >= earliest || ! pending.add (earliest, message))
                     out.addEvent (message, metadata.samplePosition);
-                forget (channel, note);
+                sounding.clear (channel, note);
                 continue;
             }
 
             if (message.isNoteOff() && (holding || length > 0.0))
-                continue;      // ours to end, not the keyboard's
+            {
+                // Ours to end, not the keyboard's. A fixed length has its end planned already;
+                // a legato note stays ours until the next note arrives.
+                if (! holding)
+                    sounding.clear (channel, note);
+                continue;
+            }
 
             out.addEvent (message, metadata.samplePosition);
-            forget (message.getChannel(), message.getNoteNumber());
+            if (message.isNoteOff())
+                sounding.clear (channel, note);
         }
     }
 
@@ -1234,46 +1473,23 @@ public:
     {
         pending.dropNoteOns();
         pending.flushAll (out, position);
-        releaseSounding (out, position);
+        sounding.releaseAll (out, position);
     }
 
 private:
-    struct Sounding { int channel = 0; int note = -1; };
-
-    void remember (int channel, int note) noexcept
-    {
-        for (auto& entry : sounding)
-            if (entry.note < 0)
-            {
-                entry = { channel, note };
-                return;
-            }
-    }
-
-    void forget (int channel, int note) noexcept
-    {
-        for (auto& entry : sounding)
-            if (entry.channel == channel && entry.note == note)
-                entry.note = -1;
-    }
-
-    void releaseSounding (MidiBuffer& out, int position) noexcept
-    {
-        for (auto& entry : sounding)
-            if (entry.note >= 0)
-            {
-                out.addEvent (MidiMessage::noteOff (entry.channel, entry.note), position);
-                entry.note = -1;
-            }
-    }
-
     ModuleClock clock;
     PendingEvents pending;
-    std::array<Sounding, 32> sounding {};
+    // Every note passed on whose end is this module's to give. A bit per note, where a table
+    // of 32 left the 33rd untracked, and never released.
+    NoteSet sounding;
     std::atomic<double> lengthPpq { 0.5 };
     std::atomic<bool> legato { false };
     enum Rule { fixed = 0, atMost, atLeast };
     std::atomic<int> mode { fixed };
+    // Audio thread: the settings the notes now sounding were started under.
+    bool lastHolding = false;
+    int lastRule = fixed;
+    bool lastHadLength = true;
     std::array<std::array<double, 128>, 16> startedAt {};
 };
 
@@ -1304,12 +1520,28 @@ public:
         {
             releaseLatched (out, 0);
             for (const auto metadata : in)
-                out.addEvent (metadata.getMessage(), metadata.samplePosition);
+            {
+                // Still counted, so that switching on with keys down knows they are down.
+                const auto message = metadata.getMessage();
+                if (message.isNoteOn())
+                    ++keysDown;
+                else if (message.isNoteOff())
+                    keysDown = std::max (0, keysDown - 1);
+                out.addEvent (message, metadata.samplePosition);
+            }
             return;
         }
 
         const auto rule = mode.load();
         const auto pedal = pedalReleases.load();
+
+        // What is latched was latched under the old rule, and the new one may never let it
+        // go (a chord built by adding, under "toggle"): a change of mode releases it.
+        if (rule != lastRule)
+        {
+            releaseLatched (out, 0);
+            lastRule = rule;
+        }
 
         for (const auto metadata : in)
         {
@@ -1347,7 +1579,12 @@ public:
             if (message.isNoteOff())
             {
                 keysDown = std::max (0, keysDown - 1);
-                continue;                                // swallowed: that is the whole feature
+                // Swallowed: that is the whole feature. But only for a note that is latched.
+                // One that is not (played while the latch was off, let go by a change of
+                // mode, or the 33rd of a chord with room for 32) has only its key to end it.
+                if (! isLatched (message.getChannel(), message.getNoteNumber()))
+                    out.addEvent (message, position);
+                continue;
             }
 
             out.addEvent (message, position);
@@ -1386,6 +1623,14 @@ private:
             }
     }
 
+    bool isLatched (int channel, int note) const noexcept
+    {
+        for (const auto& entry : latched)
+            if (entry.note >= 0 && entry.channel == channel && entry.note == note)
+                return true;
+        return false;
+    }
+
     bool forget (int channel, int note) noexcept
     {
         for (auto& entry : latched)
@@ -1410,6 +1655,7 @@ private:
     std::array<Held, 32> latched {};
     int keysDown = 0;
     bool pedalDown = false;
+    int lastRule = replace;      // audio thread: the mode the latched notes were taken under
     std::atomic<bool> on { false };
     enum Rule { replace = 0, add, toggle };
     std::atomic<int> mode { replace };

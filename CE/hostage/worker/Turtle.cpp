@@ -401,6 +401,21 @@ private:
         return Node::iri (prefixedName());
     }
 
+    // A blank node or a collection inside another is read by calling back into the reader, so a
+    // file of nothing but '[' would run the stack out and take the worker with it. No real LV2
+    // file nests more than a few deep.
+    static constexpr int maxNesting = 256;
+    struct Nested
+    {
+        explicit Nested (Parser& parserToUse) : parser (parserToUse)
+        {
+            if (parser.nesting >= maxNesting) parser.fail ("nested too deeply");
+            ++parser.nesting;
+        }
+        ~Nested() { --parser.nesting; }
+        Parser& parser;
+    };
+
     Node freshBlank() { return Node::blank (blankPrefix + "anon" + std::to_string (++anonymous)); }
 
     Node blankLabel()
@@ -415,6 +430,7 @@ private:
 
     Node blankNodePropertyList()
     {
+        const Nested nested (*this);
         expect ('[');
         const auto node = freshBlank();
         skip();
@@ -425,6 +441,7 @@ private:
 
     Node collection()
     {
+        const Nested nested (*this);
         expect ('(');
         const auto first = std::string (ns::rdf) + "first", rest = std::string (ns::rdf) + "rest";
         const auto nil = Node::iri (std::string (ns::rdf) + "nil");
@@ -609,6 +626,7 @@ private:
     std::map<std::string, std::string> prefixes;
     std::vector<Triple>& triples;
     int anonymous = 0;
+    int nesting = 0;
 };
 } // namespace
 

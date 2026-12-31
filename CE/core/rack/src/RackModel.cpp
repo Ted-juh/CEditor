@@ -1642,6 +1642,8 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
         part.morphAmount = real (p, "morphAmount", 0.0f, 0.0f, 1.0f);
         part.microtuningEnabled = boolean (p, "microtuningEnabled", false);
         part.outputPair = integer (p, "outputPair", 0, 0, 7);
+        // A pair the document does not have (as setOutputPairs leaves it): the main pair.
+        if (part.outputPair >= parsed.outputPairs) part.outputPair = 0;
 
         if (const auto* outs = read::array (p, "extraOuts"))
             for (const auto& o : *outs)

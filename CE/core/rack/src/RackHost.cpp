@@ -110,6 +110,8 @@ struct RackHost::Runtime
     std::array<std::shared_ptr<GainUnit>, 8> outputStages;
     std::array<int, 8> physicalOutputs;
     int graphLatency = 0;
+    // The delay lines of the plan published last, which the next plan carries over (DelayLines).
+    DelayLines delayLines;
     bool standby = false;
     // Only while loadModel runs: the instruments it keeps, which createLiveNodes puts straight
     // back into their parts (with their load tickets), so no plan is ever built without them.
@@ -213,6 +215,7 @@ void RackHost::prepare (double sampleRate, int blockSize, int numInputChannels)
     currentBlockSize = std::max (1, blockSize);
     inputChannelCount = std::max (0, numInputChannels);
     ++runtime->prepareGeneration;
+    runtime->delayLines.clear();   // a new start: nothing in flight is carried into it
     layerRouter.prepare (currentBlockSize);
     if (auto* hook = runtime->hook.load()) hook->prepare (currentSampleRate, currentBlockSize);
     prepared = true;
@@ -263,8 +266,13 @@ void RackHost::process (const float* const* inputs, int numInputs, float* const*
         const int n = std::min (plan->maxFrames, frames - offset);
         plan->blockMidi.clear();
         for (const auto event : midiIn)
-            if (event.time >= offset && event.time < offset + n)
-                plan->blockMidi.add (event.time - offset, event.data, event.size);
+        {
+            // An event stamped outside the block (late, or before it) is played at the block's
+            // nearest edge: dropped, a note-off would leave its note sounding.
+            const int time = std::clamp (event.time, 0, frames - 1);
+            if (time >= offset && time < offset + n)
+                plan->blockMidi.add (time - offset, event.data, event.size);
+        }
         if (auto* hook = rt.hook.load (std::memory_order_acquire)) hook->process (n, plan->blockMidi);
         layerRouter.process (plan->blockMidi, plan->layers, plan->layerRevision);
         render (*plan, inputs, numInputs, outputs, numOutputs, offset, n);
@@ -407,7 +415,14 @@ bool RackHost::removePart (const std::string& partId)
     for (auto& other : model.parts)
     {
         if (other.duckSourcePartId == partId) other.duckSourcePartId.clear();
-        if (other.midiSourcePartId == partId) other.midiSourcePartId.clear();   // back to the keyboard
+        if (other.midiSourcePartId != partId) continue;
+        other.midiSourcePartId.clear();   // back to the keyboard
+        // What the removed part left sounding in this one is never released by the keyboard.
+        if (auto* fed = runtime->find (other.partId))
+        {
+            fed->midi->filter.requestPanic();
+            if (fed->stage) fed->stage->requestPanic();
+        }
     }
     applyMixerState();
     syncEngineBindings();
@@ -442,7 +457,7 @@ void RackHost::syncEngineBindings()
         if (auto* lp = runtime->find (model.parts[i].partId))
         {
             const int index = (int) i < LayerRouter::maxParts ? (int) i : -1;
-            lp->midi->router = &layerRouter;
+            lp->midi->router.store (&layerRouter, std::memory_order_release);
             lp->midi->partIndex.store (index);
             lp->gain->stage.setLayerRouter (&layerRouter, index);
             lp->gain->stage.setPartStage (lp->stage.get());
@@ -815,7 +830,7 @@ bool RackHost::setPreFaderSend (const std::string& partId, const std::string& id
 bool RackHost::setReturnLevel (const std::string& returnId, float level)
 {
     auto* chain = model.findReturn (returnId);
-    if (chain == nullptr) return false;
+    if (chain == nullptr || ! std::isfinite (level)) return false;
     chain->level = std::clamp (level, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -839,7 +854,9 @@ bool RackHost::setMonitorPan (const std::string& partId, const std::string& retu
 bool RackHost::setSendLevel (const std::string& partId, const std::string& returnId, float level)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || model.findReturn (returnId) == nullptr) return false;
+    // A level that is not a number passes std::clamp as it is, and would be audio and a saved
+    // session that are not numbers either: here and in the setters below it is refused.
+    if (part == nullptr || model.findReturn (returnId) == nullptr || ! std::isfinite (level)) return false;
     PartSend* send = nullptr;
     for (auto& existing : part->sends)
         if (existing.returnId == returnId) send = &existing;
@@ -901,7 +918,7 @@ bool RackHost::renameBus (const std::string& busId, const std::string& name)
 bool RackHost::setBusLevel (const std::string& busId, float level)
 {
     auto* bus = model.findBus (busId);
-    if (bus == nullptr) return false;
+    if (bus == nullptr || ! std::isfinite (level)) return false;
     bus->level = std::clamp (level, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -985,7 +1002,7 @@ std::vector<std::pair<int, float>> RackHost::readKitOutputs (const std::string& 
 bool RackHost::setExtraOut (const std::string& partId, int pairIndex, float gain, const cv::Value& fields)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || pairIndex < 1 || pairIndex > 15) return false;
+    if (part == nullptr || pairIndex < 1 || pairIndex > 15 || ! std::isfinite (gain)) return false;
     ExtraOut* extra = nullptr;
     for (auto& existing : part->extraOuts)
         if (existing.pairIndex == pairIndex) extra = &existing;
@@ -1089,8 +1106,15 @@ bool RackHost::setPartMidiSource (const std::string& partId, const std::string& 
         for (const auto& group : model.layerGroups)
             for (const auto& member : group.members)
                 if (member.partId == partId) return false;
+    const bool changed = part->midiSourcePartId != sourcePartId;
     part->midiSourcePartId = sourcePartId;
     refreshLayerRouting();
+    // The notes the old source was holding are never released by the new one: let them go.
+    if (auto* lp = runtime->find (partId); changed && lp != nullptr)
+    {
+        lp->midi->filter.requestPanic();
+        if (lp->stage) lp->stage->requestPanic();
+    }
     rewireAudio();
     return true;
 }
@@ -1188,14 +1212,15 @@ bool RackHost::sendPartMidi (const std::string& partId, const MidiEvents& messag
     if (part == nullptr || lp == nullptr || messages.empty()) return false;
     if (part->hardware) return sendHardwareMidi (partId, messages);
     if (lp->instrument == nullptr) return false;
-    lp->midi->queue (messages);
-    return true;
+    // False when the part's list had no room for all of it (a SysEx longer than it holds).
+    return lp->midi->queue (messages);
 }
 
 // -- master and outputs ----------------------------------------------------------------------------
 
 bool RackHost::setMasterLevel (float level)
 {
+    if (! std::isfinite (level)) return false;
     model.masterLevel = std::clamp (level, 0.0f, 2.0f);
     runtime->masterGain->stage.setVolumePan (model.masterLevel, 0.0f, true);
     return true;
@@ -1258,6 +1283,10 @@ bool RackHost::setOutputLevel (int pair, float level)
 bool RackHost::setOutputPairs (int pairs)
 {
     model.outputPairs = std::clamp (pairs, 1, 8);
+    // A part on a pair that is no longer there would be wired to nothing, and silent with
+    // nothing to say why: it goes to the main pair.
+    for (auto& part : model.parts)
+        if (part.outputPair >= model.outputPairs) part.outputPair = 0;
     rewireAudio();
     return true;
 }
@@ -1351,6 +1380,11 @@ int RackHost::masterLatencySamples() const
 int RackHost::graphLatencySamples() const
 {
     return prepared ? runtime->graphLatency : 0;
+}
+
+void RackHost::refreshLatency()
+{
+    rewireAudio();   // every rewire asks each processor again and lines the paths up afresh
 }
 
 // -- macros and pages ------------------------------------------------------------------------------
@@ -1463,7 +1497,7 @@ bool RackHost::setPartMorph (const std::string& partId, const std::string& recor
 bool RackHost::setPartMorphAmount (const std::string& partId, float amount)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr || ! part->hasMorph()) return false;
+    if (part == nullptr || ! part->hasMorph() || ! std::isfinite (amount)) return false;
     part->morphAmount = std::clamp (amount, 0.0f, 1.0f);
     return true;
 }
@@ -1674,7 +1708,7 @@ bool RackHost::setSolo (const std::string& partId, bool solo)
 bool RackHost::setVolume (const std::string& partId, float volume)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr) return false;
+    if (part == nullptr || ! std::isfinite (volume)) return false;
     part->volume = std::clamp (volume, 0.0f, 2.0f);
     applyMixerState();
     return true;
@@ -1683,7 +1717,7 @@ bool RackHost::setVolume (const std::string& partId, float volume)
 bool RackHost::setPan (const std::string& partId, float pan)
 {
     auto* part = model.findPart (partId);
-    if (part == nullptr) return false;
+    if (part == nullptr || ! std::isfinite (pan)) return false;
     part->pan = std::clamp (pan, -1.0f, 1.0f);
     applyMixerState();
     return true;
@@ -2103,6 +2137,8 @@ void RackHost::rewireAudio()
     {
         if (unit == nullptr) return -1;
         unit->prepareOnce (currentSampleRate, currentBlockSize, rt.prepareGeneration);
+        // A plug-in may have changed its latency since: every plan is lined up by today's.
+        unit->rereadLatency();
         return b.add (unit);
     };
     const auto insertNode = [&] (const EffectSlot& slot) -> int
@@ -2396,7 +2432,7 @@ void RackHost::rewireAudio()
         for (int side = 0; side < 2; ++side) b.wire (stage, side, Builder::output, 2 * pair + side);
     }
 
-    auto plan = b.build (currentBlockSize);
+    auto plan = b.build (currentBlockSize, &rt.delayLines);
     plan->layers = layerRouter.configuration();
     plan->layerRevision = layerRouter.revision();
     rt.graphLatency = plan->latency;

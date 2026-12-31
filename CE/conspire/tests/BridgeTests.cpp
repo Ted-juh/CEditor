@@ -45,6 +45,7 @@ struct Fixture
     std::deque<std::function<void()>> scheduled;
     std::deque<std::vector<std::filesystem::path>> answers; // what the next dialogs return
     std::vector<conspire::DialogRequest> asked;
+    std::vector<std::filesystem::path> revealed;
     double zoom = 0;
     int quits = 0;
     std::deque<bool> yesNo; // what the next questions are answered
@@ -70,7 +71,7 @@ struct Fixture
                 answers.pop_front();
                 return a;
             },
-            {},
+            [this] (const std::filesystem::path& file) { revealed.push_back (file); },
             [this] (double f) { zoom = f; },
             [this] (const std::string&, const std::string& question, const std::string&, const std::string&, std::function<void (bool)> answer)
             {
@@ -160,6 +161,21 @@ int run()
         check (logged.size() == 2, "both logged");
     }
 
+    // Work posted for a bridge that has gone since is dropped, not run on it.
+    {
+        std::vector<std::function<void()>> queued;
+        int ran = 0;
+        {
+            conspire::Bridge b { [&] (const std::string&) { ++ran; }, [&] (std::function<void()> work) { queued.push_back (std::move (work)); } };
+            b.on ("event", [&] (const cv::Value&) { ++ran; });
+            b.pageReady();
+            b.emit ("out", {});
+            b.receive ("event", "{}");
+        }
+        for (auto& work : queued) work();
+        check (queued.size() == 2 && ran == 0, "posted work outlives its bridge without running");
+    }
+
     // Settings and open documents persist across a restart.
     {
         Fixture f (root / "data");
@@ -167,8 +183,19 @@ int run()
         auto s = f.take();
         check (s.name == "appSettingsLoaded" && s.payload.isObject() && s.payload.asObject().empty(), "empty settings at first");
         f.send ("updateAppSettings", cv::Value (cv::Object { { "theme", "dark" }, { "zoom", 110 } }));
+        // Only a document the person chose stays in the list: every path in it is granted at the
+        // next start, so the page cannot add one of its own.
         const auto panel = cb::utf8FromPath (root / cb::pathFromUtf8 ("Synth \xC3\xA9.conspire"));
-        f.send ("updateOpenPanels", cv::Value (cv::Array { panel, 7 }));
+        const auto unchosen = cb::utf8FromPath (root / "unchosen.conspire");
+        f.answers.push_back ({ cb::pathFromUtf8 (panel) });
+        f.send ("savePanelAs", cv::Value (cv::Object { { "panelId", "p" }, { "data", "{}" } }));
+        f.send ("updateOpenPanels", cv::Value (cv::Array { panel, 7, unchosen }));
+
+        // The file manager shows what the page may read, and nothing else.
+        f.send ("revealFile", cv::Value (cv::Object { { "filePath", unchosen } }));
+        check (f.revealed.empty(), "a file the page may not read is not revealed");
+        f.send ("revealFile", cv::Value (cv::Object { { "filePath", panel } }));
+        check (f.revealed.size() == 1, "a document the person chose is revealed");
     }
     {
         Fixture f (root / "data");
@@ -177,7 +204,7 @@ int run()
         check (s.payload.find ("theme") && s.payload.find ("theme")->asString() == "dark", "settings kept");
         f.send ("loadOpenPanels", {});
         s = f.take();
-        check (s.name == "openPanelPaths" && s.payload.asArray().size() == 1, "open panels kept, non-text dropped");
+        check (s.name == "openPanelPaths" && s.payload.asArray().size() == 1, "open panels kept, non-text and unchosen paths dropped");
 
         // A panel that was open last time may be saved again; any other path may not.
         const auto panel = root / cb::pathFromUtf8 ("Synth \xC3\xA9.conspire");
@@ -192,7 +219,9 @@ int run()
         check (! s.payload.find ("ok")->asBool() && ! fs::exists (other), "save to an ungranted path refused");
 
         f.send ("savePanel", cv::Value (cv::Object { { "panelId", "p3" }, { "filePath", "relative.conspire" }, { "data", "x" } }));
-        check (f.sent.empty(), "a relative path is ignored");
+        s = f.take();
+        check (s.name == "panelSaved" && ! s.payload.find ("ok")->asBool() && f.sent.empty() && ! fs::exists ("relative.conspire"),
+               "a relative path is refused, and the page is told");
 
         f.send ("openPanelFile", cv::Value (cv::Object { { "filePath", cb::utf8FromPath (panel) } }));
         s = f.take();
@@ -417,7 +446,12 @@ int run()
         f.session->requestQuit();
         check (f.take().name == "quitRequested", "page asked");
         f.scheduled.front()();
-        check (f.quits == 1, "no answer quits");
+        check (f.quits == 0 && f.questions.size() == 1, "no answer: the person is asked, and waiting is not a quit");
+        f.session->requestQuit();
+        check (f.take().name == "quitRequested", "the close button asks the page afresh");
+        f.yesNo.push_back (true);
+        f.scheduled.back()();
+        check (f.quits == 1, "no answer again, and the person says quit");
 
         Fixture g (root / "quit2");
         g.session->requestQuit();

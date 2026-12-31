@@ -7,7 +7,9 @@
 #include "PluginWorkerSharedMemory.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <memory>
 #include <thread>
 #include <string>
 
@@ -77,6 +79,13 @@ int main()
                "the plug-ins come back as they were written");
         check (read.instrumentClasses().size() == 1 && read.effectClasses().size() == 1,
                "an instrument and an effect");
+        // A scan that names the module with the other slash, or one at its end, names the same
+        // module: it is not marked missing.
+        read.markMissingExcept ({ "\\plugins\\Stub.vst3\\" });
+        check (read.findModule ("/plugins/Stub.vst3") != nullptr && ! read.findModule ("/plugins/Stub.vst3")->missing,
+               "a present module spelt another way is not marked missing");
+        read.markMissingExcept ({ "/plugins/Other.vst3" });
+        check (read.findModule ("/plugins/Stub.vst3")->missing, "and one that is not there is");
         std::error_code ignored;
         fs::remove_all (folder, ignored);
     }
@@ -130,6 +139,28 @@ int main()
                "the worker's reply comes back whole");
         worker.join();
 
+        {
+            // A channel destroyed while another thread is still reading from it waits for that
+            // read, as close() does: the pipe is not freed under it.
+            const auto shortLived = SharedMemoryNames::createUnique();
+            auto channel = std::make_unique<PluginWorkerControlChannel>();
+            std::string ignored;
+            channel->createHost (shortLived.controlPipe, ignored);
+            std::atomic<bool> reading { false };
+            std::thread reader ([&, raw = channel.get()]
+            {
+                reading.store (true);
+                (void) raw->receive (400);   // nobody connects or writes: it waits its time out
+            });
+            while (! reading.load()) std::this_thread::yield();
+            std::this_thread::sleep_for (std::chrono::milliseconds (50));
+            const auto began = std::chrono::steady_clock::now();
+            channel.reset();
+            const auto waited = std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now() - began).count();
+            check (waited >= 200, "a channel destroyed under a read waits for the read to end");
+            reader.join();
+        }
+
         // -- the shared mapping's signals ---------------------------------------------------------
         DataPlaneConfig config;
         config.maxFrames = 512;
@@ -149,6 +180,27 @@ int main()
         hostMapping.signalInputReady();
         check (hostMapping.waitForOutput (5000) == WaitResult::signalled, "a block's signal goes there and back");
         audio.join();
+
+        // The plug-in's latency, as the worker leaves it for the proxy (one more than the samples).
+        check (hostMapping.dataPlane().getHeader()->pluginLatency.load() == 0, "no latency is reported before the worker says");
+        workerMapping.dataPlane().getHeader()->pluginLatency.store (1 + 64);
+        check (hostMapping.dataPlane().getHeader()->pluginLatency.load() == 65, "the worker's latency reaches the host's side");
+
+        // The worker's side scribbles on the shared header, as a plug-in's wild write might. The
+        // host's view keeps the sizes it was made with, and its blocks stay inside the mapping.
+        const auto hostPlane = hostMapping.dataPlane();
+        const auto* before = hostPlane.slot (1).getHeader();
+        auto* shared = workerMapping.dataPlane().getHeader();
+        shared->slotStride = 0x7fffffff;
+        shared->config.maxFrames = 0x7fffffff;
+        shared->config.maxInputChannels = 0x7fffffff;
+        shared->config.maxMidiBytes = 0x7fffffff;
+        const auto after = hostPlane.slot (1);
+        check (after.getHeader() == before && hostPlane.config().maxFrames == 512
+                   && after.inputChannel (2) == nullptr && after.inputMidiCapacity().size() == 1024
+                   && reinterpret_cast<const std::byte*> (after.outputMidiCapacity().data()) + 1024
+                          <= reinterpret_cast<const std::byte*> (hostPlane.getHeader()) + hostPlane.sizeBytes(),
+               "a header the worker overwrote does not move or resize the host's blocks");
     }
 
     std::printf (failures == 0 ? "all passed\n" : "%d failed\n", failures);

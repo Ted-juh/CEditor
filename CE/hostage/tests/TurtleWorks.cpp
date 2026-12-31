@@ -124,6 +124,19 @@ ex:last ex:value ex:end.
     check (! parsed && why.find (":2:") != std::string::npos, "an unterminated string fails, naming its line: " + why);
     parsed = bad.parse ("nope:a nope:b nope:c .", "file:///x.ttl", why);
     check (! parsed && why.find ("undeclared prefix") != std::string::npos, "an undeclared prefix fails: " + why);
+    // Brackets opened without end fail as an error; they used to run the stack out.
+    const std::string open = "@prefix ex: <http://e#> .\nex:a ex:b ";
+    std::string nodes = open;
+    for (int i = 0; i < 200000; ++i) nodes += "[ex:c ";
+    parsed = bad.parse (nodes, "file:///x.ttl", why);
+    check (! parsed && why.find ("nested too deeply") != std::string::npos, "blank nodes nested without end fail: " + why);
+    parsed = bad.parse (open + std::string (200000, '('), "file:///x.ttl", why);
+    check (! parsed && why.find ("nested too deeply") != std::string::npos, "and collections: " + why);
+    std::string deep = open;
+    for (int i = 0; i < 100; ++i) deep += "[ ex:c ";
+    deep += "1";
+    for (int i = 0; i < 100; ++i) deep += " ]";
+    check (ttl::Graph().parse (deep + " .", "file:///x.ttl", why), "a hundred deep still parses");
     check (bad.triples().empty(), "and a failed parse adds nothing");
 }
 

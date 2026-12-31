@@ -1,6 +1,13 @@
 #include "Native.h"
 #include <CoreMIDI/CoreMIDI.h>
 #include <array>
+#include <atomic>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 namespace cm
 {
@@ -40,27 +47,122 @@ struct Client
     ~Client() { MIDIClientDispose (ref); }
 };
 
+// What a listener's read callback works on. CoreMIDI calls read on a thread of its own, and
+// nothing says that disposing the port or the client waits for a call under way, or that none
+// comes after it. So the callback is given a number, not a pointer, and looks this up in a
+// table: a listener that has gone is not found, and nothing of it is touched. A call that did
+// find it keeps it alive until it returns, the stream and the function it calls included.
+struct Reading
+{
+    std::mutex feeding;                          // held while a packet list is fed to the stream
+    std::atomic<bool> open { true };             // false once the listener is going
+    std::atomic<std::thread::id> feeder {};      // the thread inside read, when there is one
+    Stream stream;
+
+    Reading (Receive fn, Report said)
+        : stream ([this, receive = std::move (fn)] (std::vector<uint8_t>&& bytes)
+                  {
+                      // A listener destroyed by the message before this one gets no more.
+                      if (open.load()) receive (std::move (bytes));
+                  },
+                  std::move (said)) {}
+};
+
+static std::mutex& readingsLock()
+{
+    static auto& lock = *new std::mutex;      // never destroyed: a callback may come at exit
+    return lock;
+}
+
+static std::map<std::uintptr_t, std::shared_ptr<Reading>>& readings()
+{
+    static auto& table = *new std::map<std::uintptr_t, std::shared_ptr<Reading>>;
+    return table;
+}
+
+/** A listener's entry in the table, taken out when the listener goes (or never finished
+    being made). */
+struct Registration
+{
+    std::uintptr_t token = 0;
+
+    explicit Registration (std::shared_ptr<Reading> reading)
+    {
+        static std::atomic<std::uintptr_t> next { 1 };
+        token = next.fetch_add (1);
+        std::lock_guard guard (readingsLock());
+        readings().emplace (token, std::move (reading));
+    }
+    Registration (const Registration&) = delete;
+    Registration& operator= (const Registration&) = delete;
+    ~Registration() { remove(); }
+
+    void remove()
+    {
+        std::lock_guard guard (readingsLock());
+        readings().erase (token);
+    }
+};
+
 struct Listener final : Input
 {
-    Stream stream;
+    std::shared_ptr<Reading> reading;
+    Registration registration;
     Client client;
     MIDIPortRef input {};
+    MIDIEndpointRef source {};
 
     static void read (const MIDIPacketList* list, void* context, void*)
     {
-        auto& self = *static_cast<Listener*> (context);
-        auto packet = &list->packet[0];
-        for (UInt32 i = 0; i < list->numPackets; ++i)
+        std::shared_ptr<Reading> state;
         {
-            self.stream.feed ({ packet->data, packet->length });
+            std::lock_guard guard (readingsLock());
+            const auto found = readings().find (reinterpret_cast<std::uintptr_t> (context));
+            if (found == readings().end()) return;
+            state = found->second;
+        }
+        std::lock_guard guard (state->feeding);
+        if (! state->open.load()) return;
+        state->feeder.store (std::this_thread::get_id());
+        auto packet = &list->packet[0];
+        for (UInt32 i = 0; i < list->numPackets && state->open.load(); ++i)
+        {
+            state->stream.feed ({ packet->data, packet->length });
             packet = MIDIPacketNext (packet);
         }
+        state->feeder.store (std::thread::id {});
     }
 
-    Listener (const std::string& name, Id id, Receive fn, Report said) : stream (std::move (fn), std::move (said)), client (name)
+    Listener (const std::string& name, Id id, Receive fn, Report said)
+        : reading (std::make_shared<Reading> (std::move (fn), std::move (said))),
+          registration (reading), client (name), source (id)
     {
-        check (MIDIInputPortCreate (client.ref, CFSTR ("Input"), read, this, &input));
+        check (MIDIInputPortCreate (client.ref, CFSTR ("Input"), read,
+                                    reinterpret_cast<void*> (registration.token), &input));
         check (MIDIPortConnectSource (input, id, nullptr));
+    }
+
+    // The port goes first, which should end new calls, and the table entry next, so that one
+    // which comes all the same finds nothing. A call still feeding the stream on another
+    // thread is waited for: after this returns the function is not called again. A listener
+    // destroyed from inside its own function (read holds the lock, on this thread) is not
+    // waited for, which would never end: read stops when the function returns, and the stream
+    // lives until then.
+    ~Listener() override
+    {
+        if (input)
+        {
+            MIDIPortDisconnectSource (input, source);
+            MIDIPortDispose (input);
+        }
+        registration.remove();
+        if (reading->feeder.load() == std::this_thread::get_id())
+        {
+            reading->open.store (false);
+            return;
+        }
+        std::lock_guard guard (reading->feeding);
+        reading->open.store (false);
     }
 };
 

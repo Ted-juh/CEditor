@@ -124,6 +124,16 @@ std::string hex (View bytes)
     return result;
 }
 
+// What the monitor keeps of a message: the first bytes, and how many more there were. A dump can be
+// megabytes, the monitor holds 500 entries and goes to the page as JSON.
+constexpr std::size_t maxMonitorBytes = 256;
+
+std::string monitorHex (View bytes)
+{
+    if (bytes.size() <= maxMonitorBytes) return hex (bytes);
+    return hex (bytes.first (maxMonitorBytes)) + " ... (" + std::to_string (bytes.size() - maxMonitorBytes) + " more bytes)";
+}
+
 Packets parameterMessages (const Object& profile, std::string_view id, const Value& input)
 {
     const auto& parameter = lookup (profile, "parameters", id);
@@ -205,6 +215,9 @@ struct Mapping
     // The "Simulated synth" destination: what is sent to it is answered into the inbox.
     std::unique_ptr<SimulatedSynth> simulator;
     Clock::time_point deadline {};
+    // How far the slot a dump names lies from the slot the scan asked for, from the last answer
+    // taken (a dump may count from 0 where the list counts from 1, or within its bank).
+    std::optional<double> slotShift;
 };
 
 bool isMidiCi (View bytes)
@@ -229,7 +242,12 @@ std::uint32_t muidOf (const Object& o)
 {
     auto* v = o.find ("muid");
     if (v == nullptr) return 0;
-    if (v->isNumber()) return std::uint32_t (std::int64_t (v->asNumber()));
+    // A MUID is 28 bits. A number outside what an integer holds must not be converted at all.
+    if (v->isNumber())
+    {
+        const auto n = v->asNumber();
+        return n >= 0 && n <= 4294967295.0 ? std::uint32_t (n) : 0;
+    }
     if (v->isString()) try { return std::uint32_t (std::stoll (v->asString())); } catch (const std::exception&) {}
     return 0;
 }
@@ -239,7 +257,12 @@ int whole (const Object& o, std::string_view key, int fallback)
 {
     auto* v = o.find (key);
     if (v == nullptr || v->isNull()) return fallback;
-    if (v->isNumber()) return int (v->asNumber());
+    // Converting a number an int cannot hold (1e300, NaN) is undefined, so it is held to a range first.
+    if (v->isNumber())
+    {
+        const auto n = v->asNumber();
+        return n == n ? int (std::clamp (n, -2147483647.0, 2147483647.0)) : fallback;
+    }
     if (v->isString()) try { return std::stoi (v->asString()); } catch (const std::exception&) {}
     return fallback;
 }
@@ -250,6 +273,9 @@ double nowMs()
 }
 
 constexpr int maxBulkBytes = 1024 * 1024;
+constexpr int maxBulkChunkDelayMs = 60 * 1000;
+// Roles are named by the page, and a name not met before is given an entry: no more than this many.
+constexpr std::size_t maxRoles = 64;
 
 // One chunk of a bulk dump send, and the send: what the page's bulkDumpSends list reads.
 struct BulkChunk
@@ -266,6 +292,8 @@ struct BulkSend
     int totalBytes = 0, sentBytes = 0, chunkSizeBytes = 256, chunkDelayMs = 50;
     int totalChunks = 0, sentChunks = 0, failedChunks = 0;
     bool cancelled = false, dryRun = true;
+    int order = 0;             // counts up with each send started, so the newest of a role is known
+    bool sysexOpen = false;    // an F0 has gone out and its F7 has not: nothing else may be sent between
     std::string expectedCollectionId, verificationStatus = "none", ackStatus = "none", ackHex, nakHex;
     int retriesRemaining = 0, retryCount = 0;
     Value dumpCollection;
@@ -334,6 +362,8 @@ struct DeviceService::Impl
     Array monitor, issues;
     int serial = 0;
     bool monitorChanged = false;
+    std::int64_t monitorPublished = 0;           // the eventId of the newest entry the pages were sent
+    int bulkOrder = 0;
     std::map<std::string, BulkSend> bulkSends;   // by bulkSendId: kept, as the page lists them, until replaced
     std::map<fs::path, fs::file_time_type> seen; // the user folder's files, as last read
 
@@ -386,12 +416,20 @@ struct DeviceService::Impl
         auto path = folder / (id + ".mo-device.json");
         auto temp = path;
         temp += ".tmp";
-        if (fs::exists (temp)) throw Error ("Profile save already in progress");
-        std::ofstream file (temp, std::ios::binary);
+        // Everything here runs on the page thread, so no other save is in progress: a temp file
+        // found here was left by a save that failed, and is written over. A save that fails takes
+        // its temp file with it, so it does not stand in the folder for good.
+        std::ofstream file (temp, std::ios::binary | std::ios::trunc);
         file << cv::write (value);
         file.close();
-        if (!file) throw Error ("Cannot write profile");
-        fs::rename (temp, path);
+        std::error_code failed;
+        if (file) fs::rename (temp, path, failed);
+        if (! file || failed)
+        {
+            std::error_code ignored;
+            fs::remove (temp, ignored);
+            throw Error ("Cannot write profile");
+        }
         profiles[id] = value;
         std::error_code ignored;
         seen[path] = fs::last_write_time (path, ignored);
@@ -487,6 +525,14 @@ struct DeviceService::Impl
         return out;
     }
 
+    // The role's entry, made if the role is new: the page names roles, so their number is held.
+    Mapping& roleFor (const std::string& role)
+    {
+        if (auto found = roles.find (role); found != roles.end()) return found->second;
+        if (roles.size() >= maxRoles) throw Error ("Too many device roles");
+        return roles[role];
+    }
+
     void mapRole (const std::string& role, const std::string& id, const Object& p)
     {
         if (!id.empty()) get (id);
@@ -538,27 +584,40 @@ struct DeviceService::Impl
         }
         if (outputPort) next.outputHandle = outputPort->handle;
         if (inputPort) next.inputHandle = inputPort->handle;
-        roles[role] = std::move (next);
+        roleFor (role) = std::move (next);
     }
 
     void record (std::string_view role, std::string_view direction, View bytes, std::string_view semantic = {}, std::string_view status = {})
     {
         if (monitor.size() >= 500) monitor.erase (monitor.begin());
         auto entry = fields ({{"id", ++serial}, {"eventId", serial}, {"timestamp", isoNow()}, {"deviceRole", role},
-            {"direction", direction}, {"messageType", messageType (bytes)}, {"hex", hex (bytes)},
+            {"direction", direction}, {"messageType", messageType (bytes)}, {"hex", monitorHex (bytes)},
             {"status", status.empty() ? std::string ("ok") : std::string (status)}});
         if (! semantic.empty()) entry.set ("semantic", semantic);
         monitor.emplace_back (entry);
         monitorChanged = true;
     }
 
-    Object monitorSnapshot() const { return fields ({{"full", true}, {"events", monitor}}); }
+    // The whole monitor, for a page that asks for it; what follows goes out as only what is new.
+    Object monitorSnapshot()
+    {
+        monitorPublished = serial;
+        monitorChanged = false;
+        return fields ({{"full", true}, {"events", monitor}});
+    }
 
+    // Only the entries the pages have not been sent, as { full: false }, which the page adds to
+    // what it holds. The whole monitor used to go out for each message that came in: 500 entries
+    // of JSON, again and again while MIDI flowed.
     void publishMonitor()
     {
         if (! monitorChanged) return;
         monitorChanged = false;
-        emit ("midiMonitorEvents", monitorSnapshot());
+        Array fresh;
+        for (const auto& entry : monitor)
+            if (integer (entry.asObject(), "eventId") > monitorPublished) fresh.push_back (entry);
+        monitorPublished = serial;
+        if (! fresh.empty()) emit ("midiMonitorEvents", fields ({{"full", false}, {"events", fresh}}));
     }
 
     void setRoleState (const std::string& role, std::string_view state, std::string_view message)
@@ -571,6 +630,18 @@ struct DeviceService::Impl
 
     // startBulkDumpSend: a dump (one message or many, as hex) cut into chunks, sent one chunk at a
     // time as each falls due (poll), or, as a dry run, only cut and shown.
+    // A real send with chunks still to go.
+    static bool sending (const BulkSend& job) { return ! job.dryRun && ! job.cancelled && job.status == "running"; }
+
+    // Whether a send to the role is part-way through a SysEx: between its chunks the device takes
+    // anything else as an error, or as the dump's data.
+    bool insideBulkSysex (const std::string& role) const
+    {
+        for (auto& [id, job] : bulkSends)
+            if (job.deviceRole == role && sending (job) && job.sysexOpen) return true;
+        return false;
+    }
+
     Value startBulkSend (const Object& p)
     {
         auto id = said (p, "bulkSendId");
@@ -597,7 +668,7 @@ struct DeviceService::Impl
             const auto defaultDelay = whole (timing, "bulkChunkDelayMs", whole (timing, "interMessageDelayMs",
                                              whole (timing, "minDelayBetweenMessagesMs", 50)));
             job.chunkSizeBytes = std::clamp (whole (p, "chunkSizeBytes", whole (p, "bulkChunkBytes", whole (p, "chunkBytes", defaultSize))), 1, maxBulkBytes);
-            job.chunkDelayMs = std::max (0, whole (p, "chunkDelayMs", whole (p, "bulkChunkDelayMs", defaultDelay)));
+            job.chunkDelayMs = std::clamp (whole (p, "chunkDelayMs", whole (p, "bulkChunkDelayMs", defaultDelay)), 0, maxBulkChunkDelayMs);
             job.dryRun = ! p.contains ("dryRun") || truthy (p.find ("dryRun"));
             job.label = said (p, "label");
             if (job.label.empty()) job.label = "Bulk dump send";
@@ -621,7 +692,13 @@ struct DeviceService::Impl
             {
                 auto m = roles.find (job.deviceRole);
                 if (m == roles.end() || (! m->second.output && ! m->second.simulator)) throw Error ("No matching MIDI output mapped");
+                // One send at a time to a role: the chunks of two would reach the device mixed, as
+                // one broken SysEx. That holds for a send started again under its own id too.
+                for (auto& [other, running] : bulkSends)
+                    if (running.deviceRole == job.deviceRole && sending (running))
+                        throw Error ("A bulk dump is already being sent to " + job.deviceRole);
             }
+            job.order = ++bulkOrder;
             const auto now = nowMs();
             for (int offset = 0; offset < job.totalBytes; offset += job.chunkSizeBytes)
             {
@@ -630,7 +707,7 @@ struct DeviceService::Impl
                 chunk.offset = offset;
                 chunk.bytes.assign (bytes.begin() + offset, bytes.begin() + std::min (offset + job.chunkSizeBytes, job.totalBytes));
                 chunk.status = job.dryRun ? "preview" : "queued";
-                chunk.dueTimeMs = job.dryRun ? 0.0 : now + double (chunk.index * job.chunkDelayMs);
+                chunk.dueTimeMs = job.dryRun ? 0.0 : now + double (chunk.index) * double (job.chunkDelayMs);
                 job.chunks.push_back (std::move (chunk));
             }
             job.refresh();
@@ -695,6 +772,11 @@ struct DeviceService::Impl
             chunk->status = "sent";
             chunk->sentAtMs = nowMs();
             chunk->error.clear();
+            for (auto b : chunk->bytes)
+            {
+                if (b == 0xf0) job.sysexOpen = true;
+                else if (b == 0xf7) job.sysexOpen = false;
+            }
             record (job.deviceRole, "out", chunk->bytes, semantic);
         }
         else
@@ -722,10 +804,26 @@ struct DeviceService::Impl
             if (given.empty()) return false;
             try { return hex (parseHex (given)) == heard; } catch (const std::exception&) { return false; }
         };
+        // Only the role's newest send that is still running or still waiting for its answer hears
+        // it. Every send is kept for the page's list, and a finished one that took the reply too
+        // would be queued whole again by a NAK meant for the send after it. A finished send waits
+        // only while nothing real has been sent to the role since: its answer never came, and a
+        // later message that looks like a NAK is not about it.
+        int newest = 0;
+        for (auto& [id, job] : bulkSends)
+            if (job.deviceRole == role && ! job.dryRun) newest = std::max (newest, job.order);
+        BulkSend* waiting = nullptr;
+        for (auto& [id, job] : bulkSends)
+        {
+            const bool open = sending (job)
+                              || ((job.ackStatus == "waiting" || job.ackStatus == "retrying") && job.order == newest);
+            if (job.deviceRole == role && ! job.dryRun && ! job.cancelled && open
+                && (waiting == nullptr || job.order > waiting->order)) waiting = &job;
+        }
         bool handled = false;
         for (auto& [id, job] : bulkSends)
         {
-            if (job.deviceRole != role) continue;
+            if (&job != waiting) continue;
             if (same (job.ackHex))
             {
                 job.ackStatus = "ack";
@@ -745,9 +843,10 @@ struct DeviceService::Impl
                         chunk.status = "queued";
                         chunk.error.clear();
                         chunk.sentAtMs = 0;
-                        chunk.dueTimeMs = now + double (chunk.index * job.chunkDelayMs);
+                        chunk.dueTimeMs = now + double (chunk.index) * double (job.chunkDelayMs);
                     }
                     job.simulated.clear();
+                    job.sysexOpen = false;
                 }
                 else
                 {
@@ -978,8 +1077,7 @@ struct DeviceService::Impl
         {
             const auto id = said (p, "id");
             if (id.empty()) return fail ("the profile must be named, as profiles gives it");
-            const auto* channel = p.find ("channel");
-            s->setProfile (muid, id, truthy (p.find ("on")), channel != nullptr && channel->isNumber() ? int (channel->asNumber()) : 0);
+            s->setProfile (muid, id, truthy (p.find ("on")), std::clamp (whole (p, "channel", 0), 0, 16));
             return true;
         }
         return fail ("\"" + op + "\" is not something ce.ci does");
@@ -1062,8 +1160,12 @@ struct DeviceService::Impl
 
     Object transmit (const std::string& role, const std::string& id, const Packets& packets, bool dry)
     {
-        auto& m = roles[role];
+        // A preview needs no mapping, so a role that has none is not given one for it.
+        Mapping none;
+        auto found = roles.find (role);
+        auto& m = found != roles.end() ? found->second : none;
         if (!dry && (m.profile != id || (!m.output && !m.simulator))) throw Error ("No matching MIDI output mapped");
+        if (!dry && insideBulkSysex (role)) throw Error ("A bulk dump is being sent: try again when it has finished");
         Array messages;
         for (const auto& bytes : packets)
         {
@@ -1103,6 +1205,11 @@ struct DeviceService::Impl
             if (values) { entry.set ("values", *values); ++done; }
             else ++failed;
             m.deadline = {};
+            // Counted before the next request goes out: if that throws, the entry just settled is
+            // not left settled and uncounted, to be asked for a second time.
+            s.set ("completed", done);
+            s.set ("failed", failed);
+            s.set ("pending", int (entries.size()) - done - failed);
         }
         if (done + failed < int (entries.size()))
         {
@@ -1123,9 +1230,42 @@ struct DeviceService::Impl
         s.set ("pending", int (entries.size()) - done - failed);
     }
 
+    // Whether a dump can be the answer the scan is waiting for. Every slot's answer is the same kind
+    // of dump, so one that comes after its slot timed out would be taken for the next slot's, and
+    // every name after it would sit one slot off. A dump that says which slot it is (a value under
+    // the scan's slot variable) is refused when it names the slot that has just timed out; one that
+    // does not say is taken as before.
+    //
+    // The number in the dump need not be the number asked for: a device may count from 0 where the
+    // list counts from 1, or start again in each bank. So the two are not held equal. The distance
+    // between them is kept from each answer taken, and the late answer is known by naming, at that
+    // distance, the slot before this one.
+    static bool answersAwaitedSlot (Mapping& m, const Object& values)
+    {
+        if (m.deadline == Clock::time_point{}) return false;       // nothing has been asked
+        const auto* told = values.find (text (m.scan, "slotVariable"));
+        const auto* entries = m.scan.find ("entries");
+        if (told == nullptr || entries == nullptr) return true;
+        const auto& list = entries->asArray();
+        const auto at = std::size_t (integer (m.scan, "completed") + integer (m.scan, "failed"));
+        if (at >= list.size()) return false;
+        const auto* asked = list[at].asObject().find ("slot");
+        if (asked == nullptr || ! told->isNumber() || ! asked->isNumber()) return true;
+        const auto shift = told->asNumber() - asked->asNumber();
+        if (m.slotShift && shift != *m.slotShift && at > 0)
+        {
+            const auto& before = list[at - 1].asObject();
+            const auto* slot = before.find ("slot");
+            if (text (before, "status") == "failed" && slot != nullptr && slot->isNumber()
+                && told->asNumber() - *m.slotShift == slot->asNumber()) return false;
+        }
+        m.slotShift = shift;
+        return true;
+    }
+
     Object scan (const std::string& role, const std::string& id, const Object& p, bool dry)
     {
-        auto& m = roles[role];
+        auto& m = roleFor (role);
         if (text (m.scan, "status") == "running") throw Error ("Scan already active");
         if (!dry && (((!m.input || !m.output) && !m.simulator) || id != m.profile)) throw Error ("Scan needs mapped MIDI input and output");
         auto& profile = get (id);
@@ -1145,6 +1285,7 @@ struct DeviceService::Impl
             {"timeoutMs", integer (def, "timeoutMs", 2000)}, {"expectedDumpId", text (sub (def, "response"), "dump")},
             {"total", int (entries.size())}, {"running", !dry}, {"status", dry ? "preview" : "running"}, {"entries", entries}});
         m.deadline = {};
+        m.slotShift.reset();
         advance (m);
         return m.scan;
     }
@@ -1162,7 +1303,7 @@ struct DeviceService::Impl
             return result;
         }
         if (bytes.empty() || bytes.front() != 240) return result;
-        auto& m = roles[role];
+        auto& m = roleFor (role);
         bool identity = bytes.size() > 4 && bytes[1] == 126 && bytes[3] == 6 && bytes[4] == 2;
         std::string dump;
         auto values = identity ? identityReply (get (id), bytes) : dumpValues (get (id), bytes, &dump);
@@ -1171,7 +1312,8 @@ struct DeviceService::Impl
         if (identity) m.settings.set ("identity", values);
         else for (auto& [key, v] : values) m.state.set (key, v);
         if (! identity && ! dump.empty()) verifyBulkSends (role, id, dump, values);
-        if (!identity && !dump.empty() && id == m.profile && text (m.scan, "status") == "running" && text (m.scan, "expectedDumpId") == dump)
+        if (!identity && !dump.empty() && id == m.profile && text (m.scan, "status") == "running" && text (m.scan, "expectedDumpId") == dump
+            && answersAwaitedSlot (m, values))
         {
             advance (m, &values);
             emit ("presetListScanUpdated", m.scan);
@@ -1233,7 +1375,7 @@ struct DeviceService::Impl
         if (event == "getMidiMonitorEvents" || event == "clearMidiMonitorEvents")
         {
             if (event == "clearMidiMonitorEvents") monitor.clear();
-            return fields ({{"full", true}, {"events", monitor}});
+            return monitorSnapshot();
         }
         if (event == "getPresetListScans")
         {
@@ -1291,7 +1433,7 @@ struct DeviceService::Impl
         auto tx = transmit (role, id, packets, dry);
         tx.set ("parameterId", key);
         tx.set ("semanticValue", value);
-        if (event == "setDeviceParameter") roles[role].state.set (std::string (key), value);
+        if (event == "setDeviceParameter") roleFor (role).state.set (std::string (key), value);
         result.set ("transaction", tx);
         result.set ("parameterId", key);
         result.set ("runtimeState", state (false));
@@ -1323,9 +1465,16 @@ void DeviceService::setUserProfilesFolder (const fs::path& folder) { impl->folde
 
 void DeviceService::loadProfiles (const fs::path& directory)
 {
-    if (!fs::is_directory (directory)) return;
-    for (auto& entry : fs::recursive_directory_iterator (directory, fs::directory_options::skip_permission_denied))
-        if (entry.is_regular_file() && entry.path().filename().u8string().ends_with (u8".mo-device.json"))
+    // With error codes throughout: a folder that cannot be read (a network drive gone, a broken
+    // link) ends the listing, and must not end the program that asked for it at startup.
+    std::error_code failed;
+    if (!fs::is_directory (directory, failed)) return;
+    fs::recursive_directory_iterator it (directory, fs::directory_options::skip_permission_denied, failed);
+    for (; ! failed && it != fs::recursive_directory_iterator(); it.increment (failed))
+    {
+        const auto& entry = *it;
+        std::error_code unreadable;
+        if (entry.is_regular_file (unreadable) && entry.path().filename().u8string().ends_with (u8".mo-device.json"))
         {
             try
             {
@@ -1334,6 +1483,8 @@ void DeviceService::loadProfiles (const fs::path& directory)
             }
             catch (const std::exception& error) { impl->issues.emplace_back (utf8Path (entry.path()) + ": " + error.what()); }
         }
+    }
+    if (failed) impl->issues.emplace_back (utf8Path (directory) + ": " + failed.message());
 }
 
 bool DeviceService::handle (std::string_view event, const Value& payload)
@@ -1368,7 +1519,7 @@ bool DeviceService::handle (std::string_view event, const Value& payload)
     if (event == "overrideDeviceIdentityMismatch") impl->emit ("deviceSessionState", impl->state (true));
     if (event == "requestMidiCiDiscovery" || event == "startBulkDumpSend" || event == "cancelBulkDumpSend")
         impl->emit ("deviceSessionState", impl->state (true));
-    // The monitor is pushed whole whenever it grew, as the page's monitor expects.
+    // What the monitor gained goes to the page, which adds it to the log it holds.
     impl->publishMonitor();
     return true;
 }

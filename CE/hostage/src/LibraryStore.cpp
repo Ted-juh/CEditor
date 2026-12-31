@@ -627,13 +627,24 @@ void readColumn (const Statement& s, int i, Col col, LibraryRecord& r)
     }
 }
 
-bool hasDatabaseHeader (const fs::path& file)
+/** What the first bytes of the file say. `cannotRead` is not `notDatabase`: a file that could
+    not be opened or read (no permission, locked by another program, a drive that went away) has
+    told us nothing about what it holds, and is left exactly where it is. */
+enum class Header { database, notDatabase, cannotRead };
+
+Header readDatabaseHeader (const fs::path& file)
 {
     static constexpr char magic[] = "SQLite format 3";   // 16 bytes with its terminator
     char header[sizeof (magic)] = {};
     std::ifstream in (file, std::ios::binary);
-    return in.is_open() && in.read (header, (std::streamsize) sizeof (header)) && in.gcount() == (std::streamsize) sizeof (header)
-             && std::memcmp (header, magic, sizeof (magic)) == 0;
+    if (! in.is_open())
+        return Header::cannotRead;
+    in.read (header, (std::streamsize) sizeof (header));
+    if (in.bad())
+        return Header::cannotRead;
+    // Read to its end and shorter than a header, or a different header: really not a database.
+    return in.gcount() == (std::streamsize) sizeof (header) && std::memcmp (header, magic, sizeof (magic)) == 0
+             ? Header::database : Header::notDatabase;
 }
 
 bool isUnreadable (int primaryCode)
@@ -792,9 +803,13 @@ public:
     /** What changed since `sinceRev`, applied to a library's records and collections directly, so
         the journal does not hear of it: it is what is stored, not a change to store. Returns how many
         records and collections this changed in memory — which is what another process wrote,
-        since this process's own writes are already there. */
+        since this process's own writes are already there. A row this sync wrote itself
+        (`ownWrites`) is read back like any other, since another process may have changed other
+        fields of it, but is not counted: it comes back unlike the copy in memory in ways that are
+        not a change (its versions' states not loaded, its numbers as the database rounds them),
+        and every write was reported as somebody else's. */
     int pull (std::vector<LibraryRecord>& records, std::vector<SmartCollection>& collections,
-              std::int64_t sinceRev)
+              std::int64_t sinceRev, const std::set<std::string>& ownWrites = {})
     {
         int changed = 0;
 
@@ -863,7 +878,8 @@ public:
                     if (! (existing == record))
                     {
                         existing = std::move (record);
-                        ++changed;
+                        if (ownWrites.count (existing.recordId) == 0)
+                            ++changed;
                     }
                 }
                 else
@@ -1081,15 +1097,19 @@ struct LibraryStore::Impl
 
     std::int64_t readDataVersion()  { return connection.queryInt ("PRAGMA data_version"); }
 
-    enum class Opened { ok, unreadable, newer };
+    enum class Opened { ok, unreadable, newer, cannotRead };
 
     Opened openExisting (const fs::path& databaseFile, Library& into)
     {
         // Looked at before SQLite is. Given a file whose header is not a database's, SQLite
         // reports NOTADB — and on the way deletes a -wal beside it as stale. That log may be the
         // only copy of the last changes, and it belongs with the file when the file is set aside.
-        if (! hasDatabaseHeader (databaseFile))
-            return Opened::unreadable;
+        switch (readDatabaseHeader (databaseFile))
+        {
+            case Header::database:    break;
+            case Header::notDatabase: return Opened::unreadable;
+            case Header::cannotRead:  return Opened::cannotRead;
+        }
 
         connection.open (databaseFile, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, busyTimeoutMs);
 
@@ -1238,9 +1258,23 @@ LibraryStore::OpenReport LibraryStore::open (const fs::path& databaseFile, const
     std::error_code made;
     fs::create_directories (databaseFile.parent_path(), made);
 
+    // Whether there is a library is asked with an error code, and an answer of "cannot tell" (no
+    // permission, a drive that is not ready) is not "there is none": nothing is built over it.
+    const auto cannotTell = [&databaseFile]
+    {
+        std::error_code error;
+        const auto type = fs::status (databaseFile, error).type();
+        return type == fs::file_type::none || type == fs::file_type::unknown;
+    };
+    if (cannotTell())
+    {
+        report.error = "the library file could not be looked at: " + pathText (databaseFile);
+        return report;
+    }
+
     // Two processes starting at once must not both build a library and have one replace the other
     // after it was opened. Whoever takes the lock builds it; the other finds it there.
-    if (! fs::is_regular_file (databaseFile))
+    if (! fileExists (databaseFile))
     {
         const CreationLock creating (databaseFile);
         if (! creating.held)
@@ -1249,13 +1283,13 @@ LibraryStore::OpenReport LibraryStore::open (const fs::path& databaseFile, const
             return report;
         }
 
-        if (! fs::is_regular_file (databaseFile))
+        if (! fileExists (databaseFile))
         {
             Library contents;
             fs::path importedFrom;
             report.result = OpenResult::created;
 
-            if (legacyJsonFile != fs::path() && fs::is_regular_file (legacyJsonFile))
+            if (legacyJsonFile != fs::path() && fileExists (legacyJsonFile))
             {
                 if (contents.loadFrom (legacyJsonFile) == Library::LoadResult::unreadable)
                 {
@@ -1314,6 +1348,14 @@ LibraryStore::OpenReport LibraryStore::open (const fs::path& databaseFile, const
             case Impl::Opened::newer:
                 impl->close();
                 report.result = OpenResult::newerFormat;
+                return report;
+
+            case Impl::Opened::cannotRead:
+                // Left untouched: it may be a perfectly good library that this user, or this
+                // moment, cannot read.
+                impl->close();
+                report.result = OpenResult::failed;
+                report.error = "the library file could not be read: " + pathText (databaseFile);
                 return report;
 
             case Impl::Opened::unreadable:
@@ -1501,7 +1543,7 @@ LibraryStore::SyncReport LibraryStore::run (Library& library, bool readOthers)
         }
 
         if (readOthers)
-            report.changedByOthers = d.database->pull (library.records, library.smartCollections, d.seenRev);
+            report.changedByOthers = d.database->pull (library.records, library.smartCollections, d.seenRev, written);
         transaction.commit();
 
         // Only a read moves the marks. After a write alone, this process has not seen what others

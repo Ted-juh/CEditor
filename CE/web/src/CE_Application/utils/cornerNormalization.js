@@ -1,5 +1,5 @@
 /**
- * Normalize corner data from the ValueTree. The Corners section has two
+ * Normalize corner data from the document tree. The Corners section has two
  * shapes:
  *   - linked: the root itself carries all the per-corner props (topLeft etc
  *     are ignored)

@@ -57,12 +57,15 @@
 #include "ScriptRuntime.h"
 #include <cb/Files.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <string_view>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -77,6 +80,7 @@
  #endif
  #include <windows.h>   // GetModuleHandleEx/GetModuleFileName — resolve THIS plugin's own folder
 #elif defined(__APPLE__) || defined(__linux__)
+ #include <fcntl.h>     // the open flags the guard reads
  #include <dlfcn.h>     // dladdr — resolve THIS plugin's own folder from a local symbol
 #endif
 
@@ -209,9 +213,34 @@ PyObject* varToPy (const cv::Value& v)
     Py_RETURN_NONE;
 }
 
-cv::Value pyToVar (PyObject* o)
+/** What one conversion out of Python has seen so far. A script can hand over a list or a dict that
+    holds itself (a = []; a.append(a)), or one nested without end, and the conversion is plain C++
+    recursion that the time limit cannot stop: without these limits it ran until the stack was gone
+    and took the host with it. */
+struct PyWalk
+{
+    static constexpr std::size_t kMaxDepth = 64;         // containers inside containers; JavaScript's cap
+    static constexpr std::size_t kMaxValues = 4'000'000; // values in all: stops a list shared at every level
+
+    std::vector<PyObject*> open;   // the containers being converted now, outermost first
+    std::size_t values = 0;
+    std::string leftOut;           // the type of the first dict key that could not be named, if any
+
+    /** True, and the container is noted as open, unless it is already open or too deep. */
+    bool enter (PyObject* container)
+    {
+        if (open.size() >= kMaxDepth) return false;
+        for (auto* held : open) if (held == container) return false;
+        open.push_back (container);
+        return true;
+    }
+    void leave() { open.pop_back(); }
+};
+
+cv::Value pyToVarIn (PyObject* o, PyWalk& walk)
 {
     if (o == nullptr || o == Py_None) return {};
+    if (++walk.values > PyWalk::kMaxValues) return {};
     if (PyBool_Check (o)) return cv::Value (o == Py_True);            // before PyLong: bool is a long subtype
     if (PyLong_Check (o))
     {
@@ -231,22 +260,83 @@ cv::Value pyToVar (PyObject* o)
     if (PyUnicode_Check (o)) return cv::Value (pyStr (o));
     if (PyList_Check (o) || PyTuple_Check (o))
     {
+        // A list already being converted (it holds itself), or one too deep, becomes nothing.
+        if (! walk.enter (o)) return {};
+        // Converting an item can run the script's own code (the str() of an object, below), which
+        // can empty this very list. So each item is held while it is converted, and the length is
+        // asked again each time round: an item that has gone by then is nothing.
         const bool tuple = PyTuple_Check (o);
-        const Py_ssize_t n = tuple ? PyTuple_Size (o) : PyList_Size (o);
         cv::Array arr;
-        for (Py_ssize_t i = 0; i < n; ++i)
-            arr.push_back (pyToVar (tuple ? PyTuple_GetItem (o, i) : PyList_GetItem (o, i))); // borrowed
+        for (Py_ssize_t i = 0; i < (tuple ? PyTuple_Size (o) : PyList_Size (o)); ++i)
+        {
+            PyObject* item = tuple ? PyTuple_GetItem (o, i) : PyList_GetItem (o, i);   // borrowed
+            if (item == nullptr) { PyErr_Clear(); arr.push_back (cv::Value()); continue; }
+            Py_INCREF (item);
+            arr.push_back (pyToVarIn (item, walk));
+            Py_DECREF (item);
+            // An item's own str() raised, or the time limit stopped it: the walk ends here with the
+            // error left as it is, for the call that asked to fail with. Going on would run more of
+            // the script's code with an error pending, and clearing it would lose the time limit.
+            if (PyErr_Occurred()) break;
+        }
+        walk.leave();
         return cv::Value (arr);
     }
     if (PyDict_Check (o))
     {
+        if (! walk.enter (o)) return {};
+        // A copy of what it holds is walked, not the dict: a value's str() is the script's code and
+        // can add to the dict or empty it, which PyDict_Next does not survive. The copy holds every
+        // key and value until the walk is over.
         cv::Object obj;
-        PyObject* key = nullptr; PyObject* val = nullptr; Py_ssize_t pos = 0;
-        while (PyDict_Next (o, &pos, &key, &val))                     // borrowed
+        PyObject* items = PyDict_Items (o);
+        if (items == nullptr) PyErr_Clear();
+        for (Py_ssize_t i = 0; items != nullptr && i < PyList_GET_SIZE (items); ++i)
         {
-            if (PyObject* ks = PyObject_Str (key))
-            { obj.set (pyStr (ks), pyToVar (val)); Py_DECREF (ks); }
+            PyObject* pair = PyList_GET_ITEM (items, i);              // borrowed, held by `items`
+            if (! PyTuple_Check (pair) || PyTuple_GET_SIZE (pair) != 2) continue;
+            PyObject* key = PyTuple_GET_ITEM (pair, 0);
+            // A key names a property when its name can be read without running the script's code:
+            // text, a whole number, a decimal (and what is made of those: the members of a StrEnum
+            // or an IntEnum), True, False and None. Each is read by the base type's own
+            // conversion, never by a __str__ or __repr__ a subclass brings. The name of any other
+            // key (a tuple, bytes, an object) would be its str(), the script's code again, run
+            // here in the middle of the walk: such a key is left out with its value, and the
+            // script is told once for the conversion (pyToVar). Nothing is pending on the way in,
+            // so an error cleared below is one the key's own conversion raised.
+            std::string name;
+            bool named = false;
+            if (PyUnicode_Check (key))
+            {
+                if (const char* utf8 = PyUnicode_AsUTF8 (key)) { name = utf8; named = true; }
+                else PyErr_Clear();                                   // text that is not Unicode: lone surrogates
+            }
+            else
+            {
+                PyObject* ks = nullptr;
+                if (key == Py_None || PyBool_Check (key)) ks = PyObject_Str (key);      // no subclasses
+                else if (PyLong_Check (key))              ks = PyLong_Type.tp_repr (key);
+                else if (PyFloat_Check (key))             ks = PyFloat_Type.tp_repr (key);
+                else
+                {
+                    if (walk.leftOut.empty()) walk.leftOut = Py_TYPE (key)->tp_name;
+                    continue;
+                }
+                if (ks != nullptr && PyUnicode_Check (ks))
+                    if (const char* utf8 = PyUnicode_AsUTF8 (ks)) { name = utf8; named = true; }
+                Py_XDECREF (ks);
+                if (! named) PyErr_Clear();
+            }
+            if (! named)
+            {
+                if (walk.leftOut.empty()) walk.leftOut = Py_TYPE (key)->tp_name;
+                continue;
+            }
+            obj.set (name, pyToVarIn (PyTuple_GET_ITEM (pair, 1), walk));
+            if (PyErr_Occurred()) break;                              // as for a list, above
         }
+        Py_XDECREF (items);
+        walk.leave();
         return cv::Value (std::move (obj));
     }
     if (PyBytes_Check (o))                                            // bytes -> array of ints (sysex)
@@ -260,6 +350,16 @@ cv::Value pyToVar (PyObject* o)
     // Fallback: str() it.
     if (PyObject* s = PyObject_Str (o)) { auto r = cv::Value (pyStr (s)); Py_DECREF (s); return r; }
     return {};
+}
+
+void tellKeyLeftOut (const std::string& type);   // below, with the bridge module it reaches the host by
+
+cv::Value pyToVar (PyObject* o)
+{
+    PyWalk walk;
+    auto value = pyToVarIn (o, walk);
+    if (! walk.leftOut.empty()) tellKeyLeftOut (walk.leftOut);
+    return value;
 }
 
 // --- native `conspire` module: the host bridge -------------------------------------------------
@@ -532,52 +632,66 @@ PyObject* api_feedMidi (PyObject* self, PyObject* args)
 PyObject* api_on  (PyObject* self, PyObject* args);
 PyObject* api_off (PyObject* self, PyObject* args);
 
+/** A bridge call as CPython is given it: the call itself, failed if it came back with an error
+    pending. Converting what a script handed over can run the script's own code (the str() of an
+    object), which can raise, and which is where the time limit stops a script that loops there.
+    A call that answered all the same had CPython replace that error with a SystemError of its
+    own, so the script was no longer told that it had been stopped, and could catch what it was
+    told as an ordinary Exception. */
+template <PyCFunction call>
+PyObject* orRaise (PyObject* self, PyObject* args)
+{
+    PyObject* answer = call (self, args);
+    if (answer != nullptr && PyErr_Occurred()) Py_CLEAR (answer);
+    return answer;
+}
+
 PyMethodDef apiMethods[] = {
-    { "set",           api_set,           METH_VARARGS, nullptr },
-    { "get",           api_get,           METH_VARARGS, nullptr },
-    { "whyNoValue",    api_whyNoValue,    METH_VARARGS, nullptr },
-    { "sendCC",        api_sendCC,        METH_VARARGS, nullptr },
-    { "sendNRPN",      api_sendNRPN,      METH_VARARGS, nullptr },
-    { "sendSysex",     api_sendSysex,     METH_VARARGS, nullptr },
-    { "sendMidi",      api_sendMidi,      METH_VARARGS, nullptr },
-    { "saveSetting",   api_saveSetting,   METH_VARARGS, nullptr },
-    { "loadSetting",   api_loadSetting,   METH_VARARGS, nullptr },
-    { "listSettings",  api_listSettings,  METH_VARARGS, nullptr },
-    { "forgetSetting", api_forgetSetting, METH_VARARGS, nullptr },
-    { "settingsAvailable", api_settingsAvailable, METH_VARARGS, nullptr },
-    { "requestDump",   api_requestDump,   METH_VARARGS, nullptr },
-    { "applyDump",     api_applyDump,     METH_VARARGS, nullptr },
-    { "deviceDefine",  api_deviceDefine,  METH_VARARGS, nullptr },
-    { "sendDump",      api_sendDump,      METH_VARARGS, nullptr },
-    { "buildDump",     api_buildDump,     METH_VARARGS, nullptr },
-    { "deviceQuery",   api_deviceQuery,   METH_VARARGS, nullptr },
-    { "panelQuery",    api_panelQuery,    METH_VARARGS, nullptr },
-    { "deviceWrite",   api_deviceWrite,   METH_VARARGS, nullptr },
-    { "deviceSet",     api_deviceSet,     METH_VARARGS, nullptr },
-    { "transportState", api_transportState, METH_NOARGS,  nullptr },
-    { "nowMs",         api_nowMs,         METH_NOARGS,  nullptr },
-    { "animate",       api_animate,       METH_VARARGS, nullptr },
-    { "animateStop",   api_animateStop,   METH_VARARGS, nullptr },
-    { "animateRunning", api_animateRunning, METH_VARARGS, nullptr },
-    { "animateValue",  api_animateValue,  METH_VARARGS, nullptr },
-    { "animateList",   api_animateList,   METH_NOARGS,  nullptr },
-    { "animatePause",  api_animatePause,  METH_VARARGS, nullptr },
-    { "animateResume", api_animateResume, METH_VARARGS, nullptr },
-    { "animateReverse", api_animateReverse, METH_VARARGS, nullptr },
-    { "animateFinish", api_animateFinish, METH_VARARGS, nullptr },
-    { "startTimer",    api_startTimer,    METH_VARARGS, nullptr },
-    { "stopTimer",     api_stopTimer,     METH_VARARGS, nullptr },
-    { "run",           api_run,           METH_VARARGS, nullptr },
-    { "emit",          api_emit,          METH_VARARGS, nullptr },
-    { "log",           api_log,           METH_VARARGS, nullptr },
-    { "logAt",         api_logAt,         METH_VARARGS, nullptr },
-    { "beginTransmit", api_beginTransmit, METH_VARARGS, nullptr },
-    { "beginRoute",    api_beginRoute,    METH_VARARGS, nullptr },
-    { "endRoute",      api_endRoute,      METH_NOARGS,  nullptr },
-    { "feedMidi",      api_feedMidi,      METH_VARARGS, nullptr },
-    { "endTransmit",   api_endTransmit,   METH_NOARGS,  nullptr },
-    { "on",            api_on,            METH_VARARGS, nullptr },
-    { "off",           api_off,           METH_VARARGS, nullptr },
+    { "set",               orRaise<api_set>,               METH_VARARGS, nullptr },
+    { "get",               orRaise<api_get>,               METH_VARARGS, nullptr },
+    { "whyNoValue",        orRaise<api_whyNoValue>,        METH_VARARGS, nullptr },
+    { "sendCC",            orRaise<api_sendCC>,            METH_VARARGS, nullptr },
+    { "sendNRPN",          orRaise<api_sendNRPN>,          METH_VARARGS, nullptr },
+    { "sendSysex",         orRaise<api_sendSysex>,         METH_VARARGS, nullptr },
+    { "sendMidi",          orRaise<api_sendMidi>,          METH_VARARGS, nullptr },
+    { "saveSetting",       orRaise<api_saveSetting>,       METH_VARARGS, nullptr },
+    { "loadSetting",       orRaise<api_loadSetting>,       METH_VARARGS, nullptr },
+    { "listSettings",      orRaise<api_listSettings>,      METH_VARARGS, nullptr },
+    { "forgetSetting",     orRaise<api_forgetSetting>,     METH_VARARGS, nullptr },
+    { "settingsAvailable", orRaise<api_settingsAvailable>, METH_VARARGS, nullptr },
+    { "requestDump",       orRaise<api_requestDump>,       METH_VARARGS, nullptr },
+    { "applyDump",         orRaise<api_applyDump>,         METH_VARARGS, nullptr },
+    { "deviceDefine",      orRaise<api_deviceDefine>,      METH_VARARGS, nullptr },
+    { "sendDump",          orRaise<api_sendDump>,          METH_VARARGS, nullptr },
+    { "buildDump",         orRaise<api_buildDump>,         METH_VARARGS, nullptr },
+    { "deviceQuery",       orRaise<api_deviceQuery>,       METH_VARARGS, nullptr },
+    { "panelQuery",        orRaise<api_panelQuery>,        METH_VARARGS, nullptr },
+    { "deviceWrite",       orRaise<api_deviceWrite>,       METH_VARARGS, nullptr },
+    { "deviceSet",         orRaise<api_deviceSet>,         METH_VARARGS, nullptr },
+    { "transportState",    orRaise<api_transportState>,    METH_NOARGS,  nullptr },
+    { "nowMs",             orRaise<api_nowMs>,             METH_NOARGS,  nullptr },
+    { "animate",           orRaise<api_animate>,           METH_VARARGS, nullptr },
+    { "animateStop",       orRaise<api_animateStop>,       METH_VARARGS, nullptr },
+    { "animateRunning",    orRaise<api_animateRunning>,    METH_VARARGS, nullptr },
+    { "animateValue",      orRaise<api_animateValue>,      METH_VARARGS, nullptr },
+    { "animateList",       orRaise<api_animateList>,       METH_NOARGS,  nullptr },
+    { "animatePause",      orRaise<api_animatePause>,      METH_VARARGS, nullptr },
+    { "animateResume",     orRaise<api_animateResume>,     METH_VARARGS, nullptr },
+    { "animateReverse",    orRaise<api_animateReverse>,    METH_VARARGS, nullptr },
+    { "animateFinish",     orRaise<api_animateFinish>,     METH_VARARGS, nullptr },
+    { "startTimer",        orRaise<api_startTimer>,        METH_VARARGS, nullptr },
+    { "stopTimer",         orRaise<api_stopTimer>,         METH_VARARGS, nullptr },
+    { "run",               orRaise<api_run>,               METH_VARARGS, nullptr },
+    { "emit",              orRaise<api_emit>,              METH_VARARGS, nullptr },
+    { "log",               orRaise<api_log>,               METH_VARARGS, nullptr },
+    { "logAt",             orRaise<api_logAt>,             METH_VARARGS, nullptr },
+    { "beginTransmit",     orRaise<api_beginTransmit>,     METH_VARARGS, nullptr },
+    { "beginRoute",        orRaise<api_beginRoute>,        METH_VARARGS, nullptr },
+    { "endRoute",          orRaise<api_endRoute>,          METH_NOARGS,  nullptr },
+    { "feedMidi",          orRaise<api_feedMidi>,          METH_VARARGS, nullptr },
+    { "endTransmit",       orRaise<api_endTransmit>,       METH_NOARGS,  nullptr },
+    { "on",                orRaise<api_on>,                METH_VARARGS, nullptr },
+    { "off",               orRaise<api_off>,               METH_VARARGS, nullptr },
     { nullptr, nullptr, 0, nullptr }
 };
 
@@ -587,6 +701,23 @@ PyModuleDef apiModuleDef = {
     PyModuleDef_HEAD_INIT, "conspire", "CONspire panel host bridge", (Py_ssize_t) sizeof (BridgeOwner),
     apiMethods, nullptr, nullptr, nullptr, nullptr
 };
+
+/** Tells the script, once for a conversion, that a dict it handed over lost a key (pyToVarIn). The
+    host is the one of the interpreter that is current, found through its own `conspire` module;
+    a script that has put something else under that name in sys.modules is told nothing. An error
+    pending from the walk is kept as it is. */
+void tellKeyLeftOut (const std::string& type)
+{
+    PyObject* errorType = nullptr; PyObject* errorValue = nullptr; PyObject* errorTrace = nullptr;
+    PyErr_Fetch (&errorType, &errorValue, &errorTrace);
+    PyObject* modules = PyImport_GetModuleDict();                                   // borrowed
+    PyObject* module = modules != nullptr ? PyDict_GetItemString (modules, "conspire") : nullptr;   // borrowed
+    if (module != nullptr && PyModule_Check (module) && PyModule_GetDef (module) == &apiModuleDef)
+        hostOf (module).logAt ("error", "In a dict handed to the host, a key of type " + type + " was left out with its"
+                                        " value. A key is text, a number, True, False or None.", cv::Value());
+    PyErr_Clear();
+    PyErr_Restore (errorType, errorValue, errorTrace);
+}
 
 // --- Python prelude: globals wrapping `conspire` + helpers (parity with Lua/JS) -----------------
 const char* kPrelude = R"PY(
@@ -8224,6 +8355,475 @@ struct PythonRuntime
     std::string info;   // why it failed, or where the stdlib was found — for the log
 };
 
+// ----------------------------------------------------------------------------------------------
+// What a panel script may not do.
+//
+// A panel can come from anyone, and Python by itself can do whatever the person at the computer
+// can: read and delete files, start programs, talk to the network. Lua and JavaScript scripts get
+// none of that, and reach files through ce.file, which has its own rules. This holds Python to
+// the same: CPython asks an audit hook before each such step (PEP 578), and ours refuses, in the
+// interpreters this engine made and in no other, so a host's own Python is left alone.
+//
+// Refused: starting a program; the network; loading native code (ctypes, or a module from
+// outside Python's own folders); opening a file to write; opening one to read, unless it is of
+// Python's own library, which it needs, or one of a short list of the system's files that the
+// library reads (the time zones, the file types, which system this is); and changing files by
+// name. Each is refused as a PermissionError, which the standard library already treats as the
+// system saying no.
+//
+// The audit hook is not a wall CPython promises to hold against a script written to get past
+// it; it is what stops every script that simply tries. _posixsubprocess is the one way to start
+// a program that asks no hook, so each interpreter is given one that refuses in its place.
+//
+// If the hook cannot be put in place, or the stand-in cannot, there is no interpreter: the
+// instance's Python scripts are switched off and say why, rather than run held to nothing.
+//
+// What a script loses by it, beyond what is meant: socket.socketpair() on Windows, which is made
+// there of a bind and a connect to this computer, and with it asyncio, whose event loop wakes
+// itself through one. The hook is told an address and nothing of who listens on it, so letting
+// those through would let a script talk to any service on the computer; they stay refused, and
+// asyncio is not to be had in a panel script on Windows. A database named by a URI stays refused
+// too, in memory or not: the hook is not told whether the name will be read as a URI, and if it
+// is not, "file::memory:" is a file of that name in the working folder.
+namespace guard
+{
+    // The interpreters held to the rules, by the number CPython gives each one. A number is never
+    // given twice, where an address is: the entry of an interpreter that has ended is taken out
+    // only after it has ended (what it runs on its way out is still held), and by then another
+    // thread may have made a new interpreter where the old one was. Kept by address, taking out
+    // the old one took out the new one with it, or left the new one held by an entry about to go.
+    // By number neither can happen, and a number is in the list once. The hook reads the list
+    // under the GIL; an interpreter leaves it when nothing is held, hence the lock.
+    // (A host that ends its Python and starts it again has CPython count from nought once more.)
+    std::mutex guardedLock;
+    std::vector<std::int64_t> guarded;
+    std::vector<std::string> readRoots;     // Python's own library, canonical: folders end in '/'
+    std::vector<std::string> readAlso;      // the system's files a library module reads, likewise
+    std::atomic<unsigned> askedAfter { 0 }; // how often the hook has heard hookHears() ask
+
+    std::string folderText (const std::filesystem::path& path)
+    {
+        std::error_code ec;
+        auto whole = std::filesystem::absolute (path, ec);
+        if (ec) return {};
+        const auto real = std::filesystem::weakly_canonical (whole, ec);
+        auto text = cb::utf8FromPath (ec ? whole.lexically_normal() : real);
+        for (auto& c : text)
+        {
+            if (c == '\\') c = '/';
+           #if defined(_WIN32)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char> (c - 'A' + 'a');   // names there ignore case
+           #endif
+        }
+        return text;
+    }
+
+    /** Whether `text` is one of `places`, or under one that is a folder. */
+    bool isUnder (const std::vector<std::string>& places, const std::string& text)
+    {
+        for (const auto& place : places)
+            if (place.back() == '/' ? text.size() >= place.size() && text.compare (0, place.size(), place) == 0
+                                    : text == place)
+                return true;
+        return false;
+    }
+
+    /** Whether a canonical path has a folder of installed packages among its names from `from`
+        on. Whole names, in either case: "site-packages-old" is not one, "Site-Packages" is,
+        which is the same folder on Windows and on a Mac and costs nothing elsewhere. */
+    bool inPackages (const std::string& text, std::size_t from)
+    {
+        const auto isName = [&text] (std::size_t at, std::size_t length, std::string_view wanted)
+        {
+            if (length != wanted.size()) return false;
+            for (std::size_t i = 0; i < length; ++i)
+            {
+                char c = text[at + i];
+                if (c >= 'A' && c <= 'Z') c = static_cast<char> (c - 'A' + 'a');
+                if (c != wanted[i]) return false;
+            }
+            return true;
+        };
+        while (from < text.size())
+        {
+            auto to = text.find ('/', from);
+            if (to == std::string::npos) to = text.size();
+            if (isName (from, to - from, "site-packages") || isName (from, to - from, "dist-packages"))
+                return true;
+            from = to + 1;
+        }
+        return false;
+    }
+
+    /** Whether a canonical path is of Python's own library: under one of its folders, or its
+        archive. Not what is installed beside it: on most systems site-packages is a folder inside
+        the library's own (and dist-packages on some), and what pip put there is no more Python's
+        own than any other file. So a path with such a folder below the root is not under it, for
+        a file to read and for a native module to load alike. */
+    bool underReadRoot (const std::string& text)
+    {
+        for (const auto& place : readRoots)
+            if (place.back() == '/' ? text.size() >= place.size() && text.compare (0, place.size(), place) == 0
+                                          && ! inPackages (text, place.size())
+                                    : text == place)
+                return true;
+        return false;
+    }
+
+    /** Whether a canonical path is at least two names below the top of its disk (four on a network
+        share, where the first two name the share): "/usr/" and "c:/" are no place to let a script
+        read everything under. */
+    bool deepEnough (const std::string& text)
+    {
+        std::size_t names = 0;
+        for (std::size_t from = 0; from < text.size();)
+        {
+            auto to = text.find ('/', from);
+            if (to == std::string::npos) to = text.size();
+            if (to > from && ! (names == 0 && text[to - 1] == ':'))   // "c:" is the disk, not a name
+                ++names;
+            from = to + 1;
+        }
+        return names >= (text.compare (0, 2, "//") == 0 ? 4u : 2u);
+    }
+
+    /** Whether our hook is among the ones CPython asks. Adding it can fail without a word: a hook
+        that is already there may refuse a new one, and PySys_AddAuditHook then answers that all
+        went well; and the hooks go when a host ends its Python and starts it again. So this asks
+        with an event of our own and sees whether the hook heard it. The GIL held. */
+    bool hookHears()
+    {
+        const unsigned before = askedAfter.load();
+        if (PySys_Audit ("conspire.guard.asks", nullptr) != 0) PyErr_Clear();
+        return askedAfter.load() != before;
+    }
+
+    /** A path a script gave, as text; empty when it is not a name (a file descriptor, or nothing
+        that can be read as one). `known` says which. */
+    std::string pathGiven (PyObject* given, bool& isName)
+    {
+        isName = false;
+        if (given == nullptr || given == Py_None || PyLong_Check (given))
+            return {};
+        isName = true;
+        PyObject* fs = PyOS_FSPath (given);
+        if (fs == nullptr) { PyErr_Clear(); return {}; }
+        std::string text;
+        if (PyUnicode_Check (fs))
+        {
+            if (const char* utf8 = PyUnicode_AsUTF8 (fs)) text = utf8; else PyErr_Clear();
+        }
+        else if (PyBytes_Check (fs))
+        {
+            if (const char* bytes = PyBytes_AsString (fs)) text = bytes; else PyErr_Clear();
+        }
+        Py_DECREF (fs);
+        return text.empty() ? text : folderText (cb::pathFromUtf8 (text));
+    }
+
+    int refuse (const char* what)
+    {
+        PyErr_Format (PyExc_PermissionError, "A panel script may not %s.", what);
+        return -1;
+    }
+
+    const char* const temporary = "make a temporary file or folder (io.BytesIO and io.StringIO hold data in memory, "
+                                  "and ce.file reads and writes a panel's files)";
+
+    int hook (const char* event, PyObject* args, void*)
+    {
+        const std::string_view name (event);
+        if (name == "conspire.guard.asks") { ++askedAfter; return 0; }
+
+        {
+            const std::int64_t current = PyInterpreterState_GetID (PyInterpreterState_Get());
+            const std::scoped_lock lock (guardedLock);
+            if (std::find (guarded.begin(), guarded.end(), current) == guarded.end())
+                return 0;
+        }
+
+        const auto is = [name] (std::string_view other) { return name == other; };
+        const auto startsWith = [name] (std::string_view start) { return name.substr (0, start.size()) == start; };
+        const auto argument = [args] (Py_ssize_t index) -> PyObject*
+        {
+            return args != nullptr && PyTuple_Check (args) && PyTuple_GET_SIZE (args) > index
+                 ? PyTuple_GET_ITEM (args, index) : nullptr;
+        };
+
+        if (is ("subprocess.Popen") || is ("os.system") || startsWith ("os.exec") || startsWith ("os.spawn")
+            || startsWith ("os.posix_spawn") || is ("os.fork") || is ("os.forkpty") || startsWith ("os.startfile")
+            || is ("pty.spawn") || is ("_winapi.CreateProcess") || is ("os.kill") || is ("os.killpg"))
+            return refuse ("start or stop a program");
+
+        if (startsWith ("ctypes.") || is ("os.add_dll_directory") || is ("sqlite3.load_extension")
+            || is ("sqlite3.enable_load_extension"))
+            return refuse ("load native code");
+
+        if (is ("socket.connect") || is ("socket.bind") || is ("socket.sendto") || is ("socket.sendmsg")
+            || is ("socket.getaddrinfo") || is ("socket.gethostbyname") || is ("socket.gethostbyaddr")
+            || is ("urllib.Request") || is ("webbrowser.open") || startsWith ("http.client.")
+            || startsWith ("ftplib.") || startsWith ("smtplib.") || startsWith ("imaplib.")
+            || startsWith ("poplib.") || startsWith ("nntplib.") || startsWith ("telnetlib."))
+            return refuse ("use the network (ce.osc and the MIDI commands are the ways out)");
+
+        if (is ("os.remove") || is ("os.rename") || is ("os.rmdir") || is ("os.mkdir") || is ("os.chmod")
+            || is ("os.chown") || is ("os.truncate") || is ("os.link") || is ("os.symlink") || is ("os.utime")
+            || is ("os.chflags") || is ("os.setxattr") || is ("os.removexattr") || startsWith ("shutil.")
+            || is ("_winapi.CreateFile") || is ("winreg.CreateKey")
+            || is ("winreg.DeleteKey") || is ("winreg.DeleteValue") || is ("winreg.SetValue")
+            || is ("winreg.SaveKey") || is ("winreg.LoadKey"))
+            return refuse ("change files itself (ce.file reads and writes a panel's files)");
+
+        if (startsWith ("tempfile."))
+            return refuse (temporary);
+
+        if (is ("sqlite3.connect"))
+        {
+            // In memory, or "": a database of its own that SQLite keeps for as long as it is open,
+            // under no name a script chose, and takes away again.
+            PyObject* database = argument (0);
+            const char* text = database != nullptr && PyUnicode_Check (database) ? PyUnicode_AsUTF8 (database) : nullptr;
+            if (text == nullptr) PyErr_Clear();
+            if (text == nullptr || (*text != 0 && std::string_view (text) != ":memory:"))
+                return refuse ("open a database file (\":memory:\" and \"\" are allowed, a URI is not)");
+            return 0;
+        }
+
+        if (is ("open"))
+        {
+            // (path, mode, flags): mode from open(), flags from os.open().
+            bool isName = false;
+            const auto path = pathGiven (argument (0), isName);
+            if (! isName)
+                return 0;   // a descriptor the script already has
+            bool writes = false;
+            if (PyObject* mode = argument (1); mode != nullptr && PyUnicode_Check (mode))
+            {
+                const char* text = PyUnicode_AsUTF8 (mode);
+                if (text == nullptr) { PyErr_Clear(); writes = true; }
+                else writes = std::string_view (text).find_first_of ("wax+") != std::string_view::npos;
+            }
+            else if (PyObject* flags = argument (2); flags != nullptr && PyLong_Check (flags))
+            {
+                // Read-only is 0 everywhere; write-only, both, create, truncate and append are not.
+               #if defined(_WIN32)
+                const long changing = 0x1 | 0x2 | 0x8 | 0x100 | 0x200;
+               #else
+                const long changing = O_WRONLY | O_RDWR | O_APPEND | O_CREAT | O_TRUNC;
+               #endif
+                const long value = PyLong_AsLong (flags);
+                if (value == -1 && PyErr_Occurred()) { PyErr_Clear(); writes = true; }
+                else writes = (value & changing) != 0;
+            }
+            if (writes)
+                return refuse ("write a file itself (ce.file writes a panel's files)");
+            if (path.empty() || ! (underReadRoot (path) || isUnder (readAlso, path)))
+                return refuse ("read a file itself (ce.file reads a panel's files)");
+            return 0;
+        }
+
+        if (is ("import"))
+        {
+            // (module, filename, ...): a filename is given when native code is about to be loaded.
+            PyObject* module = argument (0);
+            const char* text = module != nullptr && PyUnicode_Check (module) ? PyUnicode_AsUTF8 (module) : nullptr;
+            if (text == nullptr) PyErr_Clear();
+            const std::string_view wanted (text != nullptr ? text : "");
+            if (wanted == "ctypes" || wanted == "_ctypes" || wanted == "_posixsubprocess")
+                return refuse ("load native code or start a program");
+            bool isName = false;
+            const auto file = pathGiven (argument (1), isName);
+            if (isName && (file.empty() || ! underReadRoot (file)))
+                return refuse ("load native code from outside Python's own folders");
+            return 0;
+        }
+
+        return 0;
+    }
+
+    /** Once, before Python starts or as soon as this engine meets one that has. Whether it took is
+        not taken from its answer, which can be yes when a hook already there said no: begin()
+        asks the hook itself, for every interpreter, and makes none that it does not hear. */
+    void install()
+    {
+        static const bool added = PySys_AddAuditHook (hook, nullptr) == 0;
+        (void) added;
+    }
+
+    /** Python's own library, asked of sysconfig in the interpreter that is current: the folder
+        of its modules, the folder of its native ones, and the archive when the library is kept as
+        one. Not sys.path and not sys.prefix: in a host's Python the first holds the host's script
+        folders and the user's packages, and the second is all of /usr. With them, the few files
+        of the system that a library module reads to do its work.
+
+        In a virtual environment sysconfig names the environment's own folder as the place of the
+        native modules, and that folder holds the environment's packages and none of the library:
+        it is asked again for the Python the environment was made from, and left out if the answer
+        is the same. The native modules' folder is lib-dynload in that place, where this Python
+        is; the DESTSHARED sysconfig has is where the machine that built Python put it. */
+    bool findReadRoots()
+    {
+        static const char* const ask =
+            "import os, sys, sysconfig\n"
+            "def path(key, **given):\n"
+            "    try: return sysconfig.get_path(key, **given)\n"
+            "    except Exception: return None\n"
+            "own = path('stdlib')\n"
+            "native = path('platstdlib')\n"
+            "if native != own and sys.prefix != sys.base_prefix:\n"
+            "    asked = native\n"
+            "    native = path('platstdlib', vars={'base': sys.base_prefix, 'platbase': sys.base_exec_prefix})\n"
+            "    if native == asked: native = None\n"
+            "found = [own, native]\n"
+            "if os.name == 'nt':\n"
+            "    found.append(os.path.join(sys.base_exec_prefix, 'DLLs'))\n"
+            "elif isinstance(native or own, str):\n"
+            "    found.append(os.path.join(native or own, 'lib-dynload'))\n"
+            "archive = 'python%d%d.zip' % sys.version_info[:2]\n"
+            "found += [p for p in sys.path if isinstance(p, str) and os.path.basename(p).lower() == archive]\n"
+            "found = [p for p in found if isinstance(p, str) and p]\n"
+            "zones = sysconfig.get_config_var('TZPATH')\n"
+            "zones = [p for p in zones.split(os.pathsep) if p] if isinstance(zones, str) and os.name != 'nt' else []\n";
+
+        std::vector<std::string> roots, also;
+        const auto place = [] (std::vector<std::string>& into, const std::string& name, bool folder)
+        {
+            auto text = folderText (cb::pathFromUtf8 (name));
+            while (text.size() > 1 && text.back() == '/') text.pop_back();
+            if (text.empty() || ! deepEnough (text)) return;
+            if (folder) text += '/';
+            if (std::find (into.begin(), into.end(), text) == into.end()) into.push_back (std::move (text));
+        };
+        const auto each = [] (PyObject* list, const auto& use)
+        {
+            for (Py_ssize_t i = 0; list != nullptr && PyList_Check (list) && i < PyList_GET_SIZE (list); ++i)
+                if (const char* text = PyUnicode_Check (PyList_GET_ITEM (list, i))
+                                         ? PyUnicode_AsUTF8 (PyList_GET_ITEM (list, i)) : nullptr)
+                    use (std::string (text));
+                else PyErr_Clear();
+        };
+
+        PyObject* globals = PyDict_New();
+        if (globals == nullptr) { PyErr_Clear(); return false; }
+        PyDict_SetItemString (globals, "__builtins__", PyEval_GetBuiltins());
+        PyObject* done = PyRun_String (ask, Py_file_input, globals, globals);
+        if (done == nullptr) PyErr_Clear();
+        else
+        {
+            Py_DECREF (done);
+            each (PyDict_GetItemString (globals, "found"), [&] (const std::string& name)   // borrowed
+            {
+                const bool archive = name.size() > 4 && name.compare (name.size() - 4, 4, ".zip") == 0;
+                place (roots, name, ! archive);
+            });
+            each (PyDict_GetItemString (globals, "zones"), [&] (const std::string& name) { place (also, name, true); });
+        }
+        Py_DECREF (globals);
+        if (roots.empty()) return false;
+
+       #if ! defined(_WIN32)
+        // Read by zoneinfo (where the time zones are kept when Python was not built to say),
+        // mimetypes (its knownfiles), platform (which system this is) and time (the zone here).
+        // To read only: a write is refused before this list is looked at.
+        for (const char* folder : { "/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinfo", "/etc/zoneinfo" })
+            place (also, folder, true);
+        for (const char* file : { "/etc/mime.types", "/etc/httpd/mime.types", "/etc/httpd/conf/mime.types",
+                                  "/etc/apache/mime.types", "/etc/apache2/mime.types",
+                                  "/usr/local/etc/httpd/conf/mime.types", "/usr/local/lib/netscape/mime.types",
+                                  "/usr/local/etc/mime.types", "/etc/os-release", "/usr/lib/os-release",
+                                  "/System/Library/CoreServices/SystemVersion.plist", "/etc/localtime" })
+            place (also, file, false);
+       #endif
+
+        readRoots = std::move (roots);
+        readAlso = std::move (also);
+        return true;
+    }
+
+    /** With `interpreter` current, the GIL held: from here on its scripts are held to the rules.
+        False, with why, when they cannot be: the caller then ends the interpreter unused. */
+    bool begin (PyInterpreterState* interpreter, std::string& why)
+    {
+        // Heard before anything else: an interpreter the hook does not hear is held to nothing.
+        // One more try at adding it first, for a host that has started its Python afresh.
+        if (! hookHears())
+        {
+            if (PySys_AddAuditHook (hook, nullptr) != 0) PyErr_Clear();
+            if (! hookHears())
+            {
+                why = "this program's Python would not take the rules a panel script is held to "
+                      "(its audit hook was refused), and a script is not run without them";
+                return false;
+            }
+        }
+
+        if (readRoots.empty() && ! findReadRoots())
+        {
+            why = "Python's own library folders could not be found, so a script could be allowed to read nothing";
+            return false;
+        }
+
+        // The one way to start a program that asks no hook, replaced in this interpreter.
+        // And tempfile, told once that its folder is one that cannot be named. Left to find a
+        // folder, it tries to write a file in each one it knows, is refused each time, and reports
+        // "No usable temporary directory found", which says nothing of why. Told this one, it
+        // fails where it first asks for the folder's name, in the words the hook refuses a
+        // temporary file with, and gettempdir() hands a script no path that looks like one. Set
+        // here and not when a script imports tempfile: importlib brings a module in without the
+        // hook hearing of an import, and this interpreter is not held yet, so tempfile's own
+        // imports are not asked about. A library without tempfile has nothing to tell.
+        static const std::string stand = std::string (
+            "import sys, types\n"
+            "def _refused(*a, **k):\n"
+            "    raise PermissionError('A panel script may not start or stop a program.')\n"
+            "_m = types.ModuleType('_posixsubprocess')\n"
+            "_m.fork_exec = _refused\n"
+            "sys.modules['_posixsubprocess'] = _m\n"
+            "class _NoTemporaryFolder:\n"
+            "    def __fspath__(self):\n"
+            "        raise PermissionError(\"A panel script may not ") + temporary + ".\")\n"
+            "    def __repr__(self): return '<no temporary folder in a panel script>'\n"
+            "try:\n"
+            "    import tempfile\n"
+            "    tempfile.tempdir = _NoTemporaryFolder()\n"
+            "except ImportError:\n"
+            "    pass\n";
+        PyObject* globals = PyDict_New();
+        PyObject* done = nullptr;
+        if (globals != nullptr && PyDict_SetItemString (globals, "__builtins__", PyEval_GetBuiltins()) == 0)
+            done = PyRun_String (stand.c_str(), Py_file_input, globals, globals);
+        Py_XDECREF (globals);
+        if (done == nullptr)
+        {
+            why = "the stand-in that keeps a script from starting a program could not be put in place ("
+                + fetchPyError() + ")";
+            PyErr_Clear();
+            return false;
+        }
+        Py_DECREF (done);
+
+        const std::int64_t id = PyInterpreterState_GetID (interpreter);
+        if (id < 0)
+        {
+            PyErr_Clear();
+            why = "the new interpreter has no number to hold it by";
+            return false;
+        }
+        const std::scoped_lock lock (guardedLock);
+        if (std::find (guarded.begin(), guarded.end(), id) == guarded.end())
+            guarded.push_back (id);
+        return true;
+    }
+
+    /** After the interpreter has ended, so that what it runs on its way out is still held: `id` is
+        its number, asked while it was still there. */
+    void end (std::int64_t id)
+    {
+        const std::scoped_lock lock (guardedLock);
+        guarded.erase (std::remove (guarded.begin(), guarded.end(), id), guarded.end());
+    }
+}
+
 /** CPython, initialised once with the bundled stdlib home if there is one, and the GIL let go so
     that each instance can take it for each call into its own interpreter. Never finalised: a plug-in
     cannot know it is the last thing in the process using Python. */
@@ -8232,6 +8832,7 @@ const PythonRuntime& pythonRuntime()
     static const PythonRuntime runtime = []
     {
         PythonRuntime r;
+        guard::install();   // before Python starts where we start it, so nothing runs unasked
         if (Py_IsInitialized())
         {
             r.ok = true;
@@ -8349,7 +8950,9 @@ public:
         PyThreadState* const restore = prev == nullptr ? gilStateToRestore() : nullptr;
         if (prev == nullptr) PyEval_RestoreThread (sub);
         else                 PyThreadState_Swap (sub);
+        const std::int64_t ending = PyInterpreterState_GetID (PyThreadState_GetInterpreter (sub));
         Py_EndInterpreter (sub);
+        guard::end (ending);
         sub = nullptr;
         if (prev != nullptr)         PyEval_RestoreThread (prev);
         else if (restore != nullptr) { PyEval_RestoreThread (restore); PyEval_SaveThread(); }
@@ -8836,6 +9439,17 @@ private:
             return;   // CPython has put back whatever was current
         }
 
+        const auto giveUp = [this, created, prev, restore] (const std::string& why)
+        {
+            initInfo = why;
+            writeLog ("[python] " + initInfo);
+            Py_CLEAR (timeLimit);
+            Py_CLEAR (bridge);
+            Py_EndInterpreter (created);   // leaves nothing current and the GIL let go
+            if (prev != nullptr)         PyEval_RestoreThread (prev);
+            else if (restore != nullptr) { PyEval_RestoreThread (restore); PyEval_SaveThread(); }
+        };
+
         // `created` is current now, so this is its sys.modules.
         bridge = PyModule_Create (&apiModuleDef);
         timeLimit = bridge != nullptr ? PyErr_NewException ("conspire.TimeLimit", PyExc_BaseException, nullptr) : nullptr;
@@ -8844,13 +9458,14 @@ private:
             || PyModule_AddObjectRef (bridge, "TimeLimit", timeLimit) != 0
             || PyDict_SetItemString (modules, "conspire", bridge) != 0)
         {
-            initInfo = "Python: this instance's bridge could not be set up: " + fetchPyError();
-            writeLog ("[python] " + initInfo);
-            Py_CLEAR (timeLimit);
-            Py_CLEAR (bridge);
-            Py_EndInterpreter (created);   // leaves nothing current and the GIL let go
-            if (prev != nullptr)         PyEval_RestoreThread (prev);
-            else if (restore != nullptr) { PyEval_RestoreThread (restore); PyEval_SaveThread(); }
+            giveUp ("Python: this instance's bridge could not be set up: " + fetchPyError());
+            return;
+        }
+
+        // Held to the rules before anything of a panel's can run in it, or not there at all.
+        if (std::string why; ! guard::begin (PyThreadState_GetInterpreter (created), why))
+        {
+            giveUp ("Python scripts are switched off here: " + why + ".");
             return;
         }
 

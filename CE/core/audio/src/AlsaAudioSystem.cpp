@@ -22,6 +22,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -346,8 +347,10 @@ private:
     {
         if (err == -ESTRPIPE)
         {
-            while ((err = snd_pcm_resume (pcm)) == -EAGAIN)
+            // A device that stays suspended must not hold stop() for ever: it joins this thread.
+            while ((err = snd_pcm_resume (pcm)) == -EAGAIN && running)
                 std::this_thread::sleep_for (std::chrono::milliseconds (10));
+            if (! running) return 0;
             err = -EPIPE;
         }
         if (err == -EPIPE || err == -EAGAIN || err == -EINTR)
@@ -364,6 +367,17 @@ private:
         snd_pcm_sframes_t left = stream.bufferSize;
         while (left > 0 && running)
         {
+            // The read or write below blocks until the device moves. One that has stalled (no
+            // interrupts: a hung driver, a card half unplugged) would hold it for ever, and
+            // stop(), which joins this thread, with it. So wait for the device with a limit
+            // first, and look at `running` again each time the limit passes.
+            const int ready = snd_pcm_wait (pcm.handle, 200);
+            if (ready == 0) continue;
+            if (ready < 0)
+            {
+                if (const int err = recover (pcm.handle, ready); err < 0) return err;
+                return 0;
+            }
             const auto n = reading ? snd_pcm_readi (pcm.handle, data, (snd_pcm_uframes_t) left)
                                    : snd_pcm_writei (pcm.handle, data, (snd_pcm_uframes_t) left);
             if (n < 0)
@@ -455,7 +469,7 @@ public:
     std::vector<DeviceInfo> devices() override
     {
         std::vector<DeviceInfo> list;
-        auto d = describe ("default", "Default (ALSA)");
+        auto d = describeOrRecall ("default", "Default (ALSA)");
         if (d.inputChannels > 0 || d.outputChannels > 0)
         {
             d.isDefaultInput = d.inputChannels > 0;
@@ -489,7 +503,7 @@ public:
                 }
                 if (pcmName.empty()) continue;
                 const auto id = "hw:CARD=" + cardId + ",DEV=" + std::to_string (dev);
-                auto info = describe (id, cardName + ": " + pcmName);
+                auto info = describeOrRecall (id, cardName + ": " + pcmName);
                 if (info.inputChannels > 0 || info.outputChannels > 0)
                     list.push_back (std::move (info));
             }
@@ -592,6 +606,35 @@ private:
             if (onDevicesChanged) onDevicesChanged();
         }
     }
+
+    // describe() opens the PCM to ask what it can do, and a hardware PCM opens once: while this
+    // program has a device open, that device (and whatever shares its card) cannot be asked,
+    // and used to drop out of the list or show no channels on the side in use. What it said
+    // when it last could be asked stands in for the side that is missing.
+    DeviceInfo describeOrRecall (const std::string& id, const std::string& name)
+    {
+        auto d = describe (id, name);
+        bool inUse = false;
+        {
+            std::lock_guard g (registry->lock);
+            inUse = ! registry->open.empty();
+        }
+        std::lock_guard g (describedLock);
+        const auto known = described.find (id);
+        if (inUse && known != described.end()
+            && ((d.inputChannels == 0 && known->second.inputChannels > 0)
+                || (d.outputChannels == 0 && known->second.outputChannels > 0)))
+        {
+            d = known->second;
+            d.name = name;
+            return d;
+        }
+        if (d.inputChannels > 0 || d.outputChannels > 0) described[id] = d;
+        return d;
+    }
+
+    std::mutex describedLock;
+    std::map<std::string, DeviceInfo> described;
 
     std::shared_ptr<Registry> registry;
     std::thread watcher;

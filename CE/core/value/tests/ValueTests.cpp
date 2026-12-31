@@ -185,6 +185,14 @@ void testStrings()
     check (cv::parse (cv::write (cv::Value (tricky))).asString() == tricky, "string round trip");
     check (cv::write (cv::Value (std::string ("\x1f", 1))) == "\"\\u001f\"", "control escaped");
     check (cv::write (cv::Value ("\xE2\x82\xAC")) == "\"\xE2\x82\xAC\"", "UTF-8 written as is");
+    check (cv::write (cv::Value ("caf\xE9 \xE2\x82")) == "\"caf\xEF\xBF\xBD \xEF\xBF\xBD\xEF\xBF\xBD\"", "bytes that are not UTF-8 are written as U+FFFD");
+    check (cv::parse (cv::write (cv::Value ("\xC0\xAF\xED\xA0\x80\xFF"))).isString(), "  and what was written reads back");
+    cv::Value deep (1);
+    for (int i = 0; i < 600; ++i) deep = cv::Value (cv::Array { std::move (deep) });
+    check (throwsWrite (deep), "a value nested too deeply is refused, not written");
+    cv::WriteOptions binaryAsNull;
+    binaryAsNull.binary = cv::WriteOptions::Binary::null;
+    check (cv::write (cv::Value (cv::Array { cv::Value (1), cv::Value (cv::Binary { 1, 2 }) }), binaryAsNull) == "[1,null]", "binary data can be written as null");
 }
 
 void testStructure()

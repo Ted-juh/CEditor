@@ -237,9 +237,9 @@ private:
 
         std::vector<fs::path> preserved;
         std::error_code error;
-        for (const auto& entry : fs::directory_iterator (crashStateDirectory(), error))
-            if (entry.is_regular_file (error) && cb::lowerExtension (entry.path()) == ".json")
-                preserved.push_back (entry.path());
+        for (fs::directory_iterator it (crashStateDirectory(), error), end; ! error && it != end; it.increment (error))
+            if (it->is_regular_file (error) && cb::lowerExtension (it->path()) == ".json")
+                preserved.push_back (it->path());
         std::sort (preserved.begin(), preserved.end());   // stamped names sort chronologically
 
         for (int i = 0; i < (int) preserved.size() - maxPreserved; ++i)

@@ -251,6 +251,7 @@ inline std::string toJson (const Value& v)
 {
     cv::WriteOptions o;
     o.nonFinite = cv::WriteOptions::NonFinite::null;
+    o.binary = cv::WriteOptions::Binary::null;
     try { return cv::write (v, o); }
     catch (const std::exception&) { return "null"; }
 }

@@ -140,6 +140,53 @@ int main()
                "the record, its state and its measurement come back");
         check (searchLibrary (reread, "warm").size() == 1 && searchLibrary (reread, "organ").empty(), "search finds it by name");
 
+        // Removed, then adopted again under the same id before the next write (a show import
+        // does this): the removal must not be written after the record and take it away again.
+        {
+            auto again = *back;
+            check (reread.removeRecord (id) && reread.adoptRecord (again) && store.write (reread).ok(),
+                   "a removed record is adopted again and written");
+            LibraryStore second;
+            Library third;
+            second.open (folder / "library.db", folder / "library.json", third);
+            check (third.find (id) != nullptr && reread.find (id) != nullptr, "and it is still in the library");
+        }
+
+        // The same again through a sync, which reads back what it wrote: its own row is not
+        // counted as another process's change.
+        {
+            auto again = *reread.find (id);
+            again.name = "Warm Pad II";
+            // A version with its state in memory: the store hands it back with the state left on
+            // disk, which is how a row read back differs from the one just written.
+            LibraryVersion version;
+            version.versionId = "v-1";
+            version.label = "first";
+            version.savedAtMs = 1;
+            version.stateBlobBase64 = cb::toBase64 (std::string ("earlier", 7));
+            version.stateLength = (int) version.stateBlobBase64.size();
+            again.versions.push_back (version);
+            const bool swapped = reread.removeRecord (id) && reread.adoptRecord (again);
+            const auto synced = store.sync (reread);
+            check (swapped && synced.ok() && synced.written == 1 && synced.changedByOthers == 0,
+                   "a sync does not count its own write as changed by others");
+            check (reread.find (id) != nullptr && reread.find (id)->name == "Warm Pad II", "and the record is as it was written");
+        }
+
+        // Removed, adopted and removed again before the next write. The row is in the database,
+        // so the last removal has to be written: adopted as a new row, it was "never written",
+        // no removal was noted, and the record came back.
+        {
+            auto again = *reread.find (id);
+            check (reread.removeRecord (id) && reread.adoptRecord (again) && reread.removeRecord (id)
+                       && store.write (reread).ok(),
+                   "a record adopted again and then removed is written");
+            LibraryStore second;
+            Library third;
+            second.open (folder / "library.db", folder / "library.json", third);
+            check (third.find (id) == nullptr && reread.find (id) == nullptr, "and it is gone from the database");
+        }
+
         check (library.saveTo (folder / "library.json"), "the library saves as JSON");
         Library fromFile;
         check (fromFile.loadFrom (folder / "library.json") == Library::LoadResult::loaded && fromFile.find (id) != nullptr, "and loads back");

@@ -15,6 +15,7 @@ const char* stateName (cl::LicenceStatus::State state)
     {
         case State::licensed:       return "licensed";
         case State::updatesExpired: return "updatesExpired";
+        case State::notIncluded:    return "notIncluded";
         case State::sunsetUnlocked: return "sunsetUnlocked";
         case State::wrongProduct:   return "wrongProduct";
         case State::tampered:       return "tampered";
@@ -39,7 +40,11 @@ Licence::Licence (Bridge& b, std::filesystem::path folder, std::string publicKey
     bridge.on ("installLicence", [this] (const cv::Value& payload)
     {
         if (store == nullptr) return emitStatus ("This build of CONspire needs no licence.");
-        auto error = store->install (textOf (payload, "code"));
+        const auto result = store->install (textOf (payload, "code"));
+        // A genuine licence that does not include this version is kept, and the status says why.
+        // Anything else that comes back with a message was refused, whatever is stored.
+        if (result.kept) return emitStatus();
+        auto error = result.message;
         if (error.empty() && ! store->activatedHere()) error = store->activateHere();
         emitStatus (error);
     });

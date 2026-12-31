@@ -4099,6 +4099,61 @@ int main()
         runtime.stopAnimation ({});
     }
 
+    // ---- What a Lua table becomes, and what the sandbox leaves ------------------------------------
+    // A table that holds itself used to recurse until the stack was gone; {1,2,n=2} returned from a
+    // handler threw out of the runtime; {[60]=1,[64]=2} came across as a row of nothing.
+    {
+        TestHost host;
+        ScriptRuntime runtime (host);
+        host.runtime = &runtime;
+        cv::Array conv;
+        conv.push_back (makeScript ("conv", "lua", "panel", "onConvert", "*",
+            "function onConvert()\n"
+            "  local t = { n = 1 }\n"
+            "  t.me = t\n"
+            "  log(\"globals\", _G)\n"
+            "  set(\"conv.self\", t)\n"
+            "  local deep = {}\n"
+            "  local at = deep\n"
+            "  for i = 1, 5000 do at.next = {} at = at.next end\n"
+            "  set(\"conv.deep\", deep)\n"
+            "  set(\"conv.sparse\", { [60] = 1, [64] = 2 })\n"
+            "  set(\"conv.zero\", { [0] = \"a\", [1] = \"b\" })\n"
+            "  set(\"conv.half\", { [1.5] = \"x\" })\n"
+            "  set(\"conv.row\", { 5, 6, 7 })\n"
+            "  set(\"conv.hole\", { 5, nil, 7 })\n"
+            "  set(\"conv.sandbox\", tostring(loadfile) .. \"|\" .. tostring(dofile) .. \"|\" .. tostring(string.dump)\n"
+            "      .. \"|\" .. tostring(load(\"\\27Lua\")) .. \"|\" .. tostring(load(\"return 7\")()))\n"
+            "  return { 1, 2, n = 2 }\n"
+            "end\n"));
+        runtime.loadScripts (cv::Value (conv));
+        const auto mixed = runtime.runAction ("onConvert", cv::Value());
+        check (toJson (host.values["conv.self"]) == "{\"me\":null,\"n\":1}" || toJson (host.values["conv.self"]) == "{\"n\":1,\"me\":null}",
+               "Lua: a table that holds itself converts, the inner copy as nothing (got " + toJson (host.values["conv.self"]) + ")");
+        check (host.values["conv.deep"].isObject(), "Lua: a table 5000 deep converts, cut off, without overflowing the stack");
+        check (toJson (host.values["conv.sparse"]) == "{\"60\":1,\"64\":2}" || toJson (host.values["conv.sparse"]) == "{\"64\":2,\"60\":1}",
+               "Lua: sparse number keys keep their values, as an object (got " + toJson (host.values["conv.sparse"]) + ")");
+        check (toJson (host.values["conv.zero"]) == "{\"0\":\"a\",\"1\":\"b\"}" || toJson (host.values["conv.zero"]) == "{\"1\":\"b\",\"0\":\"a\"}",
+               "Lua: a table counted from 0 keeps element 0 (got " + toJson (host.values["conv.zero"]) + ")");
+        check (toJson (host.values["conv.half"]) == "{\"1.5\":\"x\"}", "Lua: a key that is not a whole number keeps its value");
+        check (toJson (host.values["conv.row"]) == "[5,6,7]", "Lua: keys 1..n are still an array");
+        check (toJson (host.values["conv.hole"]) == "[5,null,7]", "Lua: a list with a hole keeps what follows the hole");
+        check (mixed.isObject() && intOf (prop (objectOf (mixed), "n")) == 2 && intOf (prop (objectOf (mixed), "2")) == 2,
+               "Lua: a handler returning {1,2,n=2} returns an object, and nothing is thrown");
+        check (textOf (host.values["conv.sandbox"]) == "nil|nil|nil|nil|7",
+               "Lua: loadfile, dofile and string.dump are gone, and load takes text only (got "
+                   + textOf (host.values["conv.sandbox"]) + ")");
+
+        // A script that is itself a compiled chunk is read as text, like one given to load.
+        cv::Array compiled;
+        compiled.push_back (makeScript ("compiled", "lua", "panel", "onConvert", "*", "\x1bLua"));
+        StringList said;
+        runtime.setErrorLogger ([&said] (const std::string& line) { said.push_back (line); });
+        runtime.loadScripts (cv::Value (compiled));
+        check (txt::contains (txt::join (said, "\n"), "binary chunk"),
+               "Lua: a script that is compiled bytecode is refused as one (got " + txt::join (said, " | ") + ")");
+    }
+
     // ---- Two instances in one process ------------------------------------------------------------
     // Each ScriptRuntime is one plug-in instance (one standalone window). Two copies of one panel,
     // in one DAW, must keep their own variables in Lua and in JavaScript — a global JavaScript

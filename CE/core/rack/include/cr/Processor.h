@@ -39,7 +39,9 @@ public:
         thread never has to build an exception. */
     virtual bool processFailed() const noexcept { return false; }
     virtual void release() {}
-    /** Samples of delay the processor adds; the rack lines parallel paths up by it. */
+    /** Samples of delay the processor adds; the rack lines parallel paths up by it. Asked after
+        prepare(), and again on the main thread at every routing change and at
+        RackHost::refreshLatency, which may be while process() runs: answer from a stored figure. */
     virtual int latency() const { return 0; }
 
     virtual int inputChannels() const  { return 2; }

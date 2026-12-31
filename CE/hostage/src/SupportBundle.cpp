@@ -246,7 +246,36 @@ std::string SupportBundle::writeTo (const fs::path& destination,
         if (! existsAsFile (file))
             return;
 
-        const auto parsed = fromJson (loadFileAsString (file));
+        // A file that does not read as JSON is the evidence itself (a crash half-way through
+        // writing it, say). It used to be parsed to nothing and go in as "null". But nothing
+        // can be taken out of a file that cannot be read, and a session's readable part may
+        // hold a plug-in's saved sound. So it goes in as it stands, under a ".raw" name, only
+        // when the user chose to include state. Otherwise a note goes in its place: enough to
+        // know the file was damaged, where and how badly, and how to send the file itself.
+        const auto text = loadFileAsString (file);
+        cv::Value parsed;
+        try { parsed = cv::parse (text); }
+        catch (const std::exception& problem)
+        {
+            if (options.includeStateBlobs)
+            {
+                addText (name + ".raw", text);
+                return;
+            }
+            cv::Object note;
+            note.set ("file", name);
+            note.set ("damaged", true);
+            note.set ("bytes", (double) text.size());
+            note.set ("digest", SessionRecovery::hashState (text));
+            note.set ("problem", std::string (problem.what()));
+            if (const auto* where = dynamic_cast<const cv::ParseError*> (&problem))
+                note.set ("readingStoppedAtByte", (double) where->offset);
+            note.set ("left out because", "this file does not read as JSON, so plug-in state could not be "
+                                          "removed from it. Export again with plug-in state included to send "
+                                          "the file itself; it then goes in as " + name + ".raw.");
+            addText (name + ".damaged.json", jsonText (cv::Value (std::move (note))));
+            return;
+        }
         addText (name, jsonText (options.includeStateBlobs
                                    ? parsed
                                    : SupportBundle::redactStateBlobs (parsed)));
@@ -293,8 +322,9 @@ std::string SupportBundle::writeTo (const fs::path& destination,
     std::error_code error;
     if (destination.has_parent_path())
         fs::create_directories (destination.parent_path(), error);
-    fs::remove (destination, error);
 
+    // The write replaces a bundle already there, and only once the new one is whole: removing
+    // the old one first left none at all when the write failed.
     if (! writeTextAtomically (destination, archive))
         return "Could not write the support bundle to " + pathText (destination);
 

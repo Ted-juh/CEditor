@@ -177,6 +177,10 @@ public:
 
     /** Message thread, never during process(). */
     virtual bool prepare (double sampleRate, int maxBlock, bool doublePrecision) = 0;
+    /** True when prepare() with these would throw the plug-in's instance away and make another
+        (LV2, whose instance is made for one sample rate). An open view may hold the old instance,
+        so the worker closes the view before such a prepare and opens it again after. */
+    virtual bool prepareReplacesInstance (double sampleRate, int maxBlock) const { (void) sampleRate; (void) maxBlock; return false; }
     virtual void release() = 0;
     virtual void reset() = 0;
     virtual void setNonRealtime (bool) {}
@@ -188,6 +192,21 @@ public:
 
     /** Message thread, every turn: the plug-in's main-thread requests, values to pass on. */
     virtual void idle() {}
+
+    /** Message thread, every turn after idle(): true, once, when the plug-in has asked to be
+        stopped and started again (CLAP's request_restart, VST3's kLatencyChanged). The worker
+        then calls restart() with the audio thread held out of process(), as for prepare(): it
+        deactivates the plug-in and frees the buffers process() is using. restart() answers
+        false when the plug-in would not start again: it is silent from then on, and the worker
+        ends as for a processor that failed, so the host hears of it. */
+    virtual bool restartWanted() { return false; }
+    virtual bool restart() { return true; }
+
+    /** Message thread, every turn after idle(): true, once, when latencySamples() may answer
+        another figure than it last did (CLAP's latency changed, VST3's kLatencyChanged, an LV2
+        latency port that moved). The worker then reads it again and tells the host, which lines
+        its paths up afresh. Nothing is stopped for it. */
+    virtual bool latencyMayHaveChanged() { return false; }
 
     /** Message thread. `resized` is called when the view asks to change size. */
     virtual std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) = 0;

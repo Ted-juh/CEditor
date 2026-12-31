@@ -178,6 +178,55 @@ int main()
         same (col::tokenNameOf (cv::Value ("{accent.hot}")), "accent.hot", "a control-set token's name");
     }
 
+    // A list of bytes with nothing at one place, which a Lua list with a hole in it is by the time
+    // it gets here ({0xF0, nil, 0x41}) and a JavaScript one with a null: the place is no byte, so
+    // sendSysex and sendMidi refuse the list and send none of it.
+    {
+        check (scriptListByte (cv::Value()) < 0, "nothing in a list of bytes is not a byte");
+        check (scriptListByte (cv::Value (0x41)) == 0x41 && scriptListByte (cv::Value ("F7")) == 0xF7,
+               "a number and a hex byte in a list of bytes are bytes");
+    }
+
+    // …and the whole way, from a Lua script through a runtime to the host: the list with a hole in
+    // it sends nothing and says which place is no byte; the list without one is sent.
+    {
+        StringList said, sent;
+        BridgeScriptHost::Callbacks callbacks;
+        callbacks.sendSysex = [&] (const cv::Value& bytes)
+        {
+            std::string hex;
+            if (auto* list = arrayOf (bytes)) for (const auto& b : *list) hex += txt::toHexString (intOf (b)) + " ";
+            sent.push_back (hex);
+        };
+        callbacks.log = [&] (const std::string& message, const cv::Value&) { said.push_back (message); };
+        BridgeScriptHost host (std::move (callbacks));
+        ScriptRuntime runtime (host);
+        host.attachRuntime (&runtime);
+        runtime.setErrorLogger ([&] (const std::string& line) { said.push_back (line); });
+        cv::Object script;
+        script.set ("id", "hole");
+        script.set ("name", "hole");
+        script.set ("language", "lua");
+        script.set ("scope", "panel");
+        script.set ("event", "onPanelReady");
+        script.set ("target", "*");
+        script.set ("source", "function onPanelReady(info)\n"
+                              "  sendSysex({0xF0, nil, 0x41})\n"
+                              "  log(\"went on\")\n"
+                              "  sendSysex({0xF0, 0x41, 0xF7})\n"
+                              "end\n");
+        script.set ("enabled", true);
+        cv::Array scripts;
+        scripts.push_back (cv::Value (std::move (script)));
+        runtime.loadScripts (cv::Value (scripts));
+        runtime.onPanelReady (true);
+        const auto all = txt::join (said, " | ");
+        check (sent.size() == 1 && sent[0] == "f0 41 f7 ", "a Lua list of bytes with a hole in it is not sent, a whole one is (sent "
+                                                               + txt::join (sent, "| ") + ")");
+        check (txt::contains (all, "sendSysex: nothing at position 1 is not a byte, so nothing was sent") && txt::contains (all, "went on"),
+               "…and the script is told which place is no byte, and runs on (got " + all + ")");
+    }
+
     std::cout << "\n" << passes << " passed, " << failures << " failed\n";
     return failures == 0 ? 0 : 1;
 }

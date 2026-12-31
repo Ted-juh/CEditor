@@ -64,7 +64,8 @@ public:
         bool acceptsFirstClick = false;
 
         // The program's own pages: the path asked for ("/", "/assets/app.js"), with any query.
-        // Return nothing for "not found".
+        // Return nothing for "not found". A program that serves a folder finds the file with
+        // cw::fileUnderRoot (cw/PagePath.h), which keeps the request inside that folder.
         std::function<std::optional<Resource> (const std::string& path)> fetchResource;
 
         // Asked before the page goes to an address outside homeURL(); false stops it.
@@ -81,6 +82,14 @@ public:
 
         // Called once the view can do things (see Readiness above).
         std::function<void (WebView&)> onReady;
+
+        // Called, at most once and on the view's thread, when the browser could not be started
+        // after loadedOK() had already said yes. Windows only: WebView2 makes itself on the
+        // message loop, and can fail there (no runtime, a profile folder it cannot use). The
+        // view never becomes ready then, so a program says so (reportStartFailure) rather than
+        // leave an empty window. It is called from inside the browser's own callback: post
+        // anything that shows a dialog or closes the view.
+        std::function<void()> onFailed;
     };
 
     explicit WebView (Options options);
@@ -139,6 +148,11 @@ public:
 
     // Windows: whether the WebView2 Runtime is installed. Elsewhere: true.
     static bool runtimeAvailable();
+
+    // Tells the person that `program` cannot show its window because its web view did not
+    // start, where they will see it: a message box on Windows (a windowed program has no
+    // console to write to), a line on standard error elsewhere.
+    static void reportStartFailure (const std::string& program);
 
     struct Impl;
 

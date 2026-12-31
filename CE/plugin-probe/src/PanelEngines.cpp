@@ -96,6 +96,7 @@ struct Player final : Engines
     cv::Object panelSettings, localSettings;
     cv::Value dawState { cv::Object {} };
     bool nativeRestorePending = false;
+    std::vector<std::string> heldAnimations;   // paused by holdAnimations, for resumeScripts
     cv::Array controls;
     Position position;
     double lastBeat = -1, lastBar = -1;
@@ -189,8 +190,25 @@ struct Player final : Engines
         nativeRestorePending = true;
     }
 
+    // While the page is open this runtime's animations are not ticked. Left running, each
+    // would be measured on closing against the whole time the window was open: a one-shot
+    // would count as finished and write its end value over whatever was set meanwhile. So
+    // each is held where it is, and carries on from there when the window closes.
+    void holdAnimations() override
+    {
+        heldAnimations.clear();
+        const auto running = runtime.animationList();
+        if (!running.isArray()) return;
+        for (const auto& item : running.asArray())
+            if (auto* path = item.find ("path"); path && path->isString()
+                && runtime.animationPause (path->asString()))
+                heldAnimations.push_back (path->asString());
+    }
+
     void resumeScripts() override
     {
+        runtime.tickAnimations (monotonicMs());   // the clock, before a handler can start one
+        for (const auto& path : std::exchange (heldAnimations, {})) runtime.animationResume (path);
         if (std::exchange (nativeRestorePending, false)) runtime.onDawRestoreState (dawState);
     }
 
@@ -650,7 +668,8 @@ struct Player final : Engines
 
     int timerPeriod() const override
     {
-        return !touchUntil.empty() || timers.isTicking() || decoder.nextDue() ? TimerManager::tickMs : 0;
+        return !touchUntil.empty() || timers.isTicking() || decoder.nextDue() || runtime.animationRunning()
+            ? TimerManager::tickMs : 0;
     }
 
     static double seconds()
@@ -870,6 +889,10 @@ struct Player final : Engines
     void dispatch (bool closed, Position next) override
     {
         endTouches (!closed);
+        // ce.anim: the runtime keeps the list and this hands it the clock, first, so that an
+        // animation a handler starts below begins at now and not at the last tick (the timer
+        // stops while nothing needs it). While the page is open its own runtime animates.
+        if (closed) runtime.tickAnimations (monotonicMs());
         auto prior = std::exchange (position, next);
         if (closed && (prior.playing != next.playing || std::abs (prior.bpm - next.bpm) > 0.001))
             runtime.dispatchEvent ("onTransport", "panel", transportInfo());

@@ -35,6 +35,11 @@ struct PluginWorkerBoundary
     }
     virtual bool lastStateReadUsedCache() const noexcept { return false; }
     virtual void terminateWorker() noexcept = 0;
+    /** Controlling thread: true, once, when the plug-in's latency has changed since the processor
+        was last prepared (a look-ahead switched on in its window, say). The processor's latency()
+        answers the new figure already; the rack has to be asked to line its paths up again
+        (RackHost::refreshLatency). */
+    virtual bool takeLatencyChanged() noexcept { return false; }
     /** Schedules hidden editor construction only after control traffic has been quiet for the
         requested interval. Returns false when the caller should retry later. */
     virtual bool prewarmEditorIfIdle (int) noexcept { return true; }

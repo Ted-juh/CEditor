@@ -24,6 +24,11 @@ namespace conspire::host::plugin_worker
 class PluginWorkerControlChannel
 {
 public:
+    PluginWorkerControlChannel() = default;
+    // Under close()'s locks, as any other close: the pipe is not freed under a transfer another
+    // thread is still in.
+    ~PluginWorkerControlChannel() { close(); }
+
     bool createHost (const std::string& pipeName, std::string& error)
     {
         close();
@@ -50,8 +55,10 @@ public:
 
     void close()
     {
+        // Both locks, so the pipe is not freed under a send or a receive another thread is in
+        // the middle of: it waits for that transfer's own deadline.
+        const std::scoped_lock lock (readLock, writeLock);
         pipe.close();
-        const std::scoped_lock lock (readLock);
         resetReceiveState();
     }
     bool isOpen() const { return pipe.isOpen(); }

@@ -138,6 +138,7 @@ public:
     double workerLoadPercent() const noexcept override;
     bool workerIsRunning() const noexcept override;
     void terminateWorker() noexcept override;
+    bool takeLatencyChanged() noexcept override { return latencyChanged.exchange (false, std::memory_order_acq_rel); }
 
     /** Where the host's transport is, read once a block on the audio thread (the old play head).
         Unset: no position, not playing. */
@@ -210,6 +211,13 @@ private:
 
     static Metadata parseMetadata (const cv::Value&, std::string& error);
     bool processIsAlive() const noexcept;
+    /** Takes the plug-in's latency as the worker last left it in the shared header. True when it
+        is another figure than before. The controlling thread calls it, after a prepare. */
+    bool readWorkerLatency() noexcept;
+    /** Audio thread, every block: true, once, when the worker's figure is another than the one
+        taken and has stood still for latencySettleSeconds of blocks; it is taken then. Only
+        loads and stores. */
+    bool workerLatencySettled (int frames) noexcept;
     bool request (plugin_worker::MessageType type, const plugin_worker::Bytes& payload,
                   plugin_worker::MessageType expectedReply, plugin_worker::Bytes& reply,
                   int timeoutMs, std::string& error, bool retryBusy = true);
@@ -292,7 +300,13 @@ private:
     // setNonRealtime is a no-op here and not a pipe round-trip on the audio thread.
     std::atomic<int> lastSentNonRealtime { -1 };
     std::atomic<bool> nonRealtimeMode { false };
+    // latency() answers the plug-in's own latency and one prepared block (the pipeline's).
     std::atomic<int> latencySamples { 0 };
+    std::atomic<int> pluginLatency { 0 }, preparedBlockSize { 0 };
+    std::atomic<bool> latencyChanged { false };
+    // The figure the worker has given that is not taken yet (-1: none), and the frames it has stood for.
+    static constexpr double latencySettleSeconds = 0.1;
+    std::atomic<int> latencyCandidate { -1 }, latencyCandidateFrames { 0 };
     std::function<plugin_worker::PluginWorkerBlockBridge::TransportState()> transportSource;
 
     IsolatedPluginProxy (const IsolatedPluginProxy&) = delete;

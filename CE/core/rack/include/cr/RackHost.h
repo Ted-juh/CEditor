@@ -66,7 +66,7 @@ namespace cr
 
 class RackHost;
 
-/** What the old AudioProcessorGraph was to its wrappers: the rack's render, for the standalone's
+/** What the old framework's graph was to its wrappers: the rack's render, for the standalone's
     device callback and the outer plug-in to drive (RackHost::getGraph()). */
 class Graph
 {
@@ -393,6 +393,10 @@ public:
     int masterLatencySamples() const;
     /** What the routing costs end to end, compensation included; 0 before prepare(). */
     int graphLatencySamples() const;
+    /** Main thread: a plug-in said its latency changed (a lookahead switched on, say). Asks every
+        processor for its latency again and lines the parallel paths up by the answers, while
+        playing. Every other routing change does the same on its way. */
+    void refreshLatency();
 
     /** The part's slot in document order (what the layer router addresses); -1 if unknown. */
     int partIndexFor (const std::string& partId) const;
@@ -408,7 +412,7 @@ public:
     bool hasEngine() const noexcept { return engine != nullptr; }
     /** Was setClockOutput (perf::MidiClockOutput::Sink): the clock the engine sends, kept here
         for the engine to read (clockOutput()). */
-    using ClockSink = std::function<void (const MidiEvents&, double sampleRate)>;
+    using ClockSink = std::function<void (const MidiEvents&, double sampleRate, int blockSamples)>;
     void setClockOutput (ClockSink sink) { clockSink = std::move (sink); }
     const ClockSink& clockOutput() const { return clockSink; }
     /** Makes each part's MIDI stage. Set before parts are created (at start-up): a part created

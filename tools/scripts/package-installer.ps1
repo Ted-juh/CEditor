@@ -124,7 +124,10 @@ function Build-And-Stage-Native([string]$RepoRoot, [string]$StageDir, [string]$C
         # exported player ships as ready-built templates (Build-And-Stage-Templates, below).
         # With checks on, everything is built so ctest has every test to run.
         $target = if ($Checks -eq "None") { "--target CONspire" } else { "" }
-        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" && cmake --build `"$buildDir`" --config $Configuration $target && cmake --install `"$buildDir`" --config $Configuration --component CONspire --prefix `"$StageDir`""
+        # The build's release day: a licence includes the builds released up to its own date
+        # (CE/core/licensing). The day the installer is packaged is the day it is released.
+        $releaseDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+        $cmd = "`"$vcvars`" && cmake -S . -B `"$buildDir`" -G `"Ninja Multi-Config`" -DCONSPIRE_RELEASE_DATE=$releaseDate && cmake --build `"$buildDir`" --config $Configuration $target && cmake --install `"$buildDir`" --config $Configuration --component CONspire --prefix `"$StageDir`""
         Invoke-Logged $cmd
 
         if ($LASTEXITCODE -ne 0) {

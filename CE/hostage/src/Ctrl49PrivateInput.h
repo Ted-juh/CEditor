@@ -27,8 +27,10 @@
 #include "Ctrl49Protocol.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -66,24 +68,43 @@ public:
     // queued. For diagnostics (arrival times are otherwise lost in the queue). Set before start().
     void setObserver (std::function<void (const Bytes&)> observerToUse) { observer_ = std::move (observerToUse); }
 
-    bool running() const { return running_.load(); }
+    bool running() const { return state_->running.load(); }
     std::string failure() const;
 
 private:
-    void captureLoop (std::wstring devicePath);
-    void setFailure (const std::string& text);
+    // Everything the capture thread touches. The thread holds it too, so a thread left behind
+    // (the driver never came back from a call, and stop() gave up waiting) still has its flags,
+    // its queue and its mutexes when this object is gone. Each start() makes a new one, so a
+    // thread left behind never shares one with the thread that follows it.
+    struct State
+    {
+        std::atomic<bool> running { false };
+        std::atomic<bool> stopRequested { false };
+        std::atomic<bool> finished { false };       // the thread has done everything but return
+        std::atomic<unsigned long> threadId { 0 };
+
+        std::mutex queueMutex;
+        std::deque<Bytes> messages;
+
+        std::mutex observerMutex;                   // held while the observer is called
+        std::function<void (const Bytes&)> observer;
+
+        std::mutex failureMutex;
+        std::string failure;
+
+        // Signals when the worker has either opened capture (running) or failed.
+        std::mutex startMutex;
+        std::condition_variable startSignal;
+        bool startResolved = false;
+    };
+
+    static void captureLoop (std::shared_ptr<State> state, std::wstring devicePath);
+    static void setFailure (State& state, const std::string& text);
+    bool finishWorker (int timeoutMilliseconds);
 
     std::thread worker_;
-    std::atomic<bool> running_ { false };
-    std::atomic<bool> stopRequested_ { false };
-
-    mutable std::mutex queueMutex_;
-    std::deque<Bytes> messages_;
-
+    std::shared_ptr<State> state_ = std::make_shared<State>();
     std::function<void (const Bytes&)> observer_;
-
-    mutable std::mutex failureMutex_;
-    std::string failure_;
 };
 
 } // namespace conspire::ctrl49

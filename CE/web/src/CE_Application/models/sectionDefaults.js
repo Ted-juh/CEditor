@@ -2,7 +2,7 @@
  * Default property trees for each section type.
  * These are the building blocks — every component is assembled from these.
  *
- * Structure matches the ValueTree format:
+ * Structure matches the document tree's format:
  *   _type: node type identifier
  *   _children: child nodes (keyed by type name)
  *   all other keys: properties

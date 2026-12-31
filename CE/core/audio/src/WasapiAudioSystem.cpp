@@ -457,7 +457,8 @@ private:
                              out->kind, block.out[k][(size_t) f]);
     }
 
-    HRESULT pump (Block& block, InputFifo& fifo)
+    // `renderDue`: the wake was the render endpoint's event (or there is no capture to tell it from).
+    HRESULT pump (Block& block, InputFifo& fifo, bool renderDue)
     {
         HRESULT hr = S_OK;
         if (in)
@@ -478,6 +479,9 @@ private:
 
         if (out)
         {
+            // Exclusive event mode takes one whole buffer on each render event and refuses a
+            // second before the next: a wake that was only the capture's reads, and no more.
+            if (out->exclusive && ! renderDue) return S_OK;
             UINT32 space = out->bufferFrames;
             if (! out->exclusive)
             {
@@ -543,11 +547,15 @@ private:
             const DWORD r = WaitForMultipleObjects (numWaits, waits, FALSE, 2000);
             if (r == WAIT_OBJECT_0) break;
             if (r == WAIT_TIMEOUT) { hr = AUDCLNT_E_DEVICE_INVALIDATED; break; }   // two seconds without a wake: gone
-            hr = pump (block, fifo);
+            // With both events signalled the wait names the first, the render's; the capture's
+            // stays signalled and is the next wake.
+            hr = pump (block, fifo, ! (out && in) || r == WAIT_OBJECT_0 + 1);
         }
 
-        if (in) in->client->Stop();
-        if (out) out->client->Stop();
+        // Stop keeps what is still in the buffers. Reset empties them, so that a start after this
+        // stop finds the whole render buffer free to prime again, and no old input waiting.
+        if (in) { in->client->Stop(); in->client->Reset(); }
+        if (out) { out->client->Stop(); out->client->Reset(); }
         if (task != nullptr) AvRevertMmThreadCharacteristics (task);
 
         if ((FAILED (hr) || lost) && running)

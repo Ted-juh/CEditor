@@ -73,11 +73,14 @@ struct NamedPipe::Native
     }
 
     // The host's end is there before the worker connects; the first read or write waits for it.
-    bool ensureConnected (int timeoutMs)
+    // 1 when the other end is there, 0 when the wait ran out (the next call waits on the same
+    // request), -1 when the pipe refused: that one was answered as a wait that ran out too, so a
+    // caller with a deadline kept asking a broken pipe until the deadline.
+    int ensureConnected (int timeoutMs)
     {
         const std::scoped_lock guard (connectLock);
         if (connected)
-            return true;
+            return 1;
         if (! connectPending)
         {
             connectOverlapped = {};
@@ -86,27 +89,30 @@ struct NamedPipe::Native
             if (ConnectNamedPipe (pipe, &connectOverlapped))
             {
                 connected = true;
-                return true;
+                return 1;
             }
             const auto code = GetLastError();
-            if (code == ERROR_PIPE_CONNECTED) { connected = true; return true; }
-            if (code != ERROR_IO_PENDING) return false;
+            if (code == ERROR_PIPE_CONNECTED) { connected = true; return 1; }
+            if (code != ERROR_IO_PENDING) return -1;
             connectPending = true;
         }
-        if (WaitForSingleObject (connectEvent, timeoutMs < 0 ? INFINITE : static_cast<DWORD> (timeoutMs)) != WAIT_OBJECT_0)
-            return false;   // still pending: the next call waits on the same request
+        const auto waited = WaitForSingleObject (connectEvent, timeoutMs < 0 ? INFINITE : static_cast<DWORD> (timeoutMs));
+        if (waited == WAIT_TIMEOUT)
+            return 0;
+        if (waited != WAIT_OBJECT_0)
+            return -1;
         connectPending = false;
         DWORD ignored = 0;
         connected = GetOverlappedResult (pipe, &connectOverlapped, &ignored, FALSE) != FALSE;
-        return connected;
+        return connected ? 1 : -1;
     }
 
     template <typename Operation>
     int transfer (HANDLE event, int timeoutMs, Operation&& start)
     {
         const auto began = std::chrono::steady_clock::now();
-        if (! ensureConnected (timeoutMs))
-            return 0;
+        if (const auto there = ensureConnected (timeoutMs); there <= 0)
+            return there;
         const auto spent = static_cast<int> (std::chrono::duration_cast<std::chrono::milliseconds> (
             std::chrono::steady_clock::now() - began).count());
         const auto left = timeoutMs < 0 ? -1 : std::max (0, timeoutMs - spent);
@@ -227,6 +233,19 @@ struct NamedPipe::Native
         return ! name.empty() && name.front() == '/' ? name : "/tmp/" + name;
     }
 
+    /** macOS sends SIGPIPE for a write to a FIFO nobody reads to the process, not to the thread
+        that wrote, so holding it back on the writing thread (write(), below) does not stop
+        another thread taking it and the program ending for the other side's death. There the
+        descriptor is told to raise none; the write still fails with EPIPE. */
+    static void raiseNoPipeSignal (int fd)
+    {
+       #if defined (__APPLE__)
+        if (fd >= 0) ::fcntl (fd, F_SETNOSIGPIPE, 1);
+       #else
+        (void) fd;
+       #endif
+    }
+
     // The other side's write end is opened when it first writes: a FIFO cannot be opened for
     // writing without blocking until somebody has it open for reading, and the creator holds
     // both of its ends open for exactly that reason.
@@ -236,6 +255,7 @@ struct NamedPipe::Native
         while (writeFd < 0)
         {
             writeFd = ::open (inPath.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+            raiseNoPipeSignal (writeFd);
             if (writeFd >= 0) break;
             if (errno != ENXIO && errno != EINTR) return false;
             if (! forever && std::chrono::steady_clock::now() >= deadline) return false;
@@ -274,6 +294,7 @@ bool NamedPipe::createNewPipe (const std::string& name, bool mustNotExist)
     created->writeFd = ::open (created->outPath.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (created->readFd < 0 || created->writeFd < 0)
         return false;   // the destructor removes both FIFOs
+    Native::raiseNoPipeSignal (created->writeFd);
     native = std::move (created);
     return true;
 }
@@ -358,8 +379,17 @@ int NamedPipe::write (const void* source, int bytes, int timeoutMs)
     }
     if (result < 0 && errno == EPIPE)
     {
+       #if defined (__APPLE__)
+        // macOS has no sigtimedwait: take the signal only if one is waiting, since sigwait
+        // on its own would block for one that never came.
+        sigset_t waiting;
+        int taken = 0;
+        if (sigpending (&waiting) == 0 && sigismember (&waiting, SIGPIPE) == 1)
+            sigwait (&pipeSignal, &taken);
+       #else
         const timespec none { 0, 0 };
         sigtimedwait (&pipeSignal, nullptr, &none);
+       #endif
     }
     pthread_sigmask (SIG_SETMASK, &previous, nullptr);
     return result;

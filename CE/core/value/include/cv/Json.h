@@ -16,10 +16,12 @@
 //   - Infinity and NaN cannot be written: write() throws. WriteOptions::nonFinite = null writes
 //     null in their place, as JavaScript's JSON.stringify does.
 //   - Binary data cannot be written: write() throws. A program that stores binary data in JSON
-//     decides its own encoding before writing.
-//   - Text must be valid UTF-8, and a \u escape must not leave half a surrogate pair: both are
-//     refused, since UTF-8 has no way to hold them.
-//   - Nesting deeper than ReadOptions::maxDepth (512) is refused, rather than run out of stack.
+//     decides its own encoding before writing. WriteOptions::binary = null writes null in its place.
+//   - Text read must be valid UTF-8, and a \u escape must not leave half a surrogate pair: both are
+//     refused, since UTF-8 has no way to hold them. Text written that is not valid UTF-8 has each
+//     bad byte replaced by U+FFFD, so that what was written can always be read back.
+//   - Nesting deeper than ReadOptions::maxDepth (512) is refused, rather than run out of stack,
+//     and write() throws past WriteOptions::maxDepth.
 
 #pragma once
 
@@ -59,6 +61,9 @@ struct WriteOptions
     bool pretty = false;
     int indent = 2;          // spaces per level, when pretty
     NonFinite nonFinite = NonFinite::reject;
+    enum class Binary { reject, null };
+    Binary binary = Binary::reject;
+    int maxDepth = 512;      // deeper nesting throws, rather than run out of stack
 };
 
 // Reads one JSON value. Whitespace around it is allowed; anything else after it is an error.

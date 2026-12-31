@@ -166,6 +166,16 @@ int main()
         check (m.size() == 1 && argsText (m[0]) == "[1,[2,3]]", "an array is a list: " + (m.empty() ? why : argsText (m[0])));
     }
     {
+        // 40 arrays one inside the other, in a packet that carries no data at all.
+        const std::string tags = "," + std::string (40, '[') + std::string (40, ']');
+        Bytes packet { '/', 'n', 0, 0 };
+        packet.insert (packet.end(), tags.begin(), tags.end());
+        packet.resize ((packet.size() + 4) & ~std::size_t (3), 0);
+        int bad; std::string why;
+        const auto m = decode (packet, bad, why);
+        check (m.empty() && bad == 1 && why.find ("nested") != std::string::npos, "arrays nested too deep are refused: " + why);
+    }
+    {
         std::string error;
         auto good1 = encodeMessage ("/a", { cv::Value (1) }, "i", error);
         auto good2 = encodeMessage ("/b", { cv::Value ("x") }, "s", error);
@@ -188,6 +198,9 @@ int main()
         error.clear();
         encodeMessage ("/x", { cv::Value (1) }, "", error);
         check (error.find ("one type") != std::string::npos, "one type for each value");
+        error.clear();
+        encodeMessage ("/x", { cv::Value (1e30) }, "h", error);
+        check (error.find ("'h'") != std::string::npos, "1e30 is too large for an 'h': " + error);
         int bad; std::string why;
         decode (hex ("2f6100"), bad, why);
         check (bad == 1, "a packet that is not a multiple of four is bad");
@@ -254,6 +267,8 @@ int main()
                "the network with nobody to ask: not listening");
         auto remote = service.command (q ("{\"op\":\"send\",\"to\":\"192.0.2.7:9000\",\"address\":\"/x\",\"args\":[],\"types\":\"\"}"));
         check (field (remote, "error") == "refusedByUser" || truthy (remote, "waiting"), "another computer with nobody to ask is not sent to");
+        auto named = service.command (q ("{\"op\":\"send\",\"to\":\"127.example.invalid:9000\",\"address\":\"/x\",\"args\":[],\"types\":\"\"}"));
+        check (field (named, "error") == "refusedByUser" || truthy (named, "waiting"), "a name that only starts with 127. is not this computer");
     }
     {
         OscService service (main.post());

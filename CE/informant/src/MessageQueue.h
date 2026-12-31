@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <iterator>
 #include <mutex>
 #include <span>
 #include <string>
@@ -126,6 +127,30 @@ public:
         Batch batch;
         std::lock_guard lock (mutex);
         batch.messages.swap (waiting);
+        batch.dropped = dropped;
+        dropped = 0;
+        return batch;
+    }
+
+    /** The oldest of what is waiting, up to so many messages and so many bytes of them (always
+        one message, whatever its size); the rest waits for the next call. A full queue of long
+        messages taken at once is about 60 MB of script for the page to read in one go. */
+    Batch takeBatch (std::size_t mostMessages, std::size_t mostBytes)
+    {
+        Batch batch;
+        std::lock_guard lock (mutex);
+        std::size_t count = 0, bytes = 0;
+        while (count < waiting.size() && count < mostMessages
+               && (count == 0 || bytes + waiting[count].bytes.size() <= mostBytes))
+            bytes += waiting[count++].bytes.size();
+        if (count == waiting.size())
+            batch.messages.swap (waiting);
+        else
+        {
+            const auto end = waiting.begin() + static_cast<std::ptrdiff_t> (count);
+            batch.messages.assign (std::make_move_iterator (waiting.begin()), std::make_move_iterator (end));
+            waiting.erase (waiting.begin(), end);
+        }
         batch.dropped = dropped;
         dropped = 0;
         return batch;

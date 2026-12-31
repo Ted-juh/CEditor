@@ -30,12 +30,15 @@ public:
     // The exit code once it has stopped; nothing while it runs.
     std::optional<int> exitCode();
 
+    // Ends the program and the programs it started in turn (an exporter runs a build tool,
+    // which runs compilers): ending only the first would leave the rest at work.
     void kill();
 
 private:
    #if defined(_WIN32)
     void* processHandle = nullptr;
     void* readPipe = nullptr;
+    void* jobHandle = nullptr;   // the job the program and all it starts are in, for kill()
    #else
     int pid = -1;
     int readFd = -1;

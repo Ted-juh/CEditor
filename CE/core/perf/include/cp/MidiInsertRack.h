@@ -129,6 +129,11 @@ private:
     static void releaseNoteModules (Module& module, MidiBuffer& out, int position);
     static std::unique_ptr<Module> build (const MidiSlot& slot);
     static void configure (Module& module, const MidiSlot& slot);
+    /** What configure copies out of a slot, made before the lock is taken (it allocates);
+        apply only stores it into the engines. */
+    struct SlotSettings { MidiFxSettings fx; NoteModuleSettings mod; };
+    static SlotSettings settingsOf (const MidiSlot& slot);
+    static void apply (Module& module, const MidiSlot& slot, const SlotSettings& settings);
 
     mutable SpinLock lock;
     std::vector<std::unique_ptr<Module>> modules;   // guarded by `lock`

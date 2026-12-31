@@ -21,8 +21,10 @@ namespace cl
 class LicenceStore
 {
 public:
-    // `publicKey` and `productId` come from the build.
-    LicenceStore (std::filesystem::path dataFolder, std::string publicKey, std::string productId);
+    // `publicKey` and `productId` come from the build, and so does `released`, the day the build
+    // was released (cl/Licence.h, verifyCode; 0: not known).
+    LicenceStore (std::filesystem::path dataFolder, std::string publicKey, std::string productId,
+                  std::int64_t released = buildReleased());
 
     struct Activation
     {
@@ -44,14 +46,31 @@ public:
     int seatsUsed() const { return static_cast<int> (activationList.size()); }
     int seatsAllowed() const;
 
-    // Installs a code. Empty on success, otherwise the reason it was refused. A code that does
-    // not verify is never written, so it cannot replace a good one.
-    std::string install (std::string_view code, std::int64_t now = nowMillis());
+    // What install() did. An empty message is a licence installed. `kept` with a message is news,
+    // not a failure: the code was stored, and the message says why this version runs free. Any
+    // other message is the reason nothing was changed, and is shown as an error.
+    struct InstallResult
+    {
+        std::string message;
+        bool kept = false;
+
+        bool failed() const { return ! message.empty() && ! kept; }
+    };
+
+    // Installs a code. A code that does not verify is never written, so it cannot replace a
+    // good one.
+    //
+    // A genuine code that this build is too new for (notIncluded) IS written, so the customer
+    // keeps it and a version it includes finds it there; the answer is `kept`, with the sentence
+    // that says this version runs as the free edition. It never replaces a different licence
+    // that works here: that is refused, and the working one stays with its seat record.
+    InstallResult install (std::string_view code, std::int64_t now = nowMillis());
 
     // Takes the licence off this install. The code the customer was sent still works elsewhere.
     void remove();
 
-    // Records this machine against the licence if there is a seat. Empty on success.
+    // Records this machine against the licence if there is a seat. Empty on success. A build the
+    // licence does not include takes no seat, and says why.
     std::string activateHere (std::int64_t now = nowMillis());
     // Releases this machine's seat and returns a line for the customer to keep.
     std::string deactivateHere (std::int64_t now = nowMillis());
@@ -71,6 +90,7 @@ private:
     std::filesystem::path dataFolder;
     std::string publicKey;
     std::string productId;
+    std::int64_t released = 0;
     LicenceStatus currentStatus;
     std::vector<Activation> activationList;
 };

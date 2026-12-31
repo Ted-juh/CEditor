@@ -63,6 +63,11 @@ your hardware addresses, and the support bundle carries only its first eight cha
 Your purchase includes updates published up to the date on your licence. All 1.x releases are
 included with the initial purchase; a future major version may be an optional paid upgrade.
 
+A version released after that date is not part of the purchase: with your licence it runs as
+the free edition, and says so. Every version released up to the date stays fully licensed, on
+any day, for good. What counts is the day a version was released, which is built into it; the
+clock on your computer plays no part, so nothing changes on the day the date passes.
+
 **When your update entitlement runs out, nothing happens to your installation.**
 
 - It keeps running.
@@ -77,6 +82,11 @@ In the code, `LicenceStatus::runnable()` is a compile-time constant rather than 
 That is deliberate: the way to guarantee something never happens is to leave nowhere in the
 program where it could. A test installs a licence whose updates lapsed years ago and then uses
 the Pro features to prove none of them went with it.
+
+A release build is given its day with `-DCONSPIRE_RELEASE_DATE=YYYY-MM-DD`, which the packaging
+scripts set to the day they run; a build without one is included in every licence. Tests:
+"a build released after the update date is free with this code, and still runs" and "a build
+released before the update date stays pro long after it" (`CE/core/licensing/tests`).
 
 Every ambiguity resolves in your favour. An entitlement date the software cannot read counts as
 no limit. A release date it cannot read counts as included. An edition name from a newer version

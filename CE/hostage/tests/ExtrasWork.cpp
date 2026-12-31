@@ -14,6 +14,8 @@
 #include "AudioLoopbackProbe.h"
 #include "SnapshotStore.h"
 #include "AudioFile.h"
+#include "BackingFilePlayer.h"
+#include "MidiClockSender.h"
 #include "OneShotSampler.h"
 #include "FeedbackFinder.h"
 #include "HostShow.h"
@@ -24,9 +26,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <mutex>
 #include <set>
+#include <thread>
 #include <vector>
 
 using namespace conspire::host;
@@ -315,6 +320,266 @@ int main()
         OneShotSampler again (folder);
         again.setState (state.data(), state.size());
         check (textOf (prop (itemOf (again.settings(), 0), "asset")) == "kick.wav", "the kit comes back from its state");
+
+        // A song's stem beside the rack: silent while stopped, sounding once the clock runs,
+        // from the region's start, at a device rate that is not the file's.
+        {
+            conspire::perf::PerformanceEngine engine;
+            engine.prepare (44100, 512, 1);
+            BackingFilePlayer stems (engine);
+            stems.prepare (44100, 512);
+            check (! stems.select ({ { pathText (folder / "missing.wav"), 0.0, 0.0, false } }).empty(), "a stem that is not there is refused");
+            check (stems.select ({ { pathText (folder / "kick.wav"), 0.25, 0.75, true } }).empty(), "a stem is taken");
+            cr::AudioBuffer heard (2, 512);
+            auto heardBlock = heard.block();
+            cr::MidiEvents none (16, 64);
+            conspire::perf::MidiBuffer live;
+            const auto peakOfBlock = [&]
+            {
+                engine.processBlock (512, live);
+                stems.process (heardBlock, none);
+                float most = 0;
+                for (int i = 0; i < 512; ++i) most = std::max (most, std::abs (heard.channel (1)[i]));
+                return most;
+            };
+            check (peakOfBlock() == 0.0f, "a stem is silent while the engine is stopped");
+            engine.getTransport().start();
+            float loudest = 0;
+            for (int i = 0; i < 100; ++i) loudest = std::max (loudest, peakOfBlock());   // past the half second: it loops
+            check (loudest > 0.3f && loudest < 0.6f, "a stem sounds while the engine runs");
+            float last = 0;
+            for (int i = 0; i < 20; ++i) { std::this_thread::sleep_for (std::chrono::milliseconds (10)); last = peakOfBlock(); }
+            check (last > 0.3f, "the disk thread keeps a looping stem fed");
+        }
+
+        // Two stems follow the transport together. Each file is a ramp in one channel, so a
+        // sample heard says which frame of the file it is: the left channel is the first stem's
+        // place and the right channel the second's.
+        {
+            std::vector<float> ramp (48000), quiet (48000, 0.0f);
+            for (size_t i = 0; i < ramp.size(); ++i) ramp[i] = 0.9f * (float) i / 48000.0f;
+            const float* onLeft[] { ramp.data(), quiet.data() };
+            const float* onRight[] { quiet.data(), ramp.data() };
+            check (audiofile::writeWav16 (folder / "ramp-left.wav", onLeft, 2, 48000, 48000)
+                   && audiofile::writeWav16 (folder / "ramp-right.wav", onRight, 2, 48000, 48000), "two ramps are written");
+            conspire::perf::PerformanceEngine engine;
+            engine.prepare (44100, 512, 1);
+            BackingFilePlayer stems (engine);
+            stems.prepare (44100, 512);
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.25, 0.75, true },
+                                   { pathText (folder / "ramp-right.wav"), 0.25, 0.75, true } }).empty(), "two stems are taken");
+            cr::AudioBuffer heard (2, 512);
+            auto heardBlock = heard.block();
+            cr::MidiEvents none (16, 64);
+            conspire::perf::MidiBuffer live;
+            // What the ramp reads `frames` device frames after the region's start (at 0.25 s).
+            const auto rampAfter = [] (int frames) { return 0.9f * (0.25f + (float) frames / 44100.0f); };
+            // Plays a block that starts `since` frames after Play: how many of its frames sounded,
+            // or -1 when one of them was not at the transport's place or the two stems differed.
+            const auto soundingIn = [&] (int since)
+            {
+                engine.processBlock (512, live);
+                stems.process (heardBlock, none);
+                int sounding = 0;
+                for (int i = 0; i < 512; ++i)
+                {
+                    const auto first = heard.channel (0)[i], second = heard.channel (1)[i];
+                    if (first == 0.0f && second == 0.0f) continue;
+                    // 0.0001 on this ramp is about five frames.
+                    if (first != second || std::abs (first - rampAfter (since + i)) > 0.0001f) return -1;
+                    ++sounding;
+                }
+                return sounding;
+            };
+            engine.getTransport().start();
+            check (soundingIn (0) == 512, "the stems start at the region's start, together");
+            bool kept = true;
+            for (int i = 1; i < 30; ++i) kept = soundingIn (i * 512) == 512 && kept;
+            check (kept, "the stems run on with the transport");
+
+            // Play again while playing: the transport goes back to its top, and so do the stems.
+            // The disk thread has to read the start again, so some blocks are silent; what sounds
+            // after them is where the transport is by then, in both stems.
+            engine.getTransport().start();
+            int sounded = 0, lastBlock = 0;
+            bool inPlace = true;
+            for (int i = 0; i < 40; ++i)             // 40 blocks: short of the loop's end
+            {
+                lastBlock = soundingIn (i * 512);
+                inPlace = inPlace && lastBlock >= 0;
+                sounded += std::max (0, lastBlock);
+                std::this_thread::sleep_for (std::chrono::milliseconds (2));
+            }
+            check (inPlace, "a second Play restarts the stems, sample for sample together");
+            check (sounded > 0 && lastBlock == 512, "the stems sound again after the second Play");
+
+            // The playhead moved while playing: the stems go as far as it went.
+            const auto tempo = engine.getTransport().getTempo();
+            engine.getTransport().setPosition (engine.getTransport().getPositionPpq() - tempo / 60.0 * 0.2);   // 0.2 s back
+            const int ahead = 40 * 512 - 8820;
+            sounded = 0;
+            inPlace = true;
+            for (int i = 0; i < 3; ++i)
+            {
+                lastBlock = soundingIn (ahead + i * 512);
+                inPlace = inPlace && lastBlock >= 0;
+                sounded += std::max (0, lastBlock);
+                std::this_thread::sleep_for (std::chrono::milliseconds (20));
+            }
+            check (inPlace && sounded > 0, "the stems follow a jump of the playhead");
+
+            // A block the audio thread cannot take the stems in (the main thread has them: here
+            // prepare(), over and over) is silent and counted, so the block after it sounds, in
+            // place. It used to be read as a jump: a seek, and silence until the disk thread had
+            // met it, so never one silent block alone. A stem this short is read whole when it
+            // is taken, so nothing here waits for the disk.
+            bool alone = false, anySilent = false;
+            inPlace = true;
+            for (int attempt = 0; attempt < 200 && ! alone; ++attempt)
+            {
+                check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.25, 0.0, false },
+                                       { pathText (folder / "ramp-right.wav"), 0.25, 0.0, false } }).empty(), "two stems are taken again");
+                // New stems start with the first block that gets them: that one first, alone.
+                int before = soundingIn (0), silent = 0;
+                inPlace = inPlace && before == 512;
+                std::atomic<bool> busy { true };
+                std::thread other ([&] { while (busy) { stems.prepare (44100, 512); std::this_thread::yield(); } });
+                for (int i = 1; i < 60; ++i)             // 60 blocks: short of the stems' end
+                {
+                    const int now = soundingIn (i * 512);
+                    inPlace = inPlace && now >= 0;
+                    anySilent = anySilent || now == 0;
+                    alone = alone || (now == 512 && before == 0 && silent == 1);
+                    silent = now == 0 ? silent + 1 : 0;
+                    before = now;
+                }
+                busy = false;
+                other.join();
+            }
+            check (inPlace, "the stems stay with the transport past blocks the audio thread could not take them in");
+            // Where the two threads never met there is nothing to tell.
+            check (alone || ! anySilent, "a block the audio thread could not take the stems in is not read as a jump");
+
+            // A loop of a few frames is taken at once (it used to be a seek for each repeat), and
+            // a stem that does not loop plays to its last frame and is then silent.
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.5, 0.5001, true } }).empty(), "a loop of a few frames is taken");
+            engine.processBlock (512, live);
+            stems.process (heardBlock, none);
+            check (std::abs (heard.channel (0)[300] - 0.45f) < 0.001f, "a loop of a few frames sounds");
+            check (stems.select ({ { pathText (folder / "ramp-left.wav"), 0.5, 0.5 + 100.0 / 48000.0, false } }).empty(), "a short stem is taken");
+            engine.processBlock (512, live);
+            stems.process (heardBlock, none);
+            // 100 file frames are 91.875 device frames: frame 91 lies in the last file frame.
+            check (heard.channel (0)[91] > 0.1f && heard.channel (0)[93] == 0.0f, "a stem that does not loop plays its last frame and stops");
+        }
+
+        // The clock's sender: the audio thread queues a block's messages, a thread sends them.
+        {
+            using Bytes = std::vector<std::uint8_t>;
+            struct Heard
+            {
+                std::mutex guard;
+                std::vector<std::pair<std::uint8_t, std::chrono::steady_clock::time_point>> sent;
+                Bytes statuses()
+                {
+                    const std::scoped_lock lock (guard);
+                    Bytes all;
+                    for (const auto& one : sent) all.push_back (one.first);
+                    return all;
+                }
+            };
+            const auto into = [] (Heard& heard)
+            {
+                return [&heard] (const std::uint8_t* bytes, std::size_t size)
+                {
+                    const std::scoped_lock lock (heard.guard);
+                    if (size > 0) heard.sent.emplace_back (bytes[0], std::chrono::steady_clock::now());
+                };
+            };
+            const std::uint8_t tick = 0xf8, start = 0xfa, stop = 0xfc;
+            cr::MidiEvents block (4096, 8192);
+
+            // In the order queued, each no earlier than its time; finish() sends what waits.
+            {
+                Heard heard;
+                MidiClockSender sender (into (heard));
+                const auto began = std::chrono::steady_clock::now();
+                block.clear();
+                block.add (0, &start, 1);
+                block.add (0, &tick, 1);
+                block.add (2400, &tick, 1);              // 50 ms on
+                block.add (2400, &stop, 1);
+                sender.push (block, 48000.0);
+                for (int i = 0; i < 400 && heard.statuses().size() < 4; ++i) std::this_thread::sleep_for (std::chrono::milliseconds (5));
+                sender.finish();
+                check (heard.statuses() == Bytes { start, tick, tick, stop }, "the clock's messages go out in the order queued");
+                check (heard.sent.size() == 4 && heard.sent[2].second - began >= std::chrono::milliseconds (49),
+                       "a clock tick is not sent before its time");
+            }
+
+            // A port that is stuck while ticks pour in: ticks are lost, Start and Stop are not.
+            {
+                Heard heard;
+                std::atomic<bool> stuck { true };
+                {
+                    MidiClockSender sender ([&, send = into (heard)] (const std::uint8_t* bytes, std::size_t size)
+                    {
+                        while (stuck) std::this_thread::sleep_for (std::chrono::milliseconds (1));
+                        send (bytes, size);
+                    });
+                    block.clear();
+                    block.add (0, &start, 1);
+                    for (int i = 0; i < 3000; ++i) block.add (0, &tick, 1);
+                    block.add (0, &stop, 1);
+                    block.add (0, &start, 1);
+                    block.add (0, &stop, 1);
+                    sender.push (block, 48000.0);
+                    check (sender.lostMessages() > 0 && sender.lostMessages() < 3000, "a flood of clock ticks loses ticks");
+                    stuck = false;
+                }                                        // the destructor is finish()
+                Bytes transport;
+                for (const auto status : heard.statuses()) if (status != tick) transport.push_back (status);
+                check (transport == Bytes { start, stop, start, stop }, "a flood of clock ticks does not push Start and Stop out");
+            }
+
+            // finish() sends a Stop that waits and leaves the ticks that wait: nothing stale.
+            {
+                Heard heard;
+                MidiClockSender sender (into (heard));
+                block.clear();
+                block.add (96000, &tick, 1);             // two seconds on
+                block.add (97000, &tick, 1);
+                block.add (98000, &stop, 1);
+                sender.push (block, 48000.0);
+                const auto began = std::chrono::steady_clock::now();
+                sender.finish();
+                check (heard.statuses() == Bytes { stop } && std::chrono::steady_clock::now() - began < std::chrono::seconds (1),
+                       "ending the clock sends its Stop at once and no ticks after it");
+            }
+
+            // Blocks called for unevenly, two straight after one another every 100 ms, each
+            // 50 ms long with a tick at its start: the ticks go out 50 ms apart, not in pairs.
+            {
+                Heard heard;
+                MidiClockSender sender (into (heard));
+                for (int pair = 0; pair < 6; ++pair)
+                {
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        block.clear();
+                        block.add (0, &tick, 1);
+                        sender.push (block, 48000.0, 2400);
+                    }
+                    std::this_thread::sleep_for (std::chrono::milliseconds (100));
+                }
+                sender.finish();
+                auto closest = (std::chrono::steady_clock::duration::max)();   // in brackets: windows.h may have a max of its own
+                for (size_t i = 1; i < heard.sent.size(); ++i)
+                    closest = std::min (closest, heard.sent[i].second - heard.sent[i - 1].second);
+                check (heard.sent.size() == 12 && closest >= std::chrono::milliseconds (25),
+                       "blocks that follow one another give evenly spaced clock ticks");
+            }
+        }
 
         SnapshotStore store (folder / "snapshots");
         cr::AudioBuffer render (2, 96000);

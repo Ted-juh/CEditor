@@ -69,6 +69,7 @@
 #include <mutex>
 #include <set>
 #include <stdexcept>
+#include <utility>
 #include <thread>
 #include <unordered_map>
 
@@ -769,6 +770,14 @@ public:
     {
         return latencyPort >= 0 ? (int) std::max (0.0f, std::round (outputValues[(std::size_t) latencyPort].load())) : 0;
     }
+    // The plug-in writes its latency port in every run(), and may write another figure when a
+    // look-ahead is switched: the port as the audio thread last stored it, against what was last
+    // passed on.
+    bool latencyMayHaveChanged() override
+    {
+        const auto now = latencySamples();
+        return std::exchange (reportedLatency, now) != now;
+    }
     double tailSeconds() const override { return 0.0; }
     bool supportsDouble() const override { return false; }
     bool hasEditor() const override { return selectedUi != nullptr; }
@@ -927,7 +936,7 @@ public:
     {
         release();
         if (rate <= 0.0 || block <= 0) return false;
-        if (std::abs (rate - instanceRate) > 0.5 || block > instanceBlock)
+        if (prepareReplacesInstance (rate, block))
         {
             // A new instance at the new rate, with the old one's state.
             Bytes state;
@@ -940,9 +949,45 @@ public:
         processDouble = false;
         maxBlock = block;
         if (descriptor->activate) descriptor->activate (instance);
+        readLatency (block);
         active = true;
         positionDue = true;
         return true;
+    }
+    // A plug-in writes its latency port in run(), so before the first block the port holds
+    // nothing, and the host, which asks once the plug-in is prepared, was always told 0. One
+    // silent block is run for it here, then the plug-in is stopped and started again so that
+    // the first real block finds it fresh.
+    void readLatency (int frames)
+    {
+        if (latencyPort < 0) return;
+        for (std::size_t i = 0; i < parameterPort.size(); ++i)
+            control[parameterPort[i]] = denormalise (info.ports[parameterPort[i]], getValue (i));
+        for (std::size_t p = 0; p < info.ports.size(); ++p)
+        {
+            const auto& port = info.ports[p];
+            if (port.type == PortInfo::Type::audio || port.type == PortInfo::Type::cv)
+                std::fill_n (audio[p].data(), frames, 0.0f);
+            else if (port.type == PortInfo::Type::atom)
+            {
+                if (port.input) resetInputSequence (atoms[p].data());
+                else resetOutputSequence (atoms[p].data(), atomCapacity (p));
+            }
+            else if (port.type == PortInfo::Type::control && port.input && portParameter[p] < 0)
+            {
+                if (port.designation == LV2_CORE__freeWheeling) control[p] = freeWheeling;
+                else if (port.designation == LV2_PARAMETERS__sampleRate) control[p] = (float) instanceRate;
+            }
+        }
+        descriptor->run (instance, (std::uint32_t) frames);
+        if (worker) worker->endRun();
+        outputValues[(std::size_t) latencyPort].store (control[(std::size_t) latencyPort], std::memory_order_relaxed);
+        if (descriptor->deactivate) descriptor->deactivate (instance);
+        if (descriptor->activate) descriptor->activate (instance);
+    }
+    bool prepareReplacesInstance (double rate, int block) const override
+    {
+        return std::abs (rate - instanceRate) > 0.5 || block > instanceBlock;
     }
     void release() override
     {
@@ -1540,6 +1585,7 @@ private:
     std::vector<std::vector<std::uint64_t>> atomStage;  // by port: an atom input's whole block, while it is run in pieces
     std::uint32_t blockCount = 0;
     int audioIn = 0, audioOut = 0, midiInPort = -1, midiOutPort = -1, latencyPort = -1, timePort = -1;
+    int reportedLatency = -1;   // message thread only
 
     // The transport as last sent, and where it would be by the next block had nothing changed.
     struct SentPosition

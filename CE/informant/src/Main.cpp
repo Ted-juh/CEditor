@@ -24,6 +24,7 @@
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
+#include "cw/PagePath.h"
 
 #include "Json.h"
 #include <cb/Files.h>
@@ -114,6 +115,12 @@ public:
         cw::WebView::Options options;
         options.developerTools = cb::environment ("INFORMANT_DEBUG").has_value();
         options.fetchResource = [this] (const std::string& path) { return fetch (path); };
+        // The view shows INFOrmant's own page and nothing else: another page would have the bridge.
+        options.allowNavigation = [] (const std::string&) { return false; };
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        options.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure ("INFOrmant"); cw::stop(); }); };
         webview = std::make_unique<cw::WebView> (options);
 
         const bool webViewWorks = webview->loadedOK() && cw::WebView::runtimeAvailable();
@@ -255,15 +262,16 @@ private:
 
         if (! webRootOnDisk.empty())
         {
-            auto relative = fs::path (path.substr (1)).lexically_normal();
-            if (relative.empty() || *relative.begin() == "..")
+            // Only what is inside the page's folder (cw/PagePath.h): the page chooses this path.
+            const auto file = cw::fileUnderRoot (webRootOnDisk, path);
+            if (! file)
                 return {};
-            std::ifstream in (webRootOnDisk / relative, std::ios::binary);
+            std::ifstream in (*file, std::ios::binary);
             if (! in)
                 return {};
             std::stringstream bytes;
             bytes << in.rdbuf();
-            return cw::Resource { bytes.str(), mimeTypeFor (relative) };
+            return cw::Resource { bytes.str(), mimeTypeFor (*file) };
         }
 
         for (auto& r : webResources())

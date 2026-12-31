@@ -11,6 +11,8 @@
 #include "../WebViewImpl.h"
 #include "ObjC.h"
 
+#include <cstdio>
+
 namespace cw { struct MacView; }
 
 // The view itself: a WKWebView that takes the first click when asked to, keeps its context menu
@@ -66,7 +68,7 @@ namespace cw { struct MacView; }
 
 // The page's messages, its address checks and the program's pages. It holds the C++ view weakly:
 // the view clears `view` before it goes.
-@interface CW_CLASS(CwWebViewEvents) : NSObject <WKScriptMessageHandler, WKNavigationDelegate, WKURLSchemeHandler>
+@interface CW_CLASS(CwWebViewEvents) : NSObject <WKScriptMessageHandler, WKNavigationDelegate, WKURLSchemeHandler, WKDownloadDelegate>
 {
 @public
     cw::MacView* view;
@@ -213,7 +215,7 @@ struct MacView final : WebView::Impl
 
     bool allows (const std::string& url)
     {
-        if (! options.allowNavigation || url.rfind (home(), 0) == 0 || url.rfind ("about:", 0) == 0)
+        if (! options.allowNavigation || alwaysAllowed (home(), url))
             return true;
         return options.allowNavigation (url);
     }
@@ -258,8 +260,77 @@ struct MacView final : WebView::Impl
                                                        decisionHandler: (void (^) (WKNavigationActionPolicy)) decide
 {
     (void) webView;
-    const bool allowed = view == nullptr || view->allows (std::string (action.request.URL.absoluteString.UTF8String ?: ""));
+    const std::string address (action.request.URL.absoluteString.UTF8String ?: "");
+    // A file the page saves (a link with `download`, to a blob or data address of its own).
+    // WebKit keeps nothing unless it is told to take it as a download, and then asks where.
+    // Only from an address the view lets the page go to, and only while there is a view: a
+    // link to anywhere else is not fetched and written to disk because it says `download`,
+    // and goes on below as the link it is.
+    if (@available (macOS 11.3, *))
+    {
+        if (action.shouldPerformDownload && view != nullptr && view->allows (address))
+        {
+            decide (WKNavigationActionPolicyDownload);
+            return;
+        }
+    }
+    if (action.targetFrame == nil)
+    {
+        // A link asking for a window of its own: the system's browser for an outside address,
+        // nothing for anything else (opensInSystemBrowser says why).
+        if (view != nullptr && action.request.URL != nil && cw::opensInSystemBrowser (view->home(), address))
+            [[NSWorkspace sharedWorkspace] openURL: action.request.URL];
+        decide (WKNavigationActionPolicyCancel);
+        return;
+    }
+    const bool allowed = view == nullptr || view->allows (address);
     decide (allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+- (void) webView: (WKWebView*) webView navigationAction: (WKNavigationAction*) action
+                                      didBecomeDownload: (WKDownload*) download API_AVAILABLE (macos (11.3))
+{
+    (void) webView;
+    (void) action;
+    download.delegate = self;
+}
+
+// Into the user's Downloads folder, as the other platforms' web views do by themselves, under
+// the name the page gave and never over a file that is there.
+- (void) download: (WKDownload*) download decideDestinationUsingResponse: (NSURLResponse*) response
+                                                       suggestedFilename: (NSString*) suggested
+                                                       completionHandler: (void (^) (NSURL*)) done API_AVAILABLE (macos (11.3))
+{
+    (void) download;
+    (void) response;
+    NSFileManager* files = [NSFileManager defaultManager];
+    NSURL* folder = [[files URLsForDirectory: NSDownloadsDirectory inDomains: NSUserDomainMask] firstObject];
+    if (folder == nil)
+        folder = [NSURL fileURLWithPath: NSHomeDirectory() isDirectory: YES];
+    [files createDirectoryAtURL: folder withIntermediateDirectories: YES attributes: nil error: nil];
+
+    NSString* name = [suggested lastPathComponent];   // a name, whatever the page sent
+    if (name.length == 0 || [name isEqualToString: @"."] || [name isEqualToString: @".."])
+        name = @"download";
+    NSString* stem = [name stringByDeletingPathExtension];
+    NSString* extension = [name pathExtension];
+    NSURL* target = [folder URLByAppendingPathComponent: name];
+    for (int count = 2; [files fileExistsAtPath: target.path] && count < 10000; ++count)
+    {
+        NSString* numbered = [NSString stringWithFormat: @"%@ %d", stem, count];
+        if (extension.length > 0)
+            numbered = [numbered stringByAppendingPathExtension: extension];
+        target = [folder URLByAppendingPathComponent: numbered];
+    }
+    done ([files fileExistsAtPath: target.path] ? nil : target);   // nil cancels
+}
+
+- (void) download: (WKDownload*) download didFailWithError: (NSError*) error
+                                                 resumeData: (NSData*) resumeData API_AVAILABLE (macos (11.3))
+{
+    (void) download;
+    (void) resumeData;
+    std::fprintf (stderr, "A file from the page was not saved: %s\n", error.localizedDescription.UTF8String ?: "");
 }
 
 - (void) webView: (WKWebView*) webView startURLSchemeTask: (id<WKURLSchemeTask>) task
@@ -287,5 +358,10 @@ WebView::WebView (Options options) : impl (std::make_unique<MacView> (*this, std
 }
 
 bool WebView::runtimeAvailable() { return true; }
+
+void WebView::reportStartFailure (const std::string& program)
+{
+    std::fprintf (stderr, "%s could not create its web view, so it cannot show its window.\n", program.c_str());
+}
 
 } // namespace cw

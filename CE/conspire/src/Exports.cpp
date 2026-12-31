@@ -3,9 +3,11 @@
 #include "cb/Files.h"
 #include "cv/Json.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <random>
 #include <system_error>
+#include <vector>
 
 namespace conspire
 {
@@ -94,6 +96,27 @@ fs::path Exports::installedTemplates()
     return {};
 }
 
+bool Exports::isExportOutput (const fs::path& file)
+{
+    std::error_code e;
+    const auto asked = fs::weakly_canonical (file, e);
+    if (e || ! file.is_absolute())
+        return false;
+    std::vector<fs::path> folders { cb::dataFolder ("CONspire") / "Exports" };
+    if (const auto root = sourceRoot(); ! root.empty())
+        folders.push_back (root / "export-out");
+    for (const auto& folder : folders)
+    {
+        const auto base = fs::weakly_canonical (folder, e);
+        if (e || base.empty())
+            continue;
+        const auto [inBase, inAsked] = std::mismatch (base.begin(), base.end(), asked.begin(), asked.end());
+        if (inBase == base.end())
+            return true;
+    }
+    return false;
+}
+
 fs::path Exports::findNode()
 {
     std::error_code e;
@@ -121,6 +144,10 @@ Exports::Exports (Bridge& b) : bridge (b)
     bridge.on ("toolchainStatus", [this] (const cv::Value&) { toolchainStatus(); });
     bridge.on ("provisionToolchains", [this] (const cv::Value& payload) { runToolchains (payload, "ensure"); });
     bridge.on ("removeToolchains", [this] (const cv::Value& payload) { runToolchains (payload, "remove"); });
+    // Ending a job ends the build tools and compilers it started too (cb::ChildProcess::kill).
+    // The job's own last event (buildComplete, toolchainDone) follows from poll(), as for any end.
+    bridge.on ("cancelBuild", [this] (const cv::Value&) { if (build) build->process.kill(); });
+    bridge.on ("cancelToolchains", [this] (const cv::Value&) { if (toolchain) toolchain->process.kill(); });
 }
 
 void Exports::buildVst3 (const cv::Value& payload)
@@ -266,15 +293,24 @@ void Exports::toolchainStatus()
     statusOutput.clear();
     status = std::make_unique<Job>();
     status->filter = [this] (const std::string& line) { statusOutput += line + "\n"; return false; };
-    status->finished = [this] (int)
+    status->finished = [this] (int code)
     {
         try
         {
             auto parsed = cv::parse (statusOutput);
-            if (parsed.isObject()) bridge.emit ("toolchainStatus", parsed);
+            if (parsed.isObject()) return bridge.emit ("toolchainStatus", parsed);
         }
         catch (...) {}
+        // Ended at its deadline, or wrote something that is not the answer: the page is told so
+        // under the event it asked for, and is not left with a request nothing ever answers.
+        const auto why = "The toolchain status could not be read (exit code " + std::to_string (code) + ").";
+        if (bridge.log) bridge.log (why);
+        bridge.emit ("toolchainStatus", cv::Value (cv::Object { { "error", why }, { "nodeMissing", false },
+                                                                { "languages", cv::Array {} } }));
     };
+    // It only looks at what is installed, and the page shows nothing while it waits. A status
+    // that never came back would also keep every later request from being asked at all.
+    status->deadline = std::chrono::steady_clock::now() + std::chrono::seconds (60);
     if (! status->process.start ({ cb::utf8FromPath (node), cb::utf8FromPath (script), "status" }))
         status.reset();
 }
@@ -283,7 +319,13 @@ bool Exports::pump (std::unique_ptr<Job>& job)
 {
     if (! job) return false;
     job->pending += job->process.read();
-    const bool running = job->process.isRunning();
+    bool running = job->process.isRunning();
+    if (running && job->deadline && std::chrono::steady_clock::now() > *job->deadline)
+    {
+        job->deadline.reset();
+        job->process.kill();
+        running = job->process.isRunning();
+    }
     if (! running) job->pending += job->process.read();
     for (std::size_t nl; (nl = job->pending.find ('\n')) != std::string::npos || (! running && ! job->pending.empty()); )
     {

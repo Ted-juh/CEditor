@@ -6,6 +6,8 @@
 #include <cp/PerformanceEngine.h>
 #include <cp/RackStages.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -170,6 +172,262 @@ int main()
             // The grid is found by truncating a musical position to a sample, as the old engine did,
             // so a sixteenth can land one sample early.
             check (std::llabs (notes[i].at - (long long) i * 6000) <= 1, "on the sixteenth", notes[i].at, (long long) i * 6000);
+        }
+    }
+
+    // -- the note modules: nothing is left sounding -------------------------------------------------
+    // A tap, then Play: the transport's position replaces the count the modules kept while it was
+    // parked, and every end a module had queued is a beat of that count. Each must end what it
+    // started in the block the position jumps, not when the old beat comes round (or never).
+    {
+        const auto perSample = 120.0 / 60.0 / rate;
+        auto parked = [&]
+        {
+            Transport::BlockTime block;
+            block.ppqPerSample = perSample;
+            return block;
+        };
+        auto rolling = [&] (int index)
+        {
+            Transport::BlockTime block;
+            block.ppqPerSample = perSample;
+            block.playing = true;
+            block.justStarted = index == 0;
+            block.startPpq = perSample * blockSize * index;
+            block.endPpq = perSample * blockSize * (index + 1);
+            return block;
+        };
+        // How many notes a stream leaves sounding: an off for a note that is not on ends nothing.
+        struct Sounding
+        {
+            int on[128] {};
+            void hear (const MidiBuffer& events)
+            {
+                for (const auto event : events)
+                {
+                    const auto message = event.getMessage();
+                    if (message.isNoteOn()) ++on[message.getNoteNumber()];
+                    else if (message.isNoteOff() && on[message.getNoteNumber()] > 0) --on[message.getNoteNumber()];
+                }
+            }
+            int total() const
+            {
+                int sum = 0;
+                for (const auto count : on) sum += count;
+                return sum;
+            }
+        };
+
+        auto tapThenPlay = [&] (auto& engine, const char* what)
+        {
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            Sounding sounding;
+            for (int b = 0; b < 100; ++b)      // parked for two beats: the count moves on
+            {
+                engine.process (in, out, parked(), blockSize);
+                sounding.hear (out);
+            }
+            in.addEvent (MidiMessage::noteOn (1, 60, (std::uint8_t) 100), 0);
+            engine.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            in.clear();
+            in.addEvent (MidiMessage::noteOff (1, 60), 400);
+            engine.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            in.clear();
+            engine.process (in, out, rolling (0), blockSize);      // Play, from the top
+            sounding.hear (out);
+            check (sounding.total() == 0, what, sounding.total(), 0);
+            auto later = 0;
+            for (int b = 1; b < 300; ++b)      // two and a half beats: past every old time
+            {
+                engine.process (in, out, rolling (b), blockSize);
+                sounding.hear (out);
+                for (const auto event : out)
+                    if (event.getMessage().isNoteOn()) ++later;
+            }
+            check (later == 0 && sounding.total() == 0, "and nothing queued before Play starts after it",
+                   later, 0);
+        };
+
+        NoteModuleSettings settings;
+        settings.echoRepeats = 1;
+        settings.echoStepBeats = 0.03125;      // the repeat starts in the block after the tap
+        NoteEchoEngine echo;
+        echo.setSettings (settings);
+        tapThenPlay (echo, "Play ends an echo that was sounding");
+
+        settings = {};
+        settings.lengthBeats = 1.0;
+        NoteLengthEngine length;
+        length.setSettings (settings);
+        tapThenPlay (length, "Play ends a note with a fixed length still to run");
+
+        settings = {};
+        settings.humanizeLayBackBeats = 0.03;
+        HumanizeEngine humanize;
+        humanize.setSettings (settings);
+        tapThenPlay (humanize, "Play ends a delayed note whose release was still waiting");
+
+        settings = {};
+        settings.strumBeats = 0.125;
+        StrumEngine strum;
+        strum.setSettings (settings);
+        tapThenPlay (strum, "Play deals out and ends a chord that was being gathered");
+
+        // A key held across the jump: its note was the player's, still waiting to start. It
+        // sounds from the jump, stays until its key comes up, and ends once.
+        auto heldAcrossPlay = [&] (auto& engine, int keys, const char* what)
+        {
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            Sounding sounding;
+            int ons = 0, offs = 0;
+            auto run = [&] (const Transport::BlockTime& block)
+            {
+                engine.process (in, out, block, blockSize);
+                sounding.hear (out);
+                for (const auto event : out)
+                {
+                    if (event.getMessage().isNoteOn()) ++ons;
+                    else if (event.getMessage().isNoteOff()) ++offs;
+                }
+                in.clear();
+            };
+            for (int k = 0; k < keys; ++k)
+                in.addEvent (MidiMessage::noteOn (1, 60 + 4 * k, (std::uint8_t) 100), 0);
+            for (int b = 0; b < 4; ++b) run (parked());
+            check (ons < keys, "a note is still waiting when Play comes", ons, keys - 1);
+            run (rolling (0));
+            check (sounding.total() == keys && ons == keys, what, sounding.total(), keys);
+            for (int b = 1; b < 100; ++b) run (rolling (b));
+            check (sounding.total() == keys && ons == keys && offs == 0, "and is still sounding a beat later",
+                   sounding.total(), keys);
+            for (int k = 0; k < keys; ++k)
+                in.addEvent (MidiMessage::noteOff (1, 60 + 4 * k), 0);
+            for (int b = 100; b < 200; ++b) run (rolling (b));
+            check (sounding.total() == 0 && offs == keys, "and ends once, at its key-up", offs, keys);
+        };
+
+        settings = {};
+        settings.humanizeLayBackBeats = 0.125;      // 3000 samples: still waiting four blocks on
+        HumanizeEngine heldHumanize;
+        heldHumanize.setSettings (settings);
+        heldAcrossPlay (heldHumanize, 1, "Play starts a delayed note whose key is still down");
+
+        settings = {};
+        settings.strumBeats = 0.5;                  // the second and third strings are still to come
+        StrumEngine heldStrum;
+        heldStrum.setSettings (settings);
+        heldAcrossPlay (heldStrum, 3, "Play starts the strings of a held chord not yet struck");
+
+        // A host playing at 400 bpm, where the transport's own tempo stops at 300: each block
+        // starts a third of a block past where the last one's slope pointed. That is not a
+        // jump, and neither is the block after one of no samples (run as one sample long).
+        // Echo drops its repeats on a jump, so both repeats sounding says there was none.
+        {
+            settings = {};
+            settings.echoRepeats = 2;
+            settings.echoStepBeats = 0.25;
+            NoteEchoEngine steady;
+            steady.setSettings (settings);
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            const auto slope = 300.0 / 60.0 / rate, hostSpan = 400.0 / 60.0 / rate * blockSize;
+            auto position = 0.0;
+            int ons = 0;
+            for (int b = 0; b < 120; ++b)
+            {
+                const bool empty = b == 6;
+                Transport::BlockTime block;
+                block.ppqPerSample = slope;
+                block.playing = true;
+                block.startPpq = position;
+                block.endPpq = position + (empty ? 0.0 : slope * blockSize);
+                if (b == 3)
+                    in.addEvent (MidiMessage::noteOn (1, 60, (std::uint8_t) 100), 0);
+                steady.process (in, out, block, empty ? 1 : blockSize);
+                in.clear();
+                for (const auto event : out)
+                    if (event.getMessage().isNoteOn()) ++ons;
+                if (! empty) position += hostSpan;
+            }
+            check (ons == 3, "a host tempo past the transport's range, and an empty block, are not jumps", ons, 3);
+
+            // And the transport itself: its blocks take the host's slope, so each ends where
+            // the host starts the next, and a tempo that ramps is not a locate.
+            Transport transport;
+            transport.setHostSyncEnabled (true);
+            auto hostAt = 0.0, tempo = 400.0;
+            int jumps = 0;
+            auto worst = 0.0;
+            for (int b = 0; b < 200; ++b)
+            {
+                transport.applyHostPosition (tempo, 4, 4, hostAt, true);
+                const auto block = transport.advance (blockSize, rate);
+                if (transport.consumeJumped()) ++jumps;
+                const auto next = tempo + (b >= 100 ? 1.0 : 0.0);      // then a ramp, a bpm a block
+                hostAt += (tempo + next) * 0.5 / 60.0 / rate * blockSize;
+                if (b < 100) worst = std::max (worst, std::abs (block.endPpq - hostAt));
+                tempo = next;
+            }
+            check (jumps == 0 && worst < 1.0e-9, "host blocks at 400 bpm and through a tempo ramp are not locates",
+                   jumps, 0);
+            transport.applyHostPosition (tempo, 4, 4, hostAt + 8.0, true);
+            transport.advance (blockSize, rate);
+            check (transport.consumeJumped(), "and a locate still is one");
+        }
+
+        // A change in how Length ends notes lets go of what the old way was holding.
+        {
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            Sounding sounding;
+            settings = {};
+            settings.legato = true;
+            NoteLengthEngine legato;
+            legato.setSettings (settings);
+            in.addEvent (MidiMessage::noteOn (1, 60, (std::uint8_t) 100), 0);
+            in.addEvent (MidiMessage::noteOff (1, 60), 200);
+            legato.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            check (sounding.total() == 1, "legato holds a note past its key", sounding.total(), 1);
+            settings.legato = false;
+            legato.setSettings (settings);
+            in.clear();
+            legato.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            check (sounding.total() == 0, "and legato switched off lets it go", sounding.total(), 0);
+        }
+
+        // Chance keeps a bit for each of the 128 notes: a dropped note 36 must not take the
+        // note-off of note 100, which was played.
+        {
+            MidiBuffer in, out;
+            in.ensureSize (1024);
+            out.ensureSize (4096);
+            Sounding sounding;
+            settings = {};
+            settings.chance = 0.0f;
+            ChanceEngine chance;
+            chance.setSettings (settings);
+            in.addEvent (MidiMessage::noteOn (1, 36, (std::uint8_t) 100), 0);
+            chance.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            settings.chance = 1.0f;
+            chance.setSettings (settings);
+            in.clear();
+            in.addEvent (MidiMessage::noteOn (1, 100, (std::uint8_t) 100), 0);
+            in.addEvent (MidiMessage::noteOff (1, 100), 300);
+            chance.process (in, out, parked(), blockSize);
+            sounding.hear (out);
+            check (sounding.total() == 0, "a dropped note does not swallow the off of the note 64 above",
+                   sounding.total(), 0);
         }
     }
 

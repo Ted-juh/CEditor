@@ -49,7 +49,7 @@
 //
 // The WebView drives the host through a single "instrumentHost" listener whose payload carries
 // `cmd` plus arguments, and hears back through emitted events. This class is that whole
-// surface, deliberately OUTSIDE ValueTreeBridgeHandlers.cpp: the handlers file compiles only
+// surface, deliberately OUTSIDE the editor's bridge handlers: the handlers file compiles only
 // with WebView2 on the app targets, while everything that can go wrong here — command
 // dispatch, the load transaction, session persistence, scan orchestration — is provable by a
 // plain test executable on any machine. The app glue shrinks to one listener, one emit
@@ -309,7 +309,7 @@
 // guarantees every last editor dies before the rack's processors do.
 //
 // AUDIO (Options::enableAudio) makes the editor the Preview Runtime in the simplest honest
-// form: default output device, every MIDI input enabled, AudioProcessorPlayer driving the
+// form: default output device, every MIDI input enabled, the player driving the
 // rack's graph. Explicit device selection is a later step; the state payload reports what is
 // actually open so the UI never pretends.
 //
@@ -438,6 +438,14 @@ public:
         // empty for cancel. Absent (tests, plain browser) makes setPluginArtwork refuse
         // aloud rather than silently do nothing, the same contract as pickDirectory.
         std::function<void (std::function<void (const std::string& imageFile)>)> pickImage;
+        /** Whether a command may name a file on this computer itself: setPluginArtwork's "file",
+            installLicence's and installCreatorLicence's "path", exportSupportBundle's "path".
+            Commands come from the page, and what runs in the page must not get to read or write
+            any file it can name, so the programs leave this off: the page sends the text of a
+            licence, and the native choosers (pickImage and the rest) give the service their
+            paths without passing them through the page. A test or a scripted driver that owns
+            the service turns it on. */
+        bool commandsMayNamePaths = false;
         // Applies a vendor .vstpreset file to a live instrument. The app passed the old framework's own
         // VST3 preset loader (it re-validates the class id internally); tests stub it.
         // Absent = vendor preset records refuse to load, aloud.
@@ -1598,6 +1606,9 @@ private:
     double nextLinkStatus = 0, displayedLinkTempo = 0;
     bool openClockOutput (const std::string& id);
     std::string clockOutputId, activeClockOutputId;
+    // The thread that sends the clock at its times (MidiClockSender.h); nothing while no clock
+    // output is open. The rack's clock sink holds it too.
+    std::shared_ptr<class MidiClockSender> clockSender;
     int activeAuxPair (const std::map<std::string,int>& routes) const;
     std::map<std::string,int> listenPairByOutput, talkChannelByInput;
     std::string talkOwner;
@@ -2032,6 +2043,9 @@ private:
     // the per-part processors' atomics).
     mutable std::mutex catalogLock;
     Box<InstrumentRackHost> rack;
+    // The engine's hook in the rack. Kept because the MIDI clock is sent where the hook was last
+    // told to send it: openClockOutput tells it again each time the clock output changes.
+    std::shared_ptr<perf::EngineHook> engineHook;
     std::vector<std::string> userScanPaths;
     std::vector<std::string> editorTargetIds; // instrument/effect editors stacked in the docked pane
     std::vector<std::string> floatingEditorIds;   // parts whose editors float in their own windows
@@ -2051,6 +2065,13 @@ private:
     // the part's live instrument is on its way out, so a preset picked meanwhile must not be
     // applied to it in place: it loads through the transaction and supersedes the first.
     std::map<std::string, int> instrumentLoadsInFlight;
+    // part or effect id -> the newest load asked for it, numbered by a count that never starts
+    // again. The rack's own ticket is kept with the live part, and loading a rack (an undo, a
+    // show reopened) makes those parts afresh and their tickets start at 1 again: an older load
+    // still being constructed could then hold the same ticket as a newer one, commit after it,
+    // and put back its plug-in with no saved state. Only the load named here may commit.
+    std::map<std::string, std::uint64_t> newestLoadAsked;
+    std::uint64_t loadsAsked = 0;
     bool historyRestorationPending = false;
     std::vector<std::string> historyUnloadedParts;
     // Stage Lock is deliberately session-only: reopening the application must not strand the
@@ -2189,6 +2210,7 @@ private:
     };
     std::map<std::string, MorphSample> morphSamples;   // partId → endpoints, sampled lazily
     std::map<std::string, std::string> morphRefusals; // partId → why the last ride could not
+    std::map<std::string, double> morphRetryAtMs;     // partId → counterMs before which a refused sampling is not tried again
     struct SoundComparisonRuntime
     {
         bool active = false;
@@ -2533,6 +2555,9 @@ private:
     ProductResult productResult;        // written by the build thread, under the lock
     ProductResult lastProduct;          // the last one finished, for the page
     std::atomic<bool> productStop { false };   // the service is going: stop Inno Setup
+    // Kills Inno Setup while the build thread is reading its output; set and cleared by that
+    // thread, called by the destructor, all under productLock.
+    std::function<void()> productKill;
     bool productBusy = false;
     bool creatorHasInstaller = false;   // Inno Setup and the script, looked at when the page asks
     bool creatorHasHelpers = false;     // the scanner and the worker, which every product needs
@@ -2595,7 +2620,7 @@ private:
     // detaches the callbacks before the graph they drive goes down.
     // Ported: deviceManager was the old AudioDeviceManager, which both listed devices and held
     // the open one; ca splits that into the system and the device it opened (audioDevice, new).
-    // player was the old AudioProcessorPlayer, the callback that ran the rack's graph.
+    // player was the old framework's player, the callback that ran the rack's graph.
     std::unique_ptr<ca::AudioSystem> deviceManager;
     std::unique_ptr<ca::AudioDevice> audioDevice;
     std::unique_ptr<ca::AudioCallback> player;
@@ -2972,7 +2997,7 @@ private:
     bool audioRunning = false;
 
     // Cleared in the destructor so an asynchronous instantiate callback that outlives this
-    // service returns without touching a corpse — ValueTreeBridge.h documents the pattern.
+    // service returns without touching a corpse — the editor's bridge used the same pattern.
     std::shared_ptr<std::atomic<bool>> alive { std::make_shared<std::atomic<bool>> (true) };
     std::atomic<std::uint64_t> performanceSaveGeneration { 0 };
     std::atomic<bool> performanceSavePending { false };
@@ -3048,6 +3073,9 @@ private:
     int deviceOutputChannelCount() const;
     /** Closes the open device and opens `setup`, running audioCallbacks. Empty, or why not. */
     std::string setAudioDeviceSetup (const ca::AudioSetup& setup);
+    /** Starts the open device again after a stop(), running audioCallbacks as before. */
+    /** Starts the open device on the whole callback list. Returns why it could not, or nothing. */
+    std::string startAudioDevice();
     /** Stops and closes the open device; the callbacks are told they stopped. */
     void closeAudioDevice();
     std::unique_ptr<cm::MidiSystem> midiSystem;

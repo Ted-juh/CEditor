@@ -132,10 +132,10 @@ public:
     bool isNoteOff() const noexcept                 { return kind() == 0x80 || (kind() == 0x90 && byte (2) == 0); }
     bool isNoteOnOrOff() const noexcept             { return kind() == 0x80 || kind() == 0x90; }
     int getNoteNumber() const noexcept              { return byte (1); }
-    void setNoteNumber (int note)                   { if (isNoteOnOrOff() || isAftertouch()) bytes[1] = data7 (note); }
+    void setNoteNumber (int note)                   { if ((isNoteOnOrOff() || isAftertouch()) && bytes.size() > 1) bytes[1] = data7 (note); }
     std::uint8_t getVelocity() const noexcept       { return isNoteOnOrOff() ? static_cast<std::uint8_t> (byte (2)) : 0; }
     float getFloatVelocity() const noexcept         { return getVelocity() / 127.0f; }
-    void setVelocity (float v)                      { if (isNoteOnOrOff()) bytes[2] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (v * 127.0f + 0.5f), 0, 127)); }
+    void setVelocity (float v)                      { if (isNoteOnOrOff() && bytes.size() > 2) bytes[2] = static_cast<std::uint8_t> (std::clamp (static_cast<int> (v * 127.0f + 0.5f), 0, 127)); }
 
     bool isController() const noexcept              { return kind() == 0xb0; }
     int getControllerNumber() const noexcept        { return byte (1); }

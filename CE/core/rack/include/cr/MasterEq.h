@@ -138,6 +138,11 @@ public:
                     audio.channel (ch)[n] = dry + mix * ((float) wet * output - dry);
                 }
         }
+        // A sample that was not a number would stay in a band's memory, and the output with it,
+        // until the next prepare: a band that holds one starts again from nothing.
+        for (auto& channel : states)
+            for (auto& z : channel)
+                if (! std::isfinite (z[0]) || ! std::isfinite (z[1])) z = {};
     }
 
 private:

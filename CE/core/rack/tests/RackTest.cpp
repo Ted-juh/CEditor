@@ -13,6 +13,8 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -60,6 +62,46 @@ struct SineInstrument final : cr::Processor
 
     double rate = 48000, phase = 0;
     int note = -1;
+};
+
+/** 0.5 on every sample, or one that is not a number when told to; counts the note-ons and
+    note-offs it is sent. */
+struct SteadyInstrument final : cr::Processor
+{
+    void prepare (double, int) override {}
+    int inputChannels() const override { return 0; }
+    void process (cr::AudioBlock& audio, cr::MidiEvents& midi) override
+    {
+        for (const auto event : midi)
+            if (event.isNoteOn()) ++held;
+            else if (event.isNoteOff() || event.isController (123)) held = 0;
+        for (int c = 0; c < audio.channels(); ++c)
+            std::fill (audio.channel (c), audio.channel (c) + audio.frames(), spoiled ? std::nanf ("") : 0.5f);
+    }
+    bool spoiled = false;
+    int held = 0;
+};
+
+/** Passes its input through, or gives samples that are not numbers when told to. */
+struct SpoilingEffect final : cr::Processor
+{
+    void prepare (double, int) override {}
+    void process (cr::AudioBlock& audio, cr::MidiEvents&) override
+    {
+        if (! spoiled) return;
+        for (int c = 0; c < audio.channels(); ++c)
+            std::fill (audio.channel (c), audio.channel (c) + audio.frames(), std::nanf (""));
+    }
+    bool spoiled = false;
+};
+
+/** Passes its input through and reports whatever latency it is given. */
+struct LatentEffect final : cr::Processor
+{
+    void prepare (double, int) override {}
+    void process (cr::AudioBlock&, cr::MidiEvents&) override {}
+    int latency() const override { return samples.load(); }
+    std::atomic<int> samples { 512 };
 };
 
 /** Holds its state as bytes, and refuses a state when told to (as a plug-in may). */
@@ -335,6 +377,276 @@ int main()
         check (failing.getInstrument (id) == nullptr && failing.takeProcessorFailures (reap).size() == 1
                && failing.takeProcessorFailures (reap).empty() && synth.consumed == 1,
                "failure drain reaches the disabled processor once");
+    }
+    // What a plug-in gets wrong must not outlast it, and edits must not be heard on other parts.
+    {
+        cr::RackHost r;
+        const auto a = r.addPart();
+        const auto b = r.addPart();
+        r.prepare (48000, blockSize, 0);
+        const auto steady = [&] (const std::string& id)
+        {
+            auto made = std::make_unique<SteadyInstrument>();
+            auto* raw = made.get();
+            r.commitLoad (id, r.beginLoad (id), std::move (made), { "test.steady", "", "Steady", "Test" });
+            return raw;
+        };
+        auto* instA = steady (a);
+        auto* instB = steady (b);
+        play (r, {}, 64);
+
+        // True when every sample of the next blocks is `want`: a number, on both sides.
+        const auto every = [&] (int blocks, double want)
+        {
+            float left[blockSize], right[blockSize];
+            float* outs[] { left, right };
+            cr::MidiEvents none (1, 3);
+            bool all = true;
+            for (int n = 0; n < blocks; ++n)
+            {
+                r.process (nullptr, 0, outs, 2, none, blockSize);
+                for (int i = 0; i < blockSize; ++i)
+                    all = all && std::abs (left[i] - want) < 0.01 && std::abs (right[i] - want) < 0.01;
+            }
+            r.collectGarbage();
+            return all;
+        };
+
+        // With the master EQ off, only the unit's own guard stands between a plug-in's block
+        // that is not a number and the output: that part is silent for the block, the other
+        // part plays through it, and both are back with the next good block.
+        instA->spoiled = true;
+        check (every (2, 0.5), "an instrument's block that is not a number is silence, and the other part plays on");
+        instA->spoiled = false;
+        check (every (2, 1.0), "and the instrument is back with its next block");
+
+        // The same for an insert effect: its part is silent while it gives no numbers.
+        {
+            const auto slot = r.addEffectSlot (b);
+            auto made = std::make_unique<SpoilingEffect>();
+            auto* effect = made.get();
+            r.commitEffectLoad (slot, r.beginEffectLoad (slot), std::move (made), { "test.spoiling", "", "Spoiling", "Test" });
+            play (r, {}, 16);
+            check (every (2, 1.0), "an insert that passes its input leaves both parts as they were");
+            effect->spoiled = true;
+            check (every (2, 0.5), "an effect's block that is not a number is silence, and the other part plays on");
+            effect->spoiled = false;
+            play (r, {}, 16);
+            check (every (2, 1.0), "and the effect's part is back when it gives numbers again");
+            r.removeEffectSlot (slot);
+            play (r, {}, 16);
+        }
+
+        // The master EQ alone, given what the units now keep from it: a band that took in a
+        // sample that was not a number starts again, and the next good block comes out.
+        {
+            cr::MasterEqSettings settings;
+            settings.enabled = true;
+            settings.gain[1] = 6;
+            cr::MasterEqDsp dsp;
+            dsp.set (settings);
+            dsp.prepare (48000);
+            cr::AudioBuffer buffer (2, blockSize);
+            const auto run = [&] (float value, int blocks)
+            {
+                bool finite = true;
+                for (int n = 0; n < blocks; ++n)
+                {
+                    for (int c = 0; c < 2; ++c)
+                        std::fill (buffer.channel (c), buffer.channel (c) + blockSize, value);
+                    dsp.process (buffer.block());
+                    for (int c = 0; c < 2; ++c)
+                        for (int i = 0; i < blockSize; ++i)
+                            finite = finite && std::abs (buffer.channel (c)[i]) < 100.0f;
+                }
+                return finite;
+            };
+            run (0.5f, 64);
+            run (std::nanf (""), 1);
+            check (run (0.5f, 64), "the master EQ gives numbers again after a block that was not one");
+            near (buffer.channel (0)[blockSize - 1], 0.5, "and settles where it was");
+        }
+
+        auto eq = r.captureState().masterEq;
+        eq.enabled = true;
+        eq.gain[1] = 6;
+        r.setMasterEq (eq.toVar());
+        play (r, {}, 64);   // the EQ settles on the steady level
+
+        // Every sample out, the first block after `edit` included.
+        const auto lowest = [&] (int blocks)
+        {
+            float left[blockSize], right[blockSize];
+            float* outs[] { left, right };
+            cr::MidiEvents none (1, 3);
+            double low = 10;
+            for (int n = 0; n < blocks; ++n)
+            {
+                r.process (nullptr, 0, outs, 2, none, blockSize);
+                for (int i = 0; i < blockSize; ++i) low = std::min (low, (double) std::min (left[i], right[i]));
+            }
+            r.collectGarbage();
+            return low;
+        };
+
+        instA->spoiled = true;
+        play (r, {}, 2);
+        instA->spoiled = false;
+        auto p = play (r, {}, 64);
+        near (p.left, 1.0, "after a block that was not a number, the output is back: left");
+
+        // B's wire into the sum waits 512 samples for A's insert; an edit elsewhere keeps what
+        // is in that wait.
+        const auto fx = r.addEffectSlot (a);
+        auto made = std::make_unique<LatentEffect>();
+        auto* latent = made.get();
+        r.commitEffectLoad (fx, r.beginEffectLoad (fx), std::move (made), { "test.latent", "", "Latent", "Test" });
+        check (r.graphLatencySamples() == 512, "an insert's latency is the rack's", r.graphLatencySamples(), 512);
+        eq.enabled = false;
+        r.setMasterEq (eq.toVar());
+        play (r, {}, 64);
+        near (lowest (4), 1.0, "two steady parts, one behind a latent insert");
+        r.addReturn ("Edit");
+        near (lowest (4), 1.0, "a routing edit drops nothing from a delayed wire");
+
+        latent->samples = 256;
+        r.refreshLatency();
+        check (r.graphLatencySamples() == 256, "a latency the plug-in changed later is read again", r.graphLatencySamples(), 256);
+
+        // B plays what A's MIDI chain sends; back on the keyboard, the note A held in it is let go.
+        r.setPartMidiSource (b, a);
+        play (r, notes ({ { 60, true } }), 2);
+        check (instB->held == 1, "a part plays another part's MIDI", instB->held, 1);
+        r.setPartMidiSource (b, {});
+        play (r, {}, 2);
+        check (instB->held == 0, "a part taken off its MIDI source lets go of what it held", instB->held, 0);
+
+        // A note-off stamped past the block's end is played at its end, not lost.
+        cr::MidiEvents late (4, 12);
+        late.noteOff (blockSize + 40, 1, 60);
+        play (r, notes ({ { 60, false }, { 60, true } }), 2);
+        check (instA->held == 1, "a note is held", instA->held, 1);
+        play (r, late, 2);
+        check (instA->held == 0, "a note-off stamped past the block still arrives", instA->held, 0);
+
+        // A level that is not a number is refused, and the part plays on as it was.
+        check (! r.setVolume (a, std::nanf ("")) && ! r.setPan (a, std::nanf ("")) && ! r.setMasterLevel (std::nanf (""))
+               && r.captureState().findPart (a)->volume == 1.0f, "a level or pan that is not a number is refused");
+
+        // A part on an output pair that is taken away goes to the main pair.
+        r.setOutputPairs (2);
+        r.setPartOutputPair (a, 1);
+        r.setOutputPairs (1);
+        check (r.captureState().findPart (a)->outputPair == 0, "a part on a removed output pair falls back to the main pair",
+               r.captureState().findPart (a)->outputPair, 0);
+
+        // MIDI for a part that its list has no room for is reported, not dropped in silence.
+        std::vector<std::uint8_t> dump (20000, 0x01);
+        dump.front() = 0xf0;
+        dump.back() = 0xf7;
+        cr::MidiEvents big (1, (int) dump.size());
+        big.add (0, dump.data(), (int) dump.size());
+        check (! r.sendPartMidi (a, big), "a SysEx too long for a part's list is reported");
+        // All or nothing: a note in the same list as that SysEx is not sent on its own.
+        cr::MidiEvents mixed (2, (int) dump.size() + 3);
+        mixed.noteOn (0, 1, 72, 100);
+        mixed.add (0, dump.data(), (int) dump.size());
+        const auto heldBefore = instA->held;
+        const bool refused = ! r.sendPartMidi (a, mixed);
+        play (r, {}, 2);
+        check (refused && instA->held == heldBefore, "a list that does not all fit sends none of it", instA->held, heldBefore);
+        check (r.sendPartMidi (a, notes ({ { 60, true } })), "MIDI that fits is sent");
+    }
+
+    // A data byte with its top bit set reads as seven bits: tables of 128 are indexed by it.
+    {
+        const std::uint8_t bytes[] { 0x90, 0xc8, 0xe4 };
+        const cr::MidiEvent event { 0, bytes, 3 };
+        check (event.note() == 0x48 && event.velocity() == 0x64, "a data byte is read as seven bits", event.note(), 0x48);
+    }
+
+    // The audio thread finds the sender's flag taken by the main thread (here: from inside the
+    // sink, while sendNow holds it). Its block waits for the next one; nothing in it is lost.
+    {
+        cr::MidiSend send;
+        cr::MidiEvents fromAudio (4, 12), fromMain (4, 12), none (1, 3);
+        fromAudio.noteOn (0, 1, 60, 100);
+        fromAudio.noteOff (10, 1, 60);
+        fromMain.controller (0, 1, 7, 100);
+        int notesOn = 0, notesOff = 0;
+        bool inside = false;
+        send.setSink ([&] (const cr::MidiEvents& sent)
+        {
+            for (const auto event : sent)
+            {
+                if (event.isNoteOn()) ++notesOn;
+                else if (event.isNoteOff()) ++notesOff;
+            }
+            if (std::exchange (inside, true)) return;
+            send.process (fromAudio);      // the flag is taken: this block has to wait
+            inside = false;
+        });
+        send.sendNow (fromMain);
+        check (notesOn == 0 && notesOff == 0, "a block that finds the sender busy is not sent then", notesOn, 0);
+        inside = true;                     // from here the sink only counts
+        send.process (none);
+        check (notesOn == 1 && notesOff == 1, "and is sent whole with the next block", notesOn + notesOff, 2);
+    }
+    // The release owed for lost MIDI goes before the block that waited, not after it (after, it
+    // would end the waiting block's own note); and a note-on that has waited more than one block
+    // is not played late: it goes, with its note-off, and the rest of what waited is kept.
+    {
+        cr::MidiSend send (cr::MidiSend::Mode::asSent);
+        cr::MidiEvents held (4, 12), afterLoss (4, 12), second (4, 12), fromMain (4, 12), none (1, 3);
+        held.noteOn (0, 1, 60, 100);
+        afterLoss.noteOn (0, 1, 64, 100);
+        afterLoss.markLost();
+        second.noteOff (0, 1, 64);
+        second.noteOn (5, 1, 67, 100);
+        second.controller (6, 1, 7, 90);
+        fromMain.controller (0, 1, 7, 100);
+        std::vector<int> order;            // +note for a note-on, -note for a note-off
+        int volumes = 0, busyBlocks = 0;
+        bool inside = false;
+        send.setSink ([&] (const cr::MidiEvents& sent)
+        {
+            for (const auto event : sent)
+            {
+                if (event.isNoteOn()) order.push_back (event.note());
+                else if (event.isNoteOff()) order.push_back (-event.note());
+                else if (event.isController (7) && event.controllerValue() == 90) ++volumes;
+            }
+            if (busyBlocks == 0 || std::exchange (inside, true)) return;
+            send.process (afterLoss);      // the flag is taken: these wait
+            if (busyBlocks == 2) send.process (second);
+            inside = false;
+        });
+        send.process (held);
+        busyBlocks = 1;
+        send.sendNow (fromMain);
+        busyBlocks = 0;
+        send.process (none);
+        check (order == std::vector<int> { 60, -60, 64 }, "what was held is let go before the block that waited",
+               (double) order.size(), 3);
+        send.process (none);
+        check (order.size() == 3, "and the note that waited is left sounding", (double) order.size(), 3);
+
+        order.clear();
+        busyBlocks = 2;
+        send.sendNow (fromMain);
+        busyBlocks = 0;
+        send.process (none);
+        check (order == std::vector<int> { -64, 67 } && volumes == 1,
+               "a note-on that waited two blocks is not played; the rest of what waited is", (double) order.size(), 2);
+    }
+
+    // A note-on whose velocity has its top bit set and no other is a note-off to every reader.
+    {
+        const std::uint8_t bytes[] { 0x90, 0x3c, 0x80 };
+        const cr::MidiEvent event { 0, bytes, 3 };
+        const std::uint8_t pedal[] { 0xb0, 0xc0, 0x7f };     // controller 64 with its top bit set
+        check (! event.isNoteOn() && event.isNoteOff() && cr::MidiEvent { 0, pedal, 3 }.isController (64),
+               "the kind of a message is read from seven-bit data too");
     }
     std::printf (failures == 0 ? "rack: all passed\n" : "rack: %d failed\n", failures);
     return failures == 0 ? 0 : 1;

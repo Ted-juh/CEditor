@@ -213,7 +213,12 @@ public:
         const auto start = block.playing ? block.startPpq : localPpq;
         // A seek changes the meaning of every absolute gate and ratchet deadline.
         // Keep the player's held chord for the next grid point at the new position.
-        if (block.playing && std::abs (start - localPpq) > std::max (1.0e-8, block.ppqPerSample))
+        // Half a block of slack, as the note modules' clock allows (ModuleClock): a host that
+        // ramps its tempo starts each block a little off where the last one's slope pointed.
+        const auto span = block.ppqPerSample * (double) numSamples;
+        const auto slack = std::max ({ 1.0e-8, block.ppqPerSample, std::max (span, lastSpan) * 0.5 });
+        lastSpan = span;
+        if (block.playing && std::abs (start - localPpq) > slack)
         {
             releaseAll (out, 0);
             pendingCount = 0;
@@ -798,6 +803,7 @@ private:
     std::atomic<int> root{60},follow{1},accentAmount{20},octaveOrder{0},resetBars{0},noteCount{0},kindCount{0};
     bool releasedAll = true;
     double localPpq = 0.0;
+    double lastSpan = 0.0;      // beats the block before this one covered
 
     std::atomic<bool> enabled { false };
     std::atomic<int> mode { 0 };

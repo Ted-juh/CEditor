@@ -50,6 +50,22 @@ struct ProbeSpec
 
     int holdSamples() const { return (int) (holdSeconds * sampleRate); }
     int totalSamples() const { return (int) ((holdSeconds + tailSeconds) * sampleRate); }
+
+    /** Whether a render can be made from this: every number a number, in the range it means
+        something in, and no more than ten minutes of sound. A spec can come from a job file, and
+        one that says a year of hold would ask for all the memory there is. (Written so that
+        anything that is not a number fails: no comparison with one is true.) */
+    bool usable() const
+    {
+        return sampleRate >= 1000.0 && sampleRate <= 768000.0
+            && blockSize >= 1 && blockSize <= 65536
+            && note >= 0 && note <= 127 && velocity >= 0 && velocity <= 127
+            && quietVelocity >= 0 && quietVelocity <= 127
+            && holdSeconds > 0.0 && tailSeconds >= 0.0 && holdSeconds + tailSeconds <= 600.0
+            && (holdSeconds + tailSeconds) * sampleRate >= 1.0
+            && settleWallMs >= 0.0 && settleWallMs <= 60000.0
+            && settleMinBlocks >= 0 && settleMinBlocks <= 100000;
+    }
 };
 
 /** Audio as the probe keeps it: one row of samples per channel. ported: was the old framework's

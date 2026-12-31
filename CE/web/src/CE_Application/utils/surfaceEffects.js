@@ -30,7 +30,7 @@ export function effectSurfacePath(surface, path) {
 export function effectSurfacePatch(control, surface, patch) {
   const root = effectSurfaceRoot(surface);
   const result = {};
-  // Create real ValueTree children through leaf paths, so save/load and state overrides
+  // Create real document-tree children through leaf paths, so save/load and state overrides
   // use exactly the same representation as existing component effects.
   if (!readSurfaceEffects(control, surface)) {
     for (const [section, fields] of Object.entries(SECTION_DEFAULTS.Effects._children)) {

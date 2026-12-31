@@ -221,6 +221,50 @@ bool read (const fs::path& file, cr::AudioBuffer& out, Info& info, int maxChanne
     return true;
 }
 
+struct Stream::State
+{
+    std::ifstream in;
+    Layout layout;
+    std::vector<unsigned char> raw;
+};
+
+Stream::Stream() = default;
+Stream::~Stream() = default;
+
+std::optional<Info> Stream::open (const fs::path& file)
+{
+    auto next = std::make_unique<State>();
+    const auto layout = audiofile::open (next->in, file);
+    if (! layout || layout->info.frames <= 0) { state.reset(); return {}; }
+    next->layout = *layout;
+    state = std::move (next);
+    return state->layout.info;
+}
+
+int Stream::read (std::int64_t firstFrame, int count, float* left, float* right)
+{
+    if (state == nullptr || firstFrame < 0 || count <= 0) return 0;
+    const auto& layout = state->layout;
+    const auto available = layout.info.frames - firstFrame;
+    if (available <= 0) return 0;
+    const int frames = (int) std::min<std::int64_t> (count, available);
+    const auto bytesPerFrame = (std::size_t) layout.bytesPerFrame;
+    state->raw.resize ((std::size_t) frames * bytesPerFrame);
+    state->in.clear();
+    state->in.seekg ((std::streamoff) (layout.dataOffset + (std::uint64_t) firstFrame * bytesPerFrame));
+    state->in.read (reinterpret_cast<char*> (state->raw.data()), (std::streamsize) state->raw.size());
+    const int got = (int) ((std::size_t) state->in.gcount() / bytesPerFrame);
+    const int bytesPerSample = layout.bits / 8;
+    const bool stereo = layout.info.channels > 1;
+    for (int f = 0; f < got; ++f)
+    {
+        const auto* frame = state->raw.data() + (std::size_t) f * bytesPerFrame;
+        left[f] = sampleAt (frame, layout);
+        right[f] = stereo ? sampleAt (frame + bytesPerSample, layout) : left[f];
+    }
+    return got;
+}
+
 bool writeWav16 (const fs::path& file, const float* const* channels, int numChannels, int frames, int sampleRate)
 {
     if (numChannels <= 0 || frames < 0 || sampleRate <= 0) return false;

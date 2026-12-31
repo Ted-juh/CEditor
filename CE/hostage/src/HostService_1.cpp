@@ -210,20 +210,6 @@ ca::AudioSetup defaultAudioSetup (ca::AudioSystem& system)
     return setup;
 }
 
-/** Was setAudioDeviceSetup: closes the open device and opens `setup`, running `callback`.
-    Returns why not, or empty. */
-std::string reopenAudio (ca::AudioSystem* system, std::unique_ptr<ca::AudioDevice>& device,
-                         ca::AudioCallback& callback, const ca::AudioSetup& setup)
-{
-    if (system == nullptr) return "There is no audio system.";
-    if (device != nullptr) { device->stop(); device->close(); device.reset(); }
-    std::string error;
-    auto opened = system->open (setup, error);
-    if (opened == nullptr) return error.empty() ? std::string ("The audio device could not be opened.") : error;
-    if (auto why = opened->start (callback); ! why.empty()) return why;
-    device = std::move (opened);
-    return {};
-}
 } // namespace
 
 cr::MidiEvents midiEventsOf (const cm::MidiBuffer& buffer)
@@ -258,7 +244,9 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
       deviceGate (*player)
 {
     // Ported: the old rack owned its performance engine; the rack here is given one.
-    perf::attachToRack (*rack, std::make_shared<perf::PerformanceEngine>());
+    engineHook = perf::attachToRack (*rack, std::make_shared<perf::PerformanceEngine>());
+    // Ported: the old rack made its backing-file player itself; the rack here is given one.
+    rack->setBackingPlayer (std::make_unique<BackingFilePlayer> (rack->getEngine()));
     // First, before anything reads the data folder: a rig the user asked to bring over from
     // where an earlier build kept it comes over now, while nothing here holds it open.
     rack->attachListenDevice(options.listenDevice ? std::make_shared<ListenDeviceSink> (options.listenDevice) : nullptr);
@@ -297,7 +285,7 @@ InstrumentHostService::InstrumentHostService (Options optionsToUse)
     {
         const auto helpers = player::helperNames (*options.playerTemplate);
         creatorHasHelpers = txt::contains (helpers, "HoSTagePluginScanner") && txt::contains (helpers, "HoSTagePluginWorker");
-        creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+        creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
     }
 
     ctrl49::registerCtrl49Profile();
@@ -365,10 +353,22 @@ InstrumentHostService::~InstrumentHostService()
     if (playerThread.joinable())
         playerThread.join();   // a player half-copied is removed by the copy itself on failure
     productStop = true;        // Inno Setup is stopped; a copy finishes, or undoes itself
+    {
+        // The build thread sees the flag only between reads, and a read waits for as long as
+        // Inno Setup prints nothing: it is ended here, which ends the read.
+        const std::scoped_lock lock (productLock);
+        if (productKill) productKill();
+    }
     if (productThread.joinable())
         productThread.join();
     closeHardwarePanel();
     *alive = false;
+    // These two run jobs that end in post(), which reads `options`. Left to the members' own
+    // destruction they would be joined after `options` (declared later) is already gone.
+   #if defined (_WIN32)
+    readinessWorker.reset();
+   #endif
+    backingImports.reset();
     // Told now rather than just before the join below: everything in between is time the
     // auditioner would otherwise spend starting on the next plug-in for a service that is going.
     analysisStopRequested = true;
@@ -859,10 +859,14 @@ namespace
 
 const cv::Value& sequenceDefinition (const cv::Value& step)
 {
+    static const cv::Value missing;
+    // An action is its id, as text. Compared loosely, a number would be set against the number
+    // each id reads as, which is 0 for all of them: "action": 0 was the first command.
+    const auto& action = prop (step, "action");
+    if (! action.isString()) return missing;
     if (const auto* definitions = arrayOf (performanceCommands()))
         for (const auto& definition : *definitions)
-            if (looselyEqual (prop (definition, "id"), prop (step, "action"))) return definition;
-    static const cv::Value missing;
+            if (looselyEqual (prop (definition, "id"), action)) return definition;
     return missing;
 }
 
@@ -965,7 +969,8 @@ void InstrumentHostService::captureSequenceCommand (const cv::Value& payload)
     if (definitions == nullptr) return;
     for (const auto& def : *definitions)
     {
-        if (! looselyEqual (prop (def, "cmd"), prop (payload, "cmd"))) continue;
+        if (! prop (payload, "cmd").isString()   // a number would equal every name (each reads as 0)
+            || ! looselyEqual (prop (def, "cmd"), prop (payload, "cmd"))) continue;
         const auto target = hasProp (def, "targetField") ? textOf (prop (payload, textOf (prop (def, "targetField")))) : std::string();
         if (!sequenceTargetExists (rack->getPerformance(), textOf (prop (def, "target")), target)) continue;
         bool matches = true;
@@ -1834,8 +1839,8 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
             {
                 auto expanded=setup;
                 addChannels (expanded.outputChannels, active, 2*(physical+1));
-                const auto error=reopenAudio (deviceManager.get(), audioDevice, *deviceGate, expanded);
-                if (! error.empty()) {reopenAudio (deviceManager.get(), audioDevice, *deviceGate, setup); emitError(error); return true;}
+                const auto error=setAudioDeviceSetup (expanded);
+                if (! error.empty()) {setAudioDeviceSetup (setup); emitError(error); return true;}
             }
             admitExpectedAudio();
             if (!rack->identifyOutput(physical)) emitError("This output is unavailable.");
@@ -2049,7 +2054,10 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
                 const auto stream = device->info();
                 device->stop();
                 rack->prepare (stream.sampleRate,stream.bufferSize,(int) stream.activeInputs.size());
-                device->start (*deviceGate);
+                // A device that will not start again is silent from here on: say so rather than
+                // leave the page showing a running device.
+                if (const auto why = startAudioDevice(); ! why.empty())
+                    emitError ("Audio device: " + why);
                 admitExpectedAudio();
             }
             saveAudioPreferences();
@@ -2160,7 +2168,7 @@ bool InstrumentHostService::handleInputCommands (const std::string& cmd, const c
             const auto file=folder / cb::pathFromUtf8 (hash+"-"+firstCharacters (name, 100));
             std::error_code made;
             fs::create_directories (folder, made);
-            if(made || (!fs::is_regular_file(file) && !cb::writeFileAtomically(file,*data)))
+            if(made || (!fileExists(file) && !cb::writeFileAtomically(file,*data)))
             {emitError("Could not store the sample in the HoSTage library.");return true;}
             const auto result=sampler->load(pad,pathText (file.filename()),name);
             if(result.failed()){emitError(result.getErrorMessage());return true;}
@@ -2228,8 +2236,8 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             return true;
         }
 
-        // An explicit path is the scriptable route and what the tests use; without one the
-        // native picker is asked, and its absence is said out loud rather than ignored.
+        // An explicit path is the scriptable route (Options::commandsMayNamePaths); without one
+        // the native picker is asked, and its absence is said out loud rather than ignored.
         const auto chosen = textOf (prop (payload, "file"));
         const auto apply = [this, record] (const std::string& imagePath)
         {
@@ -2259,6 +2267,12 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
 
         if (! chosen.empty())
         {
+            if (! options.commandsMayNamePaths)
+            {
+                // The page may not have the service read a file it names (Options).
+                emitError ("Choose the picture with the file chooser.");
+                return true;
+            }
             apply (chosen);
             return true;
         }
@@ -2426,7 +2440,7 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             clockOutputId = id;
             if (! options.dataDirectory.empty())
             {
-                cv::Value setting;
+                cv::Value setting (cv::Object {});   // an empty Value is null, and null has no object to set in
                 setting.asObject().set ("port", cv::Value (id));
                 if (! writeTextAtomically (options.dataDirectory / "midi-clock.json", cv::write (setting)))
                     emitError ("Could not remember the MIDI clock output.");
@@ -2484,8 +2498,21 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
             { emitError ("Unknown audio device type."); emitAudioDevices(); return true; }
             if (requestedType != previousType)
             {
-                if (audioDevice != nullptr) { audioDevice->stop(); audioDevice->close(); audioDevice.reset(); }
-                deviceManager = ca::AudioSystem::create (requestedType);
+                // An auxiliary pair is checked against the open device, and changing the type
+                // closes it: both in one message would refuse the pair below with nothing open.
+                if (hasProp (payload, "listenPair") || hasProp (payload, "clickPair"))
+                {
+                    emitError ("Choose the audio device type first, then the auxiliary output.");
+                    emitAudioDevices();
+                    return true;
+                }
+                // The new system is made first, so a type that cannot be made leaves the old
+                // one and its device as they were.
+                auto replacement = ca::AudioSystem::create (requestedType);
+                if (replacement == nullptr)
+                { emitError ("That audio device type could not be opened."); emitAudioDevices(); return true; }
+                closeAudioDevice();     // tells the callbacks they have stopped, as every other close does
+                deviceManager = std::move (replacement);
             }
         }
         auto setup = audioDevice != nullptr ? audioDevice->setup() : defaultAudioSetup (*deviceManager);
@@ -2531,12 +2558,12 @@ bool InstrumentHostService::handlePartCommands (const std::string& cmd, const cv
         }
         if (hasProp (payload, "sampleRate")) setup.sampleRate = doubleOf (prop (payload, "sampleRate"));
         if (hasProp (payload, "bufferSize")) setup.bufferSize = intOf (prop (payload, "bufferSize"));
-        const auto error = reopenAudio (deviceManager.get(), audioDevice, *deviceGate, setup);
+        const auto error = setAudioDeviceSetup (setup);
         if (! error.empty() || audioDevice == nullptr)
         {
             if (deviceManager->name() != previousType)
                 if (auto restored = ca::AudioSystem::create (previousType)) deviceManager = std::move (restored);
-            reopenAudio (deviceManager.get(), audioDevice, *deviceGate, previous);
+            setAudioDeviceSetup (previous);
             emitError (! error.empty() ? "Audio device: " + error : "No audio device could be opened.");
         }
         else
@@ -3108,7 +3135,7 @@ bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, 
             : options.dataDirectory / "Practice" / (hash + ".json");
         practiceListening = false;
         { const std::scoped_lock lock (midiActivityLock); practiceAttackCount = 0; }
-        practiceSession->open (std::move (score), fs::is_regular_file (practiceSettingsFile)
+        practiceSession->open (std::move (score), fileExists (practiceSettingsFile)
               ? fromJson (loadFileAsString (practiceSettingsFile)) : cv::Value(),
               boolOf (propOr (payload, "legacyShowRig", true)));
         emitPractice (true, true);
@@ -3170,9 +3197,10 @@ bool InstrumentHostService::handlePartSettingsCommands (const std::string& cmd, 
         {
             auto* instrument = rack->getInstrument (partId);
             // ported: was the old framework's temporary file; removed again however this ends.
-            const auto preset = fs::temp_directory_path() / ("hostage-" + cb::uuidHex() + ".vstpreset");
+            std::error_code noTemporaryFolder;
+            const auto preset = fs::temp_directory_path (noTemporaryFolder) / ("hostage-" + cb::uuidHex() + ".vstpreset");
             const ScopeGuard removePreset { [preset] { std::error_code ignored; fs::remove (preset, ignored); } };
-            if (options.applyVstPreset == nullptr || ! cb::writeFileAtomically (preset, *decoded))
+            if (options.applyVstPreset == nullptr || noTemporaryFolder || ! cb::writeFileAtomically (preset, *decoded))
             { emitError ("Could not open the preset for the instrument."); return true; }
             const auto before = partHistorySnapshot (partId, false);
             if (! options.applyVstPreset (*instrument, preset))

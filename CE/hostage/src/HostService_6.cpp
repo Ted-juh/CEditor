@@ -10,6 +10,8 @@
 #include "HostServiceAll.h"
 #include "HeldGesture.h"
 
+#include <cstring>
+
 namespace conspire::host
 {
 
@@ -48,17 +50,32 @@ void setProcessorProgram (cr::Processor& processor, int index)
         proxy->setCurrentProgram (index);
 }
 
-/** ported: the state of a VST3 plug-in, as the worker hands it over, is XML wrapped in a few
-    bytes of header (the old framework's binary XML). The XML is read from the first '<' to the
-    last '>', whatever header is in front of it. */
-std::optional<xml::Element> xmlInsideState (const std::vector<std::uint8_t>& state)
+/** The component's own state out of a VST3 plug-in's state as the worker hands it over: a
+    .vstpreset's layout (worker/Vst3Host.cpp, writePresetChunks), a header, the chunks, then a
+    list saying where each chunk is. Empty when the bytes are not that, or hold no "Comp" chunk. */
+std::vector<std::uint8_t> componentChunkOfState (const std::vector<std::uint8_t>& state)
 {
-    const std::string_view bytes (reinterpret_cast<const char*> (state.data()), state.size());
-    const auto open = bytes.find ('<');
-    const auto close = bytes.rfind ('>');
-    if (open == std::string_view::npos || close == std::string_view::npos || close < open)
-        return std::nullopt;
-    return xml::parse (bytes.substr (open, close - open + 1));
+    const auto size = (std::uint64_t) state.size();
+    const auto little = [&state] (std::uint64_t at, int bytes)
+    {
+        std::uint64_t value = 0;
+        for (int i = 0; i < bytes; ++i) value |= (std::uint64_t) state[(std::size_t) at + (std::size_t) i] << (8 * i);
+        return value;
+    };
+    if (size < 48 || std::memcmp (state.data(), "VST3", 4) != 0) return {};
+    const auto list = little (40, 8);
+    if (list > size - 8 || std::memcmp (state.data() + list, "List", 4) != 0) return {};
+    const auto entries = little (list + 4, 4);
+    if (entries > 64 || entries * 20 > size - 8 - list) return {};
+    for (std::uint64_t i = 0; i < entries; ++i)
+    {
+        const auto entry = list + 8 + i * 20;
+        if (std::memcmp (state.data() + entry, "Comp", 4) != 0) continue;
+        const auto offset = little (entry + 4, 8), length = little (entry + 12, 8);
+        if (offset > size || length > size - offset) return {};
+        return { state.begin() + (std::ptrdiff_t) offset, state.begin() + (std::ptrdiff_t) (offset + length) };
+    }
+    return {};
 }
 
 /** ported: the rack takes its MIDI as cr::MidiEvents, the service builds a cm::MidiBuffer. */
@@ -520,7 +537,8 @@ void InstrumentHostService::emitLibrary (const LibraryQuery& query, const std::s
     const auto matches = searchLibrary (*library, query, isAvailable);
     const auto matchCount = (int) matches.size();
     const auto first = clampTo (0, matchCount, offset);
-    const auto last = limit > 0 ? std::min (matchCount, first + limit) : matchCount;
+    // Compared against what is left, so a huge limit cannot overflow the sum.
+    const auto last = limit > 0 ? first + std::min (matchCount - first, limit) : matchCount;
 
     for (int index = first; index < last; ++index)
     {
@@ -996,10 +1014,10 @@ bool InstrumentHostService::syncTyrellPresetName (const std::string& partId)
         if (! worker->readFreshState (state, error)) return false;
     }
     else state = processor->getState();
-    const auto xml = xmlInsideState (state);
-    const auto* component = xml ? xml->getChildByName ("IComponent") : nullptr;
-    std::vector<std::uint8_t> native;
-    if (! component || ! bytesFromBase64 (native, txt::trim (component->text))) return false;
+    // ported: the old wrapper kept the component's state as base64 inside XML; the worker hands
+    // over a .vstpreset's chunks (worker/Vst3Host.cpp, getState), and the component's is "Comp".
+    const auto native = componentChunkOfState (state);
+    if (native.empty()) return false;
     const auto header = txt::trim (txt::upToFirstOccurrenceOf (bytesAsText (native), "\n", false, false));
     if (! txt::startsWith (header, "#pgm=") || ! txt::endsWithIgnoreCase (header, ".h2p")) return false;
     const auto name = txt::dropLastCharacters (txt::substring (header, 5), 4);
@@ -1264,13 +1282,18 @@ void InstrumentHostService::tickBuildPads()
             const auto* song=engine.getSong();
             int clip=song ? song->indexOfClip(held.clip) : -1;
             if (clip<0 || !engine.isClipActive(clip)) continue;
-            int step=(int)std::floor(engine.clipPhase(clip)*pattern->lengthPpq()*lane->stepsPerBeat) % lane->stepCount;
-            int index=held.lastStep<0 ? step : held.lastStep;
-            for(int n=0;n<lane->stepCount;++n)
+            // The lane may have been shortened (or emptied) since the pad went down: the walk
+            // keeps to the steps it has now, and starts over if the last step it saw is gone.
+            const int count=std::min(lane->stepCount,(int)lane->steps.size());
+            if(count<=0) continue;
+            int step=(int)std::floor(engine.clipPhase(clip)*pattern->lengthPpq()*lane->stepsPerBeat) % count;
+            if(step<0) step=0;
+            int index=(held.lastStep<0 || held.lastStep>=count) ? step : held.lastStep;
+            for(int n=0;n<count;++n)
             {
                 if(lane->steps[index].active) held.erased.insert(index);
                 if(index==step) break;
-                index=(index+1)%lane->stepCount;
+                index=(index+1)%count;
             }
             if(const auto* compiled=engine.getSong())
             {
@@ -1279,7 +1302,8 @@ void InstrumentHostService::tickBuildPads()
                 if(p>=0 && l<compiled->patterns[(size_t)p].lanes.size())
                     if(const auto& mask=compiled->patterns[(size_t)p].lanes[l].erased)
                     {
-                        uint64_t removed=0;for(int at:held.erased)removed|=1ULL<<at;
+                        // The mask has a bit for each of the first 64 steps; shifting by more is not defined.
+                        uint64_t removed=0;for(int at:held.erased)if(at>=0 && at<64)removed|=1ULL<<at;
                         mask->fetch_or(removed,std::memory_order_relaxed);
                     }
             }
@@ -1911,7 +1935,7 @@ void InstrumentHostService::checkSetlistSoundcheck()
         const ModuleRecord* module = nullptr;
         if (findClass (ceId, &module) == nullptr || module == nullptr) return "not in the plug-in catalogue";
         if (const auto why = module->unavailableReason(); ! why.empty()) return why;
-        if (! fs::exists (cb::pathFromUtf8 (module->path))) return "plug-in file is missing";
+        if (! pathExists (cb::pathFromUtf8 (module->path))) return "plug-in file is missing";
         return safeModeRefusal (module->path);
     };
     for (const auto& item : items)
@@ -1941,7 +1965,7 @@ void InstrumentHostService::checkSetlistSoundcheck()
         result.basis = basis;
         checkCuePorts (result.issues, item.midiCues, outputs);
         for (const auto& stem : item.backing)
-            if (! fs::is_regular_file (backingFile (stem.asset)))
+            if (! fileExists (backingFile (stem.asset)))
                 txt::addIfNotAlreadyThere (result.issues, "Missing backing file: "
                                                     + (! stem.name.empty() ? stem.name : stem.asset));
         if (basisValid)
@@ -4774,9 +4798,18 @@ void InstrumentHostService::handleRangeCapture(const std::string& cmd, const cv:
         emitError("This assignment changed. Select its control again to show a range.");
         return;
     }
-    const auto value = isVirtualParameterId(binding->parameterId)
+    const bool virtualTarget = isVirtualParameterId(binding->parameterId);
+    auto* captured = virtualTarget ? nullptr : resolveParameter(binding->partId,binding->parameterId);
+    if (!virtualTarget && !captured)
+    {
+        // The binding resolves by name, but the plug-in holding the parameter is not loaded.
+        rangeCapture = {};
+        emitError("This assignment's parameter is not available right now.");
+        return;
+    }
+    const auto value = virtualTarget
         ? virtualParameterValue(binding->partId,binding->parameterId)
-        : resolveParameter(binding->partId,binding->parameterId)->getValue();
+        : captured->getValue();
     if (cmd == "nextRangeCapture") { rangeCapture.bottom = value; return; }
     if (!rangeCapture.bottom.has_value()) { emitError("Show the bottom of the range first."); return; }
     cv::Object targetOptions;

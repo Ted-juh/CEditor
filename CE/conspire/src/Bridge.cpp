@@ -11,6 +11,11 @@ Bridge::Bridge (RunScript runScriptIn, Post postIn) : runScript (std::move (runS
         post = [] (std::function<void()> work) { work(); };
 }
 
+Bridge::~Bridge()
+{
+    *alive = false;
+}
+
 void Bridge::on (std::string name, Handler handler)
 {
     handlers[std::move (name)] = std::move (handler);
@@ -35,8 +40,10 @@ void Bridge::emit (const std::string& name, const cv::Value& payload)
 
 void Bridge::send (std::string script)
 {
-    post ([this, script = std::move (script)]() mutable
+    post ([this, token = alive, script = std::move (script)]() mutable
     {
+        if (! *token)
+            return;   // the bridge went while this waited its turn
         {
             std::lock_guard<std::mutex> l (lock);
             if (! ready)
@@ -80,8 +87,10 @@ void Bridge::receive (std::string_view name, std::string_view payloadJson)
         return;
     }
 
-    post ([this, name = std::string (name), payload = std::move (payload)]
+    post ([this, token = alive, name = std::string (name), payload = std::move (payload)]
     {
+        if (! *token)
+            return;   // the bridge went while this waited its turn
         if (auto found = handlers.find (name); found != handlers.end())
         {
             if (traceEvents && log) log ("event " + name);

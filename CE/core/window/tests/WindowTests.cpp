@@ -8,12 +8,15 @@
 //  3. two EmbeddedViews in windows they do not own, at once, one of them moved to another parent
 //     without being hidden first; and on Linux one in a plain X11 window of another X connection,
 //     as most hosts give, which must get the size it was given and follow the window's.
+// Before any of that, and without a display: a page's request never names a file outside the
+// folder its program serves (cw/PagePath.h).
 // Exits 77 when there is no display (or, on Windows, no WebView2 Runtime) to do it on.
 
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
 #include "cw/EmbeddedView.h"
+#include "cw/PagePath.h"
 
 #include <cv/Json.h>
 
@@ -32,6 +35,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <vector>
 #include <string>
@@ -359,8 +364,51 @@ void plainX11Parent()
 }
 #endif
 
+// A page asks for files by path; only those inside the served folder are found.
+void pagePaths()
+{
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const auto top = fs::temp_directory_path (error) / "cw-page-path-test";
+    fs::remove_all (top, error);
+    const auto root = top / "web";
+    fs::create_directories (root / "assets", error);
+    std::ofstream (root / "a b.js") << "1";
+    std::ofstream (top / "secret.txt") << "2";
+
+    auto found = [&] (const char* request) { return cw::fileUnderRoot (root, request).has_value(); };
+    const auto script = cw::fileUnderRoot (root, "/a%20b.js?v=1#top");
+    check (script && fs::is_regular_file (*script, error), "a request's file is found, its %xx decoded and its query dropped");
+    check (found ("/assets/app.js"), "a file in a folder under the root is named");
+    check (! found ("/") && ! found (""), "an empty path names nothing");
+    check (! found ("//etc/passwd") && ! found ("/%2Fetc/passwd"), "an absolute path is refused, not joined");
+    check (! found ("/../secret.txt") && ! found ("/assets/../../secret.txt") && ! found ("/%2e%2e/secret.txt"),
+           "a path with .. in it is refused");
+    check (! found ("/assets%5C..%5C..%5Csecret.txt") && ! found ("/%zz") && ! found ("/a%00b"), "a backslash, a NUL and a broken escape are refused");
+    check (! found ("/a%FFb.js") && ! found ("/%C3") && ! found ("/%C0%AF") && ! found ("/%ED%A0%80") && found ("/caf%C3%A9.js"),
+           "a name that does not decode to UTF-8 is refused, one that does is named");
+   #ifdef _WIN32
+    check (! found ("/C:/Windows/win.ini") && ! found ("/C:secret.txt"), "a drive name is refused");
+   #else
+    fs::create_symlink (top / "secret.txt", root / "link.txt", error);
+    if (! error)
+        check (! found ("/link.txt"), "a link out of the root is not followed");
+   #endif
+
+    check (cw::sameOrigin ("http://localhost:5173", "http://localhost:5173/editor.html")
+           && ! cw::sameOrigin ("http://localhost:5173", "http://localhost:5173.example.com/")
+           && ! cw::sameOrigin ("", "https://example.com/"), "only the dev server's own pages are its origin");
+    check (cw::sameOrigin ("http://localhost:5173", "blob:http://localhost:5173/0b1c")
+           && ! cw::sameOrigin ("http://localhost:5173", "blob:https://example.com/0b1c"),
+           "a file one of its pages made to save is the dev server's, another site's is not");
+    fs::remove_all (top, error);
+}
+
 int main()
 {
+    pagePaths();
+    if (failures != 0)
+        return 1;
     if (! cw::initialise())
     {
         std::printf ("no display: skipped\n");

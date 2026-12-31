@@ -29,15 +29,20 @@ struct MidiEvent
     int kind() const noexcept             { return status() & 0xf0; }
     /** 1..16 for a channel message, 0 for a system message. */
     int channel() const noexcept          { const auto s = status(); return s >= 0x80 && s < 0xf0 ? (s & 0x0f) + 1 : 0; }
-    int byte1() const noexcept            { return size > 1 ? data[1] : 0; }
-    int byte2() const noexcept            { return size > 2 ? data[2] : 0; }
+    // A data byte is seven bits. One that arrives with its top bit set (a plug-in's own MIDI,
+    // a caller's unchecked note) is read without it, so that a note or a controller number is
+    // always 0..127: tables of 128 are indexed by them. Everything below reads them this way,
+    // so a note-on whose velocity is 0x80 is a note-off to every reader alike (the one that
+    // counts what is held, the one that rechannels it, the one that asks if it is a release).
+    int byte1() const noexcept            { return size > 1 ? data[1] & 0x7f : 0; }
+    int byte2() const noexcept            { return size > 2 ? data[2] & 0x7f : 0; }
 
-    bool isNoteOn() const noexcept        { return kind() == 0x90 && size >= 3 && data[2] != 0; }
-    bool isNoteOff() const noexcept       { return size >= 3 && (kind() == 0x80 || (kind() == 0x90 && data[2] == 0)); }
+    bool isNoteOn() const noexcept        { return kind() == 0x90 && size >= 3 && byte2() != 0; }
+    bool isNoteOff() const noexcept       { return size >= 3 && (kind() == 0x80 || (kind() == 0x90 && byte2() == 0)); }
     bool isNoteOnOrOff() const noexcept   { return isNoteOn() || isNoteOff(); }
     bool isPolyPressure() const noexcept  { return kind() == 0xa0 && size >= 3; }
     bool isController() const noexcept    { return kind() == 0xb0 && size >= 3; }
-    bool isController (int number) const noexcept { return isController() && data[1] == number; }
+    bool isController (int number) const noexcept { return isController() && byte1() == number; }
     int note() const noexcept             { return byte1(); }
     int velocity() const noexcept         { return byte2(); }
     int controllerNumber() const noexcept { return byte1(); }
@@ -77,6 +82,8 @@ public:
     /** The byte pool's room (what reserve()'s second argument gave). */
     int byteCapacity() const noexcept { return (int) bytes.size(); }
     bool overflowed() const noexcept { return full; }
+    /** How much of the byte pool the events in the list take. */
+    int bytesUsed() const noexcept { return (int) used; }
 
     bool add (int time, const std::uint8_t* data, int size) noexcept
     {

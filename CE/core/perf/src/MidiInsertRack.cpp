@@ -119,6 +119,42 @@ std::unique_ptr<MidiInsertRack::Module> MidiInsertRack::build (const MidiSlot& s
 
 void MidiInsertRack::configure (Module& module, const MidiSlot& slot)
 {
+    apply (module, slot, settingsOf (slot));
+}
+
+MidiInsertRack::SlotSettings MidiInsertRack::settingsOf (const MidiSlot& slot)
+{
+    SlotSettings settings;
+    if (slot.usesArpEngine() || slot.type == "articulation")
+        return settings;
+    if (slot.type != "echo" && slot.type != "strum" && slot.type != "humanize" && slot.type != "chance"
+        && slot.type != "length" && slot.type != "latch" && slot.type != "mpe")
+    {
+        settings.fx = settingsFor (slot);
+        return settings;
+    }
+
+    // The Amount scales the module's main effect here, on the way to the engine; the
+    // slot keeps the values that were set.
+    auto& mod = settings.mod;
+    mod = slot.mod;
+    const auto a = clampTo (0.0f, 1.0f, slot.amount);
+    if (a < 1.0f)
+    {
+        mod.strumBeats *= (double) a;
+        mod.humanizeTimingBeats *= (double) a;
+        mod.humanizeVelocity = roundToInt ((float) mod.humanizeVelocity * a);
+        mod.humanizeGatePercent = roundToInt ((float) mod.humanizeGatePercent * a);
+        mod.humanizeLayBackBeats *= (double) a;
+        mod.humanizeSwing *= a;
+        mod.echoRepeats = roundToInt ((float) mod.echoRepeats * a);
+        mod.chance = 1.0f - (1.0f - mod.chance) * a;
+    }
+    return settings;
+}
+
+void MidiInsertRack::apply (Module& module, const MidiSlot& slot, const SlotSettings& settings)
+{
     module.bypassed = slot.bypassed;
 
     if (module.arp != nullptr)
@@ -129,25 +165,11 @@ void MidiInsertRack::configure (Module& module, const MidiSlot& slot)
     }
     else if (module.fx != nullptr)
     {
-        module.fx->setSettings (settingsFor (slot));
+        module.fx->setSettings (settings.fx);
     }
     else
     {
-        // The Amount scales the module's main effect here, on the way to the engine; the
-        // slot keeps the values that were set.
-        auto mod = slot.mod;
-        const auto a = clampTo (0.0f, 1.0f, slot.amount);
-        if (a < 1.0f)
-        {
-            mod.strumBeats *= (double) a;
-            mod.humanizeTimingBeats *= (double) a;
-            mod.humanizeVelocity = roundToInt ((float) mod.humanizeVelocity * a);
-            mod.humanizeGatePercent = roundToInt ((float) mod.humanizeGatePercent * a);
-            mod.humanizeLayBackBeats *= (double) a;
-            mod.humanizeSwing *= a;
-            mod.echoRepeats = roundToInt ((float) mod.echoRepeats * a);
-            mod.chance = 1.0f - (1.0f - mod.chance) * a;
-        }
+        const auto& mod = settings.mod;
         if (module.echo != nullptr)
         {
             module.echo->setSettings (mod);
@@ -178,18 +200,23 @@ bool MidiInsertRack::appendAudition(MidiInsertRack& source,const MidiSlot& slot)
 void MidiInsertRack::setSlots (const std::vector<MidiSlot>& slots)
 {
     const int count = std::min (maxSlots, (int) slots.size());
+    // Only this thread changes the module list, so it can be read here without the lock, and
+    // the settings copied (strings, lists: memory) before the lock is taken. The audio thread
+    // spins on that lock, and must not spin through an allocation.
+    bool sameRoute = count == (int) modules.size();
+    for (int i = 0; sameRoute && i < count; ++i)
+        sameRoute = modules[i]->slotId == slots[i].slotId && modules[i]->type == slots[i].type
+                 && modules[i]->bypassed == slots[i].bypassed;
+    if (sameRoute)
     {
+        std::vector<SlotSettings> settings;
+        settings.reserve ((size_t) count);
+        for (int i = 0; i < count; ++i)
+            settings.push_back (settingsOf (slots[i]));
         const SpinLock::ScopedLockType guard (lock);
-        bool sameRoute = count == (int) modules.size();
-        for (int i = 0; sameRoute && i < count; ++i)
-            sameRoute = modules[i]->slotId == slots[i].slotId && modules[i]->type == slots[i].type
-                     && modules[i]->bypassed == slots[i].bypassed;
-        if (sameRoute)
-        {
-            for (int i = 0; i < count; ++i)
-                configure (*modules[i], slots[i]);
-            return;
-        }
+        for (int i = 0; i < count; ++i)
+            apply (*modules[i], slots[i], settings[(size_t) i]);
+        return;
     }
 
     std::vector<std::unique_ptr<Module>> replacement;

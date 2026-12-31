@@ -256,12 +256,24 @@ void revealInFileManager (const fs::path& file)
         {
             std::error_code error;
             NSWorkspace* workspace = [NSWorkspace sharedWorkspace];
-            if (fs::is_directory (file, error))
+            // A plain folder is opened in the Finder. A package (an .app, a .vst3) is a folder
+            // too, but opening one runs it, so it is only ever shown selected, as a file is.
+            auto plainFolder = [&] (const fs::path& path)
+            {
+                return fs::is_directory (path, error) && ! [workspace isFilePackageAtPath: text (path.string())];
+            };
+            auto select = [&] (const fs::path& path)
+            {
+                [workspace activateFileViewerSelectingURLs: @[ urlOf (path, fs::is_directory (path, error)) ]];
+            };
+            if (plainFolder (file))
                 [workspace openURL: urlOf (file, true)];
             else if (fs::exists (file, error))
-                [workspace activateFileViewerSelectingURLs: @[ urlOf (file, false) ]];
-            else if (file.has_parent_path())
+                select (file);
+            else if (file.has_parent_path() && plainFolder (file.parent_path()))
                 [workspace openURL: urlOf (file.parent_path(), true)];
+            else if (file.has_parent_path() && fs::is_directory (file.parent_path(), error))
+                select (file.parent_path());
         }
     });
 }

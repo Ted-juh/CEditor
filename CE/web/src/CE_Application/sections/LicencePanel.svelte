@@ -35,6 +35,7 @@
     unlicensed: 'No licence installed',
     licensed: 'Licensed',
     updatesExpired: 'Licensed — updates lapsed',
+    notIncluded: 'This version is newer than the licence includes',
     sunsetUnlocked: 'Unlocked by the published sunset key',
     wrongProduct: 'A genuine licence, for another product',
     tampered: 'This licence does not match its signature',
@@ -158,6 +159,13 @@
         {#if licence.activatedHere}
           <button type="button" class="ghost" onclick={() => deactivateLicenceHere()}
                   data-testid="licence-release">Release this machine</button>
+        {:else if licence.state === 'notIncluded'}
+          <!-- This version runs as the free edition, so it takes no seat: the seats are for
+               the versions the licence includes. -->
+          <p class="note" data-testid="licence-no-seat">
+            This version does not use the licence, so it takes no seat here. A version the
+            licence includes does.
+          </p>
         {:else}
           <button type="button" onclick={() => activateLicenceHere()}
                   data-testid="licence-claim">Use a seat on this machine</button>
@@ -172,13 +180,20 @@
     <section class="block">
       <strong>Updates</strong>
       {#if licence.updatesUntil}
-        <div class="readout"><span class="label">Included until</span>
+        <div class="readout">
+          <span class="label">{licence.state === 'notIncluded' ? 'Versions included until' : 'Included until'}</span>
           <span class="value">{licence.updatesUntil.replace('T', ' ').slice(0, 10)}</span></div>
       {/if}
       <div class="readout"><span class="label">Newer builds</span>
         <span class="value" data-testid="licence-updates">
           {licence.updatesIncluded ? 'included in what you bought' : 'a paid upgrade'}
         </span></div>
+      {#if licence.state === 'notIncluded'}
+        <p class="note" data-testid="licence-not-included">
+          This version was released after that date, so it runs as the free edition. The
+          licence is kept here: every version released up to that date runs with it as before.
+        </p>
+      {/if}
 
       <!-- Its own block, and stated rather than implied. The whole of §27 rests on this
            sentence, and somebody looking at a lapsed licence should read it rather than have

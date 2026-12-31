@@ -170,7 +170,12 @@ public:
         const bool hadHostPosition = haveHostPosition.exchange (true);
 
         if (tempo > 0.0)
+        {
             tempoBpm.store (clampTo (20.0, 300.0, tempo));
+            // The slope of a block is the host's own tempo, whatever it is: a block drawn at
+            // the clamped one would end short of where a host playing at 400 starts its next.
+            hostTempoBpm.store (tempo);
+        }
         if (numerator > 0 && denominator > 0)
             setTimeSignature (numerator, denominator);
 
@@ -181,8 +186,11 @@ public:
         // Compare the new block with the end of the preceding host block. positionPpq still
         // contains that block's start while host sync is active, so comparing against it makes
         // ordinary forward playback look like a locate on every callback.
+        // A host that ramps its tempo starts each block a little off where the last one's
+        // slope pointed; that is not a locate, so half the last block's span is allowed.
         if (hadHostPosition && hostIsPlaying && hostPlaying.load()
-            && std::abs (position - expectedHostPosition.load()) > 1.0e-6)
+            && std::abs (position - expectedHostPosition.load())
+                 > std::max (1.0e-6, hostBlockSpan.load() * 0.5))
             hostJumped.store (true);
 
         positionPpq.store (position);
@@ -315,7 +323,8 @@ public:
         block.justStarted = nowPlaying && ! wasPlaying;
         block.justStopped = wasPlaying && ! nowPlaying;
 
-        const auto bpm = tempoBpm.load();
+        const auto hostBpm = hostTempoBpm.load();
+        const auto bpm = followingHost && hostBpm > 0.0 ? hostBpm : tempoBpm.load();
         block.ppqPerSample = sampleRate > 0.0 ? bpm / 60.0 * (1.0 + phaseCorrection) / sampleRate : 0.0;
         block.startPpq = positionPpq.load();
         if (nowPlaying && externalClock.load() && !followingHost)
@@ -347,7 +356,10 @@ public:
         if (slaveWindowActive) slaveWindowEnd = block.endPpq;
 
         if (followingHost)
+        {
             expectedHostPosition.store (block.endPpq);
+            hostBlockSpan.store (block.endPpq - block.startPpq);
+        }
 
         // Under host sync the next block's start comes from the host, not from here: writing
         // an integrated position would fight the playhead and drift against it.
@@ -561,6 +573,8 @@ private:
     std::atomic<int> tsDenominator { 4 };
     std::atomic<double> positionPpq { 0.0 };
     std::atomic<double> expectedHostPosition { 0.0 };
+    std::atomic<double> hostBlockSpan { 0.0 };      // beats the last host block covered
+    std::atomic<double> hostTempoBpm { 0.0 };       // as the host gave it, not clamped; 0 = none yet
     std::atomic<double> requestedPosition { 0.0 };
     std::atomic<bool> playing { false };
     enum class Request { none, start, stop, resume };

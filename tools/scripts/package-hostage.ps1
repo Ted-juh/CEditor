@@ -21,7 +21,9 @@ try {
     if ($LASTEXITCODE) { throw "HoSTage tests failed." }
 } finally { Pop-Location }
 
-& (Join-Path $PSScriptRoot "build-native.ps1") -HoSTageOnly
+# The day the package is made is the day the build is released, which is what a licence's
+# update date is compared with.
+& (Join-Path $PSScriptRoot "build-native.ps1") -HoSTageOnly -ReleaseDate ((Get-Date).ToUniversalTime().ToString("yyyy-MM-dd"))
 New-Item -ItemType Directory -Force -Path $prereqs | Out-Null
 Copy-Item -LiteralPath $vcRedist, $webView -Destination $prereqs -Force
 & node (Join-Path $PSScriptRoot "build-host-product.mjs") `

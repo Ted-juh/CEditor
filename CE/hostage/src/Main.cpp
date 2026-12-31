@@ -27,6 +27,7 @@
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
+#include "cw/PagePath.h"
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -186,16 +187,20 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
     auto path = requested.empty() || requested == "/" ? std::string ("/host.html") : requested;
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
         path.resize (query);
-    auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
-    if (relative.empty() || *relative.begin() == "..")
+    // Only what is inside the page's folder (cw/PagePath.h): the page chooses this path.
+    const auto file = cw::fileUnderRoot (webRoot, path);
+    if (! file)
+    {
+        log ("refused: " + path);
         return {};
-    auto bytes = cb::readFile (webRoot / relative);
+    }
+    auto bytes = cb::readFile (*file);
     if (! bytes)
     {
         log ("not found: " + path);
         return {};
     }
-    return Resource { std::move (*bytes), mimeTypeForPage (relative) };
+    return Resource { std::move (*bytes), mimeTypeForPage (*file) };
 }
 
 void darkTitleBar ([[maybe_unused]] void* windowHandle)
@@ -334,7 +339,7 @@ public:
         // Third-party plug-ins load only in the disposable live worker (HoSTagePluginWorker); the
         // proxy plays them in this process's rack. Its replies come back on the main thread.
         const auto liveWorker = findHostLiveWorker ({ options.dataDirectory });
-        options.livePluginIsolationAvailable = fs::is_regular_file (liveWorker);
+        options.livePluginIsolationAvailable = fileExists (liveWorker);
         IsolatedPluginProxy::setMessageThread (std::this_thread::get_id());
         options.instantiate = [this, liveWorker, staging = options.dataDirectory / "worker-staging", post = options.post, postAfter = options.postAfter]
             (const std::string& descriptionXml, double sampleRate, int blockSize, InstrumentHostService::InstantiateCallback done)
@@ -457,11 +462,20 @@ public:
         const auto devUrl = cb::environment ("HOSTAGE_DEV_URL");
         if (! devUrl || devUrl->empty())
             webOptions.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
+        // The view shows HoSTage's own page and nothing else: a page from anywhere else would
+        // have the bridge. With a dev server, that server's pages too.
+        webOptions.allowNavigation = [devUrl] (const std::string& url) { return devUrl && cw::sameOrigin (*devUrl, url); };
+
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        webOptions.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME); cw::stop(); }); };
 
         webview = std::make_unique<cw::WebView> (webOptions);
-        if (! webview->loadedOK())
+        if (! webview->loadedOK() || ! cw::WebView::runtimeAvailable())
         {
-            std::fprintf (stderr, "HoSTage could not create its web view, so it cannot show its window.\n");
+            // A window with nothing in it would say nothing, so say why, and stop.
+            cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME);
             failedToStart = true;
             return;
         }

@@ -23,6 +23,7 @@
 #include "cw/MessageLoop.h"
 #include "cw/WebView.h"
 #include "cw/AppWindow.h"
+#include "cw/PagePath.h"
 
 #if defined(_WIN32)
  #ifndef NOMINMAX
@@ -108,17 +109,21 @@ std::optional<Resource> fetchFrom (const fs::path& webRoot, const std::string& r
     if (auto query = path.find_first_of ("?#"); query != std::string::npos)
         path.resize (query);
 
-    auto relative = cb::pathFromUtf8 (path.substr (1)).lexically_normal();
-    if (relative.empty() || *relative.begin() == "..")
+    // Only what is inside the page's folder (cw/PagePath.h): the page chooses this path.
+    const auto file = cw::fileUnderRoot (webRoot, path);
+    if (! file)
+    {
+        log ("refused: " + path);
         return {};
+    }
 
-    auto bytes = cb::readFile (webRoot / relative);
+    auto bytes = cb::readFile (*file);
     if (! bytes)
     {
         log ("not found: " + path);
         return {};
     }
-    return Resource { std::move (*bytes), mimeType (relative) };
+    return Resource { std::move (*bytes), mimeType (*file) };
 }
 
 // "Knob" and "Knob.json" both become "Knob.mo-component.json"; "Knob.mo-component.json" stays.
@@ -170,11 +175,20 @@ public:
         const auto devUrl = cb::environment ("FORGER_DEV_URL").value_or ("");
         if (devUrl.empty())
             options.fetchResource = [this] (const std::string& path) { return fetchFrom (webRoot, path); };
+        // The view shows the program's own page and nothing else: a page from anywhere else
+        // would have the bridge, and the page it replaced would go without a word.
+        options.allowNavigation = [devUrl] (const std::string& url) { return cw::sameOrigin (devUrl, url); };
+
+        // On Windows the browser makes itself on the message loop and can still fail there:
+        // say so then too, and stop, rather than leave an empty window. Posted: this is called
+        // from inside the browser's own callback.
+        options.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure ("Forger"); cw::stop(); }); };
 
         webview = std::make_unique<cw::WebView> (options);
-        if (! webview->loadedOK())
+        if (! webview->loadedOK() || ! cw::WebView::runtimeAvailable())
         {
-            std::fprintf (stderr, "Forger could not create its web view, so it cannot show its window.\n");
+            // A window with nothing in it would say nothing, so say why, and stop.
+            cw::WebView::reportStartFailure ("Forger");
             failedToStart = true;
             return;
         }
@@ -293,8 +307,18 @@ private:
         bridge.emit ("closeRequested", cv::Value (cv::Object {}));
         cw::after (closeAnswerMilliseconds, [this, generation]
         {
-            if (closing && generation == closeGeneration)
+            if (! closing || generation != closeGeneration)
+                return;
+            // No answer. The page may be gone, or only busy, and closing now would lose the
+            // component's changes without a word: the person decides.
+            const bool quit = conspire::askYesNo (parent(), "Forger", "The window is not answering. Quit anyway? "
+                                                  "Changes that are not saved would be lost.", "Quit", "Keep waiting");
+            if (! closing || generation != closeGeneration)
+                return;   // the page answered while the question was open
+            if (quit)
                 cw::stop();
+            else
+                closing = false;   // the close button asks afresh
         });
     }
 

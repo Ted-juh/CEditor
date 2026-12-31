@@ -64,6 +64,17 @@ namespace
 constexpr std::uint32_t groupAddress = (224u << 24) | (76u << 16) | (78u << 8) | 75u; // 224.76.78.75
 constexpr std::uint16_t groupPort = 20808;
 constexpr int lifetimeSeconds = 5;
+// What is taken from a peer is held to what a real one sends. Anything on the network can
+// send a discovery message: a beat of one microsecond would set the tempo to sixty million, a time
+// at the far end of 64 bits would overflow the beat arithmetic, and made-up peer ids, each asking
+// to be kept for four minutes, would fill the table without end.
+constexpr std::int64_t shortestPeriodUs = 60000000 / 999; // 999 beats a minute
+constexpr std::int64_t longestPeriodUs = 60000000 / 20;   // 20 beats a minute
+constexpr std::int64_t furthestTime = std::int64_t (1) << 60; // microseconds or millionths of a beat, either way from zero
+constexpr int longestLifetimeSeconds = 60;
+constexpr std::size_t mostPeers = 64;
+
+bool withinTime (std::int64_t value) { return value > -furthestTime && value < furthestTime; }
 constexpr auto announceEvery = std::chrono::milliseconds (250);
 constexpr int measureRounds = 50;
 constexpr auto measureGap = std::chrono::milliseconds (4);
@@ -475,11 +486,18 @@ private:
             return;
         }
 
+        const auto& told = message->state;
+        if (! withinTime (told.timeline.anchorTime) || ! withinTime (told.timeline.anchorBeat)
+            || ! withinTime (told.startStop.time) || ! withinTime (told.startStop.beat)) return;
+        if (known.size() >= mostPeers && known.find (id) == known.end()) return;
+
         auto& peer = known[id];
         peer.state = message->state;
+        peer.state.timeline.periodUs = std::clamp (peer.state.timeline.periodUs, shortestPeriodUs, longestPeriodUs);
         if (message->kind == DiscoveryKind::announce) peer.discovery = from;
         peer.via = from.address;
-        peer.expires = std::chrono::steady_clock::now() + std::chrono::seconds (message->lifetimeSeconds + 1);
+        peer.expires = std::chrono::steady_clock::now()
+                       + std::chrono::seconds (std::clamp (message->lifetimeSeconds, 0, longestLifetimeSeconds) + 1);
         peerCount.store (static_cast<int> (known.size()));
 
         if (message->kind == DiscoveryKind::announce)

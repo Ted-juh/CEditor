@@ -1,10 +1,12 @@
 #include "cb/Files.h"
 #include "cb/Process.h"
+#include "cb/Text.h"
 
 #include <chrono>
 #include <thread>
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace
@@ -58,6 +60,16 @@ int main()
     check (! cb::writeFileAtomically (file / "inside-a-file", "x"), "a file cannot be a folder");
     std::filesystem::remove_all (folder);
 
+    {
+        // Cuts land between characters: "é" and "€" are two and three bytes.
+        namespace txt = conspire::txt;
+        const std::string text = "caf\xC3\xA9 \xE2\x82\xAC" "5";
+        check (txt::substring (text, 0, 4) == "caf" && txt::substring (text, 0, 5) == "caf\xC3\xA9", "a cut does not split a character");
+        check (txt::substring (text, 0, 7) + txt::substring (text, 7) == text, "  and the two sides of a cut still make the whole");
+        check (txt::dropLastCharacters (text, 2) == "caf\xC3\xA9 " && txt::getLastCharacters (text, 2) == "\xE2\x82\xAC" "5", "  from the end too");
+        check (txt::substring ("abcdef", 2, 4) == "cd" && txt::getLastCharacters ("abc", -1).empty(), "plain text is cut where asked; a negative count is none");
+    }
+
     check (! cb::programFolder().empty(), "program folder found");
     check (cb::dataFolder ("CONspire").filename() == "CONspire", "data folder ends in the program");
 
@@ -79,6 +91,39 @@ int main()
         const bool started = missing.start ({ "/no/such/program-here" });
         for (int i = 0; i < 200 && started && missing.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (5));
         check (! started || missing.exitCode() != 0, "a missing program fails");
+
+       #if ! defined(_WIN32)
+        // kill() ends what the program started too: the shell's own child would otherwise go on
+        // for a minute after the shell had gone.
+        cb::ChildProcess tree;
+        check (tree.start ({ "/bin/sh", "-c", "sleep 60 & echo $!; wait" }), "a program with a child of its own started");
+        std::string said;
+        for (int i = 0; i < 500 && said.find ('\n') == std::string::npos; ++i) { said += tree.read(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        const int grandchild = std::atoi (said.c_str());
+        // Running, and not merely waiting to be collected ("Z").
+        const auto alive = "ps -o state= -p " + std::to_string (grandchild) + " | grep -qv Z";
+        check (grandchild > 0 && std::system (alive.c_str()) == 0, "its child runs");
+        tree.kill();
+        for (int i = 0; i < 500 && tree.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        bool gone = false;
+        for (int i = 0; i < 200 && ! gone; ++i) { gone = std::system (alive.c_str()) != 0; std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        check (! tree.isRunning() && gone, "kill ends the program and the child it started");
+
+        // Also when the program has ended and left its child running, and when the child takes
+        // no notice of being asked to stop (the shell hands that on to what it starts).
+        cb::ChildProcess left;
+        check (left.start ({ "/bin/sh", "-c", "trap '' TERM; sleep 60 & echo $!" }), "a program that leaves a child behind started");
+        said.clear();
+        for (int i = 0; i < 500 && said.find ('\n') == std::string::npos; ++i) { said += left.read(); std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        for (int i = 0; i < 500 && left.isRunning(); ++i) std::this_thread::sleep_for (std::chrono::milliseconds (10));
+        const auto orphanAlive = "ps -o state= -p " + std::to_string (std::atoi (said.c_str())) + " | grep -qv Z";
+        check (std::atoi (said.c_str()) > 0 && ! left.isRunning() && left.exitCode() == 0 && std::system (orphanAlive.c_str()) == 0,
+               "the program has ended and its child runs on");
+        left.kill();
+        gone = false;
+        for (int i = 0; i < 200 && ! gone; ++i) { gone = std::system (orphanAlive.c_str()) != 0; std::this_thread::sleep_for (std::chrono::milliseconds (10)); }
+        check (gone && left.exitCode() == 0, "kill ends a child left behind by a program that has ended");
+       #endif
     }
 
     std::printf ("%d checks, %d failed\n", checks, failures);

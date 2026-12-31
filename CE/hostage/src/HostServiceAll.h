@@ -5,6 +5,7 @@
 
 #include "ActiveHostingMarker.h"
 #include "AudioFile.h"
+#include "BackingFilePlayer.h"
 #include "AudioLoopbackProbe.h"
 #include "BandFollower.h"
 #include "ChildProcess.h"

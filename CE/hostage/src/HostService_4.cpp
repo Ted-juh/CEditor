@@ -20,7 +20,7 @@ namespace conspire::host
 namespace
 {
 /** A processor's state as the base64 the rack keeps blobs in (cb::toBase64, as cr::RackHost
-    writes them). Ported: the old framework's Base64 and MemoryBlock encodings. */
+    writes them). Ported: the old framework's Base64 and byte-block encodings. */
 std::string blobToBase64 (const std::vector<std::uint8_t>& bytes)
 {
     return cb::toBase64 (std::string_view (reinterpret_cast<const char*> (bytes.data()), bytes.size()));
@@ -91,7 +91,7 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
         return false;
 
     cv::Value root;
-    if (fs::is_regular_file (file))
+    if (fileExists (file))
     {
         const auto text = loadFileAsString (file);
         if (text.empty()) return false;
@@ -116,8 +116,9 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
         ensureLibrary();
         const auto query = libraryQueryFromVar (payload);
         const auto consumer = textOf (prop (payload, "consumer"));
-        const auto offset = std::max (0, intOf (propOr (payload, "offset", 0)));
-        const auto limit = std::max (0, intOf (propOr (payload, "limit", 0)));
+        // Both capped, so that adding them (here and in emitLibrary) cannot overflow an int.
+        const auto offset = clampTo (0, 1000000000, intOf (propOr (payload, "offset", 0)));
+        const auto limit = clampTo (0, 1000000000, intOf (propOr (payload, "limit", 0)));
         // Background consumers (for example Setlist's rack picker) must not replace the
         // Sounds browser's remembered view. They receive the same payload, tagged so the web
         // store can route it to a separate cache.
@@ -789,6 +790,13 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             const auto amount = clampTo (0.0f, 1.0f,
                                               (float) doubleOf (propOr (payload, "amount", 1.0)));
             restoreProcessorState (*instrument, before);
+            if (! refusal.empty())
+            {
+                // A state the plug-in would not take leaves nothing to blend between: the sound
+                // is back as it was, and the page is told why nothing moved.
+                emitError (refusal);
+                return true;
+            }
             const auto parameters = processorParameters (*instrument);
             for (size_t i = 0; i < valuesA.size() && i < valuesB.size(); ++i)
             {
@@ -865,6 +873,7 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
             rack->setPartMorph (partId, {}, {}, {}, {});
             morphSamples.erase (partId);
             morphRefusals.erase (partId);
+            morphRetryAtMs.erase (partId);
             savePerformance();
             emitState();
             return true;
@@ -914,6 +923,7 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
         rack->setPartMorph (partId, a->recordId, a->name, b->recordId, b->name);
         morphSamples.erase (partId);
         morphRefusals.erase (partId);
+        morphRetryAtMs.erase (partId);
 
         // Read the ends now rather than on the first ride, so the first turn of the macro is
         // a turn and not a wait — and so a pair that cannot be read (the preset file gone, the
@@ -1433,14 +1443,20 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
                 user.tags.clear();
                 if (const auto* tags = arrayOf (prop (payload, "tags")))
                     for (const auto& t : *tags)
+                    {
+                        if (user.tags.size() >= 64) break;      // a page cannot grow a record without end
                         user.tags.push_back (txt::trim (textOf (t)));
+                    }
             }
             if (fields->contains ("collections"))
             {
                 user.collections.clear();
                 if (const auto* collections = arrayOf (prop (payload, "collections")))
                     for (const auto& c : *collections)
+                    {
+                        if (user.collections.size() >= 64) break;
                         user.collections.push_back (txt::trim (textOf (c)));
+                    }
             }
         }
 
@@ -2146,7 +2162,7 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
         }
     }
 
-    if (fs::is_regular_file (scanPathsFile()))
+    if (fileExists (scanPathsFile()))
     {
         const auto parsed = fromJson (loadFileAsString (scanPathsFile()));
         if (const auto* arr = arrayOf (prop (parsed, "paths")))
@@ -2164,9 +2180,9 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
     // about to replace whatever this would load.
     const auto performanceSource = [this]() -> fs::path
     {
-        if (options.persistSession && fs::is_regular_file (performanceFile()))
+        if (options.persistSession && fileExists (performanceFile()))
             return performanceFile();
-        if (fs::is_regular_file (options.factoryPerformanceFile))
+        if (fileExists (options.factoryPerformanceFile))
             return options.factoryPerformanceFile;
         return {};
     }();
@@ -2177,7 +2193,7 @@ void InstrumentHostService::restoreSessionImpl (bool includePerformance)
     if (options.persistSession)
     {
         performanceBaselineKnown = true;
-        performanceBaselineExisted = fs::is_regular_file (performanceFile());
+        performanceBaselineExisted = fileExists (performanceFile());
         performanceBaselineText = performanceBaselineExisted
                                     ? loadFileAsString (performanceFile()) : std::string();
     }
@@ -2305,7 +2321,7 @@ bool InstrumentHostService::restoreLastKnownGood()
         return false;
 
     const auto good = recovery->lastKnownGoodFile();
-    if (! fs::is_regular_file (good))
+    if (! fileExists (good))
         return false;
 
     Performance restored;
@@ -2422,7 +2438,7 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
     const auto& songs = rack->getPerformance().setlist;
     if (consumingSetlistPreloadRecordId.empty() && isPositiveAndBelow (songs.currentIndex, songs.items.size()))
         selectSongBacking (songs.items[songs.currentIndex].backing);
-    else rack->selectBackingFiles ({});
+    else selectSongBacking ({});   // not the rack's own call: this one clears the parts' MIDI backing too
 
     // The Stage 5 halves of the manifest load through their own transaction; a class that
     // fails to resolve leaves its slot unresolved-and-repairable, same as an instrument.
@@ -2645,13 +2661,14 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     if (!restoringEditHistory && edit.label.empty()) editHistory.clear();
     ++historyPendingLoads;
     instrumentLoadsInFlight[partId] = generation;
+    const auto asked = newestLoadAsked[partId] = ++loadsAsked;
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadInstrument", info.name) : 0;
     // Restored plug-ins can finish loading after the show starts tracking edits.
     const bool markShowChanged = showTracking && ! openingShow;
     auto finishLoad =
-        [this, operation, activeLoad, markShowChanged, aliveToken = alive, partId, generation, info, statePrepared, primedState = std::move (primedState),
+        [this, operation, activeLoad, markShowChanged, aliveToken = alive, partId, generation, asked, info, statePrepared, primedState = std::move (primedState),
          afterCommit = std::move (afterCommit), completion = std::move (completion), edit=std::move(edit)]
         (std::unique_ptr<cr::Processor> instrument, const std::string& error,
          bool completedInstantiation)
@@ -2700,9 +2717,13 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
             const auto oldName = review ? previous->pluginName : std::string();
             ParameterInventory oldInventory;
             if (review && partParameters.contains(partId)) oldInventory = *partParameters.at(partId).inventory;
-            if (! rack->commitLoad (partId, generation, std::move (instrument),
-                                   { info.ceId, info.modulePath, info.name, info.vendor },
-                                   primedState, statePrepared))
+            // An older load is refused here as well as by the rack's ticket, which can repeat
+            // once a rack has been loaded in between (HostService.h, newestLoadAsked).
+            const auto newest = newestLoadAsked.find (partId);
+            if (newest == newestLoadAsked.end() || newest->second != asked
+                || ! rack->commitLoad (partId, generation, std::move (instrument),
+                                       { info.ceId, info.modulePath, info.name, info.vendor },
+                                       primedState, statePrepared))
             {
                 // Superseded by a newer selection, or the part left in the meantime — the
                 // rack host's ticket refused it, which is the designed outcome, not a fault.
@@ -2765,7 +2786,7 @@ void InstrumentHostService::requestInstrument (const std::string& partId, const 
     }
 
     // The callback can arrive after this service is gone (an async load racing shutdown);
-    // the alive token is the same pattern ValueTreeBridge documents for its update check.
+    // the alive token is the same pattern the editor's bridge used for its update check.
 
     options.instantiate (descriptionXml, options.sampleRate, options.blockSize,
         [finishLoad = std::move (finishLoad)]
@@ -2843,12 +2864,13 @@ void InstrumentHostService::requestEffect (
 
     if (! restoringEditHistory && !partOfChain && historyLabel.empty()) editHistory.clear();
     ++historyPendingLoads;
+    const auto asked = newestLoadAsked[effectId] = ++loadsAsked;
     emitState();
     const auto activeLoad = activeMarker && ! preloaded ? activeMarker->markActive (info.modulePath, info.name) : 0;
     const auto operation = recovery && ! preloaded ? recovery->beginOperation ("loadEffect", info.name) : 0;
     // Restored plug-ins can finish loading after the show starts tracking edits.
     const bool markShowChanged = showTracking && ! openingShow;
-    auto finishLoad = [this, operation, activeLoad, markShowChanged, aliveToken = alive, effectId, generation, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
+    auto finishLoad = [this, operation, activeLoad, markShowChanged, aliveToken = alive, effectId, generation, asked, info, historyLabel, newSlot, statePrepared = preloaded != nullptr,
                        completion = std::move (completion)]
         (std::unique_ptr<cr::Processor> effect, const std::string& error,
          bool completedInstantiation)
@@ -2886,8 +2908,11 @@ void InstrumentHostService::requestEffect (
             const auto before = ! historyLabel.empty() && ! historyLoad
                               ? effectHistorySnapshot (effectId, newSlot) : std::string();
 
-            if (! rack->commitEffectLoad (effectId, generation, std::move (effect),
-                                         { info.ceId, info.modulePath, info.name, info.vendor }, statePrepared))
+            // As for an instrument: the rack's ticket can repeat after a rack was loaded.
+            const auto newest = newestLoadAsked.find (effectId);
+            if (newest == newestLoadAsked.end() || newest->second != asked
+                || ! rack->commitEffectLoad (effectId, generation, std::move (effect),
+                                             { info.ceId, info.modulePath, info.name, info.vendor }, statePrepared))
             {
                 if (completion != nullptr)
                     completion (false, "The load was superseded before it could commit.");
@@ -3225,19 +3250,22 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
     // block is running, so a removed callback is never called once remove() returns.
     static constexpr int kSlots = 16;
 
-    void add (ca::AudioCallback* callback)
+    /** False when every slot is taken: the callback was not added, and will not be called. */
+    bool add (ca::AudioCallback* callback)
     {
-        if (callback == nullptr) return;
+        if (callback == nullptr) return true;
         ca::StreamInfo info;
         bool start = false;
         {
             const std::scoped_lock lock (guard);
             for (auto& slot : slots)
-                if (slot.load (std::memory_order_relaxed) == callback) return;
+                if (slot.load (std::memory_order_relaxed) == callback) return true;
             start = running;
             info = stream;
         }
         if (start) callback->aboutToStart (info);
+        bool placed = false;
+        {
         const std::scoped_lock lock (guard);
         // After the last used slot, so the order callbacks were added in is the order they run.
         int last = -1;
@@ -3246,10 +3274,19 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
         if (last + 1 >= kSlots && ! running)
             last = compactLocked() - 1;   // gaps closed only while no block can run
         if (last + 1 < kSlots)
+        {
             slots[(size_t) (last + 1)].store (callback, std::memory_order_release);
+            placed = true;
+        }
         else
             for (auto& slot : slots)      // full while running: the first gap
-                if (slot.load (std::memory_order_relaxed) == nullptr) { slot.store (callback, std::memory_order_release); break; }
+                if (slot.load (std::memory_order_relaxed) == nullptr)
+                { slot.store (callback, std::memory_order_release); placed = true; break; }
+        }
+        // No room: it was told it was starting and will never run, so it is told it has stopped,
+        // and the caller hears that it was not added.
+        if (! placed && start) callback->stopped();
+        return placed;
     }
 
     void remove (ca::AudioCallback* callback)
@@ -3355,7 +3392,7 @@ struct InstrumentHostService::AudioCallbackList final : public ca::AudioCallback
 
 namespace
 {
-/** The old AudioProcessorPlayer, for what HoSTage asked of it: the rack's graph, run on the
+/** The old framework's player, for what HoSTage asked of it: the rack's graph, run on the
     device's blocks with the MIDI its collector gathered. aboutToStart prepares the graph and
     resets the collector, as the old player did when its device started. */
 class RackPlayer final : public ca::AudioCallback
@@ -3473,7 +3510,8 @@ MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player)
 void InstrumentHostService::addAudioCallback (ca::AudioCallback* callback)
 {
     if (audioCallbacks == nullptr) audioCallbacks = std::make_shared<AudioCallbackList>();
-    audioCallbacks->add (callback);
+    if (! audioCallbacks->add (callback))
+        emitError ("Too many audio checks are running at once. Stop one and try again.");
 }
 
 void InstrumentHostService::removeAudioCallback (ca::AudioCallback* callback)
@@ -3567,6 +3605,16 @@ std::string InstrumentHostService::setAudioDeviceSetup (const ca::AudioSetup& se
     }
     audioDevice = std::move (device);
     return {};
+}
+
+std::string InstrumentHostService::startAudioDevice()
+{
+    if (audioDevice == nullptr) return {};
+    if (audioCallbacks == nullptr) audioCallbacks = std::make_shared<AudioCallbackList>();
+    // The whole list, as setAudioDeviceSetup starts it: the gate is one callback among the
+    // probes (line check, input learn, loopback), and a device started on the gate alone
+    // would leave the rest unheard.
+    return audioDevice->start (*audioCallbacks);
 }
 
 cm::MidiSystem* InstrumentHostService::midiDevices()
@@ -4104,7 +4152,7 @@ void InstrumentHostService::saveAudioPreferences()
     cv::Value setup;
     if (waitingForInterface || (audioRunning && !matchesExpectedAudio()))
     {
-        if (! fs::is_regular_file (file)) return;
+        if (! fileExists (file)) return;
         const auto saved = fromJson (loadFileAsString (file));
         if (! saved.isObject()) return;
         setup = prop (saved, "setup");
@@ -4348,7 +4396,7 @@ void InstrumentHostService::startAudio()
             clockOutputId = textOf (prop (saved, "port"));
     }
     const auto file = options.dataDirectory / "audio-devices.json";
-    auto settings = options.dataDirectory != fs::path() && fs::is_regular_file (file)
+    auto settings = options.dataDirectory != fs::path() && fileExists (file)
                   ? fromJson (loadFileAsString (file)) : cv::Value();
     if (! settings.isObject()) settings = cv::Value();
     if (const auto& midi = prop (settings, "midiPreferences"); midi.isObject())

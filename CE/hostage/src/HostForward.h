@@ -111,6 +111,7 @@ struct EditorImage;
 // MidiCaptureJournal::Event), practice::Session. Declared here; HostServiceAll.h includes them.
 namespace conspire::perf
 {
+class EngineHook;   // cp/RackStages.h: runs the engine each block, and sends its MIDI clock
 class PerformanceEngine;
 struct CapturedMidiEvent;
 }

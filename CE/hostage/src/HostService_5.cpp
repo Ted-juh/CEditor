@@ -8,6 +8,7 @@
 
 #include "HostCount.h"
 #include "HostServiceAll.h"
+#include "MidiClockSender.h"
 
 #include <cassert>
 #include <cmath>
@@ -19,7 +20,7 @@ namespace conspire::host
 namespace
 {
     // Ported: the old var's setProperty, removeProperty on a value that may not be an object yet
-    // (the old DynamicObject's methods, called through getDynamicObject()).
+    // (the old object type's methods).
     void setProp (cv::Object& object, std::string_view key, cv::Value value) { object.set (std::string (key), std::move (value)); }
     void setProp (cv::Value& value, std::string_view key, cv::Value item)
     {
@@ -54,7 +55,7 @@ namespace
             return false;
 
         cv::Value root;
-        if (fs::is_regular_file (file))
+        if (fileExists (file))
         {
             const auto text = loadFileAsString (file);
             if (text.empty()) return false;
@@ -108,7 +109,7 @@ namespace
     {
         std::error_code error;
         fs::create_directories (folder, error);
-        return fs::is_directory (folder);
+        return folderExists (folder);
     }
     using MidiBackingRoutes = std::map<std::string, std::unique_ptr<perf::MidiBackingRegion>>;
 
@@ -257,7 +258,8 @@ void InstrumentHostService::configureOscOutput (const cv::Value& fields)
         const auto pending = oscEdits.find (name);
         if (pending == oscEdits.end() || pending->second != request) return;
         oscEdits.erase (pending);
-        if (! allowed || stageLocked) return;
+        // Refused: the page still gets its list back, so an edit it is showing does not hang.
+        if (! allowed || stageLocked) { emitAudioDevices(); return; }
         const bool ok = updateSharedJsonObject (options.dataDirectory / ("show-osc-outputs.json"),
             [&] (cv::Object& outputs)
             {
@@ -274,7 +276,12 @@ void InstrumentHostService::configureOscOutput (const cv::Value& fields)
     if (options.askCueNetwork)
         options.askCueNetwork ("Allow cues sent to " + name + " to use " + host + ":" + std::to_string ((int) port)
             + " on this computer?", save);
-    else save (false);
+    else
+    {
+        // Nobody to ask: the output is not saved, and that is said rather than left unanswered.
+        emitError ("This program cannot ask to send cues over the network, so the OSC output was not saved.");
+        save (false);
+    }
 }
 
 fs::path InstrumentHostService::backingFile (const std::string& asset) const
@@ -282,7 +289,7 @@ fs::path InstrumentHostService::backingFile (const std::string& asset) const
     if (options.dataDirectory != fs::path())
     {
         const auto local = options.dataDirectory / ("Backing files") / (asset);
-        if (fs::is_regular_file (local)) return local;
+        if (fileExists (local)) return local;
     }
     if (options.builtInShowsDirectory != fs::path())
         return options.builtInShowsDirectory / ("Backing files") / (asset);
@@ -296,7 +303,7 @@ cb::Result InstrumentHostService::collectBackingFiles (const cv::Value& document
     for (const auto& asset : assets)
     {
         auto file = backingFile (asset);
-        if (! fs::is_regular_file (file)) return cb::Result::fail ("Missing backing file: " + asset);
+        if (! fileExists (file)) return cb::Result::fail ("Missing backing file: " + asset);
         if (std::find (files.begin(), files.end(), file) == files.end()) files.push_back (file);
     }
     return cb::Result::ok();
@@ -309,7 +316,7 @@ void InstrumentHostService::selectSongBacking (const std::vector<perf::BackingSt
     for (const auto& stem : stems)
     {
         const auto file = backingFile (stem.asset);
-        if (! fs::is_regular_file (file))
+        if (! fileExists (file))
         {
             selectBackingFiles (*rack, {});
             emitError ("Missing backing file: " + stem.name);
@@ -355,7 +362,7 @@ void InstrumentHostService::importBackingFile (const std::string& songId)
     if (! options.pickDocumentFile || options.dataDirectory == fs::path())
     { emitError ("Open HoSTage on this computer to choose a backing file."); return; }
     auto directory = options.dataDirectory / ("Backing files");
-    options.pickDocumentFile (false, "Choose an audio or MIDI backing file", "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.mid;*.midi", {},
+    options.pickDocumentFile (false, "Choose an audio or MIDI backing file", "*.wav;*.aif;*.aiff;*.mid;*.midi", {},
         [this, token = alive, songId, directory] (const std::string& path)
         {
             if (! token->load() || path.empty() || stageLocked) return;
@@ -375,7 +382,7 @@ void InstrumentHostService::importBackingFile (const std::string& songId)
                 {
                     if (token->load() && ! stageLocked && ! isPlayer())
                     {
-                        if (! copied) emitError ("Could not import " + name + " as a backing file.");
+                        if (! copied) emitError ("Could not import " + name + " as a backing file. Choose a WAV, AIFF or MIDI file.");
                         else for (const auto& item : rack->getPerformance().setlist.items)
                         {
                             if (item.itemId != songId) continue;
@@ -466,30 +473,45 @@ bool InstrumentHostService::openClockOutput (const std::string& id)
     if (id == activeClockOutputId) return true;
     // ported: the clock's sink is the rack's (RackHost::ClockSink, over its event list).
     InstrumentRackHost::ClockSink sink;
+    std::shared_ptr<MidiClockSender> next;
     if (! id.empty())
     {
+        MidiClockSender::Send sendMessage;
         if (! listMidiOutputsNow().contains (id)) return false;
         if (options.openMidiOutput)
         {
             std::string error;
             auto destination = options.openMidiOutput (id, error);
             if (! destination) return false;
-            sink = [send = std::move (destination)] (const cr::MidiEvents& messages, double) { send (toMidiBuffer (messages)); };
+            sendMessage = [send = std::move (destination)] (const std::uint8_t* bytes, std::size_t size)
+            {
+                cm::MidiBuffer one;
+                one.addEvent (cm::MidiMessage (bytes, size), 0);
+                send (one);
+            };
         }
         else
         {
             auto output = sharedMidiPort (id);
             if (! output) return false;
-            // ported: the old output had a background thread that sent a block's messages at
-            // their times; ours sends each message as the block hands it over, in order.
-            sink = [output] (const cr::MidiEvents& messages, double)
+            sendMessage = [output] (const std::uint8_t* bytes, std::size_t size)
             {
-                for (const auto event : messages)
-                    output->send (std::span<const std::uint8_t> (event.data, (std::size_t) event.size));
+                output->send (std::span<const std::uint8_t> (bytes, size));
             };
         }
+        // ported: the old output had a background thread that sent a block's messages at their
+        // times. So has ours: the audio thread only queues them (MidiClockSender.h).
+        next = std::make_shared<MidiClockSender> (std::move (sendMessage));
+        sink = [next] (const cr::MidiEvents& messages, double rate, int samples) { next->push (messages, rate, samples); };
     }
     rack->setClockOutput (std::move (sink));
+    // The rack only keeps the sink; the hook that sends the clock has to be told it changed.
+    if (engineHook) engineHook->sendClockTo (*rack);
+    // The audio thread has let go of the old sender by now (the hook stops its clock, which
+    // queues a Stop, before it takes the new sink). End its thread, Stop sent, before the
+    // sender and the port it holds can go.
+    if (clockSender) clockSender->finish();
+    clockSender = std::move (next);
     activeClockOutputId = id;
     return true;
 }
@@ -722,7 +744,7 @@ void InstrumentHostService::pollHardwareDiscovery()
    #else
     const auto hardwareCatalog = programFolder / ("Hardware instruments");
    #endif
-    if (!fs::is_directory (hardwareCatalog)) return;
+    if (!folderExists (hardwareCatalog)) return;
     const auto outputs = listMidiOutputsNow();
     // An input that is not enabled is opened to hear the identity reply, kept in discoveryInputs.
     const auto inputs = availableMidiInputs();
@@ -971,7 +993,7 @@ void InstrumentHostService::importPanelDocument (const std::string& partId, bool
             auto* target = const_cast<Performance&> (rack->getPerformance()).findPart (partId);
             if (!target || !target->hardware) return;
             const fs::path file(path);
-            if (!fs::is_regular_file (file) || fileSize (file) > 32 * 1024 * 1024)
+            if (!fileExists (file) || fileSize (file) > 32 * 1024 * 1024)
             { emitError ("Choose a readable panel or profile up to 32 MB."); return; }
             const auto source = loadFileAsString (file);
             const cv::Value doc = fromJson (source);
@@ -3431,7 +3453,7 @@ void InstrumentHostService::ensureLibrary()
             else
                 emitError ("The sound library could not be read, and could not be set aside "
                            "either. Library changes will not be saved until \""
-                           + pathText ((fs::is_regular_file (libraryFile()) ? libraryFile() : legacyLibraryFile()))
+                           + pathText ((fileExists (libraryFile()) ? libraryFile() : legacyLibraryFile()))
                            + "\" is repaired or moved.");
             break;
 
@@ -3452,7 +3474,7 @@ void InstrumentHostService::ensureLibrary()
 
     loadSubstitutions();
 
-    if (fs::is_regular_file (libraryPathsFile()))
+    if (fileExists (libraryPathsFile()))
     {
         const auto parsed = fromJson (loadFileAsString (libraryPathsFile()));
         if (const auto* arr = arrayOf (prop (parsed, "paths")))
@@ -3767,7 +3789,7 @@ std::string InstrumentHostService::recordUnavailableReason (const LibraryRecord&
         if (const auto why = module->unavailableReason(); ! why.empty())
             return "Requires " + record.instrument + ", whose module is " + why + ".";
 
-    if (isVendorPresetSource (record.sourceType) && ! fs::is_regular_file (cb::pathFromUtf8 (record.sourceLocator)))
+    if (isVendorPresetSource (record.sourceType) && ! fileExists (cb::pathFromUtf8 (record.sourceLocator)))
         return "The preset file is gone: " + record.sourceLocator;
 
     return {};
@@ -3823,7 +3845,7 @@ void InstrumentHostService::loadSubstitutions()
 {
     substitutions.clear();
 
-    if (! fs::is_regular_file (substitutionsFile()))
+    if (! fileExists (substitutionsFile()))
         return;
 
     const auto parsed = fromJson (loadFileAsString (substitutionsFile()));
@@ -3992,7 +4014,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
     // rendering immediately renders the state that was there BEFORE. That is not a
     // hypothetical: against a real plug-in every preset was measured with the previous
     // preset's sound, one whole render behind, and every number was plausible. The stub could
-    // never show it, because a plain AudioProcessor applies its state where it is asked.
+    // never show it, because a plain processor applies its state where it is asked.
     // False when the service went away first and `work` never ran.
     const auto marshalAndWait = [&marshal, &waitForControlThread, token] (std::function<void()> work)
     {
@@ -4167,7 +4189,7 @@ void InstrumentHostService::runAnalysisNow (std::vector<AnalysisTask> tasks)
         // it to the message thread (ported: the worker's proxy does the same) — so calling it from here and rendering immediately renders the state
         // that was there BEFORE. That is not a hypothetical: against a real plug-in every preset
         // was measured with the previous preset's sound, one whole render behind, and every
-        // number was plausible. The stub could never show it, because a plain AudioProcessor
+        // number was plausible. The stub could never show it, because a plain processor
         // applies its state where it is asked. The worker above has no such problem — over
         // there, everything is already on the one thread.
         // ported: the auditioner drives an AuditionTarget; the rack's processor is one through
@@ -4504,13 +4526,21 @@ void InstrumentHostService::applyMorphAmount (const std::string& partId, float a
     // once the plug-in is there. The refusal is state, not a burst of errors per tick.
     if (morphSamples.find (partId) == morphSamples.end())
     {
+        // Sampling loads both sounds into the plug-in and puts the old one back. A macro riding
+        // the morph calls this thirty times a second, so after a refusal it is tried again no
+        // sooner than a second later (setting the morph's ends clears the wait).
+        const auto now = cb::counterMs();
+        if (const auto wait = morphRetryAtMs.find (partId); wait != morphRetryAtMs.end() && now < wait->second)
+            return;
         if (const auto refusal = sampleMorph (partId); ! refusal.empty())
         {
             morphRefusals[partId] = refusal;
+            morphRetryAtMs[partId] = now + 1000.0;
             return;
         }
     }
     morphRefusals.erase (partId);
+    morphRetryAtMs.erase (partId);
 
     const auto clamped = clampTo (0.0f, 1.0f, amount);
     const auto& sample = morphSamples[partId];
@@ -4637,10 +4667,18 @@ void InstrumentHostService::handleRecordingSelection(const cv::Value& payload, b
     }
     ensureLibrary();
     const auto available = libraryAvailability();
+    // The instruments are listed once, under the lock: a scan on its thread may be rewriting the
+    // catalogue while the sounds below are compared.
+    std::set<std::string> instruments;
+    {
+        const std::scoped_lock lock (catalogLock);
+        for (const auto& module : catalog->allModules())
+            for (const auto& cls : module.classes)
+                if (cls.isInstrument) instruments.insert (cls.ceId);
+    }
     const auto eligible = [&](const LibraryRecord& record) {
         if (record.hidden || record.type != "preset" || !available(record)) return false;
-        const auto* cls = findClass(record.targetCeId);
-        return cls && cls->isInstrument;
+        return instruments.count (record.targetCeId) != 0;
     };
     setProp (answer, "matches", matchesToVar(nearestSounds(*library,profile,12,eligible,{},false),profile,false));
 }

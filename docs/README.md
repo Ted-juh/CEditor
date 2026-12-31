@@ -73,6 +73,8 @@ system, lived in `CE/web/src/CE_Application/docs/` and were deleted with the res
 - [Building and running on Linux](wine-compile.md) — native CMake and WebKitGTK checks.
 - [HoSTage on macOS](hostage-macos.md) — desktop checks and earlier VM results.
 - [Known issues](known-issues.md) — found, not fixed, not forgotten.
+- [Code review, December 2026](code-review-2026-12.md) — the 36 findings in the framework-free C++,
+  what was fixed, how each fix was checked, and what Michael still has to run on Windows and macOS.
 - [Release notes](../RELEASE-NOTES.md) — what a beta tester is told before installing: Windows only,
   unsigned, and what this build can and cannot do.
 - [Verify end-to-end](verify-end-to-end.md)

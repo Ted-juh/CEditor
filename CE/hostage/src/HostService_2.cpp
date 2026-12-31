@@ -156,7 +156,7 @@ bool updateSharedJsonObject (const fs::path& file, const std::function<void (cv:
         return false;
 
     cv::Value root;
-    if (fs::is_regular_file (file))
+    if (fileExists (file))
     {
         const auto text = loadFileAsString (file);
         if (text.empty())
@@ -1041,7 +1041,7 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
         // Looked at again whenever the Project utility opens: Inno Setup may have been
         // installed since, and the page says whether a build will make an installer.
         const auto hadInstaller = creatorHasInstaller;
-        creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+        creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
         if (hadInstaller != creatorHasInstaller)
             emitState();
         return true;
@@ -1104,17 +1104,26 @@ bool InstrumentHostService::handleParameterCommands (const std::string& cmd, con
 
     if (cmd == "installCreatorLicence")
     {
-        // As installLicence: the text of the file, or a path to it.
+        // As installLicence: the text of the file, or (for a scripted driver only,
+        // Options::commandsMayNamePaths) a path to it.
         auto text = textOf (prop (payload, "text"));
         if (text.empty())
             if (const auto path = textOf (prop (payload, "path")); ! path.empty())
+            {
+                if (! options.commandsMayNamePaths)
+                {
+                    emitError ("Paste the text of the licence instead of naming its file.");
+                    emitState();
+                    return true;
+                }
                 text = loadFileAsString (cb::pathFromUtf8 (path));
+            }
         if (! options.creator)
             emitError ("Products are built in CONspire, the HoSTage creator; this program has no use for a Creator licence.");
         else if (! creatorLicenceRequired())
             emitError ("This CONspire does not ask for a Creator licence; Build product is open.");
-        else if (const auto failure = ensureCreatorLicence().install (text); ! failure.empty())
-            emitError (failure);
+        else if (const auto result = ensureCreatorLicence().install (text); result.failed())
+            emitError (result.message);   // a kept licence that does not include this version is in the state, not an error
         emitState();
         return true;
     }
@@ -1787,9 +1796,19 @@ bool InstrumentHostService::handleModulationCommands (const std::string& cmd, co
                 break;
             }
         if (! copiedBase)
+        {
+            // A destination can exist by name while its plug-in is not loaded: no parameter then.
+            auto* destination = isVirtualParameterId (route.parameterId)
+                                  ? nullptr : resolveParameter (route.targetId, route.parameterId);
+            if (! isVirtualParameterId (route.parameterId) && destination == nullptr)
+            {
+                emitError ("That modulation destination is not available right now.");
+                return true;
+            }
             route.baseValue = isVirtualParameterId (route.parameterId)
                                 ? virtualParameterValue (route.targetId, route.parameterId)
-                                : resolveParameter (route.targetId, route.parameterId)->getValue();
+                                : destination->getValue();
+        }
 
         routes.push_back (route);
         applyModulationTarget (route.targetId, route.parameterId);

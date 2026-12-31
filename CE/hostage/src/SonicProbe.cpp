@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <complex>
+#include <stdexcept>
 #include <thread>
 #include <cmath>
 
@@ -224,16 +225,34 @@ float costToPercent (float normalised)           { return std::clamp (normalised
 
 ProbeRender renderProbe (ProbeTarget& processor, const ProbeSpec& spec, int velocity)
 {
+    if (! spec.usable())
+        throw std::invalid_argument ("The probe was given a length, rate or note it cannot render.");
+
     ProbeRender out;
     out.sampleRate = spec.sampleRate;
-    out.noteOffSample = spec.holdSamples();
+    const auto total = spec.totalSamples();
+    // The key comes up inside the render even with no tail asked for: a release that fell on the
+    // sample after the last was never sent, and the note was left held in the plug-in.
+    out.noteOffSample = std::min (spec.holdSamples(), total - 1);
 
     processor.setNonRealtime (true);
+    // Whatever goes wrong from here, the plug-in is handed back released and in real time again.
+    struct Restore
+    {
+        ProbeTarget& target;
+        bool done = false;
+        ~Restore()
+        {
+            if (done) return;
+            try { target.releaseResources(); } catch (...) {}
+            try { target.setNonRealtime (false); } catch (...) {}
+        }
+    } restore { processor };
+
     processor.prepareToPlay (spec.sampleRate, spec.blockSize);
     out.latencySamples = processor.getLatencySamples();
 
     const auto channels = std::max (1, processor.getTotalNumOutputChannels());
-    const auto total = spec.totalSamples();
     out.audio.setSize (channels, total);
 
     // ported: the block was an audio buffer of the old framework's, and a view of its first
@@ -289,6 +308,7 @@ ProbeRender renderProbe (ProbeTarget& processor, const ProbeSpec& spec, int velo
 
     out.renderSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
 
+    restore.done = true;
     processor.releaseResources();
     processor.setNonRealtime (false);
     return out;

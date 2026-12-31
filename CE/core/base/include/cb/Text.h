@@ -6,7 +6,8 @@
 // Every function here works on bytes, and every rule that looks at characters looks at ASCII ones
 // only (case, digits, spaces). That is all this code ever asks of them: the scripts' paths, ids,
 // numbers and keywords are ASCII, and text that is not is carried through unchanged. Where a rule
-// needs whole characters (ScriptColours.h's CSS reader), codePoints() gives them.
+// needs whole characters (ScriptColours.h's CSS reader), codePoints() gives them. The one thing
+// the cuts take care of (substring and the two after it) is never to end inside a character.
 //
 // The number readers are lenient in one stated way, which the scripting code relies on: they read
 // the longest number at the start of the text and ignore the rest ("12abc" is 12, "abc" is 0).
@@ -132,22 +133,39 @@ inline int lastIndexOfChar (std::string_view s, char c) noexcept
     return at == std::string_view::npos ? -1 : static_cast<int> (at);
 }
 
-/** Bytes [start, end), with both ends held inside the text. */
+/** The byte position `at`, moved back to the start of the UTF-8 character it falls inside. The cuts
+    below go through this: a name cut to 80 bytes must not end on half a character, which is not
+    UTF-8 any more and which the JSON reader refuses. A position already between two characters
+    stays where it is, so a cut at a place found by searching is not changed. */
+inline std::size_t characterStart (std::string_view s, std::size_t at) noexcept
+{
+    if (at >= s.size()) return s.size();
+    std::size_t back = 0;
+    while (back < 3 && at > back && (static_cast<unsigned char> (s[at - back]) & 0xC0) == 0x80) ++back;
+    // Only a lead byte owns the bytes after it; anything else is not UTF-8 and is cut as asked.
+    return (static_cast<unsigned char> (s[at - back]) & 0xC0) == 0xC0 ? at - back : at;
+}
+
+/** Bytes [start, end), with both ends held inside the text and neither inside a character. */
 inline std::string substring (std::string_view s, long long start, long long end = -1)
 {
     const auto n = static_cast<long long> (s.size());
     if (end < 0 || end > n) end = n;
     if (start < 0) start = 0;
     if (start >= end) return {};
-    return std::string (s.substr (static_cast<std::size_t> (start), static_cast<std::size_t> (end - start)));
+    const auto from = characterStart (s, static_cast<std::size_t> (start));
+    const auto to = characterStart (s, static_cast<std::size_t> (end));
+    return std::string (s.substr (from, to - from));
 }
 inline std::string dropLastCharacters (std::string_view s, long long n)
 {
-    return n >= static_cast<long long> (s.size()) ? std::string() : std::string (s.substr (0, s.size() - static_cast<std::size_t> (n)));
+    if (n <= 0) return std::string (s);
+    return n >= static_cast<long long> (s.size()) ? std::string() : std::string (s.substr (0, characterStart (s, s.size() - static_cast<std::size_t> (n))));
 }
 inline std::string getLastCharacters (std::string_view s, long long n)
 {
-    return n >= static_cast<long long> (s.size()) ? std::string (s) : std::string (s.substr (s.size() - static_cast<std::size_t> (n)));
+    if (n <= 0) return {};
+    return n >= static_cast<long long> (s.size()) ? std::string (s) : std::string (s.substr (characterStart (s, s.size() - static_cast<std::size_t> (n))));
 }
 
 inline std::string replace (std::string_view s, std::string_view from, std::string_view to)

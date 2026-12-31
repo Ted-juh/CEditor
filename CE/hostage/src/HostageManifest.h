@@ -94,7 +94,7 @@ inline HostageManifest readHostageManifestBeside (const fs::path& moduleDir)
         return {};
     for (const auto& candidate : { moduleDir / "hostage.json",
                                    moduleDir.parent_path() / "Resources" / "hostage.json" })
-        if (fs::is_regular_file (candidate))
+        if (fileExists (candidate))
         {
             auto manifest = parseHostageManifest (fromJson (loadFileAsString (candidate)));
             manifest.present = true;
@@ -160,7 +160,7 @@ inline fs::path dataDirectoryFor (const HostageManifest& manifest, const fs::pat
         const auto probe = beside / ".write-test";
         std::error_code error;
         fs::create_directories (beside, error);
-        if (fs::is_directory (beside) && writeTextAtomically (probe, "HoSTage") && fs::remove (probe, error))
+        if (folderExists (beside) && writeTextAtomically (probe, "HoSTage") && fs::remove (probe, error))
             return beside;
     }
     return productDataDirectory (root, manifest);
@@ -181,7 +181,7 @@ inline void labelProductDataDirectory (const fs::path& directory, const HostageM
     const auto text = cv::write (cv::Value (std::move (label)), pretty);
     const auto file = directory / "product.json";
     std::error_code error;
-    if (loadFileAsString (file) != text && (fs::create_directories (directory, error) || fs::is_directory (directory)))
+    if (loadFileAsString (file) != text && (fs::create_directories (directory, error) || folderExists (directory)))
         writeTextAtomically (file, text);
 }
 

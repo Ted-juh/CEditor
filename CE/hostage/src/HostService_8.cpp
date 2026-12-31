@@ -45,7 +45,7 @@ namespace
     /** The system's MIDI ports as they are listed now, through one MIDI system opened for listing
         and kept (ported: the old framework's static device lists). Empty when no MIDI system can
         be opened. */
-    std::vector<cm::LivePort> systemMidiPorts (bool inputs)
+    std::optional<std::vector<cm::LivePort>> listMidiPorts (bool inputs)
     {
         static std::mutex mutex;
         static std::unique_ptr<cm::MidiSystem> system;
@@ -62,9 +62,18 @@ namespace
             catch (...) { system.reset(); }
         }
         if (system == nullptr)
-            return {};
+            return std::vector<cm::LivePort>();
         try { return inputs ? system->inputs() : system->outputs(); }
-        catch (...) { return {}; }
+        catch (...) { return std::nullopt; }
+    }
+
+    /** The same, for the callers that only show the list: a listing that failed reads as empty.
+        listMidiPorts tells the two apart (nothing when the listing itself failed), for the caller
+        that acts on a port being gone. */
+    std::vector<cm::LivePort> systemMidiPorts (bool inputs)
+    {
+        auto ports = listMidiPorts (inputs);
+        return ports ? std::move (*ports) : std::vector<cm::LivePort>();
     }
 
     /** The names a person reads, as the old device lists' `name` was. */
@@ -134,7 +143,11 @@ namespace
         const auto when = fs::last_write_time (file, error);
         if (error)
             return 0;
-        const auto system = std::chrono::clock_cast<std::chrono::system_clock> (when);
+        // Through the two clocks' "now" rather than clock_cast, which Apple's libc++ does not
+        // have for the file clock: the same instant, to within the time between the two calls.
+        const auto system = std::chrono::system_clock::now()
+                          + std::chrono::duration_cast<std::chrono::system_clock::duration> (
+                                when - fs::file_time_type::clock::now());
         return std::chrono::duration_cast<std::chrono::milliseconds> (system.time_since_epoch()).count();
     }
 
@@ -197,13 +210,13 @@ namespace
         getNonexistentSibling). */
     fs::path nonexistentSibling (const fs::path& file)
     {
-        if (! fs::exists (file))
+        if (! pathExists (file))
             return file;
         const auto stem = pathText (file.stem()), extension = pathText (file.extension());
         for (int n = 2;; ++n)
         {
             const auto candidate = file.parent_path() / cb::pathFromUtf8 (stem + " (" + std::to_string (n) + ")" + extension);
-            if (! fs::exists (candidate))
+            if (! pathExists (candidate))
                 return candidate;
         }
     }
@@ -238,7 +251,7 @@ namespace
         struct Unlock { cb::ProcessLock& lock; ~Unlock() { lock.exit(); } } unlock { lock };
 
         cv::Value root;
-        if (fs::is_regular_file (file))
+        if (fileExists (file))
         {
             const auto text = loadFileAsString (file);
             if (text.empty())
@@ -382,14 +395,14 @@ namespace
             struct Unlock { cb::ProcessLock& lock; ~Unlock() { lock.exit(); } } unlock { shared };
             for (const auto& [temp, target] : pending)
             {
-                if (fs::exists (target) && (! fs::is_regular_file (target)
+                if (pathExists (target) && (! fileExists (target)
                                             || cb::readFile (target) != cb::readFile (temp->path)))
                     return cb::Result::fail ("A different backing file already uses this identifier.");
             }
             std::vector<fs::path> created;
             for (auto& [temp, target] : pending)
             {
-                if (fs::is_regular_file (target)) continue;
+                if (fileExists (target)) continue;
                 if (! temp->overwrite (target))
                 {
                     for (const auto& file : created) { std::error_code ignored; fs::remove (file, ignored); }
@@ -1645,10 +1658,10 @@ void InstrumentHostService::startProductBuild (product::Request request)
 
         // The folder is the product. The installer is the one part that needs more than CONspire,
         // so its absence is said, not failed: the folder runs, and a build later can add it.
-        if (! fs::is_regular_file (script))
+        if (! fileExists (script))
             return finish (true, {}, "Built as a folder, without an installer: this CONspire does not have the "
                                      "installer's script (tools/installer/HostProductTemplate.iss).");
-        if (! fs::is_regular_file (compiler))
+        if (! fileExists (compiler))
             return finish (true, {}, "Built as a folder, without an installer: Inno Setup 6 was not found. "
                                      "Install it (free, from jrsoftware.org) and build again for one.");
 
@@ -1664,12 +1677,34 @@ void InstrumentHostService::startProductBuild (product::Request request)
             return finish (false, {}, "Inno Setup could not be started. The product's folder is made, at "
                                       + pathText (folder) + "; the installer is not.");
 
+        // The destructor may end Inno Setup while this thread waits in a read: that is what ends
+        // the read. It does so under productLock, through productKill, which refers to `iscc`
+        // here on this thread's stack. So this thread takes productKill back, under the lock,
+        // before it ends or waits for the process itself, and whichever way it leaves (the guard
+        // below, declared after `iscc` so that it runs first): the destructor then never finds a
+        // process that is being ended here or is gone.
+        {
+            const std::scoped_lock lock (productLock);
+            productKill = [&iscc] { iscc.kill(); };
+        }
+        const auto takeBack = [this]
+        {
+            const std::scoped_lock lock (productLock);
+            productKill = nullptr;
+        };
+        const struct TakenBackOnLeaving
+        {
+            const decltype (takeBack)& take;
+            ~TakenBackOnLeaving() { take(); }
+        } takenBackOnLeaving { takeBack };
+
         std::string pending;
         char buffer[4096];
         for (;;)
         {
             if (productStop)
             {
+                takeBack();
                 iscc.kill();
                 return finish (false, {}, "Stopped before the installer was made.");
             }
@@ -1681,12 +1716,15 @@ void InstrumentHostService::startProductBuild (product::Request request)
                 if (const auto line = txt::trimEnd (txt::substring (pending, 0, nl)); ! line.empty())
                     say (line);
         }
+        takeBack();
+        if (productStop)
+            return finish (false, {}, "Stopped before the installer was made.");
         if (! txt::trim (pending).empty())
             say (txt::trimEnd (pending));
         iscc.waitForProcessToFinish (60000);
 
         const auto code = (int) iscc.getExitCode();
-        if (code != 0 || ! fs::is_regular_file (setup))
+        if (code != 0 || ! fileExists (setup))
             return finish (false, {}, "The installer could not be made (Inno Setup's exit code "
                                       + std::to_string (code) + "). The product's folder is made, at "
                                       + pathText (folder) + ".");
@@ -1716,7 +1754,7 @@ void InstrumentHostService::tickProductBuild()
         productThread.join();
     productBusy = false;
     lastProduct = finished;
-    creatorHasInstaller = fs::is_regular_file (options.installerScript) && fs::is_regular_file (innoCompiler());
+    creatorHasInstaller = fileExists (options.installerScript) && fileExists (innoCompiler());
     emitBuildLine (finished.message, true, finished.ok);
     if (! finished.ok)
         emitError (finished.message);
@@ -1755,7 +1793,7 @@ cv::Value InstrumentHostService::creatorPayload()
         licenceInfo.set ("licensee", status.verified() ? status.document.licensee : std::string());
         // The store's own sentence for no licence is the product's ("one plug-in can be
         // loaded"), which says nothing about building.
-        licenceInfo.set ("detail", fs::is_regular_file (store.licenceFile()) ? status.detail
+        licenceInfo.set ("detail", fileExists (store.licenceFile()) ? status.detail
                                                                            : std::string ("No Creator licence is installed."));
     }
     root.set ("licence", cv::Value (std::move (licenceInfo)));
@@ -1801,11 +1839,11 @@ namespace
 bool InstrumentHostService::legacyDataWorthOffering() const
 {
     const auto& from = options.legacyDataDirectory;
-    if (from.empty() || from == options.dataDirectory || ! fs::is_directory (from))
+    if (from.empty() || from == options.dataDirectory || ! folderExists (from))
         return false;
     for (const auto* name : { "session-performance.json", "plugin-catalog.json", "library.db",
                               "library.json", "licence.celicence" })
-        if (fs::is_regular_file (from / name))
+        if (fileExists (from / name))
             return true;
     return false;
 }
@@ -1823,7 +1861,7 @@ void InstrumentHostService::adoptLegacyDataIfAsked()
 
     const auto& from = options.legacyDataDirectory;
     std::vector<std::string> failed;
-    if (from.empty() || ! fs::is_directory (from))
+    if (from.empty() || ! folderExists (from))
         failed.push_back (pathText (from));
     else
     {
@@ -1841,7 +1879,7 @@ void InstrumentHostService::adoptLegacyDataIfAsked()
             // there, a file is written over it.
             std::error_code copyError;
             bool copied = false;
-            if (fs::is_directory (item))
+            if (folderExists (item))
             {
                 fs::remove_all (to, copyError);
                 copied = ! copyError;
@@ -2044,7 +2082,7 @@ bool InstrumentHostService::saveCurrentShowAs (const std::string& name, const st
         {
             const ScopeGuard unlock { [&] { writers.exit(); } };
             const auto expected = fileName == currentShowFileName && ! currentShowBuiltIn ? showBaseline : std::string();
-            const auto actual = fs::is_regular_file (file) ? showDigest (loadFileAsString (file)) : std::string();
+            const auto actual = fileExists (file) ? showDigest (loadFileAsString (file)) : std::string();
             if (actual != expected)
                 problem = "The destination has changed. Reopen the show or save it under a new name.";
             else if (! makeFolder (file.parent_path()) || ! writeTextAtomically (file, text))
@@ -2261,7 +2299,7 @@ void InstrumentHostService::importShowDocument (const std::string& document, con
     if (fileName.empty())
         fileName = "Show" + show::extension();
     const auto stem = txt::dropLastCharacters (fileName, (long long) show::extension().length());
-    for (int n = 2; fs::exists (userShowsDirectory() / cb::pathFromUtf8 (fileName)); ++n)
+    for (int n = 2; pathExists (userShowsDirectory() / cb::pathFromUtf8 (fileName)); ++n)
         fileName = stem + " " + std::to_string (n) + show::extension();
 
     const auto copy = userShowsDirectory() / cb::pathFromUtf8 (fileName);
@@ -2282,7 +2320,7 @@ void InstrumentHostService::refreshShowList()
     std::vector<std::string> here;
     const auto scan = [this, &here] (const fs::path& folder, bool builtIn)
     {
-        if (folder.empty() || ! fs::is_directory (folder))
+        if (folder.empty() || ! folderExists (folder))
             return;
         for (const auto& file : filesWithExtension (folder, show::extension()))
         {
@@ -2316,7 +2354,7 @@ void InstrumentHostService::loadShowState()
         if (! hasProp (current, "baseline") && ! currentShowBuiltIn && ! currentShowFileName.empty())
         {
             const auto file = showFile (currentShowFileName, false);
-            if (fs::is_regular_file (file)) showBaseline = showDigest (loadFileAsString (file));
+            if (fileExists (file)) showBaseline = showDigest (loadFileAsString (file));
         }
         showChanged = ! currentShowFileName.empty() && boolOf (propOr (stored, "changed", false));
         showChangesSaved = textOf (prop (stored, "changes")) == "save";
@@ -2593,7 +2631,7 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
         const auto fileName = textOf (prop (payload, "file"));
         const bool builtIn = boolOf (propOr (payload, "builtIn", false));
         const auto file = showFile (fileName, builtIn);
-        if (file.empty() || ! fs::is_regular_file (file))
+        if (file.empty() || ! fileExists (file))
         {
             emitError ("There is no show \"" + fileName + "\" here.");
             refreshShowList();
@@ -2632,7 +2670,7 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
     if (cmd == "revertShow")
     {
         const auto file = showFile (currentShowFileName, currentShowBuiltIn);
-        if (file.empty() || ! fs::is_regular_file (file))
+        if (file.empty() || ! fileExists (file))
         {
             emitError ("There is no show open to go back to.");
             return;
@@ -2829,10 +2867,16 @@ void InstrumentHostService::tickMidiHealth()
     if (now - lastMidiInputPollMs >= 2000.0 || lastMidiInputPollMs == 0.0)
     {
         lastMidiInputPollMs = now;
+        // A listing that failed says nothing about what is plugged in. Read as "no inputs" it
+        // would release every held key and call every keyboard gone, each two seconds, so the
+        // last good list stands until the next poll.
+        const auto listed = listMidiPorts (true);
+        if (listed)
+        {
         lastPresentInputs.clear();
         std::vector<std::string> presentIds;
         // ported: a port's identifier is its live handle (cm::LivePort), its name the one shown.
-        for (const auto& input : systemMidiPorts (true))
+        for (const auto& input : *listed)
         {
             lastPresentInputs.push_back (input.name.displayName);
             presentIds.push_back (input.handle);
@@ -2848,6 +2892,7 @@ void InstrumentHostService::tickMidiHealth()
         {
             sendInputRelease (cm::MidiMessage (m.data, (std::size_t) m.size));
         });
+        }
     }
     evaluateMidiHealth (now, lastPresentInputs);
 }
@@ -3105,7 +3150,10 @@ cl::Entitlements InstrumentHostService::entitlements()
 std::string InstrumentHostService::installLicence (const std::string& licenceFileText)
 {
     ensureLicence();
-    return licence->install (licenceFileText);
+    const auto result = licence->install (licenceFileText);
+    // A genuine licence that does not include this version is kept, and the state says why:
+    // that is news, not a failure. A code that was refused is one, whatever is stored.
+    return result.kept ? std::string() : result.message;
 }
 
 void InstrumentHostService::removeLicence()
@@ -3195,6 +3243,7 @@ cv::Value InstrumentHostService::licencePayload()
         {
             case cl::LicenceStatus::State::licensed:       return "licensed";
             case cl::LicenceStatus::State::updatesExpired: return "updatesExpired";
+            case cl::LicenceStatus::State::notIncluded:    return "notIncluded";
             case cl::LicenceStatus::State::sunsetUnlocked: return "sunsetUnlocked";
             case cl::LicenceStatus::State::wrongProduct:   return "wrongProduct";
             case cl::LicenceStatus::State::tampered:       return "tampered";
@@ -3203,9 +3252,12 @@ cv::Value InstrumentHostService::licencePayload()
         return "unlicensed";
     }());
     root.set ("detail",         status.detail);
-    root.set ("licensee",       status.verified() ? status.document.licensee : std::string());
-    root.set ("orderId",        status.verified() ? status.document.orderId : std::string());
-    root.set ("updatesUntil",   status.verified() ? status.document.updatesUntil : std::string());
+    // A licence this build is too new for is genuine too: the panel says whose it is and the
+    // date it includes versions up to.
+    const bool genuine = status.verified() || status.state == cl::LicenceStatus::State::notIncluded;
+    root.set ("licensee",       genuine ? status.document.licensee : std::string());
+    root.set ("orderId",        genuine ? status.document.orderId : std::string());
+    root.set ("updatesUntil",   genuine ? status.document.updatesUntil : std::string());
     root.set ("updatesIncluded", status.updatesIncluded());
     // A constant, and it is in the payload precisely so the panel can state it: §27 says an
     // expired entitlement must never disable the application, and a person looking at a lapsed
@@ -3819,7 +3871,7 @@ bool InstrumentHostService::writePerformanceDocument (const cv::Value& document)
 
     if (performanceBaselineKnown)
     {
-        const bool existsNow = fs::is_regular_file (performanceFile());
+        const bool existsNow = fileExists (performanceFile());
         const auto textNow = existsNow ? loadFileAsString (performanceFile()) : std::string();
         if (existsNow != performanceBaselineExisted
             || (existsNow && textNow != performanceBaselineText))
@@ -3869,7 +3921,7 @@ void InstrumentHostService::maybeSnapshotRevision()
     constexpr int maxRevisions = 12;
 
     const auto current = performanceFile();
-    if (! fs::is_regular_file (current))
+    if (! fileExists (current))
         return;
 
     const auto directory = revisionsDirectory();

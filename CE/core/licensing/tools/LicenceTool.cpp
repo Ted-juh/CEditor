@@ -85,6 +85,7 @@ const char* stateName (cl::LicenceStatus::State state)
     {
         case cl::LicenceStatus::State::licensed:       return "licensed";
         case cl::LicenceStatus::State::updatesExpired: return "licensed, updates lapsed";
+        case cl::LicenceStatus::State::notIncluded:    return "genuine, this version is newer than it includes";
         case cl::LicenceStatus::State::sunsetUnlocked: return "sunset unlock";
         case cl::LicenceStatus::State::wrongProduct:   return "genuine, for another product";
         case cl::LicenceStatus::State::tampered:       return "does not match its signature";
@@ -179,7 +180,7 @@ int issueShort (const Args& args, const std::string& privateKey, const std::stri
     std::cout << code << std::endl;
     if (const auto publicKey = publicKeyBeside (keyPath))
     {
-        const auto status = cl::verifyCode (code, *publicKey, product, cl::nowMillis());
+        const auto status = cl::verifyCode (code, *publicKey, product, cl::nowMillis(), 0);
         std::cout << (status.verified() ? "Verified against public.key: " : "DID NOT VERIFY: ") << status.detail << std::endl;
         return status.verified() ? 0 : 1;
     }
@@ -221,7 +222,7 @@ int doBatch (const Args& args)
     {
         licence.serial = static_cast<std::uint32_t> (first + i);
         const auto code = cl::issueShortCode (licence, product, *privateKey);
-        if (code.empty() || code.size() > 100 || ! cl::verifyCode (code, *publicKey, product, cl::nowMillis()).verified())
+        if (code.empty() || code.size() > 100 || ! cl::verifyCode (code, *publicKey, product, cl::nowMillis(), 0).verified())
         {
             std::cout << "Code " << licence.serial << " could not be made or did not verify. Nothing written." << std::endl;
             return 1;
@@ -320,7 +321,7 @@ int doIssue (const Args& args, bool sunset)
     const auto publicFile = cb::pathFromUtf8 (keyPath).parent_path() / "public.key";
     if (const auto publicKey = cb::readFile (publicFile))
     {
-        const auto status = cl::verifyCode (code, *publicKey, sunset ? std::string() : document.productId, cl::nowMillis());
+        const auto status = cl::verifyCode (code, *publicKey, sunset ? std::string() : document.productId, cl::nowMillis(), 0);
         std::cout << (status.verified() ? "Verified against public.key: " : "DID NOT VERIFY: ") << status.detail << std::endl;
         return status.verified() ? 0 : 1;
     }
@@ -353,7 +354,7 @@ int doVerify (const Args& args)
         code = *text;
     }
 
-    const auto status = cl::verifyCode (code, trim (*publicKey), argValue (args, "product"), cl::nowMillis());
+    const auto status = cl::verifyCode (code, trim (*publicKey), argValue (args, "product"), cl::nowMillis(), 0);
     std::cout << "state:    " << stateName (status.state)
               << "\nedition:  " << cl::editionName (status.edition())
               << "\nupdates:  " << (status.updatesIncluded() ? "included" : "not included")

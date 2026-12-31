@@ -67,6 +67,26 @@ inline bool approximatelyEqual (T a, U b) noexcept
     return approximatelyEqual (static_cast<C> (a), static_cast<C> (b));
 }
 
+/** Is there a file, a folder, anything at this path? These never throw: a drive that is not
+    ready, a share that has gone or a folder we may not read counts as "not there". The
+    one-argument std::filesystem calls throw on those, and a throw on a scan thread or in posted
+    work ends the program. */
+inline bool fileExists (const fs::path& path) noexcept
+{
+    std::error_code error;
+    return fs::is_regular_file (path, error) && ! error;
+}
+inline bool folderExists (const fs::path& path) noexcept
+{
+    std::error_code error;
+    return fs::is_directory (path, error) && ! error;
+}
+inline bool pathExists (const fs::path& path) noexcept
+{
+    std::error_code error;
+    return fs::exists (path, error) && ! error;
+}
+
 /** Sets `target` to `value` for a scope and puts the old value back at its end. */
 template <typename T>
 class ScopedValueSetter

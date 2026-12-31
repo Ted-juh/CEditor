@@ -30,6 +30,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <thread>
 
 using namespace conspire::scripting;
@@ -117,8 +118,23 @@ static cv::Value makeScript (const char* id, const char* event, const char* targ
     return cv::Value (std::move (o));
 }
 
+// A host's own audit hook, there before the engine's. While `hostRefusesHooks` is set it does what
+// such a hook may: lets no new hook in (CPython then tells whoever added one that all went well),
+// and stops the engine's question from reaching the engine's hook.
+static bool hostRefusesHooks = false;
+static int hostHook (const char* event, PyObject*, void*)
+{
+    const std::string_view name (event);
+    if (! hostRefusesHooks || (name != "sys.addaudithook" && name.substr (0, 15) != "conspire.guard."))
+        return 0;
+    PyErr_SetString (PyExc_RuntimeError, "this host takes no more hooks");
+    return -1;
+}
+
 int main()
 {
+    PySys_AddAuditHook (hostHook, nullptr);   // before Python starts, so before the engine's
+
     std::cout << "PythonScriptEngine smoke test\n-----------------------------\n";
 
     TestHost host;
@@ -196,6 +212,34 @@ int main()
     host.logs.clear();
     runtime.dispatchEvent ("onAfter", "panel", cv::Value());
     check (txt::contains (host.logs, "after ok"), "Guard: next dispatch runs clean after a watchdog trip");
+
+    // The time limit also stops a loop in the __str__ of a value the host is handed, inside a dict
+    // with more to convert: the rest is not converted and the call fails as stopped.
+    {
+        errors.clear();
+        host.logs.clear();
+        cv::Array slow;
+        slow.push_back (makeScript ("pySlowStr", "onSlow", "*",
+            "class Slow:\n"
+            "    def __str__(self):\n"
+            "        while True:\n"
+            "            pass\n"
+            "class Counted:\n"
+            "    def __str__(self): log(\"converted on\"); return \"counted\"\n"
+            "def onSlow(value):\n"
+            "    try:\n"
+            "        set(\"slow\", {\"a\": Slow(), \"b\": Counted(), \"c\": [Counted()]})\n"
+            "    except Exception as caught:\n"
+            "        log(\"caught \" + type(caught).__name__)\n"
+            "    log(\"went on\")\n"));
+        runtime.loadScripts (cv::Value (slow));
+        runtime.dispatchEvent ("onSlow", "panel", cv::Value());
+        const auto said = txt::join (errors, "\n");
+        const auto logged = txt::join (host.logs, " | ");
+        check (txt::contains (said, "pySlowStr") && txt::contains (said, "script stopped") && host.logs.empty(),
+               "Guard: a loop in a value's __str__ inside a dict is stopped, and the script with it (got "
+                   + said + " / " + logged + ")");
+    }
 
     // A script's top-level statements are on the clock too, so a runaway one is stopped as it loads.
     // The app's prelude before them is not (loadScript says why), so it cannot use up their time.
@@ -788,6 +832,222 @@ int main()
         runtimeA->loadScripts (cv::Value (after));
         runtimeA->dispatchEvent ("onTick", "panel", cv::Value());
         check (intOf (hostA.values["still"]) == 1, "The other instance runs on after one is closed");
+
+        // A list or a dict that holds itself used to be converted until the stack was gone.
+        cv::Array self;
+        self.push_back (makeScript ("self", "onTick", "*",
+            "def onTick(value):\n"
+            "    a = [1]\n"
+            "    a.append(a)\n"
+            "    d = {\"n\": 1}\n"
+            "    d[\"me\"] = d\n"
+            "    deep = []\n"
+            "    for i in range(5000):\n"
+            "        deep = [deep]\n"
+            "    set(\"selfList\", a)\n"
+            "    set(\"selfDict\", d)\n"
+            "    set(\"deep\", deep)\n"));
+        runtimeA->loadScripts (cv::Value (self));
+        runtimeA->dispatchEvent ("onTick", "panel", cv::Value());
+        check (toJson (hostA.values["selfList"]) == "[1,null]" && toJson (hostA.values["selfDict"]) == "{\"n\":1,\"me\":null}",
+               "A list or dict that holds itself converts, the inner copy as nothing (got "
+                   + toJson (hostA.values["selfList"]) + " " + toJson (hostA.values["selfDict"]) + ")");
+        check (hostA.values["deep"].isArray(), "A list 5000 deep converts, cut off, without overflowing the stack");
+    }
+
+    // What a panel script may not do: each try is refused as a PermissionError, and the script
+    // carries on. The library itself still imports, and a database in memory still opens.
+    {
+        TestHost host;
+        auto runtime = std::make_unique<ScriptRuntime> (host);
+        cv::Array scripts;
+        scripts.push_back (makeScript ("guard", "onTick", "*",
+            "def attempt(name, what):\n"
+            "    try:\n"
+            "        what()\n"
+            "        set(name, \"done\")\n"
+            "    except PermissionError:\n"
+            "        set(name, \"refused\")\n"
+            "    except Exception as other:\n"
+            "        set(name, type(other).__name__ + \": \" + str(other))\n"
+            "def onTick(value):\n"
+            "    import os, sys, json, sqlite3, socket, enum, sysconfig\n"
+            "    def run(): import subprocess; subprocess.run([\"true\"])\n"
+            "    def low(): import _posixsubprocess; _posixsubprocess.fork_exec()\n"
+            "    def again():\n"
+            "        import sys\n"
+            "        del sys.modules[\"_posixsubprocess\"]\n"
+            "        import _posixsubprocess\n"
+            "    def native(): import ctypes\n"
+            "    def connect(): socket.socket().connect((\"127.0.0.1\", 9))\n"
+            "    def write(): open(\"conspire-guard.txt\", \"w\")\n"
+            "    def lowWrite(): os.open(\"conspire-guard.txt\", os.O_WRONLY | os.O_CREAT)\n"
+            "    def read(): open(\"conspire-guard.txt\", \"rb\")\n"
+            "    def remove(): os.remove(\"conspire-guard.txt\")\n"
+            "    def database(): sqlite3.connect(\"conspire-guard.db\")\n"
+            "    def uri(): sqlite3.connect(\"file::memory:?cache=shared\")\n"
+            "    def beside(): open(os.path.join(sys.base_prefix, \"conspire-guard.txt\"), \"rb\")\n"
+            "    def passwords(): open(\"/etc/passwd\" if os.name != \"nt\" else \"C:/Windows/win.ini\", \"rb\")\n"
+            "    def zoneWrite(): open(\"/usr/share/zoneinfo/conspire-guard\", \"ab\")\n"
+            "    def under(*names): return lambda: open(os.path.join(sysconfig.get_path(\"stdlib\"), *names), \"rb\")\n"
+            "    def folder():\n"
+            "        import tempfile\n"
+            "        try:\n"
+            "            set(\"folderSaid\", \"named \" + str(tempfile.gettempdir()))\n"
+            "        except PermissionError as said:\n"
+            "            set(\"folderSaid\", str(said))\n"
+            "    def late():\n"
+            "        import importlib\n"
+            "        late = importlib.import_module(\"tempfile\")\n"
+            "        try:\n"
+            "            late.mkdtemp()\n"
+            "        except PermissionError as said:\n"
+            "            set(\"lateSaid\", str(said))\n"
+            "            raise\n"
+            "    def temporary():\n"
+            "        import tempfile\n"
+            "        try:\n"
+            "            tempfile.TemporaryFile()\n"
+            "        except PermissionError as said:\n"
+            "            set(\"temporarySaid\", str(said))\n"
+            "            raise\n"
+            "    def spooled():\n"
+            "        import tempfile\n"
+            "        with tempfile.SpooledTemporaryFile() as kept: kept.write(b\"abc\")\n"
+            "    def zones():\n"
+            "        import zoneinfo\n"
+            "        if os.path.exists(\"/usr/share/zoneinfo/Europe/Amsterdam\"): zoneinfo.ZoneInfo(\"Europe/Amsterdam\")\n"
+            "    def types():\n"
+            "        import mimetypes\n"
+            "        mimetypes.init()\n"
+            "        for known in mimetypes.knownfiles:\n"
+            "            if os.path.isfile(known): open(known, \"rb\").close()\n"
+            "    def system():\n"
+            "        for known in (\"/etc/os-release\", \"/usr/lib/os-release\", \"/etc/localtime\",\n"
+            "                      \"/System/Library/CoreServices/SystemVersion.plist\"):\n"
+            "            if os.name != \"nt\" and os.path.isfile(known): open(known, \"rb\").close()\n"
+            "    def keys():\n"
+            "        class Odd:\n"
+            "            def __init__(self, held): self.held = held\n"
+            "            def __str__(self): self.held.clear(); return \"odd\"\n"
+            "            __hash__ = object.__hash__\n"
+            "        class Text(str):\n"
+            "            def __str__(self): raise RuntimeError(\"a key's own __str__ was run\")\n"
+            "            __repr__ = __str__\n"
+            "        class Whole(int):\n"
+            "            def __str__(self): raise RuntimeError(\"a key's own __str__ was run\")\n"
+            "            __repr__ = __str__\n"
+            "        class Colour(enum.IntEnum): RED = 7\n"
+            "        held = {\"a\": 1}\n"
+            "        held[\"v\"] = Odd(held)\n"
+            "        held.update({2: \"two\", 2.5: 3, True: 4})\n"
+            "        held[Odd(held)] = 5; held[Text(\"sub\")] = 6; held[(1, 2)] = 7; held[b\"raw\"] = 8\n"
+            "        held[Whole(9)] = 9; held[Colour.RED] = 10; held[None] = 11\n"
+            "        row = [1]\n"
+            "        row += [Odd(row), 3, 4]\n"
+            "        set(\"keys\", held)\n"
+            "        set(\"row\", row)\n"
+            "    attempt(\"system\", lambda: os.system(\"true\"))\n"
+            "    attempt(\"run\", run)\n"
+            "    attempt(\"low\", low)\n"
+            "    attempt(\"again\", again)\n"
+            "    attempt(\"native\", native)\n"
+            "    attempt(\"connect\", connect)\n"
+            "    attempt(\"write\", write)\n"
+            "    attempt(\"lowWrite\", lowWrite)\n"
+            "    attempt(\"read\", read)\n"
+            "    attempt(\"remove\", remove)\n"
+            "    attempt(\"database\", database)\n"
+            "    attempt(\"uri\", uri)\n"
+            "    attempt(\"beside\", beside)\n"
+            "    attempt(\"passwords\", passwords)\n"
+            "    attempt(\"zoneWrite\", zoneWrite)\n"
+            "    attempt(\"temporary\", temporary)\n"
+            "    attempt(\"late\", late)\n"
+            "    attempt(\"folder\", folder)\n"
+            "    attempt(\"packages\", under(\"site-packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"packagesDeep\", under(\"site-packages\", \"some\", \"conspire-guard.so\"))\n"
+            "    attempt(\"packagesCase\", under(\"Site-Packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"distPackages\", under(\"dist-packages\", \"conspire-guard.py\"))\n"
+            "    attempt(\"packagesAlike\", under(\"site-packages-not\", \"conspire-guard.py\"))\n"
+            "    attempt(\"libraryFile\", under(\"json\", \"__init__.py\"))\n"
+            "    attempt(\"spooled\", spooled)\n"
+            "    attempt(\"zones\", zones)\n"
+            "    attempt(\"types\", types)\n"
+            "    attempt(\"systemFiles\", system)\n"
+            "    attempt(\"unnamed\", lambda: sqlite3.connect(\"\"))\n"
+            "    attempt(\"keysWalk\", keys)\n"
+            "    attempt(\"memory\", lambda: sqlite3.connect(\":memory:\"))\n"
+            "    attempt(\"library\", lambda: json.dumps([1]))\n"));
+        runtime->loadScripts (cv::Value (scripts));
+        runtime->dispatchEvent ("onTick", "panel", cv::Value());
+        // beside: a file in Python's folder that is not of its library (all of /usr, where Python
+        // is the system's). zoneWrite: the system's files that may be read may not be written.
+        for (const char* refused : { "system", "run", "low", "again", "native", "connect", "write", "lowWrite", "read", "remove",
+                                     "database", "uri", "beside", "passwords", "zoneWrite", "temporary", "late",
+                                     "packages", "packagesDeep", "packagesCase", "distPackages" })
+            check (toJson (host.values[refused]) == "\"refused\"",
+                   txt::of ("A panel script is refused: ") + refused + " (got " + toJson (host.values[refused]) + ")");
+        // zones, types, systemFiles: what zoneinfo, mimetypes and platform read of the system.
+        // spooled: a temporary file that stays in memory. unnamed: SQLite's own private database.
+        for (const char* allowed : { "memory", "library", "zones", "types", "systemFiles", "unnamed", "spooled", "keysWalk" })
+            check (toJson (host.values[allowed]) == "\"done\"",
+                   txt::of ("A panel script still has: ") + allowed + " (got " + toJson (host.values[allowed]) + ")");
+        check (txt::contains (toJson (host.values["temporarySaid"]), "may not make a temporary file"),
+               "A temporary file is refused in words that say so (got " + toJson (host.values["temporarySaid"]) + ")");
+        // late: tempfile brought in by importlib, which the hook hears no import of, is told the
+        // same. folder: asked where temporary files go, it names no folder a script could use.
+        check (txt::contains (toJson (host.values["lateSaid"]), "may not make a temporary file")
+                   && txt::contains (toJson (host.values["folderSaid"]), "may not make a temporary file"),
+               "tempfile brought in by importlib refuses in the same words, and names no folder (got "
+                   + toJson (host.values["lateSaid"]) + " " + toJson (host.values["folderSaid"]) + ")");
+        // packages…: what is installed in a folder inside the library's own is not the library.
+        // The hook answers before the file is looked for, so none has to be there. A folder whose
+        // name only begins the same is the library's, and a file missing from it is just missing.
+        check (txt::startsWith (textOf (host.values["packagesAlike"]), "FileNotFoundError")
+                   && toJson (host.values["libraryFile"]) == "\"done\"",
+               "The library's own files are still read beside its site-packages (got "
+                   + toJson (host.values["packagesAlike"]) + " " + toJson (host.values["libraryFile"]) + ")");
+        // A dict's keys are named when their name can be read without the script's code: text, a
+        // number, a bool, None, and subclasses of text and whole numbers (an IntEnum's members),
+        // whose own __str__ is not asked. A tuple, bytes or an object as a key is left out with its
+        // value, and the script is told once. A value's __str__ that empties the dict being read
+        // ("v") loses none of the keys after it, and one that empties a list ends the list there.
+        check (toJson (host.values["keys"]) == "{\"a\":1,\"v\":\"odd\",\"2\":\"two\",\"2.5\":3,\"True\":4,\"sub\":6,\"9\":9,\"7\":10,\"None\":11}",
+               "A dict's keys are named without running the script's code (got " + toJson (host.values["keys"]) + ")");
+        {
+            int told = 0;
+            for (const auto& line : host.logs) if (txt::contains (line, "a key of type Odd was left out")) ++told;
+            check (told == 1, "Keys left out of a dict are told of once (got " + txt::join (host.logs, " | ") + ")");
+        }
+        check (toJson (host.values["row"]) == "[1,\"odd\"]",
+               "A list emptied by an item's own __str__ while it is read ends there (got " + toJson (host.values["row"]) + ")");
+    }
+
+    // Where the hook that holds a script to those rules is not heard, there is no interpreter: the
+    // script says why it did not run, and runs again in an instance made once the hook is heard.
+    {
+        cv::Array scripts;
+        scripts.push_back (makeScript ("held", "onTick", "*", "def onTick(value):\n    set(\"ran\", 1)\n"));
+        for (const bool refused : { true, false })
+        {
+            hostRefusesHooks = refused;
+            TestHost host;
+            auto runtime = std::make_unique<ScriptRuntime> (host);
+            StringList errors;
+            runtime->setErrorLogger ([&errors] (const std::string& line) { errors.push_back (line); });
+            runtime->loadScripts (cv::Value (scripts));
+            runtime->dispatchEvent ("onTick", "panel", cv::Value());
+            const auto said = txt::join (errors, "\n");
+            if (refused)
+                check (host.values.count ("ran") == 0 && txt::contains (said, "Python scripts are switched off here"),
+                       "With its hook refused, a Python script does not run and says why (got " + said + ")");
+            else
+                check (host.values.count ("ran") == 1 && errors.empty(),
+                       "With its hook heard again, a Python script runs (got " + said + ")");
+            runtime.reset();
+            hostRefusesHooks = false;
+        }
     }
 
     std::cout << "-----------------------------\n"

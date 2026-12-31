@@ -237,6 +237,20 @@ std::string mimeTypeOrDefault (const std::string& mimeType)
     return mimeType.empty() ? std::string ("application/octet-stream") : mimeType;
 }
 
+bool opensInSystemBrowser (const std::string& home, const std::string& url)
+{
+    if (! home.empty() && url.rfind (home, 0) == 0)
+        return false;
+    return url.rfind ("https://", 0) == 0 || url.rfind ("http://", 0) == 0;
+}
+
+bool alwaysAllowed (const std::string& home, const std::string& url)
+{
+    auto startsWith = [&] (const std::string& start) { return ! start.empty() && url.rfind (start, 0) == 0; };
+    return startsWith (home) || startsWith ("about:") || startsWith ("data:")
+        || (! home.empty() && startsWith ("blob:" + home));
+}
+
 // ---------------------------------------------------------------------------------------------
 
 WebView::~WebView() = default;

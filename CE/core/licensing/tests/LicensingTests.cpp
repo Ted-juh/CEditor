@@ -73,11 +73,13 @@ int main()
 
     const auto now = *cl::parseIsoTime ("2027-06-01");
     const auto later = *cl::parseIsoTime ("2028-06-01");
+    // The checks that are not about a build's release day say the build has none (released 0),
+    // so they read the same in a build that was given a release date.
 
     // A pro code is accepted, and unlocks everything.
     const auto code = cl::issueCode (sample (Edition::pro), keys.privateKey);
     std::cout << "  code: " << code.substr (0, 60) << "... (" << code.size() << " characters)" << std::endl;
-    const auto status = cl::verifyCode (code, keys.publicKey, "com.example.hostage", now);
+    const auto status = cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, 0);
     check (status.state == State::licensed && status.edition() == Edition::pro, "a code the tool makes is accepted");
     const auto proEntitlements = cl::entitlementsFor (status.edition());
     check (proEntitlements.maxLoadedParts > 1 && proEntitlements.allows (Feature::patternEngine)
@@ -85,7 +87,7 @@ int main()
            "pro: more than one plug-in, and the Pro features");
 
     // Spaces and line breaks in a pasted code do not matter.
-    check (cl::verifyCode (code.substr (0, 40) + "\n  " + code.substr (40) + "\n", keys.publicKey, "com.example.hostage", now).verified(),
+    check (cl::verifyCode (code.substr (0, 40) + "\n  " + code.substr (40) + "\n", keys.publicKey, "com.example.hostage", now, 0).verified(),
            "a code wrapped over lines still reads");
 
     // A changed code is refused: a free document's edition turned into "pro", one letter of
@@ -97,32 +99,32 @@ int main()
         const auto forged = cl::issueCode (document, keys.privateKey);
         // the pro document with the free one's signature
         const auto spliced = forged.substr (0, forged.rfind ('.')) + genuine.substr (genuine.rfind ('.'));
-        const auto s = cl::verifyCode (spliced, keys.publicKey, "com.example.hostage", now);
+        const auto s = cl::verifyCode (spliced, keys.publicKey, "com.example.hostage", now, 0);
         check (s.state == State::tampered && s.edition() == Edition::free, "an edited document is refused");
 
         auto flipped = code;
         auto& c = flipped[flipped.size() - 5];
         c = c == 'A' ? 'B' : 'A';
-        check (cl::verifyCode (flipped, keys.publicKey, "com.example.hostage", now).state == State::tampered,
+        check (cl::verifyCode (flipped, keys.publicKey, "com.example.hostage", now, 0).state == State::tampered,
                "one changed letter of the signature is refused");
 
         const auto otherCode = cl::issueCode (sample (Edition::pro), other.privateKey);
-        check (cl::verifyCode (otherCode, keys.publicKey, "com.example.hostage", now).state == State::tampered,
+        check (cl::verifyCode (otherCode, keys.publicKey, "com.example.hostage", now, 0).state == State::tampered,
                "a code signed with another key is refused");
-        check (! cl::verifyCode ("hello", keys.publicKey, "com.example.hostage", now).verified(), "text that is not a code is refused");
-        check (cl::verifyCode (code, keys.publicKey, "com.example.other", now).state == State::wrongProduct,
+        check (! cl::verifyCode ("hello", keys.publicKey, "com.example.hostage", now, 0).verified(), "text that is not a code is refused");
+        check (cl::verifyCode (code, keys.publicKey, "com.example.other", now, 0).state == State::wrongProduct,
                "a code for another product is refused");
     }
 
     // Each edition unlocks only itself.
     {
         const auto free = cl::entitlementsFor (cl::verifyCode (cl::issueCode (sample (Edition::free), keys.privateKey), keys.publicKey,
-                                                               "com.example.hostage", now).edition());
+                                                               "com.example.hostage", now, 0).edition());
         check (free.edition == Edition::free && free.maxLoadedParts == 1 && ! free.allows (Feature::advancedRouting),
                "free: one plug-in");
 
         const auto pro = cl::entitlementsFor (cl::verifyCode (cl::issueCode (sample (Edition::pro), keys.privateKey), keys.publicKey,
-                                                              "com.example.hostage", now).edition());
+                                                              "com.example.hostage", now, 0).edition());
         check (pro.edition == Edition::pro && pro.maxLoadedParts > 1 && pro.allows (Feature::patternEngine)
                    && pro.allows (Feature::scenesAndSetlists) && pro.allows (Feature::advancedRouting)
                    && pro.allows (Feature::advancedScripting),
@@ -134,10 +136,29 @@ int main()
 
     // After updatesUntil the code still works; only updates stop being included.
     {
-        const auto s = cl::verifyCode (code, keys.publicKey, "com.example.hostage", later);
+        const auto s = cl::verifyCode (code, keys.publicKey, "com.example.hostage", later, 0);
         check (s.state == State::updatesExpired && s.edition() == Edition::pro && ! s.updatesIncluded()
                    && cl::LicenceStatus::runnable(),
                "updates lapsed: still pro, still runs");
+    }
+
+    // The date binds a build, not the clock: a build released after updatesUntil runs as the
+    // free edition with this code, and a build released before it stays pro however late it is.
+    {
+        const auto before = *cl::parseIsoTime ("2027-06-01"), after = *cl::parseIsoTime ("2028-01-15");
+        const auto newer = cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, after);
+        check (newer.state == State::notIncluded && newer.edition() == Edition::free && ! newer.verified()
+                   && cl::LicenceStatus::runnable(),
+               "a build released after the update date is free with this code, and still runs");
+        check (cl::verifyCode (code, keys.publicKey, "com.example.hostage", later, before).edition() == Edition::pro,
+               "a build released before the update date stays pro long after it");
+        check (cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, 0).state == State::licensed,
+               "a build with no release date is included");
+        auto open = sample (Edition::pro);
+        open.updatesUntil.clear();
+        check (cl::verifyCode (cl::issueCode (open, keys.privateKey), keys.publicKey, "com.example.hostage", now, after).state
+                   == State::licensed,
+               "a licence with no update date includes every build");
     }
 
     // The short codes a shop's key list holds (Payhip, 2026-12-29): SHA-512 and Ed25519 against
@@ -177,22 +198,22 @@ int main()
         const auto code = cl::issueShortCode (licence, "com.example.hostage", pair.privateKey);
         check (! code.empty() && code.size() <= 100, "short code: " + std::to_string (code.size()) + " characters, at most 100");
         const auto now = cl::nowMillis();
-        const auto status = cl::verifyCode (code, pair.publicKey, "com.example.hostage", now);
+        const auto status = cl::verifyCode (code, pair.publicKey, "com.example.hostage", now, 0);
         check (status.verified() && status.edition() == Edition::pro && status.document.orderId == "#000123",
                "short code: verifies as Pro, numbered #000123");
-        check (! cl::verifyCode (code, pair.publicKey, "com.example.conspire", now).verified(),
+        check (! cl::verifyCode (code, pair.publicKey, "com.example.conspire", now, 0).verified(),
                "short code: does not verify for another product");
         auto changed = code;
         changed[5] = changed[5] == 'A' ? 'B' : 'A';
-        check (cl::verifyCode (changed, pair.publicKey, "com.example.hostage", now).state == State::tampered,
+        check (cl::verifyCode (changed, pair.publicKey, "com.example.hostage", now, 0).state == State::tampered,
                "short code: a changed code is refused");
-        check (cl::verifyCode (code, keys.publicKey + ";" + pair.publicKey, "com.example.hostage", now).verified()
+        check (cl::verifyCode (code, keys.publicKey + ";" + pair.publicKey, "com.example.hostage", now, 0).verified()
                    && cl::verifyCode (cl::issueCode (sample (Edition::pro), keys.privateKey), keys.publicKey + ";" + pair.publicKey,
-                                      "com.example.hostage", now).verified(),
+                                      "com.example.hostage", now, 0).verified(),
                "a key of both kinds checks both kinds of code");
-        check (! cl::verifyCode (code, keys.publicKey, "com.example.hostage", now).verified(),
+        check (! cl::verifyCode (code, keys.publicKey, "com.example.hostage", now, 0).verified(),
                "short code: refused by a build with only the RSA key");
-        check (cl::verifyCode (code, pair.publicKey, "com.example.hostage", *cl::parseIsoTime ("2028-06-01")).state
+        check (cl::verifyCode (code, pair.publicKey, "com.example.hostage", *cl::parseIsoTime ("2028-06-01"), 0).state
                    == State::updatesExpired,
                "short code: after its last update day it still runs, without later updates");
     }
@@ -201,14 +222,57 @@ int main()
     {
         const auto folder = std::filesystem::temp_directory_path() / "cl-licensing-tests";
         std::filesystem::remove_all (folder);
-        cl::LicenceStore store (folder, keys.publicKey, "com.example.hostage");
+        cl::LicenceStore store (folder, keys.publicKey, "com.example.hostage", 0);
         check (store.entitlements().edition == Edition::free, "store: free with nothing installed");
-        check (store.install (code, now).empty() && store.entitlements().edition == Edition::pro && store.activatedHere(),
+        check (store.install (code, now).message.empty() && store.entitlements().edition == Edition::pro && store.activatedHere(),
                "store: a good code installs and activates this machine");
-        check (! store.install ("MO1.e30.AAAA", now).empty() && store.entitlements().edition == Edition::pro,
+        check (store.install ("MO1.e30.AAAA", now).failed() && store.entitlements().edition == Edition::pro,
                "store: a bad code is refused and the good one stays");
-        cl::LicenceStore reopened (folder, keys.publicKey, "com.example.hostage");
+        cl::LicenceStore reopened (folder, keys.publicKey, "com.example.hostage", 0);
         check (reopened.status().verified() && reopened.seatsUsed() == 1, "store: read back from disk");
+
+        // A build released after the update date finds the same code: free, but the licence is
+        // still shown as whose it is, with the seats bought and the machine the older build recorded.
+        const auto after = *cl::parseIsoTime ("2028-01-15");
+        cl::LicenceStore newer (folder, keys.publicKey, "com.example.hostage", after);
+        check (newer.status().state == State::notIncluded && newer.entitlements().edition == Edition::free
+                   && newer.status().document.licensee == "A Customer" && newer.seatsAllowed() == 3 && newer.seatsUsed() == 1,
+               "store: a newer build reads the code as not included, and still counts its seats");
+        const auto why = newer.activateHere (now);
+        check (why == newer.status().detail && ! why.empty() && newer.seatsUsed() == 1,
+               "store: a build the licence does not include takes no seat, and says why");
+        check (newer.install (code, now).kept && newer.install (code, now).message == newer.status().detail && newer.seatsUsed() == 1,
+               "store: the same code pasted again keeps the older build's seat record");
+        std::filesystem::remove_all (folder);
+
+        // Pasted into the newer build first, the code is kept all the same, so the older build
+        // finds it; a forged one still is not.
+        cl::LicenceStore fresh (folder, keys.publicKey, "com.example.hostage", after);
+        const auto notice = fresh.install (code, now);
+        check (notice.kept && ! notice.failed() && ! notice.message.empty() && fresh.status().state == State::notIncluded && std::filesystem::exists (fresh.licenceFile())
+                   && fresh.entitlements().edition == Edition::free && fresh.seatsUsed() == 0,
+               "store: a newer build keeps a genuine code it does not include, and says it runs free");
+        const auto forged = fresh.install ("MO1.e30.AAAA", now);
+        check (forged.failed() && ! forged.kept && fresh.status().state == State::notIncluded,
+               "store: a bad code does not replace it there either, and is an error though the kept one is not");
+        cl::LicenceStore older (folder, keys.publicKey, "com.example.hostage", 0);
+        check (older.status().state == State::licensed && older.entitlements().edition == Edition::pro,
+               "store: an included build finds the code the newer one kept");
+        std::filesystem::remove_all (folder);
+
+        // A code this build is too new for does not push out a different one that works here.
+        auto lasting = sample (Edition::pro);
+        lasting.updatesUntil = "2030-01-01";
+        lasting.orderId = "#000777";
+        const auto lastingCode = cl::issueCode (lasting, keys.privateKey);
+        cl::LicenceStore holder (folder, keys.publicKey, "com.example.hostage", after);
+        check (holder.install (lastingCode, now).message.empty() && holder.status().verified() && holder.seatsUsed() == 1,
+               "store: a licence that includes the newer build installs there");
+        const auto tooOld = holder.install (code, now);
+        cl::LicenceStore again (folder, keys.publicKey, "com.example.hostage", after);
+        check (tooOld.failed() && holder.status().verified() && holder.status().document.orderId == "#000777"
+                   && holder.seatsUsed() == 1 && again.status().document.orderId == "#000777" && again.seatsUsed() == 1,
+               "store: a too-old code is refused over a working licence, which stays with its seats");
         std::filesystem::remove_all (folder);
     }
 

@@ -17,6 +17,7 @@
 #include <cv/Json.h>
 
 #include <objbase.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <WebView2.h>
@@ -312,9 +313,15 @@ struct Win32View final : WebView::Impl
                 if (! *token)
                     return S_OK;
                 if (FAILED (result) || made == nullptr)
-                    return S_OK;   // stays not ready: loadedOK() was true, but nothing will show
+                {
+                    failed();   // stays not ready: loadedOK() was true, but nothing will show
+                    return S_OK;
+                }
                 environment.set (made);
-                return makeController();
+                const HRESULT asked = makeController();
+                if (FAILED (asked) && *token)
+                    failed();
+                return asked;
             },
             [&] (ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* handler)
             {
@@ -338,6 +345,16 @@ struct Win32View final : WebView::Impl
         }
     }
 
+    // The browser did not start after all: tell the program, once (Options::onFailed).
+    void failed()
+    {
+        if (auto tell = std::move (options.onFailed))
+        {
+            options.onFailed = nullptr;
+            tell();
+        }
+    }
+
     HRESULT makeController()
     {
         auto token = alive;
@@ -353,10 +370,16 @@ struct Win32View final : WebView::Impl
                     return S_OK;
                 }
                 if (FAILED (result) || made == nullptr)
+                {
+                    failed();
                     return S_OK;
+                }
                 controller.set (made);
                 if (FAILED (controller->get_CoreWebView2 (web.put())) || ! web)
+                {
+                    failed();
                     return S_OK;
+                }
                 setDefaultBackground();
                 setUp();
                 becameReady();
@@ -435,12 +458,29 @@ struct Win32View final : WebView::Impl
                 if (FAILED (args->get_Uri (&uri)) || uri == nullptr)
                     return S_OK;
                 const auto url = narrowAndFree (uri);
-                if (url.rfind (homeAddress, 0) != 0 && url.rfind ("about:", 0) != 0 && url.rfind ("data:", 0) != 0
-                    && ! options.allowNavigation (url))
+                if (! alwaysAllowed (homeAddress, url) && ! options.allowNavigation (url))
                     args->put_Cancel (TRUE);
                 return S_OK;
             },
             [&] (ICoreWebView2NavigationStartingEventHandler* handler) { return web->add_NavigationStarting (handler, &registration); });
+
+        // A link asking for a window of its own: never a second WebView2 window, which would
+        // be a bare browser on the program's profile. The system's browser for an outside
+        // address, nothing for anything else (opensInSystemBrowser says why).
+        withHandler<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs*> (
+            IID_ICoreWebView2NewWindowRequestedEventHandler,
+            [token] (ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT
+            {
+                args->put_Handled (TRUE);
+                LPWSTR uri = nullptr;
+                if (! *token || FAILED (args->get_Uri (&uri)) || uri == nullptr)
+                    return S_OK;
+                const auto url = narrowAndFree (uri);
+                if (opensInSystemBrowser (homeAddress, url))
+                    ShellExecuteW (nullptr, L"open", win32::wide (url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                return S_OK;
+            },
+            [&] (ICoreWebView2NewWindowRequestedEventHandler* handler) { return web->add_NewWindowRequested (handler, &registration); });
 
         web->AddScriptToExecuteOnDocumentCreated (win32::wide (bootstrapScript ("window.chrome.webview.postMessage(text)")).c_str(), nullptr);
         resize();
@@ -557,6 +597,15 @@ struct Win32View final : WebView::Impl
 
 WebView::WebView (Options options) : impl (std::make_unique<Win32View> (*this, std::move (options)))
 {
+}
+
+void WebView::reportStartFailure (const std::string& program)
+{
+    const auto name = win32::wide (program);
+    const std::wstring text = name + L" needs the Microsoft Edge WebView2 Runtime, and could not start it.\n\n"
+                              L"Windows 11 has it. On Windows 10, install the \"Evergreen\" runtime from "
+                              L"https://developer.microsoft.com/microsoft-edge/webview2/ and start " + name + L" again.";
+    MessageBoxW (nullptr, text.c_str(), name.c_str(), MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
 }
 
 bool WebView::runtimeAvailable()

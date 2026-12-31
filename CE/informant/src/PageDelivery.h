@@ -10,6 +10,7 @@
 
 #include "MessageQueue.h"
 
+#include <cstddef>
 #include <string>
 
 namespace informant
@@ -20,6 +21,10 @@ class PageDelivery
 public:
     explicit PageDelivery (MessageQueue& q) : queue (q) {}
 
+    // One script's worth: what is left in the queue goes with the next call, a moment later.
+    static constexpr std::size_t mostMessages = 2000;
+    static constexpr std::size_t mostBytes = 256 * 1024;
+
     void pageConnected()            { connected = true; }
     bool isConnected() const        { return connected; }
 
@@ -29,7 +34,7 @@ public:
     {
         if (! connected)
             return {};
-        auto batch = queue.takeBatch();
+        auto batch = queue.takeBatch (mostMessages, mostBytes);
         if (batch.empty())
             return {};
         return "window.informantReceive(" + MessageQueue::toJSON (batch) + ")";

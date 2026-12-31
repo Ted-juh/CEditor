@@ -9,7 +9,9 @@
 #include <deque>
 #include <mutex>
 #include <map>
+#include <memory>
 #include <thread>
+#include <vector>
 
 namespace cm
 {
@@ -153,23 +155,50 @@ struct Sender final : Output
         if (sysex.fragment (bytes))
         {
             if (bytes.size() > MAXDWORD) return "SysEx exceeds WinMM buffer size";
-            MIDIHDR h {};
-            h.lpData = reinterpret_cast<char*> (const_cast<uint8_t*> (bytes.data()));
-            h.dwBufferLength = static_cast<DWORD> (bytes.size());
+            // The driver owns both header and data until it returns the buffer. Both are on
+            // the heap (the data as a copy), so that a driver which never returns them can be
+            // left holding them: see below.
+            struct Long
+            {
+                MIDIHDR header {};
+                std::vector<uint8_t> data;
+            };
+            auto held = std::make_unique<Long>();
+            held->data.assign (bytes.begin(), bytes.end());
+            auto& h = held->header;
+            h.lpData = reinterpret_cast<char*> (held->data.data());
+            h.dwBufferLength = static_cast<DWORD> (held->data.size());
             rc = midiOutPrepareHeader (device, &h, sizeof h);
             if (rc == MMSYSERR_NOERROR)
             {
                 rc = midiOutLongMsg (device, &h, sizeof h);
-                // The driver owns both header and data until it returns the buffer.
                 // Allow for a 31.25 kbit/s DIN link (10 bits per byte) plus driver slack.
                 const auto timeout = DWORD (30000 + bytes.size() * 10 / 31);
                 MMRESULT released;
+                int retries = 0;
                 while ((released = midiOutUnprepareHeader (device, &h, sizeof h)) == MIDIERR_STILLPLAYING)
-                    if (cancelled || WaitForSingleObject (event.handle, timeout) != WAIT_OBJECT_0 || cancelled)
+                {
+                    if (rc == MMSYSERR_NOERROR)
                     {
+                        if (! cancelled && WaitForSingleObject (event.handle, timeout) == WAIT_OBJECT_0 && ! cancelled)
+                            continue;
                         midiOutReset (device);
                         rc = MMSYSERR_ERROR; // Still wait for ownership before freeing h.
+                        continue;
                     }
+                    // Reset, and the buffer should come back at once. A driver that has not
+                    // returned it after two seconds is not going to, and waiting on would hang
+                    // whoever is closing this output: the buffer is left with the driver (it
+                    // may still write to it) and never freed.
+                    if (++retries > 40)
+                    {
+                        (void) held.release();
+                        sysex.active = false;
+                        return "The MIDI driver did not give back a SysEx buffer";
+                    }
+                    WaitForSingleObject (event.handle, 50);
+                    midiOutReset (device);
+                }
                 if (! rc) rc = released;
             }
         }

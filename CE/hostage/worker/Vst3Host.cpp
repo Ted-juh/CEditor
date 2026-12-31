@@ -28,14 +28,19 @@
 #include "pluginterfaces/vst/ivstunits.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <map>
 #include <set>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
+#if defined (__APPLE__)
+ #include <CoreFoundation/CoreFoundation.h>
+#endif
 #if defined (__linux__)
  #include <sys/utsname.h>
 #endif
@@ -402,6 +407,28 @@ public:
             if (! entry (nullptr)) { error = "the VST3 module refused to start (ModuleEntry)"; return {}; }
             module->entered = true;
         }
+       #elif defined (__APPLE__)
+        // macOS: the module is a bundle, and its entry is handed that bundle (the SDK's
+        // bundleEntry (CFBundleRef), where its resources are found). The binary itself is
+        // loaded as on the other systems; the bundle object is only the folder it sits in.
+        {
+            std::error_code ignored;
+            auto folder = fs::is_directory (path, ignored) ? path : binary.parent_path().parent_path().parent_path();
+            const auto text = folder.string();
+            if (auto url = CFURLCreateFromFileSystemRepresentation (kCFAllocatorDefault, reinterpret_cast<const UInt8*> (text.data()),
+                                                                    (CFIndex) text.size(), true))
+            {
+                module->bundle = CFBundleCreate (kCFAllocatorDefault, url);
+                CFRelease (url);
+            }
+        }
+        using EntryProc = bool (*)(CFBundleRef);
+        if (auto entry = reinterpret_cast<EntryProc> (module->library.symbol ("bundleEntry")))
+        {
+            if (module->bundle == nullptr || ! entry (module->bundle))
+            { error = "the VST3 module refused to start (bundleEntry)"; return {}; }
+            module->entered = true;
+        }
        #else
         error = "VST3 hosting is not written for this platform yet";
         return {};
@@ -433,6 +460,12 @@ public:
         using ExitProc = bool (*)();
         if (entered)
             if (auto exit = reinterpret_cast<ExitProc> (library.symbol ("ModuleExit"))) exit();
+       #elif defined (__APPLE__)
+        using ExitProc = bool (*)();
+        if (entered)
+            if (auto exit = reinterpret_cast<ExitProc> (library.symbol ("bundleExit"))) exit();
+        if (bundle != nullptr) CFRelease (bundle);
+        bundle = nullptr;
        #endif
     }
 
@@ -503,6 +536,9 @@ private:
 
     SharedLibrary library;
     bool entered = false;
+   #if defined (__APPLE__)
+    CFBundleRef bundle = nullptr;
+   #endif
 };
 
 // ----------------------------------------------------------------------------------------------
@@ -688,7 +724,8 @@ PresetChunks readPresetChunks (const std::uint8_t* data, size_t size)
     if (size < 48 || std::memcmp (data, "VST3", 4) != 0) return result;
     result.classHex = std::string (reinterpret_cast<const char*> (data + 8), 32);
     const auto listOffset = getLE (data + 40, 8);
-    if (listOffset + 8 > size || std::memcmp (data + listOffset, "List", 4) != 0) return result;
+    // Compared this way round: an offset near the top of 64 bits would wrap past the test.
+    if (listOffset > size - 8 || std::memcmp (data + listOffset, "List", 4) != 0) return result;
     const auto entries = getLE (data + listOffset + 4, 4);
     if (entries > 64 || listOffset + 8 + entries * 20 > size) return result;
     for (std::uint64_t i = 0; i < entries; ++i)
@@ -1111,6 +1148,7 @@ public:
         active = true;
         processor->setProcessing (true);
         processing = true;
+        latencyAtStart = latencySamples();   // what a later kLatencyChanged is held against
         return true;
     }
 
@@ -1245,6 +1283,14 @@ public:
             if (processDouble) std::fill_n (call.f64[row], call.frames, 0.0);
             else std::fill_n (call.f32[row], call.frames, 0.0f);
         }
+        // A block longer than the one prepared for is played as far as that. The rest of each row
+        // still held the input: silence it.
+        if (frames < call.frames)
+            for (row = 0; row < call.channels; ++row)
+            {
+                if (processDouble) std::fill_n (call.f64[row] + frames, call.frames - frames, 0.0);
+                else std::fill_n (call.f32[row] + frames, call.frames - frames, 0.0f);
+            }
 
         // What the processor changed itself: the worker's values, and the controller next turn.
         for (int32 i = 0; i < outputChanges.used; ++i)
@@ -1271,9 +1317,50 @@ public:
         for (size_t i = 0; i < controllerDirty.size(); ++i)
             if (controllerDirty[i].exchange (false, std::memory_order_relaxed))
                 controller->setParamNormalized (parameterIds[i], getValue (i));
-        if (restartFlags.exchange (0) & (Vst::kParamValuesChanged | Vst::kParamTitlesChanged))
+        const auto flags = restartFlags.exchange (0);
+        if (flags & (Vst::kParamValuesChanged | Vst::kParamTitlesChanged))
             refreshValuesFromController();
+        if (flags & Vst::kLatencyChanged)
+        {
+            latencyReread = true;
+            // Stopped and started for it, unless that was just done and showed nothing: the
+            // figure is the one the last start left, and the last restart for a latency left
+            // the figure it found, less than latencyAnswerMs ago. That notice is the plug-in
+            // answering the restart, not asking for another.
+            //
+            // Why a plug-in that says kLatencyChanged every time it is activated comes to rest
+            // (it was restarted every turn of the loop, for ever, as the CLAP one was): each
+            // notice it sends follows an activation, at once. The first restart may change the
+            // figure, and the notice after it is then given one more; that second restart finds
+            // and leaves the same figure, so the notice after it meets both conditions and is
+            // dropped. Nothing activates the plug-in after that, so it sends no more. A plug-in
+            // whose figure is another at every activation is not held by this, and should not
+            // be: its latency does change. The host takes a figure only once it stands still.
+            const bool sameFigure = latencySamples() == latencyAtStart;
+            const bool justAnswered = lastLatencyRestartShowedNothing
+                                   && std::chrono::steady_clock::now() - lastLatencyRestart
+                                          < std::chrono::milliseconds (latencyAnswerMs);
+            if (! (sameFigure && justAnswered))
+                latencyRestart = true;
+        }
     }
+
+    // kLatencyChanged: the plug-in is stopped and started (many take their new latency only
+    // then) and the latency is read again, which the worker passes to the host. It was
+    // acknowledged and dropped, so a look-ahead switched on after the load was never lined up.
+    bool restartWanted() override { return std::exchange (latencyRestart, false) && active; }
+    bool restart() override
+    {
+        const auto before = latencyAtStart;
+        const bool started = prepare (currentRate, maxFrames, processDouble);
+        // A plug-in that says so again from inside setActive is answering this restart, not
+        // asking for another one.
+        restartFlags.fetch_and (~static_cast<int32> (Vst::kLatencyChanged));
+        lastLatencyRestartShowedNothing = started && latencyAtStart == before;
+        lastLatencyRestart = std::chrono::steady_clock::now();
+        return started;
+    }
+    bool latencyMayHaveChanged() override { return std::exchange (latencyReread, false); }
 
     std::unique_ptr<HostedEditor> createEditor (std::function<void (int, int)> resized) override
     {
@@ -1363,10 +1450,14 @@ private:
                                 && (p.flags & Vst::ParameterInfo::kIsReadOnly) == 0;
                 item.midiController = mapped.count (p.id) != 0;
                 item.hidden = (p.flags & Vst::ParameterInfo::kIsHidden) != 0;
-                if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0 && programParameter < 0)
+                if ((p.flags & Vst::ParameterInfo::kIsProgramChange) != 0)
                 {
-                    programParameter = static_cast<int> (list.size());
-                    programUnit = p.unitId;
+                    programChangeParameters.push_back ({ static_cast<int> (list.size()), p.unitId });
+                    if (programParameter < 0)
+                    {
+                        programParameter = static_cast<int> (list.size());
+                        programUnit = p.unitId;
+                    }
                 }
                 indexOfId[p.id] = list.size();
                 parameterIds.push_back (p.id);
@@ -1398,6 +1489,55 @@ private:
                 unitInfo->getProgramName (list.id, program, name);
                 programNames.push_back (utf8FromUtf16 (reinterpret_cast<const char16_t*> (name), 128));
             }
+        }
+        readChannelPrograms();
+    }
+
+    /*  Which program parameter a program change on each MIDI channel drives, worked out once at
+        the load: the one of the unit the plug-in gives that channel of its first event input
+        (a multi-timbral plug-in has a unit and a program list a part). Where the plug-in names
+        no unit for the channel, or that unit has no program parameter, the plug-in's only
+        program parameter is used; with several and none of them the channel's, the program
+        change is ignored. (Every channel drove the first program parameter, so a program change
+        for part 3 changed part 1's sound.) */
+    void readChannelPrograms()
+    {
+        const auto countOfUnit = [this] (Vst::UnitID wanted)
+        {
+            Vst::ProgramListID listId = Vst::kNoProgramListId;
+            for (int32 i = 0, n = unitInfo->getUnitCount(); i < n; ++i)
+            {
+                Vst::UnitInfo unit {};
+                if (unitInfo->getUnitInfo (i, unit) == kResultOk && unit.id == wanted)
+                    listId = unit.programListId;
+            }
+            if (listId == Vst::kNoProgramListId) return 0;
+            for (int32 i = 0, n = unitInfo->getProgramListCount(); i < n; ++i)
+            {
+                Vst::ProgramListInfo list {};
+                if (unitInfo->getProgramListInfo (i, list) == kResultOk && list.id == listId)
+                    return static_cast<int> (std::min<int32> (list.programCount, 100'000));
+            }
+            return 0;
+        };
+        for (int16 channel = 0; channel < 16; ++channel)
+        {
+            auto& target = channelPrograms[static_cast<size_t> (channel)];
+            target = {};
+            Vst::UnitID unit = Vst::kNoParentUnitId;
+            if (unitInfo != nullptr && eventInputs > 0
+                && unitInfo->getUnitByBus (Vst::kEvent, Vst::kInput, 0, channel, unit) == kResultOk)
+                for (const auto& [parameter, parameterUnit] : programChangeParameters)
+                    if (parameterUnit == unit)
+                    {
+                        // The first one's count is the list already read; it is what
+                        // setCurrentProgram divides by.
+                        target = { parameter, parameter == programParameter ? static_cast<int> (programNames.size())
+                                                                            : countOfUnit (unit) };
+                        break;
+                    }
+            if (target.parameter < 0 && programChangeParameters.size() == 1)
+                target = { programParameter, static_cast<int> (programNames.size()) };
         }
     }
 
@@ -1508,6 +1648,22 @@ private:
             }
             return;
         }
+        else if (kind == 0xc0)
+        {
+            // A program change picks from the program list, through the list's own parameter,
+            // as setCurrentProgram does. (It was dropped.) The list is read once, at the load,
+            // and so is which list is the channel's (readChannelPrograms).
+            const auto& target = channelPrograms[static_cast<size_t> (channel)];
+            const auto count = target.count;
+            const auto program = static_cast<int> (m.byte1());
+            if (target.parameter < 0 || count <= 1 || program >= count) return;
+            const auto index = static_cast<size_t> (target.parameter);
+            const double value = static_cast<double> (program) / static_cast<double> (count - 1);
+            inputChanges.add (parameterIds[index], offset, value);
+            storeValue (index, static_cast<float> (value));
+            controllerDirty[index].store (true, std::memory_order_relaxed);
+            return;
+        }
         else
             return;
         inputEvents.addEvent (e);
@@ -1585,11 +1741,24 @@ private:
     std::mutex pendingLock;
     std::vector<std::pair<Vst::ParamID, double>> pendingToProcessor;
     std::atomic<int32> restartFlags { 0 };
+    bool latencyRestart = false, latencyReread = false;   // message thread only
+    // Message thread only: the latency read as the plug-in was last started, whether the last
+    // restart for a latency left that figure as it was, and when that restart ended. A notice
+    // counts as its answer for two seconds; a real change later than that is restarted for.
+    static constexpr int latencyAnswerMs = 2000;
+    int latencyAtStart = 0;
+    bool lastLatencyRestartShowedNothing = false;
+    std::chrono::steady_clock::time_point lastLatencyRestart {};
 
     int programParameter = -1;
     Vst::UnitID programUnit = Vst::kRootUnitId;
     Vst::ProgramListID programListId = Vst::kNoProgramListId;
     std::vector<std::string> programNames;
+    // Every program parameter with its unit, and for each MIDI channel the one a program change
+    // drives with the number of programs in its list (parameter -1: none, the change is ignored).
+    struct ChannelProgram { int parameter = -1; int count = 0; };
+    std::vector<std::pair<int, Vst::UnitID>> programChangeParameters;
+    std::array<ChannelProgram, 16> channelPrograms {};
 
     std::vector<Vst::AudioBusBuffers> inputBufs, outputBufs;
     std::vector<std::vector<float>> inputF, outputF;

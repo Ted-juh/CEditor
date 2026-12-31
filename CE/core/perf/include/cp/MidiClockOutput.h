@@ -9,7 +9,10 @@ namespace conspire::perf
 class MidiClockOutput
 {
 public:
-    using Sink = std::function<void (const MidiBuffer&, double sampleRate)>;
+    /** `blockSamples` is the block's length, given for every block the clock runs through, one
+        without a message too, so the sink can time the blocks one after another; 0 for a Stop
+        sent outside a block. */
+    using Sink = std::function<void (const MidiBuffer&, double sampleRate, int blockSamples)>;
 
     void prepare (double sampleRate, int blockSize)
     {
@@ -62,7 +65,7 @@ public:
             ++nextTick;
         }
         expectedPosition = block.endPpq;
-        if (! messages.empty()) sink (messages, rate);
+        sink (messages, rate, samples);
     }
 
 private:
@@ -71,7 +74,7 @@ private:
         if (! running) return;
         messages.clear();
         messages.addEvent (MidiMessage::midiStop(), 0);
-        sink (messages, rate);
+        sink (messages, rate, 0);
         running = false;
     }
 

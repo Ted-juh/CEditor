@@ -1,7 +1,7 @@
 # cv — the value type (Modus Operandi plan, step 7)
 
-One type for every value our code reads, writes and hands to scripts, replacing `juce::var`,
-`DynamicObject`, `Array<var>` and `juce::JSON`. It has no framework under it; the test
+One type for every value our code reads, writes and hands to scripts, replacing the old framework's value,
+object, list and JSON types. It has no framework under it; the test
 `cvValueHasNoJuce` fails if one comes in.
 
 - `include/cv/Value.h`: null, true/false, whole numbers (64-bit), decimal numbers, UTF-8 text,
