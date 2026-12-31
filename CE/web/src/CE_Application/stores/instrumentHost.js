@@ -4565,6 +4565,7 @@ const CANVAS_GAP_Y = 14;
 const CANVAS_PAD = 12;
 const CANVAS_BAND_GAP = 26;
 const CANVAS_LANE_H = 7;
+export const CANVAS_EFFECT_H = 32;     // one effect under its box, with the gap above it
 
 // --- plug-in tiles ------------------------------------------------------------------------------
 
@@ -4787,6 +4788,9 @@ export function rackCanvasLayout(rack) {
   const columnX = (column) => CANVAS_PAD + column * (CANVAS_NODE_W + CANVAS_GAP_X);
 
   const effectCount = (chain) => (Array.isArray(chain) ? chain.length : 0);
+  const effectList = (chain) => (Array.isArray(chain) ? chain : []);
+  // A box is as tall as itself and the effects drawn under it.
+  const tall = (node) => CANVAS_NODE_H + node.effects.length * CANVAS_EFFECT_H;
   const nodes = [
     ...parts.map((part) => ({
       id: part.partId,
@@ -4799,21 +4803,21 @@ export function rackCanvasLayout(rack) {
       subtitle: part.unresolved ? 'missing'
                 : part.pluginVendor || (part.hasInstrument ? '' : 'no instrument'),
       midi: effectCount(part.midiChain),
-      inserts: effectCount(part.effects),
+      effects: effectList(part.effects),
       unresolved: part.unresolved === true,
       muted: part.mute === true || part.enabled === false,
       focused: part.partId === rack?.focusedPartId,
     })),
     ...buses.map((bus) => ({
       id: bus.busId, kind: 'bus', title: bus.name || 'Bus', subtitle: 'group',
-      midi: 0, inserts: effectCount(bus.effects), unresolved: false, muted: false, focused: false,
+      midi: 0, effects: effectList(bus.effects), unresolved: false, muted: false, focused: false,
     })),
     ...returns.map((ret) => ({
       id: ret.returnId, kind: 'return', title: ret.name || 'Return', subtitle: 'send return',
-      midi: 0, inserts: effectCount(ret.effects), unresolved: false, muted: false, focused: false,
+      midi: 0, effects: effectList(ret.effects), unresolved: false, muted: false, focused: false,
     })),
     { id: '@master', kind: 'master', title: 'Master', subtitle: 'output 1/2',
-      midi: 0, inserts: effectCount(rack?.masterEffects), unresolved: false, muted: false,
+      midi: 0, effects: effectList(rack?.masterEffects), unresolved: false, muted: false,
       focused: false },
   ];
 
@@ -4826,13 +4830,12 @@ export function rackCanvasLayout(rack) {
 
   // Returns sit in a band of their own under the main flow: they take a COPY of a part rather
   // than carrying it, and drawing them in line would say the signal goes through them.
-  const columnFill = new Map();
-  const mainRows = [];
+  const columnBottom = new Map();
   for (const node of nodes) {
     if (node.kind === 'return') continue;
     const column = columnOf(node);
-    const row = columnFill.get(column) ?? 0;
-    columnFill.set(column, row + 1);
+    const y = columnBottom.get(column) ?? CANVAS_PAD;
+    columnBottom.set(column, y + tall(node) + CANVAS_GAP_Y);
     node.column = column;
     // The COLUMN stays computed even for a placed node. It is what decides a wire's shape and
     // whether a run counts as skipping — those are facts about the signal, not about where
@@ -4841,10 +4844,9 @@ export function rackCanvasLayout(rack) {
     const hand = placed.get(node.id);
     node.placed = hand !== undefined;
     node.x = hand ? hand.x : columnX(column);
-    node.y = hand ? hand.y : CANVAS_PAD + row * (CANVAS_NODE_H + CANVAS_GAP_Y);
-    mainRows.push(row);
+    node.y = hand ? hand.y : y;
   }
-  const mainBottom = CANVAS_PAD + (Math.max(0, ...mainRows, 0) + 1) * (CANVAS_NODE_H + CANVAS_GAP_Y);
+  const mainBottom = Math.max(...columnBottom.values());
 
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
 
@@ -4910,12 +4912,14 @@ export function rackCanvasLayout(rack) {
   }
 
   const channelBottom = mainBottom + (lanes > 0 ? 6 + lanes * CANVAS_LANE_H : 0);
-  returns.forEach((ret, index) => {
+  let returnY = channelBottom + CANVAS_BAND_GAP;
+  returns.forEach((ret) => {
     const node = nodeById.get(ret.returnId);
     const hand = placed.get(node.id);
     node.placed = hand !== undefined;
     node.x = hand ? hand.x : columnX(node.column);
-    node.y = hand ? hand.y : channelBottom + CANVAS_BAND_GAP + index * (CANVAS_NODE_H + CANVAS_GAP_Y);
+    node.y = hand ? hand.y : returnY;
+    returnY += tall(node) + CANVAS_GAP_Y;
   });
 
   const wires = links.map((link) => ({
@@ -4923,13 +4927,13 @@ export function rackCanvasLayout(rack) {
     d: path(nodeById.get(link.from), nodeById.get(link.to), link.from + '>' + link.to),
   }));
 
-  // Where a part added right now would land: the instrument column, one row past the last
+  // Where a part added right now would land: the instrument column, under the last
   // part. Returned by the layout rather than worked out in the view, because the row height,
   // the padding and the column position are all this function's business and a second copy of
   // them drifts the first time one changes.
   const newPartSlot = {
     x: columnX(0),
-    y: CANVAS_PAD + parts.length * (CANVAS_NODE_H + CANVAS_GAP_Y),
+    y: columnBottom.get(0) ?? CANVAS_PAD,
   };
 
   const width = Math.max(...nodes.map((n) => n.x + CANVAS_NODE_W), 0) + CANVAS_PAD;
@@ -4937,7 +4941,7 @@ export function rackCanvasLayout(rack) {
   // room for another instrument, which is what it is — and more importantly the canvas then
   // does not grow the moment a drag starts, which would slide the target out from under the
   // pointer that was aiming at it.
-  const height = Math.max(...nodes.map((n) => n.y + CANVAS_NODE_H),
+  const height = Math.max(...nodes.map((n) => n.y + tall(n)),
                           newPartSlot.y + CANVAS_NODE_H, channelBottom, 0) + CANVAS_PAD;
   return { nodes, wires, width, height, newPartSlot };
 }

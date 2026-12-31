@@ -3,7 +3,7 @@
   import HostConfirmButton from './HostConfirmButton.svelte';
   import HostPartIssueIcons from './HostPartIssueIcons.svelte';
   import { hostRackIssues } from '../stores/hostPartIssues.js';
-  let { onInspectPart = () => {} } = $props();
+  let { onInspectPart = () => {}, onOpenEffect = () => {} } = $props();
   /**
    * HostRackCanvas.svelte — the signal path as a picture you can rewire (rack-canvas plan,
    * stages 2 and 3).
@@ -23,9 +23,9 @@
    */
   import {
     hostState, focusRackPart, loadInstrument, addEffect, setPartDestination, setBusDestination,
-    rackCanvasLayout, canvasDropTargets, hostCanvasDrag, CANVAS_NODE_W, CANVAS_NODE_H,
+    rackCanvasLayout, canvasDropTargets, hostCanvasDrag, CANVAS_NODE_W, CANVAS_NODE_H, CANVAS_EFFECT_H,
     setCanvasPosition, clearCanvasPositions,
-    openEditor, closeEditor, floatEditor, closeEditorWindow, unloadInstrument, removeRackPart,
+    openEditor, closeEditor, floatEditor, closeEditorWindow, unloadInstrument, removeRackPart, setEffectBypassed,
   } from '../stores/instrumentHost.js';
   import PluginTile from './PluginTile.svelte';
   import { hostPartLabel } from '../utils/hostTargetContext.js';
@@ -135,7 +135,7 @@
     if (!draggingInstrument && !isNodeDrag(kind)) return;
     // A node under the pointer owns the drop. Without this the empty-canvas zone would
     // compete with the box you were actually aiming at, since the boxes sit inside it.
-    if (event.target.closest?.('.node')) { newPartHot = false; return; }
+    if (event.target.closest?.('.node, .node-effects')) { newPartHot = false; return; }
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = draggingInstrument ? 'copy' : 'move';
     newPartHot = draggingInstrument;
@@ -143,7 +143,7 @@
 
   function canvasDrop(event) {
     const drag = $hostCanvasDrag;
-    if (event.target.closest?.('.node')) return;
+    if (event.target.closest?.('.node, .node-effects')) return;
     if (!draggingInstrument && !isNodeDrag(drag.kind)) return;
     event.preventDefault();
 
@@ -236,7 +236,6 @@
         </span>
         <span class="node-meta">
           {#if node.midi > 0}<span class="badge midi" title={`${node.midi} MIDI modules`}>♪{node.midi}</span>{/if}
-          {#if node.inserts > 0}<span class="badge fx" title={`${node.inserts} inserts`}>fx{node.inserts}</span>{/if}
           <span class="node-sub">{node.subtitle}</span>
           {#if isPart}
             <HostPartIssueIcons issues={$hostRackIssues[node.id]}
@@ -284,6 +283,24 @@
           </span>
         {/if}
       </div>
+      <!-- What the sound goes through after the box, in order: under it, indented, on a line.
+           It takes the same drops as the box itself. -->
+      {#if node.effects.length}
+        <div class="node-effects" role="group" aria-label={`Effects on ${node.title}`} data-testid={`canvas-effects-${node.id}`}
+             style={`left:${node.x + 14}px;top:${node.y + CANVAS_NODE_H}px;width:${CANVAS_NODE_W - 14}px`}
+             ondragover={(e) => dragOver(e, node)} ondrop={(e) => drop(e, node)}>
+          {#each node.effects as effect (effect.effectId)}
+            {@const name = effect.pluginName || 'Effect'}
+            <span class="node-effect" style={`height:${CANVAS_EFFECT_H}px`} class:off={effect.bypassed} class:missing={effect.unresolved}>
+              <button type="button" class="ctl light" role="switch" aria-checked={!effect.bypassed} aria-label={`${name} on`}
+                      title={effect.bypassed ? 'Off: click to switch it on' : 'On: click to switch it off'}
+                      onclick={() => setEffectBypassed(effect.effectId, !effect.bypassed)}><i></i></button>
+              <button type="button" class="ctl name" title={`${name}: show its settings in the dock`}
+                      onclick={() => onOpenEffect(isPart ? node.id : '', effect.effectId)}>{name}</button>
+            </span>
+          {/each}
+        </div>
+      {/if}
     {/each}
 
     <!-- Where the new part will appear, shown only while an instrument is in flight. The
@@ -398,6 +415,22 @@
     color: var(--skin-dim, #7d8894); font-size: 10px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .node-effects { position: absolute; }
+  .node-effect { position: relative; display: flex; align-items: stretch; box-sizing: border-box; padding: 6px 0 0 14px; }
+  .node-effect::before { content: ''; position: absolute; left: 0; top: 0; width: 14px; height: 19px; box-sizing: border-box;
+    border: solid var(--host-line-strong, #56626e); border-width: 0 0 2px 2px; }
+  .node-effect:not(:last-child)::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--host-line-strong, #56626e); }
+  .node-effect .ctl { margin: 0; min-width: 0; min-height: 0; border: 1px solid var(--skin-gridS, #3b4652); border-radius: 0;
+    background: var(--skin-raised, #20262c); color: inherit; font: inherit; cursor: pointer; }
+  .node-effect .light { flex: none; width: 24px; padding: 0; border-width: 1px 0 1px 1px; border-radius: 4px 0 0 4px; display: grid; place-items: center; }
+  .node-effect .light i { width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--host-text-faint, #65717c); }
+  .node-effect .light[aria-checked='true'] i { border: 0; background: var(--host-active, #58a879); }
+  .node-effect .name { flex: 1; padding: 0 8px 0 2px; border-width: 1px 1px 1px 0; border-radius: 0 4px 4px 0; text-align: left; font-size: 12px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node-effect:hover .ctl { border-color: var(--host-accent-strong, #79b9ee); }
+  .node-effect.off .ctl { border-style: dashed; }
+  .node-effect.off .name { color: var(--host-text-faint, #7d8894); }
+  .node-effect.missing .name { color: var(--host-danger, #e8b5b5); }
   .badge {
     flex: none;
     border-radius: 3px;
@@ -407,7 +440,6 @@
     color: var(--skin-label, #9aa5b1);
   }
   .badge.midi { color: var(--skin-primary, #7fb4e0); }
-  .badge.fx { color: var(--skin-on, #8fc4a8); }
 
   /* Bottom-right, over the subtitle: the two lines that matter — the name and the routing
      the wires draw — stay uncovered. Its own ground so the text underneath does not read

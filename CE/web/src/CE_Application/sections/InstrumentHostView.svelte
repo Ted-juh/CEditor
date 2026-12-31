@@ -108,6 +108,7 @@
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
   import HostPartCost from './HostPartCost.svelte';
+  import PartEffects from './PartEffects.svelte';
   import HostPartIdentity from './HostPartIdentity.svelte';
   import HostPartPicker from './HostPartPicker.svelte';
   import { hostPartTitle as partTitle, hostPartLabel, hostEffectTargets,
@@ -736,6 +737,13 @@
   let lastRackNote = $state(null);
   function focusBuildPart(partId, fields = {}) {
     focusRackPart(partId, { ...fields, followKnobs: hostMode === 'build' });
+  }
+  /** Opens one block of a part's chain in the dock: an effect clicked on its rack row. */
+  function openChainBlock(partId, blockId) {
+    focusBuildPart(partId, { followEditor: false });
+    chainSelected = blockId;
+    dockTab = 'chain';
+    dockOpen = true;
   }
   let pinDock = $state(false);
   let soloActive = $derived(parts.some(part => part.solo));
@@ -1622,7 +1630,11 @@
       {/if}
 
       {#if rackView === 'canvas'}
-        <HostRackCanvas onInspectPart={inspectPartIssue} />
+        <HostRackCanvas onInspectPart={inspectPartIssue}
+                        onOpenEffect={(partId, effectId) => {
+                          if (partId) { openChainBlock(partId, effectId); return; }
+                          dockTab = 'rack'; dockOpen = true;     // a bus's, a return's or the master's
+                        }} />
       {/if}
 
       {#if selectedParts.length && rackView === 'list'}
@@ -1662,6 +1674,7 @@
       {#each rackView === 'list' ? parts : [] as part, partIndex (part.partId)}
         {@const levelMatch = evenLevel(part, parts)}
         {@render insertionGap(part.partId)}
+        <div class="part-line">
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="part" class:drop-ready={!!rowDrops[$hostCanvasDrag.kind] && $hostCanvasDrag.id !== part.partId}
              class:drop-here={hoveredPart === part.partId}
@@ -1839,6 +1852,14 @@
             </div>
           </div>
           </div>
+        </div>
+        <PartEffects effects={part.effects} part={partTitle(part)}
+                     selected={dockOpen && dockTab === 'chain' && part.partId === focusedPartId ? chainSelected : ''}
+                     onopen={(effectId) => openChainBlock(part.partId, effectId)}
+                     onadd={() => openChainBlock(part.partId, '@addEffect')}
+                     ondragover={(e) => allowPartDrop(e, part.partId)}
+                     ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hoveredPart = ''; }}
+                     ondrop={(e) => dropOnPart(e, part.partId, partIndex)} />
         </div>
       {/each}
 
@@ -3576,7 +3597,12 @@
 
   .empty-hint { color: var(--skin-label, #96a2ad); padding: 12px 4px; }
 
+  /* The instrument's card, and under it the effects its sound goes through. */
+  .part-line { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 6px; }
   .part {
+    flex: 1 1 0;
+    min-width: 0;
+    box-sizing: border-box;
     position: relative;
     display: flex;
     flex-direction: row;
