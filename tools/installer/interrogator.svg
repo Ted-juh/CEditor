@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 80 80">
   <title>Interrogator</title>
-  <rect x="5" y="6" width="70" height="68" rx="9" fill="#17181b" stroke="#6ee7a7" stroke-width="4"/>
-  <circle cx="34" cy="34" r="16" fill="none" stroke="#6ee7a7" stroke-width="5"/>
-  <path d="M46 46l15 15" stroke="#6ee7a7" stroke-width="7" stroke-linecap="round"/>
-  <path d="M23 35h5l4-7 5 13 4-6h4" fill="none" stroke="#f8fafc" stroke-width="3"/>
+  <rect x="5" y="6" width="70" height="68" rx="9" fill="#11191f" stroke="#e5484d" stroke-width="4"/>
+  <g stroke="#e5484d">
+    <path d="M40 8v8M29 25L12 67M51 25L68 67" fill="none" stroke-width="2"/>
+    <g fill="#11191f"></g>
+    <path d="" fill="none" stroke-width="3" stroke-linecap="round"/>
+    <path d="M36 61.89A13.5 13.5 0 1 1 44 61.89A4 4 0 0 0 36 61.89Z" fill="#11191f" stroke-width="2.5" stroke-linejoin="round"/><circle cx="47.5" cy="49.0" r="2" fill="#e5484d" stroke="none"/><circle cx="45.3" cy="43.7" r="2" fill="#e5484d" stroke="none"/><circle cx="40.0" cy="41.5" r="2" fill="#e5484d" stroke="none"/><circle cx="34.7" cy="43.7" r="2" fill="#e5484d" stroke="none"/><circle cx="32.5" cy="49.0" r="2" fill="#e5484d" stroke="none"/>
+  </g>
+  <path d="M34 14h12l8 10H26Z" fill="#e5484d" stroke="#e5484d" stroke-width="2" stroke-linejoin="round"/>
 </svg>

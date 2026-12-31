@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 80 80">
   <title>CONspire</title>
-  <rect x="5" y="6" width="70" height="68" rx="9" fill="#17181b" stroke="#67e8f9" stroke-width="4"/>
-  <path d="M21 21v38m19-38v38m19-38v38" stroke="#67e8f9" stroke-width="4" stroke-linecap="round"/>
-  <path d="M15 34h12m7 14h12m7-21h12" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/>
-</svg>
+  <rect x="5" y="6" width="70" height="68" rx="9" fill="#11191f" stroke="#22d3ee" stroke-width="4"/>
+  <g stroke="#22d3ee">
+    <path d="M29 22H23V53M51 22H57V53M23 43H57M40 30V53" fill="none" stroke-width="2"/>
+    <g fill="#11191f"></g>
+    <path d="" fill="none" stroke-width="3" stroke-linecap="round"/>
+    <path d="M37 32.60A11.5 11.5 0 1 1 43 32.60A3 3 0 0 0 37 32.60Z" fill="#11191f" stroke-width="2.5" stroke-linejoin="round"/><rect x="13" y="53" width="54" height="17" rx="4" fill="#11191f" stroke-width="2.5"/><g fill="#11191f"><circle cx="23" cy="61.5" r="5.5" stroke-width="2.5"/><circle cx="40" cy="61.5" r="5.5" stroke-width="2.5"/><circle cx="57" cy="61.5" r="5.5" stroke-width="2.5"/></g><path d="M23 61.5L20.36 58.86M40 61.5L40 57.76M57 61.5L59.64 58.86" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+  </g>
+  <rect x="34.0" y="39.0" width="12" height="8" rx="2" fill="#22d3ee" stroke="#11191f" stroke-width="1.5"/>
+<circle cx="46.60" cy="22.00" r="1.6" fill="#22d3ee" stroke="none"/><circle cx="44.67" cy="17.33" r="1.6" fill="#22d3ee" stroke="none"/><circle cx="40.00" cy="15.40" r="1.6" fill="#22d3ee" stroke="none"/><circle cx="35.33" cy="17.33" r="1.6" fill="#22d3ee" stroke="none"/><circle cx="33.40" cy="22.00" r="1.6" fill="#22d3ee" stroke="none"/></svg>

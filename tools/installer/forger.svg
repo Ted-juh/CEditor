@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 80 80">
   <title>Forger</title>
-  <rect x="5" y="6" width="70" height="68" rx="9" fill="#17181b" stroke="#fdba74" stroke-width="4"/>
-  <path d="M17 29h46v6l-19 9v6l10 6v4H25v-4l9-6v-6L17 35z" fill="#fdba74"/>
-  <path d="M42 22v-7m9 8 6-6m-24 6-6-6" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+  <rect x="5" y="6" width="70" height="68" rx="9" fill="#11191f" stroke="#d9a441" stroke-width="4"/>
+  <g stroke="#d9a441">
+    <path d="M18 21H54.8M18 40H54.8M18 59H54.8M40 21V59" fill="none" stroke-width="2"/>
+    <g fill="#11191f"><circle cx="18" cy="21" r="6" stroke-width="2.5"/><circle cx="18" cy="40" r="6" stroke-width="2.5"/><circle cx="18" cy="59" r="6" stroke-width="2.5"/></g>
+    <path d="M18 21L18 16.92M18 40L15.12 37.12M18 59L13.92 59" fill="none" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#11191f"><circle cx="62" cy="21" r="6" stroke-width="2.5" stroke-dasharray="3.14 1.57"/><circle cx="62" cy="40" r="6" stroke-width="2.5" stroke-dasharray="3.14 1.57"/><circle cx="62" cy="59" r="6" stroke-width="2.5" stroke-dasharray="3.14 1.57"/><path d="M62 21L62 16.92M62 40L59.12 37.12M62 59L57.92 59" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+  </g>
+  <rect x="34.0" y="36.0" width="12" height="8" rx="2" fill="#d9a441" stroke="#11191f" stroke-width="1.5"/>
 </svg>

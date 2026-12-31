@@ -54,6 +54,8 @@ endif()
 
 add_executable (Interrogator WIN32 MACOSX_BUNDLE src/Main.cpp)
 target_link_libraries (Interrogator PRIVATE interrogator_shell cm_midi conspire_device_profile)
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ProgramIcon.cmake")
+ce_program_icon (Interrogator interrogator)
 if (MSVC)
     target_compile_options (Interrogator PRIVATE /utf-8 /permissive- /W4 /EHsc /bigobj)
     target_link_options (Interrogator PRIVATE /ENTRY:mainCRTStartup)

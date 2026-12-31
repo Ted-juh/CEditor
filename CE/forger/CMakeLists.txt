@@ -43,6 +43,8 @@ add_executable (Forger WIN32 MACOSX_BUNDLE
     "${CONSPIRE_SRC}/FileAccess.cpp"
     "${CONSPIRE_SRC}/ComponentLibrary.cpp"
     "${CONSPIRE_SRC}/Platform.cpp")
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ProgramIcon.cmake")
+ce_program_icon (Forger forger)
 conspire_mac_dialogs (Forger)
 target_include_directories (Forger PRIVATE "${CONSPIRE_SRC}")
 target_link_libraries (Forger PRIVATE cv_value cb_base ce_window)
