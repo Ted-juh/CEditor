@@ -463,9 +463,14 @@ test('persisted rack and performance lists expose their native edit operations',
   const performance = readRepo('CE', 'web', 'src', 'CE_Application', 'sections', 'PerformancePanel.svelte')
     + readRepo('CE', 'web', 'src', 'CE_Application', 'sections', 'performance', 'SongsPage.svelte');
 
-  for (const operation of [
-    'moveRackPart', 'renameControlPage', 'renameMacro', 'renameReturn',
-  ]) assert.match(host, new RegExp(`\\b${operation}\\b`), `${operation} needs a reachable host control`);
+  for (const operation of ['moveRackPart', 'renameControlPage'])
+    assert.match(host, new RegExp(`\\b${operation}\\b`), `${operation} needs a reachable host control`);
+  // A return and a bus are renamed where their chain is shown, a macro in its own tab.
+  const chain = readRepo('CE', 'web', 'src', 'CE_Application', 'sections', 'chain', 'ChainView.svelte');
+  const macros = readRepo('CE', 'web', 'src', 'CE_Application', 'sections', 'MacrosTab.svelte');
+  assert.match(chain, /onchange=\{\(e\) => \(shared\.kind === 'bus' \? renameBus : renameReturn\)\(shared\.id,/,
+    'a return and a bus need a reachable rename control');
+  assert.match(macros, /onchange=\{\(e\) => renameMacro\(macro\.macroId,/, 'a macro needs a reachable rename control');
   assert.match(mixer, /\brenameBus\b/, 'group buses need a reachable rename control');
   for (const operation of ['renameScene', 'moveSetlistItem'])
     assert.match(performance, new RegExp(`\\b${operation}\\b`), `${operation} needs a reachable performance control`);
