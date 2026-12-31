@@ -272,6 +272,9 @@
 //      from its last saved identity/state. Effects pass dry audio; instruments fall silent.)
 //   addArrangementItem {sceneId,name?} | removeArrangementItem {itemId}
 //   setArrangementItem {itemId,name?,sceneId?,bars?} | moveArrangementItem {itemId,index}
+//   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?}
+//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,fromSceneId?}
+//   setSongBlock {songId,trackId,sceneId,action: new|put|move|own|length|remove,bars?,clipId?,fromSceneId?}
 //   setArrangementOptions {loop?} | startArrangement {index?} | stopArrangement
 //     (an ordered, bar-counted scene chain: enough to make a song repeatable without a DAW
 //      timeline or a second clock. Scene changes still land in the native quantized engine.)
@@ -2474,6 +2477,8 @@ private:
     bool handleParameterCommands (const std::string& cmd, const cv::Value& payload);
     bool handleModulationCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRoutingCommands (const std::string& cmd, const cv::Value& payload);
+    bool handleSongCommands (const std::string& cmd, const cv::Value& payload);
+    void dropUnusedSongScenes (Performance& performance);
     bool handlePatternCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSceneCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRigCommands (const std::string& cmd, const cv::Value& payload);

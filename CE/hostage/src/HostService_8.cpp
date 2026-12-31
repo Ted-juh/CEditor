@@ -3443,6 +3443,7 @@ cv::Value InstrumentHostService::performancePayload() const
         c.set ("fillQuantize",     perf::quantizeName (clip.fillQuantize));
         c.set ("fillCc",           clip.fillCc);
         c.set ("fillChannel",      clip.fillChannel);
+        c.set ("trackId",          clip.trackId);
         c.set ("fillActive",       engine.isClipFillActive (i));
         c.set ("fillPending",      engine.isClipFillPending (i));
         c.set ("active",           engine.isClipActive (i));
@@ -3474,6 +3475,7 @@ cv::Value InstrumentHostService::performancePayload() const
         s.set ("numSlots",       (int) scene.slots.size());
         s.set ("numMacros",      (int) scene.macros.size());
         s.set ("numParameters",  (int) scene.parameters.size());
+        s.set ("songId",         scene.songId);
         scenes.push_back (cv::Value (std::move (s)));
     }
 
@@ -3510,6 +3512,17 @@ cv::Value InstrumentHostService::performancePayload() const
         i.set ("midiCues", perf::midiCuesToVar (item.midiCues));
         i.set ("backing", perf::backingStemsToVar (item.backing));
         i.set ("oscCues", perf::oscCuesToVar (item.oscCues));
+        std::vector<cv::Value> tracks;
+        for (const auto& track : item.tracks)
+        {
+            cv::Object t;
+            t.set ("trackId", track.trackId);
+            t.set ("name",    track.name);
+            t.set ("partId",  track.partId);
+            t.set ("kind",    track.kind);
+            tracks.push_back (cv::Value (std::move (t)));
+        }
+        i.set ("tracks", tracks);
         std::vector<cv::Value> sections;
         for (const auto& section : item.sections.items)
         {

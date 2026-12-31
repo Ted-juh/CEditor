@@ -2175,7 +2175,8 @@
   {/if}
 
   {#if tab === 'setlist'}
-    <SongsPage {performance} {rackCaptures} {preloadFor} onShowMixer={showMixer} />
+    <SongsPage {performance} {rackCaptures} {preloadFor} onShowMixer={showMixer}
+               onOpenPattern={(id) => { selectedPatternId = id; selectedLaneId = ''; selectedStepIndex = -1; selectTool('patterns'); }} />
   {/if}
   </div>
   </div>

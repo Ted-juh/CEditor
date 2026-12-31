@@ -1531,6 +1531,7 @@ cv::Value clipToVar (const Clip& clip)
     if (! clip.variationSourceClipId.empty())
         c->setProperty ("variationSourceClipId", clip.variationSourceClipId);
     c->setProperty ("fillChannel",      clip.fillChannel);
+    c->setProperty ("trackId",          clip.trackId);
     return toValue (c);
 }
 
@@ -1566,6 +1567,7 @@ bool clipFromVar (const cv::Value& stored, Clip& out)
     out.fillCc           = intOf (stored, "fillCc", -1, -1, 127);
     out.variationSourceClipId = getProp (stored, "variationSourceClipId").toString();
     out.fillChannel      = intOf (stored, "fillChannel", 0, 0, 16);
+    out.trackId          = getProp (stored, "trackId", {}).toString();
     return true;
 }
 
@@ -1716,6 +1718,7 @@ cv::Value sceneToVar (const Scene& scene)
     s->setProperty ("variationLabel",         scene.variationLabel);
     s->setProperty ("variationSourceSceneId", scene.variationSourceSceneId);
     s->setProperty ("variationAmount",        scene.variationAmount);
+    s->setProperty ("songId",                 scene.songId);
     return toValue (s);
 }
 
@@ -1738,6 +1741,7 @@ bool sceneFromVar (const cv::Value& stored, Scene& out)
     out.morphBeats     = clampTo (0.0, 32.0, (double) getProp (stored, "morphBeats", 0.0));
     out.variationGroupId       = getProp (stored, "variationGroupId", {}).toString();
     out.variationSourceSceneId = getProp (stored, "variationSourceSceneId", {}).toString();
+    out.songId                 = getProp (stored, "songId", {}).toString();
     out.variationAmount        = floatOf (stored, "variationAmount", 0.0f, 0.0f, 1.0f);
     // Only the four labels exist; anything else read back is a plain scene rather than a member
     // of a family nobody can find the rest of.
@@ -1873,6 +1877,17 @@ cv::Value setlistToVar (const Setlist& setlist)
         i->setProperty ("plannedSeconds", item.plannedSeconds);
         i->setProperty ("backing", backingStemsToVar (item.backing));
         i->setProperty ("sections", arrangementToVar (item.sections));
+        std::vector<cv::Value> tracks;
+        for (const auto& track : item.tracks)
+        {
+            auto* t = new Obj();
+            t->setProperty ("trackId", track.trackId);
+            t->setProperty ("name",    track.name);
+            t->setProperty ("partId",  track.partId);
+            t->setProperty ("kind",    track.kind);
+            tracks.push_back (toValue (t));
+        }
+        i->setProperty ("tracks", tracks);
         itemVars.push_back (toValue (i));
     }
 
@@ -1914,6 +1929,15 @@ bool setlistFromVar (const cv::Value& stored, Setlist& out)
             if (hasProp (i, "backing") && ! readBackingStems (getProp (i, "backing"), item.backing)) return false;
             if (! arrangementFromVar (getProp (i, "sections", {}), item.sections))
                 return false;
+            if (const auto* tracks = getProp (i, "tracks", {}).getArray())
+                for (const auto& t : *tracks)
+                {
+                    SongTrack track { getProp (t, "trackId", {}).toString(), getProp (t, "name", {}).toString(),
+                                      getProp (t, "partId", {}).toString(), getProp (t, "kind", {}).toString() };
+                    if (track.trackId.empty()) continue;
+                    if (track.kind != "chords" && track.kind != "drums") track.kind = "notes";
+                    item.tracks.push_back (std::move (track));
+                }
             out.items.push_back (std::move (item));
         }
 

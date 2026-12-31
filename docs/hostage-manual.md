@@ -467,10 +467,26 @@ retuned; the MTS device ID and program are set here.
 - its **tempo**, planned length and notes for the stage (words in CAPITALS are shown as cues);
 - its **Rig**: the rack as it is now, or a saved rack to load;
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
-- its **sections** on a timeline — drag a block to move it, drag its edge to change its length,
-  **+ Section from a scene…** adds one, and **Loop** starts the song again from its first section
-  when it reaches the end;
+- its **sections** and **tracks** (below), and **Loop**, which starts the song again from its first
+  section when it reaches the end;
 - **▶ Play from the top**.
+
+**Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
+each other. Where they cross is a block: what that track plays in that section.
+
+- **+ Section** adds a new one, or plays one again. A section that plays twice is one section: change
+  it once and it changes everywhere. Drag a section to move it, drag its right edge to change its
+  length, click it for its name, lyrics and chords, or to remove it.
+- A new song has a track for every instrument in the rack. Click a track to name it (Bass, Lead) or to
+  give it another instrument; **+ Track** adds one that plays **Notes**, **Chords** or **Drums**. Two
+  tracks may play the same instrument.
+- Click an empty place and **+ New block** to write there, in the piano roll or on the drum grid
+  underneath. **Bars** is how long the block is before it repeats. Or pick a block the track has
+  already.
+- Drag a block to another section to move it, and hold Ctrl to use it in both. A block that plays in
+  more places changes in all of them; **Make this one different** gives the section its own copy.
+- Leave a place empty to play it yourself. **All settings** opens the block under **Patterns**, with
+  swing, energy and every setting of a step.
 
 **Before the show** prepares the set:
 

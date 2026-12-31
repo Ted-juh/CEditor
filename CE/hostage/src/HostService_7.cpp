@@ -1093,6 +1093,27 @@ void InstrumentHostService::tickArrangement()
     pendingArrangementLaunches[token] = { nextIndex, endPpq };
 }
 
+/** Songs belong to the setlist, which outlives a change of rig: what is written in them goes along. */
+static void carrySongs (const Performance& from, Performance& to)
+{
+    std::erase_if (to.scenes, [] (const auto& scene) { return ! scene.songId.empty(); });
+    for (const auto& clip : to.clips)
+        if (! clip.trackId.empty())
+            std::erase_if (to.patterns, [&] (const auto& pattern) { return pattern.patternId == clip.patternId; });
+    std::erase_if (to.clips, [] (const auto& clip) { return ! clip.trackId.empty(); });
+
+    for (const auto& scene : from.scenes)
+        if (! scene.songId.empty()) to.scenes.push_back (scene);
+    for (const auto& clip : from.clips)
+    {
+        if (clip.trackId.empty()) continue;
+        to.clips.push_back (clip);
+        for (const auto& id : { clip.patternId, clip.fillPatternId })
+            if (const auto* pattern = from.findPattern (id); pattern != nullptr && to.findPattern (id) == nullptr)
+                to.patterns.push_back (*pattern);
+    }
+}
+
 bool InstrumentHostService::goToSetlistItem (int index)
 {
     const auto refuse = [this] (std::string reason)
@@ -1121,6 +1142,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         Performance restored;
         if (! Performance::fromVar (fromJson (record->rackManifestJson), restored))
             return refuse ("The saved rack is unreadable.");
+        carrySongs (rack->getPerformance(), restored);
         if (! item.sceneId.empty() && restored.findScene (item.sceneId) == nullptr)
             return refuse ("The selected scene is missing.");
         if (! item.pageId.empty() && restored.findPage (item.pageId) == nullptr)

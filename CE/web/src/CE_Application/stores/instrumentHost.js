@@ -1,4 +1,5 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
+import { SONG_COMMANDS, dropUnusedSongScenes, songCommand } from '../utils/songMock.js';
 import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
@@ -4105,6 +4106,7 @@ export function normalizePerformance(payload) {
       fillChannel: Math.max(0, Math.min(16, Number(c?.fillChannel ?? 0))),
       fillActive: c?.fillActive === true,
       fillPending: c?.fillPending === true,
+      trackId: String(c?.trackId ?? ''),       // a song's block: the track it stands on
       active: c?.active === true,
       pending: c?.pending === true,
       phase: Number(c?.phase ?? 0),
@@ -4151,6 +4153,7 @@ export function normalizePerformance(payload) {
       variationLabel: ['A', 'B', 'C', 'D'].includes(String(s?.variationLabel ?? '').toUpperCase())
         ? String(s.variationLabel).toUpperCase() : '',
       variationSourceSceneId: String(s?.variationSourceSceneId ?? ''),
+      songId: String(s?.songId ?? ''),         // made as a section of this song
       variationAmount: Math.max(0, Math.min(1, Number(s?.variationAmount ?? 0))),
     })),
     // The scene whose state was applied last (the scene the stage is in), and one waiting for
@@ -4185,6 +4188,10 @@ export function normalizePerformance(payload) {
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
         sections: (Array.isArray(i?.sections) ? i.sections : []).map(normalizeSection),
+        tracks: (Array.isArray(i?.tracks) ? i.tracks : []).map((t) => ({
+          trackId: String(t?.trackId ?? ''), name: String(t?.name ?? ''), partId: String(t?.partId ?? ''),
+          kind: ['chords', 'drums'].includes(t?.kind) ? t.kind : 'notes',
+        })),
         sectionsLoop: i?.sectionsLoop === true,
       })),
       currentIndex: Number(setlist.currentIndex ?? -1),
@@ -8792,6 +8799,8 @@ function applyMockEdit(state, payload) {
       tempo: 0,
       plannedSeconds: 0,
       sections: [],
+      tracks: payload.tracks ? next.rack.parts.filter((p) => !p.liveInput && p.pluginName)
+        .map((p) => ({ trackId: nextMockId('mock-track'), name: p.pluginName, partId: p.partId, kind: 'notes' })) : [],
       sectionsLoop: false,
     });
     return next;
@@ -8861,6 +8870,11 @@ function applyMockEdit(state, payload) {
     if (opening) return applyMockCommand(next, { cmd: 'launchScene', sceneId: opening });
     return next;
   }
+  if (SONG_COMMANDS.includes(cmd)) {
+    songCommand(perf, payload, normalizePerformance, nextMockId);
+    mockShowPlaying(perf);
+    return next;
+  }
   if (cmd === 'addArrangementItem') {
     const scene = perf.scenes.find((s) => s.sceneId === payload.sceneId);
     const target = mockSectionsFor(perf, payload.songId);
@@ -8884,6 +8898,7 @@ function applyMockEdit(state, payload) {
     if (index < 0) return next;
     if (cmd === 'removeArrangementItem') {
       target.items.splice(index, 1);
+      dropUnusedSongScenes(perf);
     } else if (cmd === 'moveArrangementItem') {
       const [item] = target.items.splice(index, 1);
       target.items.splice(Math.min(target.items.length,
@@ -8891,7 +8906,14 @@ function applyMockEdit(state, payload) {
     } else {
       const item = target.items[index];
       if (payload.chart !== undefined) item.chart = String(payload.chart);
-      if (payload.name !== undefined) item.name = String(payload.name);
+      if (payload.name !== undefined) {
+        item.name = String(payload.name);
+        const own = perf.scenes.find((s) => s.sceneId === item.sceneId && s.songId);
+        if (own) {
+          own.name = item.name;
+          for (const other of target.items) if (other.sceneId === own.sceneId) other.name = item.name;
+        }
+      }
       if (payload.bars !== undefined)
         item.bars = Math.max(1, Math.min(128, Number(payload.bars)));
       if (payload.sceneId !== undefined) {
@@ -11405,6 +11427,16 @@ export const setSceneClip = (sceneId, clipId, included) =>
   send({ cmd: 'setSceneClip', sceneId, clipId, included });
 export const launchScene = (sceneId) => send({ cmd: 'launchScene', sceneId });
 export const addSetlistItem = (sceneId, name) => send({ cmd: 'addSetlistItem', sceneId, name });
+/** A song to write: no scene, and a track for every instrument in the rack. */
+export const addSong = (name) => send({ cmd: 'addSetlistItem', sceneId: '', name, tracks: true });
+export const addSongTrack = (songId, fields) => send({ cmd: 'addSongTrack', songId, ...fields });
+export const setSongTrack = (songId, trackId, fields) => send({ cmd: 'setSongTrack', songId, trackId, ...fields });
+export const removeSongTrack = (songId, trackId) => send({ cmd: 'removeSongTrack', songId, trackId });
+export const moveSongTrack = (songId, trackId, index) => send({ cmd: 'moveSongTrack', songId, trackId, index });
+export const addSongSection = (songId, name, bars) => send({ cmd: 'addSongSection', songId, name, bars });
+/** One block, where a track crosses a section. action: new | put | move | own | length | remove. */
+export const setSongBlock = (songId, trackId, sceneId, action, fields = {}) =>
+  send({ cmd: 'setSongBlock', songId, trackId, sceneId, action, ...fields });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
 export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });

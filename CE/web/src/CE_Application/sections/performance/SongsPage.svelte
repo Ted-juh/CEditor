@@ -7,16 +7,19 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSetlistItem, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
-    addArrangementItem, removeArrangementItem, setArrangementItem, moveArrangementItem,
+    removeArrangementItem, setArrangementItem,
     setArrangementOptions, startArrangement, stopArrangement,
   } from '../../stores/instrumentHost.js';
-  import { barsFromDrag, dropIndex, rulerMarks, sceneColour, songSummary, totalBars } from '../../utils/songSections.js';
+  import { dropIndex, songSummary, totalBars } from '../../utils/songSections.js';
   import { parseSongLength } from '../../utils/stageScreen.js';
+  import { TRACK_KINDS, freshName } from '../../utils/songGrid.js';
+  import SongGrid from './SongGrid.svelte';
+  import BlockEditor from './BlockEditor.svelte';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
-  import { hostPartLabel } from "../../utils/hostTargetContext.js";
+  import { hostPartLabel, hostPartTitle } from "../../utils/hostTargetContext.js";
   import AssignmentLibrary from "./AssignmentLibrary.svelte";
   import ShowMidiCues from './ShowMidiCues.svelte';
   import SongBackingFiles from './SongBackingFiles.svelte';
@@ -26,7 +29,7 @@
   import HostConfirmButton from '../HostConfirmButton.svelte';
   import SetlistSoundcheckRow from '../SetlistSoundcheckRow.svelte';
 
-  let { performance, rackCaptures = [], preloadFor = () => null, onShowMixer = () => {} } = $props();
+  let { performance, rackCaptures = [], preloadFor = () => null, onShowMixer = () => {}, onOpenPattern = () => {} } = $props();
 
   const songs = $derived(performance.setlist.items);
   const current = $derived(performance.setlist.currentIndex);
@@ -41,7 +44,6 @@
     knownSongCount = count;
   });
 
-  const sceneIndex = (sceneId) => performance.scenes.findIndex((s) => s.sceneId === sceneId);
   const sceneName = (sceneId) => performance.scenes.find((s) => s.sceneId === sceneId)?.name ?? '';
   // Its sections are what plays while this song is current; editing them mid-way is refused.
   const playingThis = $derived(performance.arrangement.playing && song != null && performance.arrangement.songId === song.itemId);
@@ -50,8 +52,7 @@
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
   function addSong() {
-    const last = songs.at(-1);
-    addSetlistItem(last?.sceneId || performance.scenes[0]?.sceneId || '', `Song ${songs.length + 1}`);
+    addNewSong(freshName(`Song ${songs.length + 1}`, songs.map((s) => s.name)));
   }
   function play(fromTop = true) {
     if (!song) return;
@@ -116,63 +117,22 @@
     moveSetlistItem(item.itemId, Math.max(0, Math.min(songs.length - 1, index + (event.key === 'ArrowUp' ? -1 : 1))));
   }
 
-  // ---- the timeline: a block drags to reorder, its edge drags to change its bars ----------
-  let stripElement = $state(null);
-  let pickedSectionId = $state('');
-  const section = $derived(song?.sections.find((s) => s.itemId === pickedSectionId) ?? null);
-  let edgeDrag = $state(null);    // { itemId, startX, startBars, pxPerBar, bars }
-  let blockDrag = $state(null);   // { itemId, from, startX, to, moved }
-  const shownBars = (item) => (edgeDrag?.itemId === item.itemId ? edgeDrag.bars : item.bars);
-  const shownTotal = $derived(song ? song.sections.reduce((sum, s) => sum + shownBars(s), 0) : 0);
-  const ruler = $derived(rulerMarks(shownTotal));
-
-  function beginEdge(event, item) {
-    if (playingThis) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    const width = stripElement?.getBoundingClientRect().width ?? 1;
-    edgeDrag = { itemId: item.itemId, startX: event.clientX, startBars: item.bars,
-                 pxPerBar: width / Math.max(1, totalBars(song.sections)), bars: item.bars };
+  // ---- what is open under the song: a block, a section, a track, or a track being added -----
+  let picked = $state(null);
+  const songId = $derived(song?.itemId ?? '');     // an id, so an edit of the song closes nothing
+  $effect(() => { songId; picked = null; });
+  const parts = $derived($hostState.rack.parts.filter((p) => !p.liveInput));
+  const section = $derived(picked?.itemId ? song?.sections.find((s) => s.itemId === picked.itemId) ?? null : null);
+  const track = $derived(picked?.trackId ? song?.tracks.find((t) => t.trackId === picked.trackId) ?? null : null);
+  let adding = $state({ kind: 'notes', partId: '', name: '' });
+  function openAddTrack() {
+    adding = { kind: 'notes', partId: $hostState.rack.focusedPartId || parts[0]?.partId || '', name: '' };
+    picked = { kind: 'add-track' };
   }
-  function moveEdge(event) {
-    if (!edgeDrag) return;
-    edgeDrag = { ...edgeDrag, bars: barsFromDrag(edgeDrag.startBars, event.clientX - edgeDrag.startX, edgeDrag.pxPerBar) };
-  }
-  function endEdge() {
-    if (edgeDrag && edgeDrag.bars !== edgeDrag.startBars) setArrangementItem(edgeDrag.itemId, { bars: edgeDrag.bars }, song.itemId);
-    edgeDrag = null;
-  }
-  function beginBlock(event, item, index) {
-    if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    blockDrag = { itemId: item.itemId, from: index, to: index, startX: event.clientX, moved: false };
-  }
-  function moveBlock(event) {
-    if (!blockDrag || playingThis) return;
-    const moved = blockDrag.moved || Math.abs(event.clientX - blockDrag.startX) > 6;
-    if (!moved) return;
-    const blocks = [...(stripElement?.querySelectorAll('[data-section-block]') ?? [])];
-    const mids = blocks.filter((_, i) => i !== blockDrag.from).map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2; });
-    blockDrag = { ...blockDrag, moved, to: dropIndex(mids, event.clientX, -1) };
-  }
-  function endBlock() {
-    if (!blockDrag) return;
-    if (blockDrag.moved && blockDrag.to !== blockDrag.from) moveArrangementItem(blockDrag.itemId, blockDrag.to, song.itemId);
-    else if (!blockDrag.moved) pickedSectionId = pickedSectionId === blockDrag.itemId ? '' : blockDrag.itemId;
-    blockDrag = null;
-  }
-  function blockKey(event, item, index) {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pickedSectionId = item.itemId; return; }
-    if (playingThis || !event.altKey) return;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      moveArrangementItem(item.itemId, Math.max(0, Math.min(song.sections.length - 1, index + (event.key === 'ArrowLeft' ? -1 : 1))), song.itemId);
-    }
-  }
-  function addSection(sceneId) {
-    if (!sceneId || !song) return;
-    addArrangementItem(sceneId, undefined, song.itemId, 8);
+  function addTrack() {
+    const name = adding.name.trim() || { notes: 'Notes', chords: 'Chords', drums: 'Drums' }[adding.kind];
+    addSongTrack(song.itemId, { kind: adding.kind, partId: adding.partId, name: freshName(name, song.tracks.map((t) => t.name)) });
+    picked = null;
   }
 </script>
 
@@ -193,7 +153,7 @@
         <button type="button" class="primary" data-testid="setlist-add-song" title="Add a song to the end of the set" onclick={addSong}>+ Song</button>
       </div>
       {#if songs.length === 0}
-        <div class="empty-hint">No songs yet. <strong>+ Song</strong> starts one; give it sections from your scenes.</div>
+        <div class="empty-hint">No songs yet. <strong>+ Song</strong> starts one, with a track for every instrument in your rack.</div>
       {/if}
       <div class="song-list" bind:this={listElement} role="listbox" aria-label="Songs">
         {#each songs as item, index (item.itemId)}
@@ -271,18 +231,11 @@
           {/if}
         </div>
 
-        {#key song.itemId}
-          <SongBackingFiles {song} />
-          {#key song.itemId}<CommandSequenceEditor owner={{ownerKind:"song",ownerId:song.itemId}} steps={song.commandSteps}/>{/key}
-              <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
-          <ShowOscCues cues={song.oscCues} onsave={oscCues => setSetlistItem(song.itemId,{oscCues})} />
-        {/key}
-
         <div class="timeline">
           <div class="timeline-head">
-            <span class="label">Sections{song.sections.length ? ` · ${shownTotal} bars` : ''}</span>
+            <span class="label">Sections{song.sections.length ? ` · ${totalBars(song.sections)} bars` : ''}</span>
             {#if song.sections.length}
-              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a block to move it · drag its edge to change its bars · click to edit'}</span>
+              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a section or a block to move it · click to open it'}</span>
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
@@ -291,62 +244,56 @@
                               onchange={(loop) => setArrangementOptions({ loop }, song.itemId)} />
             {/if}
           </div>
-          {#if song.sections.length === 0}
+          <SongGrid {performance} {song} {parts} playing={playingThis} {picked} onpick={(what) => (picked = what)} onaddtrack={openAddTrack} />
+          {#if song.sections.length === 0 && performance.scenes.some((s) => !s.songId)}
             <div class="no-sections">
-              <span>No sections: the song stays on</span>
+              <span>Or let the whole song stay on one scene:</span>
               <select class="setlist-scene" value={song.sceneId} data-testid="setlist-scene" aria-label={`${song.name} scene`}
                       onchange={(e) => setSetlistItem(song.itemId, { sceneId: e.currentTarget.value })}>
                 <option value="">no scene (keep the sound)</option>
                 {#if song.missing}<option value={song.sceneId}>scene is gone</option>{/if}
-                {#each performance.scenes as scene (scene.sceneId)}<option value={scene.sceneId}>{scene.name}</option>{/each}
+                {#each performance.scenes.filter((s) => !s.songId) as scene (scene.sceneId)}<option value={scene.sceneId}>{scene.name}</option>{/each}
               </select>
-              <span>until you add one.</span>
             </div>
-          {:else}
-            <div class="ruler" aria-hidden="true">
-              {#each ruler.marks as bar (bar)}<span style={`left:${((bar - 1) / Math.max(1, shownTotal)) * 100}%`}>{bar}</span>{/each}
-            </div>
-            <div class="strip" bind:this={stripElement}>
-              {#each song.sections as item, index (item.itemId)}
-                {@const colour = sceneColour(sceneIndex(item.sceneId))}
-                {@const playing = playingThis && performance.arrangement.currentIndex === index}
-                <div class="block" class:picked={pickedSectionId === item.itemId} class:playing class:missing={item.missing}
-                     class:moving={blockDrag?.itemId === item.itemId && blockDrag.moved}
-                     class:drop-before={blockDrag?.moved && blockDrag.to === index && blockDrag.from > index}
-                     class:drop-after={blockDrag?.moved && blockDrag.to === index && blockDrag.from < index}
-                     style={`flex:${shownBars(item)} 1 0; --block:${colour}`}
-                     data-section-block data-testid="song-section" role="button" tabindex="0"
-                     aria-label={`${item.name}, ${item.sceneName || 'missing scene'}, ${shownBars(item)} bars`}
-                     onpointerdown={(e) => beginBlock(e, item, index)} onpointermove={moveBlock}
-                     onpointerup={endBlock} onpointercancel={() => (blockDrag = null)} onkeydown={(e) => blockKey(e, item, index)}>
-                  <b>{item.name}</b>
-                  <small>{item.missing ? 'scene is gone' : item.sceneName} · {shownBars(item)}</small>
-                  {#if playing}<i class="progress" style={`width:${performance.arrangement.progress * 100}%`}></i>{/if}
-                  {#if !playingThis}
-                    <span class="edge" data-testid="song-section-edge" title="Drag to change its bars"
-                          role="presentation" onpointerdown={(e) => beginEdge(e, item)} onpointermove={moveEdge}
-                          onpointerup={endEdge} onpointercancel={() => (edgeDrag = null)}></span>
-                  {/if}
+          {/if}
+          {#if picked?.kind === 'block' && track && section}
+            {#key `${track.trackId}/${section.sceneId}`}<div class="under"><BlockEditor {performance} {song} {track} {section} {onOpenPattern} /></div>{/key}
+          {:else if picked?.kind === 'add-track' || (picked?.kind === 'track' && track)}
+            {@const isNew = picked.kind === 'add-track'}
+            <div class="under section-editor" data-testid="song-track-editor">
+              <label class="field">Name
+                <input type="text" value={isNew ? adding.name : track.name} placeholder="Bass, Lead, Drums…" onfocus={(e) => e.currentTarget.select()}
+                       oninput={(e) => { if (isNew) adding.name = e.currentTarget.value; }}
+                       onchange={(e) => { if (!isNew) setSongTrack(song.itemId, track.trackId, { name: e.currentTarget.value }); }} />
+              </label>
+              <label class="field">Instrument
+                <select value={isNew ? adding.partId : track.partId} onchange={(e) => (isNew ? (adding.partId = e.currentTarget.value) : setSongTrack(song.itemId, track.trackId, { partId: e.currentTarget.value }))}>
+                  {#if !parts.some((p) => p.partId === (isNew ? adding.partId : track.partId))}<option value={isNew ? adding.partId : track.partId}>Choose…</option>{/if}
+                  {#each parts as part (part.partId)}<option value={part.partId}>{hostPartTitle(part)}</option>{/each}
+                </select>
+              </label>
+              {#if isNew}
+                <div class="field">Plays
+                  <Segmented options={TRACK_KINDS} value={adding.kind} label="What the track plays" testid="song-track-kind" onchange={(kind) => (adding.kind = kind)} />
                 </div>
-              {/each}
+              {/if}
+              <span class="spacer"></span>
+              {#if isNew}
+                <button type="button" class="primary" data-testid="song-track-add" onclick={addTrack}>Add track</button>
+                <button type="button" onclick={() => (picked = null)}>Cancel</button>
+              {:else}
+                <HostConfirmButton identity={track.trackId} title="Remove this track and what is written on it" aria-label="Remove track" type="button" class="ghost danger"
+                                   onclick={() => { removeSongTrack(song.itemId, track.trackId); picked = null; }}>Remove track</HostConfirmButton>
+              {/if}
             </div>
           {/if}
-          {#if !playingThis}
-            <div class="add-row">
-              <select class="add-section" data-testid="song-add-section" aria-label="Add a section" value=""
-                      onchange={(e) => { addSection(e.currentTarget.value); e.currentTarget.value = ''; }}>
-                <option value="">+ Section from a scene…</option>
-                {#each performance.scenes as scene (scene.sceneId)}<option value={scene.sceneId}>{scene.name}</option>{/each}
-              </select>
-              {#if performance.scenes.length === 0}<span class="hint">Make scenes in the Launcher first.</span>{/if}
-            </div>
-          {/if}
-          {#if section && !playingThis}
-            <div class="section-editor" data-testid="song-section-editor">
+          {#if picked?.kind === 'section' && section && !playingThis}
+            <div class="under section-editor" data-testid="song-section-editor">
               <label class="field">Section
                 <input type="text" value={section.name} aria-label="Section name"
                        onchange={(e) => setArrangementItem(section.itemId, { name: e.currentTarget.value }, song.itemId)} />
               </label>
+              {#if !performance.scenes.find((scene) => scene.sceneId === section.sceneId)?.songId}
               <label class="field">Scene
                 <select value={section.sceneId} aria-label="Section scene"
                         onchange={(e) => setArrangementItem(section.itemId, { sceneId: e.currentTarget.value }, song.itemId)}>
@@ -354,13 +301,14 @@
                   {#each performance.scenes as scene (scene.sceneId)}<option value={scene.sceneId}>{scene.name}</option>{/each}
                 </select>
               </label>
+              {/if}
               <div class="field">Bars
                 <ScrubValue value={section.bars} min={1} max={128} step={1} label={`${section.name} bars`} testid="song-section-bars"
                             onchange={(bars) => setArrangementItem(section.itemId, { bars }, song.itemId)} />
               </div>
               <span class="spacer"></span>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
-                      onclick={() => { removeArrangementItem(section.itemId, song.itemId); pickedSectionId = ''; }}>Remove section</button>
+                      onclick={() => { removeArrangementItem(section.itemId, song.itemId); picked = null; }}>Remove section</button>
               {#key section.itemId}<CommandSequenceEditor owner={{ownerKind:"section",ownerId:section.itemId,songId:song.itemId}} steps={section.commandSteps}/>{/key}
               <label class="field notes-field section-chart">Lyrics and chords
                 <textarea rows="3" value={section.chart} spellcheck="false"
@@ -375,6 +323,13 @@
             </div>
           {/if}
         </div>
+
+        {#key song.itemId}
+          <SongBackingFiles {song} />
+          {#key song.itemId}<CommandSequenceEditor owner={{ownerKind:"song",ownerId:song.itemId}} steps={song.commandSteps}/>{/key}
+              <ShowMidiCues cues={song.midiCues} onsave={midiCues => setSetlistItem(song.itemId,{midiCues})} />
+          <ShowOscCues cues={song.oscCues} onsave={oscCues => setSetlistItem(song.itemId,{oscCues})} />
+        {/key}
 
         <label class="field notes-field">Notes for the stage
           <textarea class="setlist-notes" rows="3" placeholder="lyrics, cues (CHORUS: scene 2)…"
@@ -434,7 +389,7 @@
   .accept { outline:1px dashed var(--host-accent); outline-offset:-1px; }
   .song-row.over,.scene-targets .over { background:var(--host-accent-surface,#28473d); outline-style:solid; }
   .songs-page { flex-direction: column; gap: 14px; width: 100%; }
-  .songs-grid { display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); gap: 14px; width: 100%; align-items: start; }
+  .songs-grid { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; width: 100%; align-items: start; }
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }
   .before-show { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
   .set-head, .song-head, .timeline-head, .song-foot, .add-row, .section-editor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -468,28 +423,9 @@
   .field.inline { flex-direction: row; align-items: center; gap: 6px; }
   .name-field input { font-size: 16px; font-weight: 650; width: 220px; }
   .timeline { display: flex; flex-direction: column; gap: 6px; }
-  .no-sections { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--host-text-soft, #9aa5b1);
-                 padding: 10px; border: 1px dashed var(--host-line); border-radius: 6px; }
-  .setlist-scene { width: 180px; }
-  .ruler { position: relative; height: 14px; font: 10px var(--host-font-mono, monospace); color: var(--host-text-dim, #6c7783); }
-  .ruler span { position: absolute; top: 0; padding-left: 3px; border-left: 1px solid var(--host-line); }
-  .strip { display: flex; gap: 3px; height: 58px; }
-  .block { position: relative; min-width: 34px; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 12px 6px 8px;
-           border-radius: 6px; background: var(--block); color: #0d1115; overflow: hidden; cursor: grab; touch-action: none; user-select: none; box-sizing: border-box; }
-  .block b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .block small { font: 600 10px var(--host-font-mono, monospace); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .block.picked { box-shadow: 0 0 0 2px #fff inset; }
-  .block.playing { box-shadow: 0 0 0 2px var(--skin-on, #58d68d) inset; }
-  .block.missing { background: repeating-linear-gradient(135deg, var(--skin-gridS, #3a4450) 0 6px, var(--skin-grid, #2c343d) 6px 12px); color: var(--skin-warn, #d9a441); }
-  .block.moving { opacity: .55; }
-  .block.drop-before { box-shadow: -3px 0 0 #fff; }
-  .block.drop-after { box-shadow: 3px 0 0 #fff; }
-  .block:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-  .block .progress { position: absolute; left: 0; bottom: 0; height: 4px; background: #0d1115aa; }
-  .block .edge { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: ew-resize; touch-action: none; }
-  .block .edge::after { content: ''; position: absolute; right: 3px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: #0d111588; }
-  .add-section { width: 220px; }
-  .section-editor { padding: 8px 10px; border: 1px solid var(--host-line); border-radius: 6px; background: var(--host-surface, #171c21); }
+  .no-sections { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--host-text-soft, #9aa5b1); }
+  .setlist-scene { width: 200px; }
+  .under { margin-top: 6px; padding: 12px; border: 1px solid var(--host-line); border-radius: 6px; background: var(--host-surface, #171c21); }
   .section-chart { flex-basis: 100%; }
   .section-chart textarea { font-family: monospace; }
   .notes-field textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; }
