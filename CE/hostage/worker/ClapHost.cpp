@@ -856,7 +856,11 @@ std::vector<ScannedClass> scanClapModule (const fs::path& file, std::string& err
             item.version = entry->version ? entry->version : "";
             for (auto f = entry->features; f && *f; ++f)
                 if (std::strcmp (*f, CLAP_PLUGIN_FEATURE_INSTRUMENT) == 0) item.isInstrument = true;
-            item.category = item.isInstrument ? "Instrument" : "Effect";
+            // Its features in the shape VST3 gives sub-categories ("Fx|reverb|stereo"), so the
+            // page can sort effects by kind whatever their format.
+            item.category = item.isInstrument ? "Instrument" : "Fx";
+            for (auto f = entry->features; f && *f; ++f)
+                if (std::strcmp (*f, CLAP_PLUGIN_FEATURE_INSTRUMENT) != 0) item.category += std::string ("|") + *f;
             // ported: the old framework's hash of the id; FNV-1a's low 32 bits now (identity is
             // the id itself, ceClapId; this number only fills the attribute).
             std::uint64_t hash = 14695981039346656037ull;

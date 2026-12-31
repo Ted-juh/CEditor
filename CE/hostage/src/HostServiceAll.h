@@ -48,6 +48,7 @@
 #include "MiniXml.h"
 #include "NamedPipe.h"
 #include "OneShotSampler.h"
+#include "BuiltInEffects.h"
 #include "ParameterModel.h"
 #include "PatchDiff.h"
 #include "PlatformMatrix.h"

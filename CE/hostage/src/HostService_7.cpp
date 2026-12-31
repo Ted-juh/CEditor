@@ -3457,6 +3457,11 @@ const PluginClassRecord* InstrumentHostService::findClass (const std::string& ce
                 return &record;
             }
 
+    if (const auto* own = builtin::findEffect (ceId))
+    {
+        if (moduleOut != nullptr) *moduleOut = &builtin::effectsModule();
+        return own;
+    }
     return nullptr;
 }
 
@@ -3763,6 +3768,8 @@ cv::Value InstrumentHostService::buildStatePayload()
             obj.set ("name",    record.name);
             obj.set ("vendor",  record.vendor);
             obj.set ("version", record.version);
+            obj.set ("category", record.category);
+            obj.set ("builtIn", builtin::findEffect (record.ceId) != nullptr);
             if (const auto token = PluginSnapshotRegistry::instance()
                                      .publish (record.ceId, artworkFor (record));
                 ! token.empty())
@@ -3783,6 +3790,8 @@ cv::Value InstrumentHostService::buildStatePayload()
         for (const auto& record : catalog->instrumentClasses())
             instruments.push_back (classToVar (record));
 
+        for (const auto& record : builtin::effectsModule().classes)
+            effectClasses.push_back (classToVar (record));
         for (const auto& record : catalog->effectClasses())
             effectClasses.push_back (classToVar (record));
 
@@ -3844,6 +3853,7 @@ cv::Value InstrumentHostService::buildStatePayload()
             e.set ("pluginCeId",   slot.pluginCeId);
             e.set ("pluginName",   slot.pluginName);
             e.set ("pluginVendor", slot.pluginVendor);
+            e.set ("builtIn",      builtin::findEffect (slot.pluginCeId) != nullptr);
             e.set ("failSilent", slot.failSilent);
             e.set ("laneB", slot.laneB);
             e.set ("mix", (double) slot.mix);

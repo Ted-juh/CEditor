@@ -209,7 +209,18 @@ you are editing.
   Older racks can contain a combined **Note shaping** block. Choose **Split Note shaping into modules** inside that block to edit Velocity, Key and Chords separately. After a split, chord trigger ranges receive the output of Key. Rack history can undo the split.
 
   On **Articulations**, E1 chooses the entry to edit. The eight drum pads activate entries in the current group of eight on that part. The highlighted entry follows a trigger played from the keyboard as well. Velocity and Expression display the response curve and the last measured input and output. The Latch page shows the notes the module is still holding.
-  Click the instrument or an effect and up to 18 of its own settings show in the dock: the ones you
+
+  The **+** under **Sound (effects)** lists every effect you can add. HoSTage has four of its own,
+  which need no plug-in: **Reverb**, **Delay**, **Compressor** and **EQ**. Your plug-ins come after them.
+  The buttons above the list show one kind at a time, such as every reverb you have. HoSTage goes by what
+  a plug-in says it is, or by its name if it says nothing; the rest are under **Other**. CLAP and LV2
+  plug-ins found by an earlier version are sorted by name until you scan again.
+
+  HoSTage's own effects have no window: all their settings are in the dock, beside a picture of what
+  they do. Reverb starts at 25% **Mix** and Delay at 30%, so you still hear the dry sound; on a return
+  they start at 100%.
+
+  Click the instrument or a plug-in effect and up to 18 of its own settings show in the dock: the ones you
   marked with **☆** first, then the ones you moved last, then the plug-in's first ones. **All settings**
   opens the full list in Params, and **Open plug-in window** opens the plug-in itself. A few plug-ins
   share no settings with HoSTage; for those there is only the window.
@@ -1072,7 +1083,7 @@ go, and the others leave it alone.
 
 In Rack, choose **+ Audio input**. In its **Routing** tab, choose the interface channel, select **Stereo pair** for two adjacent channels, and set input trim. The Mixer input meter shows the level arriving at the interface even while the part is muted. CLIP lights at 0 dBFS. Check this meter before unmuting. Input parts open muted whenever a show is recalled.
 
-Add processors in **Chain → Audio**. For a vocoder or other effect that accepts notes, choose its driving part in **Chain → Insert MIDI → MIDI from**. Each insert offers **On failure**. **Pass dry** keeps the incoming sound audible. **Silence** is useful for an amp simulator whose unprocessed guitar signal should stay out of the PA. **Mute inputs** beside Panic silences all live inputs together, including in Stage.
+Add processors with the **+** under **Sound (effects)** in **Chain**. For a vocoder or other effect that accepts notes, choose its driving part in **Chain → Insert MIDI → MIDI from**. Each plug-in effect offers **If it stops working**. **Pass the dry sound** keeps the incoming sound audible. **Silence** is useful for an amp simulator whose unprocessed guitar signal should stay out of the PA. **Mute inputs** beside Panic silences all live inputs together, including in Stage.
 
 To measure the interface's round trip, connect line output 1 to line input 1 with a cable and disable hardware direct monitoring on that return. Open **Audio & MIDI → Measure round trip**. HoSTage briefly suspends rack playback, sends a quiet coded click, measures its return, and resumes playback. A successful reading belongs to the particular driver, input, output, sample rate and buffer size.
 

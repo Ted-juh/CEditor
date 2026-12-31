@@ -3144,6 +3144,7 @@ bool InstrumentHostService::showFloatingOnly (const std::string& id, cr::Process
 
 bool InstrumentHostService::editorCannotBeShown (cr::Processor& processor)
 {
+    if (builtin::isEffect (processor)) return true;   // set in the dock; it has no window
     const auto* proxy = dynamic_cast<IsolatedPluginProxy*> (&processor);
     if (proxy == nullptr || proxy->hasEditor() || proxy->editorNote().empty())
         return false;

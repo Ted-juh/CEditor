@@ -1408,6 +1408,9 @@ private:
         gets the ids of those kept. The rest are reloaded. */
     void applyPerformance (Performance&& performance, std::vector<std::string>* keptPlugins = nullptr);
     /** Mirrors requestInstrument for an effect slot, through the rack's effect transaction. */
+    /** An empty insert at the end of the chain, its Mix where this effect should start: part way for
+        HoSTage's own reverb and delay, but full on a return, which carries only the effect. */
+    std::string addEffectSlotFor (const std::string& chainId, const std::string& ceId);
     void requestEffect (const std::string& effectId, const std::string& ceId,
                         std::function<void (bool, const std::string&)> completion = {},
                         bool failoverAttempt = false,

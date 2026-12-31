@@ -1876,7 +1876,11 @@ std::vector<ScannedClass> scanLv2Bundle (const fs::path& bundle, std::string& er
         item.vendor = plugin.vendor;
         item.version = plugin.version;
         item.isInstrument = plugin.instrument;
-        item.category = plugin.instrument ? "Instrument" : "Effect";
+        // Its LV2 classes in the shape VST3 gives sub-categories ("Fx|ReverbPlugin"), as CLAP's are.
+        item.category = plugin.instrument ? "Instrument" : "Fx";
+        for (const auto& type : plugin.classes)
+            if (const auto name = type.rfind ('#'); ! plugin.instrument && name != std::string::npos)
+                item.category += "|" + type.substr (name + 1);
         // The identity is the URI itself (ceLv2Uri); this number only fills the attribute, as CLAP's.
         std::uint64_t hash = 14695981039346656037ull;
         for (const auto c : item.classId) { hash ^= (std::uint8_t) c; hash *= 1099511628211ull; }

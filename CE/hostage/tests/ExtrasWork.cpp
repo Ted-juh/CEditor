@@ -17,6 +17,7 @@
 #include "BackingFilePlayer.h"
 #include "MidiClockSender.h"
 #include "OneShotSampler.h"
+#include "BuiltInEffects.h"
 #include "FeedbackFinder.h"
 #include "HostShow.h"
 #include "HostageManifest.h"
@@ -320,6 +321,39 @@ int main()
         OneShotSampler again (folder);
         again.setState (state.data(), state.size());
         check (textOf (prop (itemOf (again.settings(), 0), "asset")) == "kick.wav", "the kit comes back from its state");
+
+        // HoSTage's own effects: each makes sound of a click and a note, none runs away, and the
+        // reverb goes on after the sound has stopped and has died away when its Decay is over.
+        for (const auto& record : builtin::effectsModule().classes)
+        {
+            auto effect = builtin::createEffect (record.ceId, [] { return 120.0; });
+            check (effect != nullptr && builtin::isEffect (*effect), ("HoSTage makes its own " + record.name).c_str());
+            if (effect == nullptr) continue;
+            effect->prepare (48000, 512);
+            cr::AudioBuffer audio (2, 512);
+            const auto blockPeak = [&] (bool sounding, int at)
+            {
+                auto run = audio.block();
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 512; ++i)
+                        audio.channel (c)[i] = sounding ? 0.5f * (float) std::sin (2 * pi * 440 * (at + i) / 48000) : 0.0f;
+                midi.clear();
+                effect->process (run, midi);
+                float most = 0;
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 512; ++i) most = std::max (most, std::isfinite (audio.channel (c)[i]) ? std::abs (audio.channel (c)[i]) : 100.0f);
+                return most;
+            };
+            float loudest = 0, after = 0, end = 0;
+            for (int b = 0; b < 94; ++b) loudest = std::max (loudest, blockPeak (true, b * 512));
+            for (int b = 0; b < 94; ++b) after = std::max (after, blockPeak (false, 0));
+            for (int b = 0; b < 470; ++b) end = blockPeak (false, 0);
+            check (loudest > 0.02f && loudest < 2.0f, (record.name + " passes a note at a sensible level").c_str());
+            check (end < 0.001f, (record.name + " falls silent in the end").c_str());
+            if (record.name == "Reverb") check (after > 0.01f, "Reverb goes on after the note");
+            const auto kept = effect->getState();
+            check (effect->trySetState (kept.data(), kept.size()), (record.name + " takes its own state back").c_str());
+        }
 
         // A song's stem beside the rack: silent while stopped, sounding once the clock runs,
         // from the region's start, at a device rate that is not the file's.

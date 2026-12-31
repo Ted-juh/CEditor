@@ -1935,6 +1935,7 @@ void InstrumentHostService::checkSetlistSoundcheck()
         const ModuleRecord* module = nullptr;
         if (findClass (ceId, &module) == nullptr || module == nullptr) return "not in the plug-in catalogue";
         if (const auto why = module->unavailableReason(); ! why.empty()) return why;
+        if (module == &builtin::effectsModule()) return {};
         if (! pathExists (cb::pathFromUtf8 (module->path))) return "plug-in file is missing";
         return safeModeRefusal (module->path);
     };

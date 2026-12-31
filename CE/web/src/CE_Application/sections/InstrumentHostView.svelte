@@ -2223,8 +2223,8 @@
               {/each}
             </select>
             <span class="target-context-path" data-testid="target-context-path">{paramContext.ownerLabel}{paramContext.effect ? ` › ${paramContext.label}` : ''}</span>
-            <button type="button" title={floatingOnly(paramTargetId) ? floatingHint : undefined} class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
-              onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{editorIsOpen(paramTargetId) ? "Close editor" : floatingOnly(paramTargetId) ? "Open floating editor" : "Open editor"}</button>
+            {#if !paramContext.effect?.builtIn}<button type="button" title={floatingOnly(paramTargetId) ? floatingHint : undefined} class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
+              onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{editorIsOpen(paramTargetId) ? "Close editor" : floatingOnly(paramTargetId) ? "Open floating editor" : "Open editor"}</button>{/if}
           {/if}
         </div>
       {/if}
@@ -2295,6 +2295,7 @@
                   </label>
                   <PropertyToggle compact label="Byp" value={effect.bypassed} ariaLabel={`Bypass ${effect.pluginName}`}
                                   onchange={(on) => setEffectBypassed(effect.effectId, on)} />
+                  {#if !effect.builtIn}
                   <button type="button" class="toggle" disabled={!effect.hasProcessor}
                           class:on={editorIsOpen(effect.effectId)}
                           title={floatingOnly(effect.effectId) ? floatingHint : "Show the effect's own interface"}
@@ -2306,6 +2307,7 @@
                           onclick={() => ($hostState.floatingEditorPartIds.includes(effect.effectId)
                                             ? closeEditorWindow(effect.effectId)
                                             : floatEditor(effect.effectId))}>⧉</button>
+                  {/if}
                   <button type="button" class="toggle" disabled={!effect.hasProcessor}
                           class:on={paramTargetId === effect.effectId}
                           aria-label={`Inspect insert ${index + 1} ${effect.pluginName} parameters`}

@@ -288,6 +288,7 @@ struct EffectUnit final : ProcessorUnit
     void setWet (float wet) noexcept          { requestedWet.store (wet); }
     void setBypass (bool bypass, bool initial = false) noexcept
     {
+        if (bypass && ! initial) readTail();   // its settings may have made it longer since it was prepared
         requestedBypass.store (bypass);
         if (initial) wetFeed = bypass ? 0.0 : 1.0;
     }
@@ -300,9 +301,8 @@ struct EffectUnit final : ProcessorUnit
         wetFeed = requestedBypass.load() ? 0.0 : 1.0;
         wetLevel = requestedWet.load();
         feedStep = 1.0 / std::max (1.0, rate * .005);
-        double seconds = 0;
-        guarded ([&] { seconds = processor->tailSeconds(); });
-        tailSamples = (long long) (std::clamp (std::isnan (seconds) ? 0.0 : seconds, 0.0, 600.0) * rate);
+        tailRate = rate;
+        readTail();
         remainingTail = 0;
         const int delay = std::max (1, latency());
         dryDelay.allocate (channels, delay);
@@ -340,6 +340,7 @@ struct EffectUnit final : ProcessorUnit
         if (bypass && wetFeed == 0 && remainingTail == 0 && lat == 0)
             return;
         const double targetWet = requestedWet.load();
+        const auto tail = tailSamples.load (std::memory_order_relaxed);
         const bool mix = (bypass || wetFeed < 1 || targetWet < 1 || wetLevel < 1 || lat > 0)
                          && frames <= bypassMix.frames() && ! isDisabled();
         bool processWet = true;
@@ -352,7 +353,7 @@ struct EffectUnit final : ProcessorUnit
             {
                 wetFeed = bypass ? std::max (0.0, wetFeed - feedStep) : std::min (1.0, wetFeed + feedStep);
                 wetLevel += std::clamp (targetWet - wetLevel, -feedStep, feedStep);
-                gains[(size_t) n] = wetLevel * ((tailSamples > 0 || delayed) ? 1.0 : wetFeed);
+                gains[(size_t) n] = wetLevel * ((tail > 0 || delayed) ? 1.0 : wetFeed);
                 for (int ch = 0; ch < channels; ++ch)
                 {
                     const double input = audio.channel (ch)[n];
@@ -364,12 +365,12 @@ struct EffectUnit final : ProcessorUnit
                         drySample = previous;
                     }
                     bypassMix.channel (ch)[n] = (float) drySample;
-                    if (tailSamples > 0 || delayed) audio.channel (ch)[n] = (float) (input * wetFeed);
+                    if (tail > 0 || delayed) audio.channel (ch)[n] = (float) (input * wetFeed);
                 }
                 if (delayed && ++delayIndex == lat) delayIndex = 0;
             }
             if (wasFeeding || wetFeed > 0)
-                remainingTail = tailSamples + lat;
+                remainingTail = tail + lat;
             else
             {
                 processWet = remainingTail > 0;
@@ -423,6 +424,14 @@ protected:
     }
 
 private:
+    /** Main thread: how long the effect goes on sounding with its settings as they are now. */
+    void readTail() noexcept
+    {
+        double seconds = 0;
+        guarded ([&] { seconds = processor->tailSeconds(); });
+        tailSamples.store ((long long) (std::clamp (std::isnan (seconds) ? 0.0 : seconds, 0.0, 600.0) * tailRate), std::memory_order_relaxed);
+    }
+
     // The dry delay's length as the audio thread has it: latency() moves first, on the main
     // thread, and the buffer follows through pendingDelay under handoverBusy.
     int dryLatency = 0, delayChannels = 1, pendingLatency = 0;
@@ -432,7 +441,9 @@ private:
     std::atomic<bool> requestedBypass { false }, failSilent { false };
     std::atomic<float> requestedWet { 1 };
     double wetLevel = 1, wetFeed = 1.0, feedStep = 1.0;
-    long long tailSamples = 0, remainingTail = 0;
+    std::atomic<long long> tailSamples { 0 };
+    long long remainingTail = 0;
+    double tailRate = 48000;
     int delayIndex = 0;
     AudioBuffer dry, dryDelay, bypassMix;
     std::vector<double> gains;

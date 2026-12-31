@@ -118,6 +118,14 @@ export function moduleSummary(slot, part, tempo = 120) {
   return 'transpose · scale · chord · velocity';
 }
 
+/** What each of HoSTage's own effects does, for the same list. */
+export const EFFECT_HINTS = {
+  'hostage.builtin.reverb': 'Puts the sound in a room or a hall',
+  'hostage.builtin.delay': 'Echoes, in time with the song',
+  'hostage.builtin.compressor': 'Evens out loud and soft',
+  'hostage.builtin.eq': 'Lows, mids and highs, up or down',
+};
+
 /** What each note module does, for the list you add one from. */
 export const MODULE_HINTS = {
   arp: 'Plays a held chord one note at a time',
