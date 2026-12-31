@@ -82,13 +82,19 @@
   .picture { width: 100%; max-width: 640px; background: var(--host-field, #12171b); border: 1px solid var(--host-line-soft, #2c353e); border-radius: 5px; }
   .grid { stroke: var(--host-line-soft, #2c353e); }
   .grid.beat { stroke: var(--host-line, #3b4652); }
-  .axis { font: 9px var(--host-font-mono, monospace); fill: var(--host-text-faint, #65717c); }
-  .label { font: 10px var(--host-font-mono, monospace); fill: var(--host-text-soft, #aab5be); }
+  .axis { font: 12px var(--host-font-mono, monospace); fill: var(--host-text-faint, #65717c); }
+  .label { font: 12px var(--host-font-mono, monospace); fill: var(--host-text-soft, #aab5be); }
   .len { fill: var(--host-accent, #5b9bd5); opacity: .45; }
   .hit { fill: var(--host-accent, #5b9bd5); }
   .first { fill: var(--host-accent-strong, #79b9ee); }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub { font-size: 11px; color: var(--host-text-faint, #65717c); }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
+  .sub { font-size: 12px; color: var(--host-text-faint, #65717c); }
+  /* In a wide dock the picture stands beside the controls, so the dock stays short. */
+  @container module (min-width: 1000px) {
+    .editor { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: 26px; }
+    .editor > :global(*) { grid-column: 2; }
+    .editor > .picture { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+  }
 </style>

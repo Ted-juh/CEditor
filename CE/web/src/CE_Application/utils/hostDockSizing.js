@@ -1,12 +1,13 @@
 /** Content-aware sizing for the Hostage editor dock. */
 
-export const HOST_DOCK_TABS = Object.freeze(['sounds', 'zone', 'midi', 'inserts', 'routing', 'params', 'rack']);
+export const HOST_DOCK_TABS = Object.freeze(['sounds', 'zone', 'chain', 'routing', 'params', 'rack']);
 
 const TAB_MINIMUMS = Object.freeze({
   sounds: 360,
   zone: 170,
-  midi: 220,
-  inserts: 170,
+  // Tall enough for a plug-in's settings and for the arpeggiator, so the dock keeps still while
+  // you click from block to block.
+  chain: 440,
   routing: 190,
   params: 240,
   rack: 220,
@@ -31,12 +32,13 @@ export function clampDockHeight(height, availableHeight = 0) {
   return Math.max(minimum, Math.min(maximum, Math.round(numeric)));
 }
 
-export function preferredDockHeight(tab, contentHeight = 0, availableHeight = 0) {
+// `chromeHeight` is everything of the dock that is not the tab's content: the grip, the tab bar,
+// the row that says which part you edit where a tab has one, and the body's padding.
+export function preferredDockHeight(tab, contentHeight = 0, availableHeight = 0, chromeHeight = 54) {
   // A scrolling preset list fills its dock; fitting thousands of rows would always maximise it.
   if (tab === 'sounds') return clampDockHeight(TAB_MINIMUMS.sounds, availableHeight);
   const tabMinimum = TAB_MINIMUMS[tab] ?? 200;
-  // Tab bar, resize grip and vertical body padding together occupy about 54 px.
-  const contentFit = Math.max(0, Number(contentHeight) || 0) + 54;
+  const contentFit = Math.max(0, Number(contentHeight) || 0) + chromeHeight;
   return clampDockHeight(Math.max(tabMinimum, contentFit), availableHeight);
 }
 

@@ -6,12 +6,11 @@
 
 <script>
   /**
-   * The strip above every MIDI module: its presets (saved by name, per module type, for every
+   * In a MIDI module's header: its presets (saved by name, per module type, for every
    * rack), an A/B switch to compare two versions while playing, and for Strum, Humanize, Echo and
    * Chance an Amount that scales the effect, which a control-page knob can ride.
    */
   import ModulationTarget from '../ModulationTarget.svelte';
-  import ModulationSources from '../ModulationSources.svelte';
   import ScrubValue from '../../components/controls/ScrubValue.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
@@ -65,11 +64,9 @@
       <button type="button" class="ctl chip add" data-testid="module-save" onclick={() => (naming = '')}>+ save preset</button>
     {/if}
   </div>
-  <span class="grow"></span>
   <Segmented options={[{ value: 'A', label: 'A', title: 'Version A' }, { value: 'B', label: 'B', title: 'Version B: starts as a copy of A' }]}
              value={side} label="Compare A and B" testid="module-ab" onchange={flip} />
   {#if AMOUNT.includes(slot.type)}
-    <ModulationSources />
     <ModulationTarget targetId={partId} parameterId={'@amount:' + slot.slotId} label="Module amount">
     <span class="amount">
       <span class="lbl">Amount</span>
@@ -82,13 +79,11 @@
 </div>
 
 <style>
-  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; padding-bottom: 6px;
-         border-bottom: 1px solid var(--host-line-soft, #2c353e); }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .presets { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
   .preset { display: inline-flex; align-items: center; }
-  .grow { flex: 1; }
-  .chip { font: 500 11px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
-          background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 2px 9px; }
+  .chip { font: 500 13px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
+          background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
   .chip:hover { border-color: var(--host-accent, #5b9bd5); }
   .chip.add { border-style: dashed; }
   .chip:disabled { opacity: .45; cursor: default; }
@@ -96,5 +91,5 @@
   input { font: 12px var(--host-font, sans-serif); color: var(--host-text, #d9e0e6); background: var(--host-bg-deep, #101418);
           border: 1px solid var(--host-line, #3b4652); border-radius: 3px; padding: 3px 7px; width: 150px; }
   .amount { display: inline-flex; align-items: center; gap: 6px; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
+  .lbl { font-size: 13px; color: var(--host-text-dim, #8d99a5); }
 </style>

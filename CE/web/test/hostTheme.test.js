@@ -62,6 +62,6 @@ test('child panels no longer copy a private standard-control theme', () => {
   }
 
   assert.match(section('HostMixerPanel.svelte'), /var\(--host-surface-raised\)/);
-  assert.match(section('MidiChainPanel.svelte'), /var\(--host-accent-surface\)/);
+  assert.match(section('chain/MidiModuleEditor.svelte'), /var\(--host-accent-surface\)/);
   assert.match(section('HostSurfacePanel.svelte'), /var\(--host-radius-panel\)/);
 });

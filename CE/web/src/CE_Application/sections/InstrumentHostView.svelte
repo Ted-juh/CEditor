@@ -51,22 +51,20 @@
     hostMidiLearn, learnControlSlotMidi, cancelMidiLearn, clearControlSlotMidi,
     hostParamLearn, learnControlSlotParameter, cancelLearnControlSlotParameter,
     toggleParameterFavourite, parameterShortlist,
-    hostArpStep,
     hostCanvasDrag, transferChainBlock, loadLibraryRecord, loadPartFile, importShowDocument,
-    hostChordLearn, learnKeyChord, cancelKeyChordLearn, clearKeyChord,
     walkPartPreset,
     setPresetAudition,
     generateControlPages,
 
     saveUserPreset, saveRackToLibrary, saveChainToLibrary,
 
-    addEffect, removeEffect, moveEffect, setInsertLane, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
+    addEffect, removeEffect, moveEffect, setEffectMix, setEffectFailSilent, setEffectBypassed, openEffectEditor,
     reorderIndexForDrop, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
     addMacro, removeMacro, renameMacro, setMacroValue, addMacroTarget, removeMacroTarget, setMacroTargetOptions,
     addReturn, removeReturn, renameReturn, setReturnLevel, setSendLevel, showSurfaceStagePage,
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram, setPluginMidiOutput,
-    setPartMidiSource, hostKeyboardMode, showPartRange, showKeyboardPlay, partColor, midiSourceWouldLoop,
+    hostKeyboardMode, showPartRange, showKeyboardPlay, partColor,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
     clearHardwarePatch, sendHardwarePatch, setHardwareRestorePolicy, setHardwareHandshake,
     hostPatchCapture, hostPatchSends, hostPatchPrompt,
@@ -74,8 +72,6 @@
     transportPlay, transportContinue, transportStop, setTransportPosition,
     setTempo, setTimeSignature, setExternalClock,
     setPartArp, setPartMidiFx,
-    midiSlotTypes, midiSlotLabels,
-    addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions,
     setStageLock, beginStageUnlock, cancelStageUnlock,
     surfaceStatusText,
   } from '../stores/instrumentHost.js';
@@ -108,8 +104,7 @@
   import PerformancePanel from './PerformancePanel.svelte';
   import HostMixerPanel from './HostMixerPanel.svelte';
   import LayerGroupsPanel from './LayerGroupsPanel.svelte';
-  import BuildPatternHead from './performance/BuildPatternHead.svelte';
-  import MidiChainPanel from './MidiChainPanel.svelte';
+  import ChainView from './chain/ChainView.svelte';
   import HostRackCanvas from './HostRackCanvas.svelte';
   import PluginTile from './PluginTile.svelte';
   import HostPartCost from './HostPartCost.svelte';
@@ -342,9 +337,7 @@
   // rack-wide chains apply, and the parameter view appears once something is inspectable.
   let dockOpen = $state(true);
   let dockTab = $state('sounds');
-  let chainSection = $state('midi');
-  let chainSlot = $state('');
-  let chainEffect = $state('');
+  let chainSelected = $state('');     // the block open in the Chain tab
   let dockExpanded = $state(false);
   let soundCatalogueOpen = $state(false);
   let soundsDockActive = $derived(dockOpen && dockTab === 'sounds');
@@ -379,6 +372,8 @@
   let dockHeight = $state(preferredDockHeight('sounds'));
   let buildContentHeight = $state(0);
   let dockContentElement = $state(null);
+  let dockElement = $state(null);
+  let dockBodyElement = $state(null);
   let dockFitRequest = 0;
   let gripping = $state(false);
   let gripStartY = 0;
@@ -412,7 +407,10 @@
     await tick();
     if (request !== dockFitRequest || tab !== dockTab || !dockOpen) return;
     const remembered = dockHeights[tab];
-    const preferred = preferredDockHeight(tab, dockContentElement?.scrollHeight ?? 0, buildContentHeight);
+    // Measured, not a fixed figure: some tabs have a row above the body that others do not.
+    const chrome = dockElement && dockBodyElement
+      ? dockElement.offsetHeight - dockBodyElement.clientHeight + 22 : undefined;
+    const preferred = preferredDockHeight(tab, dockContentElement?.scrollHeight ?? 0, buildContentHeight, chrome);
     dockHeight = dockExpanded
       ? Math.max(140, buildContentHeight - 180)
       : clampDockHeight(remembered ?? preferred, buildContentHeight);
@@ -658,7 +656,8 @@
     // not belong here: measuring the dock on every beat would turn layout into a metronome.
     const contentStamp = [
       dockTab, buildContentHeight, focusedPartId, paramTargetId,
-      focusedPart?.midiSlots?.length ?? 0,
+      focusedPart?.midiChain?.length ?? 0,
+      dockTab === 'chain' ? chainSelected : '',
       focusedPart?.effects?.length ?? 0,
       visibleParameters.length,
       $hostState.rack.returns.length,
@@ -2135,7 +2134,7 @@
        parameter view, and the rack-wide chains. The column above is a list of parts you
        pick from; this is what you picked. Tabs, not scrolling, is the whole point. -->
   <div class="host-dock" class:comparing={!!$hostState.heldSoundPart} class:collapsed={!dockOpen} class:sounds-dock={dockTab === 'sounds'} data-testid="host-dock"
-       style={dockOpen ? `height:${dockHeight}px` : null} aria-label="Editor dock">
+       bind:this={dockElement} style={dockOpen ? `height:${dockHeight}px` : null} aria-label="Editor dock">
     {#if dockOpen}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="dock-grip" role="separator" aria-label="Resize the dock" aria-orientation="horizontal"
@@ -2153,6 +2152,9 @@
       {/each}
       {#if !dockOpen || dockTab === 'rack'}
         <span class="dock-subject">{dockSubject}</span>
+      {:else if dockTab !== 'sounds'}
+        <!-- Keeps Mark, the size and the collapse button at the right on every tab. -->
+        <span class="dock-gap"></span>
       {/if}
       {#if dockTab === 'sounds'}
         <button type="button" class="ghost" data-testid="sounds-open-page"
@@ -2193,7 +2195,7 @@
       </div>
     {/if}
     {#if dockOpen}
-      {#if dockTab !== 'rack'}
+      {#if dockTab !== 'rack' && !(dockTab === 'chain' && focusedPart)}
         <div class="dock-target-context" data-testid="dock-target-context">
           {#if dockTab === 'params' && paramContext && !paramContext.part}
             <span class="target-owner" data-testid="target-owner">{paramContext.ownerLabel}</span>
@@ -2223,23 +2225,20 @@
             <span class="target-context-path" data-testid="target-context-path">{paramContext.ownerLabel}{paramContext.effect ? ` › ${paramContext.label}` : ''}</span>
             <button type="button" title={floatingOnly(paramTargetId) ? floatingHint : undefined} class="ghost target-open-editor" disabled={paramContext.effect ? !paramContext.effect.hasProcessor : !paramContext.part?.hasInstrument}
               onclick={() => paramContext.effect ? toggleEffectEditor(paramTargetId) : toggleEditor(paramContext.part)}>{editorIsOpen(paramTargetId) ? "Close editor" : floatingOnly(paramTargetId) ? "Open floating editor" : "Open editor"}</button>
-          {:else if dockTab === 'chain'}
-            <span class="target-context-path">Signal chain</span>
           {/if}
         </div>
       {/if}
-      <div class="dock-body" data-testid="dock-body">
+      <div class="dock-body" data-testid="dock-body" bind:this={dockBodyElement}>
         <div class="dock-body-content" bind:this={dockContentElement}>
         <!-- Declared before anything renders it: the insert chain is drawn three times
-             here (a part, the master, each return) and it is one shape. -->
+             here (the master, each return, each bus) and it is one shape. A part's is in ChainView. -->
           {#snippet effectChain(chain, chainId, title, testId)}
-            {@const ownerPart = $hostState.rack.parts.find(p => p.partId === chainId)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="fx-chain" class:drop-ready={$hostCanvasDrag.kind === 'effect'}
                  ondragover={e => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
                  ondrop={e => { if ($hostCanvasDrag.kind === 'effect') {
                    e.preventDefault(); addEffect(chainId,$hostCanvasDrag.id); fxDragEnd(); } }}
-                 data-testid={testId ?? (chainId === 'master' ? 'host-master-fx' : 'host-part-fx')}>
+                 data-testid={testId ?? 'host-master-fx'}>
               <div class="fx-head">
                 <strong>{title}</strong>
                 <select value="" aria-label={`Add an effect to ${title}`}
@@ -2250,30 +2249,6 @@
                   {/each}
                 </select>
               </div>
-              {#if ownerPart && $hostState.rack.parts.length > 1}
-                <label>Duck under
-                  <select disabled={routingEditDisabled} value={ownerPart.duckSourcePartId || ''} aria-label={`Ducking source for ${soundTargetTitle(ownerPart)}`}
-                    onchange={e => setPartMixer(chainId,{duckSourcePartId:e.currentTarget.value})}>
-                    <option value="">Off</option>
-                    {#each $hostState.rack.parts.filter(p => p.partId !== chainId) as keyPart}
-                      <option value={keyPart.partId}>{soundTargetTitle(keyPart)}</option>
-                    {/each}
-                  </select>
-                </label>
-                {#if ownerPart.duckSourcePartId}
-                  <label>Maximum cut · {ownerPart.duckDepthDb ?? 12} dB
-                    <input type="range" disabled={routingEditDisabled} min="0" max="36" value={ownerPart.duckDepthDb ?? 12}
-                      onchange={e => setPartMixer(chainId,{duckDepthDb:Number(e.currentTarget.value)})} />
-                  </label>
-                {/if}
-              {/if}
-              {#if ownerPart && chain.some(fx => fx.laneB)}
-                <label>Parallel blend · {Math.round((ownerPart.insertBlend ?? 0.5) * 100)}% B
-                  <input type="range" disabled={routingEditDisabled} min="0" max="100" value={(ownerPart.insertBlend ?? 0.5) * 100}
-                    aria-label="Parallel insert blend from A to B"
-                    onchange={e => setPartMixer(chainId,{insertBlend:Number(e.currentTarget.value)/100})} />
-                </label>
-              {/if}
               {#each chain as effect, index (effect.effectId)}
                 <!-- Controls first, name after. The buttons are what you came to press and
                      they are in the same place on every row, so the mouse travels a fixed
@@ -2312,18 +2287,6 @@
                       onchange={e => setEffectMix(effect.effectId, Number(e.currentTarget.value) / 100)} />
                     {Math.round(effect.mix * 100)}%
                   </label>
-                  {#if ownerPart}
-                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Press a momentary footswitch to learn insert bypass"
-                      onclick={() => quickLearnParameter(chainId,'@bypass:'+effect.effectId,'stomp')}>Learn stomp</button>
-                    <button type="button" disabled={routingEditDisabled || $hostState.player} title="Move an expression pedal to learn dry/wet"
-                      onclick={() => quickLearnParameter(chainId,'@wet:'+effect.effectId)}>Learn expression</button>
-                    <label>Lane
-                      <select disabled={routingEditDisabled} value={effect.laneB ? 'B' : 'A'} aria-label={`Insert lane for ${effect.pluginName}`}
-                        onchange={e => setInsertLane(effect.effectId,e.currentTarget.value === 'B')}>
-                        <option>A</option><option>B</option>
-                      </select>
-                    </label>
-                  {/if}
                   <label>On failure
                     <select value={effect.failSilent ? 'silent' : 'dry'}
                       onchange={e => setEffectFailSilent(effect.effectId, e.currentTarget.value === 'silent')}>
@@ -2380,93 +2343,13 @@
         {/if}
         {:else if dockTab === 'chain'}
         {#if focusedPart}
-          <nav class="signal-chain" aria-label="Part signal chain">
-            {#if focusedPart.liveInput}
-              <div><small>Input</small><button type="button" onclick={() => dockTab = 'routing'}>{partTitle(focusedPart)}</button>
-                <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@input'})}>CTRL49</button></div>
-              <div><small>Insert MIDI</small><button type="button" onclick={() => chainSection = 'midi'}>MIDI from</button></div>
-            {:else}
-            <div><small>MIDI</small><div>
-              {#each focusedPart.midiChain as slot (slot.slotId)}
-                <button type="button" class:on={chainSection === 'midi' && chainSlot === slot.slotId}
-                  aria-pressed={chainSection === 'midi' && chainSlot === slot.slotId}
-                  onclick={() => { chainSection = 'midi'; chainSlot = slot.slotId; }}>
-                  {midiSlotLabels[slot.type]}{slot.bypassed ? ' · bypassed' : ''}</button>
-              {/each}
-              <button type="button" title="Add a MIDI module" onclick={() => { chainSection = 'midi'; chainSlot = ''; }}>＋</button>
-            </div></div>
-            <div><small>Instrument</small><div>
-              <button type="button" class:on={chainSection === 'instrument'} onclick={() => chainSection = 'instrument'}>
-                {focusedPart.pluginName || (focusedPart.hardware ? 'Hardware' : 'Empty')}</button>
-            </div></div>
-            {/if}
-            <div><small>Audio</small><div>
-              {#each focusedPart.effects as effect (effect.effectId)}
-                <button type="button" class:on={chainSection === 'audio' && effect.effectId === chainEffect}
-                  onclick={() => { chainSection = 'audio'; chainEffect = effect.effectId; }}>
-                  {effect.pluginName || 'Insert'} · {Math.round(effect.mix*100)}%{effect.bypassed ? ' · bypassed' : ''}</button>
-              {/each}
-              <button type="button" title="Add an audio insert" onclick={() => { chainSection = 'audio'; chainEffect = ''; }}>＋</button>
-            </div></div>
-            <div><small>Out</small><div><button type="button" class:on={chainSection === 'output'}
-              onclick={() => chainSection = 'output'}>Fader &amp; sends</button></div></div>
-          </nav>
-          {#if chainSection === 'midi'}
-          <!-- Where the part's MIDI comes from. The keyboard, or another part's chain output
-               — after that part's zone, its arpeggiator, its echo — so an arp on one part can
-               play the synth on another, and the source keeps playing its own instrument
-               too. What arrives then goes through THIS part's zone and chain like keyboard
-               notes would. Loops are refused before they are offered. -->
-          <div class="midi-source" data-testid="host-midi-source">
-            <label>MIDI from
-              <select value={focusedPart.midiSourcePartId}
-                      onchange={(e) => setPartMidiSource(focusedPart.partId, e.currentTarget.value)}>
-                <option value="">{focusedPart.liveInput ? 'None' : 'Keyboard'}</option>
-                {#each parts.filter((p) => (!p.liveInput || !focusedPart.liveInput) && p.partId !== focusedPart.partId) as source (source.partId)}
-                  <option value={source.partId}
-                          disabled={midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId)}>
-                    {partTitle(source)}{source.liveInput ? ' · insert MIDI out' : ''}{midiSourceWouldLoop($hostState.rack, focusedPart.partId, source.partId) ? ' (would loop)' : ''}
-                  </option>
-                {/each}
-              </select>
-            </label>
-            {#if focusedPart.midiSourcePartId && !focusedPart.liveInput}
-              <span class="dim">{parts.find(p=>p.partId===focusedPart.midiSourcePartId)?.liveInput
-                ? 'From the last active input insert with MIDI output'
-                : "After the source part’s chain"} · through this part’s key zone</span>
-            {/if}
-          </div>
-          <!-- The part's Stage 6 event chain: what shapes what arrives, and what replays it.
-               Both are modes over the shared transport, which is why they live beside the zone
-               rules rather than in a panel of their own. -->
-          <!-- The part's MIDI inserts. What used to be a fixed row of note-shaping fields
-               plus one arpeggiator is a chain you compose — see MidiChainPanel. -->
-          {#if !focusedPart.liveInput && hostMode==='build' && !$hostState.stageLocked}{#key focusedPart.partId}<BuildPatternHead part={focusedPart}/>{/key}{/if}
-          {#if !focusedPart.liveInput}<MidiChainPanel part={focusedPart} bind:openSlotId={chainSlot} />{/if}
-          {:else if chainSection === 'audio'}
-          {@render effectChain(focusedPart.effects, focusedPart.partId,
-                               `Inserts — ${partTitle(focusedPart)}${latencySuffix(focusedPart.latencyMs)}`)}
-          {:else if chainSection === 'instrument'}
-            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@instrument'})}>Show on CTRL49</button>
-            <button type="button" disabled={!focusedPart.hasInstrument} onclick={() => toggleEditor(focusedPart)}>Plug-in editor</button>
-            <button type="button" onclick={() => { paramTargetId = focusedPart.partId; dockTab = 'params'; }}>Parameters</button>
-          {:else}
-            <button type="button" onclick={() => showSurfaceStagePage('chain',{partId:focusedPart.partId,slotId:'@out'})}>Show strip on CTRL49</button>
-            <ModulationSources />
-            <ModulationTarget targetId={focusedPart.partId} parameterId="@gain" label="Level">
-            <label>Level <input type="range" min="0" max="2" step="0.01" value={focusedPart.volume}
-              oninput={e => setPartMixer(focusedPart.partId,{volume:Number(e.currentTarget.value)})} /></label>
-            </ModulationTarget>
-            {#each $hostState.rack.returns as ret (ret.returnId)}
-              <ModulationTarget targetId={focusedPart.partId} parameterId={'@send:' + ret.returnId} label={ret.name}>
-              <label>{ret.name} <input type="range" min="0" max="1" step="0.01"
-                value={focusedPart.sends.find(send => send.returnId === ret.returnId)?.level ?? 0}
-                oninput={e => setSendLevel(focusedPart.partId,ret.returnId,Number(e.currentTarget.value))} /></label>
-              </ModulationTarget>
-              <button type="button" disabled={routingEditDisabled || $hostState.player} title="Learn a momentary pad or pedal. Hold for a unity send and release to close the send."
-                onclick={() => quickLearnParameter(focusedPart.partId,'@send:'+ret.returnId,'throw')}>Learn throw</button>
-            {/each}
-          {/if}
+          <ChainView part={focusedPart} bind:selected={chainSelected} bind:paramTargetId
+                     patterns={hostMode === 'build' && !$hostState.stageLocked} routingLocked={routingEditDisabled}
+                     editorOpen={editorIsOpen} {floatingOnly}
+                     onpart={(id) => focusBuildPart(id, { followEditor: false })}
+                     onparams={() => (dockTab = 'params')} onrouting={() => (dockTab = 'routing')}
+                     onedit={toggleEditor} oneffectedit={toggleEffectEditor} onfloat={toggleFloating}
+                     ongesture={startParameterGesture} ongestureend={finishParameterGesture} />
         {/if}
         {:else if dockTab === 'routing'}
         {#if focusedPart?.liveInput}
@@ -3170,11 +3053,6 @@
   .folder-notice span { overflow-wrap:anywhere; }
   .part.drop-ready { outline:1px dashed var(--skin-primary, #67849a); outline-offset:-2px; }
   .part.drop-here { background:var(--skin-raised, #223746); outline:2px solid var(--skin-primary, #78badb); }
-  .signal-chain { display:flex; align-items:stretch; gap:.75rem; overflow-x:auto; padding:.35rem 0 .65rem; }
-  .signal-chain > div { display:grid; gap:.25rem; flex:none; }
-  .signal-chain > div > div { display:flex; gap:.25rem; }
-  .signal-chain small { color:var(--host-muted); }
-  .signal-chain button.on { border-color:var(--host-accent,#68b9ef); }
   .selection-tools { display:flex; gap:.6rem; padding:.4rem; align-items:center; flex-wrap:wrap; }
   .selection-tools input { width:4rem; }
   .insertion-gap { width:100%; min-height:1.4rem; border:1px dashed var(--skin-primary, #67849a); }
@@ -3629,6 +3507,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .dock-gap { flex: 1; }
   .dock-collapse { padding: 2px 8px; }
   .dock-target-context { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; padding: 7px 12px; background: var(--host-surface); border-bottom: 1px solid var(--host-line-soft); min-width: 0; }
   .parameter-target { min-width: 0; max-width: 230px; }
@@ -3926,8 +3805,6 @@
     font-size: 11px;
   }
   .hw-send { display: flex; align-items: flex-end; }
-  .midi-source { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; padding-bottom: 6px; }
-  .midi-source label { display: flex; align-items: center; gap: 6px; }
   .hw-recall {
     display: flex;
     flex-direction: column;

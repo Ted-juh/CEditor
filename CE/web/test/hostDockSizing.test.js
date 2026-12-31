@@ -22,14 +22,15 @@ test('the dock may take three quarters of the workspace, and stays usable in a s
 test('short tabs stay compact while content-heavy tabs fit up to the limit', () => {
   assert.equal(preferredDockHeight('zone', 40, 700), 170);
   assert.equal(preferredDockHeight('params', 80, 700), 240);
-  assert.equal(preferredDockHeight('midi', 400, 700), 454);
+  assert.equal(preferredDockHeight('routing', 400, 700), 454);
   assert.equal(preferredDockHeight('rack', 900, 500), 375);
+  assert.equal(preferredDockHeight('zone', 240, 700, 101), 341, 'the rows above the content count as they measure');
 });
 
 test('manual heights are remembered per tab and hostile values are ignored', () => {
-  assert.deepEqual(normaliseDockHeights({ zone: 210.4, midi: '300', bad: 400, rack: null }), {
+  assert.deepEqual(normaliseDockHeights({ zone: 210.4, chain: '300', bad: 400, rack: null }), {
     zone: 210,
-    midi: 300,
+    chain: 300,
   });
 
   const values = new Map();
