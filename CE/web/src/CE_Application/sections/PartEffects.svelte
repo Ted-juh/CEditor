@@ -56,12 +56,12 @@
 
 <style>
   /* Under the instrument, indented, and joined to it by the line the sound takes. A part without
-     effects has only the +, beside it, so that it costs no height. */
+     effects has only a smaller + there: beside the card it made that card narrower than the rest,
+     and its buttons no longer stood in line with theirs. */
   .part-effects { flex: 1 1 100%; min-width: 0; }
-  .part-effects.none { flex: none; align-self: center; }
   .row { display: flex; align-items: center; position: relative; }
-  .part-effects:not(.none) .row { padding-left: 56px; }
-  .part-effects:not(.none) .row::before { content: ''; position: absolute; left: 56px; top: -6px; height: calc(50% + 7px);
+  .row { padding-left: 56px; }
+  .row::before { content: ''; position: absolute; left: 56px; top: -6px; height: calc(50% + 7px);
     border-left: 2px solid var(--host-line-strong, #56626e); }
   /* The end of a full row goes down, back to the left, and into the next one. */
   .down { align-self: stretch; flex: none; width: 12px; margin-top: 23px; border: solid var(--host-line-strong, #56626e); border-width: 2px 2px 0 0; box-sizing: border-box; }
@@ -88,6 +88,7 @@
   .effect.missing .name { color: var(--host-danger, #e8b5b5); }
   .add { flex: none; width: 34px; height: 34px; border: 1px dashed var(--host-line-strong, #56626e); border-radius: 50%;
          font-size: 19px; line-height: 1; color: var(--host-text-soft, #aab5be); }
+  .none .add { width: 26px; height: 26px; font-size: 16px; }
   .add:hover { border-color: var(--host-accent-strong, #79b9ee); color: var(--host-accent-strong, #79b9ee); }
   .ctl:focus-visible { outline: 2px solid var(--host-accent-strong, #79b9ee); outline-offset: -2px; }
 </style>
