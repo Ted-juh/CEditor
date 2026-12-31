@@ -76,26 +76,25 @@ export function realValues(ceId, parameters) {
 
 // --- the pictures ---------------------------------------------------------------------------------
 
-/** What the EQ does at one frequency, in dB: the same second-order filters as the sound, on the
-    analogue side, which is where they agree at any sample rate. */
+/** What a bell and a shelf do at one frequency, in dB: the same second-order filters as the sound,
+    on the analogue side, which is where they agree at any sample rate. */
+export function bellDb(hz, f, gain, q) {
+  const a = 10 ** (gain / 40), w = hz / f, side = (1 - w * w) ** 2;
+  return 10 * Math.log10((side + (a * w / q) ** 2) / (side + (w / (a * q)) ** 2));
+}
+export function shelfDb(hz, f, gain, q, high) {
+  const a = 10 ** (gain / 40), w = high ? f / hz : hz / f, slope = (a * w * w) / (q * q);
+  return 20 * Math.log10(a) + 10 * Math.log10(((a - w * w) ** 2 + slope) / ((1 - a * w * w) ** 2 + slope));
+}
+
+/** What the EQ does at one frequency, in dB. */
 export function eqDb(v, hz) {
   const s = (f) => hz / f;
   let db = v.output;
-  const bell = (f, gain, q) => {
-    const a = 10 ** (gain / 40), w = s(f), side = (1 - w * w) ** 2;
-    db += 10 * Math.log10((side + (a * w / q) ** 2) / (side + (w / (a * q)) ** 2));
-  };
-  const shelf = (f, gain, high) => {
-    const a = 10 ** (gain / 40), w = high ? 1 / s(f) : s(f), slope = (a * w * w) / (0.707 ** 2);
-    db += 20 * Math.log10(a) + 10 * Math.log10(((a - w * w) ** 2 + slope) / ((1 - a * w * w) ** 2 + slope));
-  };
   if (v.lowcut !== null) db -= 10 * Math.log10(1 + s(v.lowcut) ** -4);
   if (v.highcut !== null) db -= 10 * Math.log10(1 + s(v.highcut) ** 4);
-  shelf(v.lowhz, v.lowdb, false);
-  bell(v.mid1hz, v.mid1db, v.mid1q);
-  bell(v.mid2hz, v.mid2db, v.mid2q);
-  shelf(v.highhz, v.highdb, true);
-  return db;
+  return db + shelfDb(hz, v.lowhz, v.lowdb, 0.707, false) + bellDb(hz, v.mid1hz, v.mid1db, v.mid1q)
+    + bellDb(hz, v.mid2hz, v.mid2db, v.mid2q) + shelfDb(hz, v.highhz, v.highdb, 0.707, true);
 }
 
 /** How loud the compressor lets a level through, both in dB. */

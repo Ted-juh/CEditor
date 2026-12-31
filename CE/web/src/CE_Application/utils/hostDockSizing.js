@@ -1,6 +1,6 @@
 /** Content-aware sizing for the Hostage editor dock. */
 
-export const HOST_DOCK_TABS = Object.freeze(['sounds', 'zone', 'chain', 'routing', 'params', 'rack']);
+export const HOST_DOCK_TABS = Object.freeze(['sounds', 'zone', 'chain', 'routing', 'params', 'macros']);
 
 const TAB_MINIMUMS = Object.freeze({
   sounds: 360,
@@ -10,7 +10,7 @@ const TAB_MINIMUMS = Object.freeze({
   chain: 440,
   routing: 190,
   params: 240,
-  rack: 220,
+  macros: 300,
 });
 
 const STORAGE_KEY = 'conspire.instrumentHost.dockHeights.v1';

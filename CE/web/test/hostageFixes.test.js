@@ -36,15 +36,16 @@ test('scenes and songs can call up every control page, not just the first three'
   }
 });
 
-test('a bus\'s effects can be reordered, bypassed and removed, in the dock\'s Rack tab', () => {
+test('the Chain tab shows a bus\'s, a return\'s and the master\'s effects like a part\'s', () => {
   const view = source('sections/InstrumentHostView.svelte');
-  assert.match(view, /\{#each \$hostState\.rack\.buses as bus \(bus\.busId\)\}[\s\S]{0,200}\{@render effectChain\(bus\.effects, bus\.busId,/,
-    'each bus gets the same effect chain as the master and the returns');
-  // The host already took a bus id wherever it takes a chain (InstrumentRackHost::chainFor), so
-  // the chain's add, move, bypass and remove reach it unchanged.
-  // The mixer's bus strip lists them, and a click on one opens that tab.
-  assert.match(source('sections/HostMixerPanel.svelte'), /\{@render stripEffects\(bus\.effects, bus\.name, ''\)\}/);
-  assert.match(view, /function openEffect\(partId, blockId\) \{\s*if \(partId\) \{[^}]*\}\s*dockTab = 'rack';/);
+  assert.match(view, /<ChainView part=\{focusedPart\} shared=\{chainShared\}/);
+  assert.match(view, /function openChain\(id, blockId = ''\) \{/);
+  // The host takes a bus id wherever it takes a chain (InstrumentRackHost::chainFor), so the
+  // tab's add, move, switch and remove reach it unchanged; the mixer's strips open it there.
+  assert.match(source('sections/chain/ChainView.svelte'), /let chainId = \$derived\(shared\?\.id \?\? part\.partId\);/);
+  const mixer = source('sections/HostMixerPanel.svelte');
+  assert.match(mixer, /\{@render stripEffects\(bus\.effects, bus\.name, bus\.busId\)\}/);
+  assert.match(mixer, /mix\?\.returnId \?\? 'master'\)/);
 });
 
 test('a Screen Builder tab closes from its ×, and asks before throwing changes away', async () => {

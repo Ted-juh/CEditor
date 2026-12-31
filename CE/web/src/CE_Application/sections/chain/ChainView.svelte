@@ -4,11 +4,16 @@
    * the modules that change them, the instrument, the effects, and out — and below it the
    * settings of the block you clicked, and nothing else.
    *
+   * It shows a part's chain, or a `shared` one: the master's, a return's or a bus's (see
+   * sharedChain). Those have no notes and no instrument, but the effects are the same blocks
+   * with the same settings, wherever they are.
+   *
    * Everything about a block is in one place: its light switches it on and off, dragging it
    * changes the order, + adds one. The settings are laid out wide, because the dock is.
    */
   import { untrack } from 'svelte';
-  import HostPartPicker from '../HostPartPicker.svelte';
+  import ChainPicker from './ChainPicker.svelte';
+  import MasterEq from '../MasterEq.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
   import PluginTile from '../PluginTile.svelte';
   import EffectReading from '../EffectReading.svelte';
@@ -32,31 +37,37 @@
     addMidiSlot, removeMidiSlot, moveMidiSlot, setMidiSlotBypassed, setMidiSlotOptions, previewMidiModule,
     saveModulePreset, removeModulePreset, setPartMidiSource, midiSourceWouldLoop,
     addEffect, removeEffect, moveEffect, setEffectBypassed, setEffectMix, setEffectFailSilent, setInsertLane,
-    setPartMixer, setSendLevel, quickLearnParameter, showSurfaceStagePage, reorderIndexForDrop, filterEffects,
+    setPartMixer, setSendLevel, setMasterEq, setMasterLevel, setPartDestination, setBusDestination, busDestinationWouldLoop,
+    setReturnLevel, renameReturn, removeReturn, setBusLevel, renameBus, removeBus, quickLearnParameter, showSurfaceStagePage, reorderIndexForDrop, filterEffects,
   } from '../../stores/instrumentHost.js';
 
   let {
-    part, selected = $bindable(''), paramTargetId = $bindable(''),
+    part = null, shared = null, selected = $bindable(''), paramTargetId = $bindable(''),
     patterns = false,             // whether this part's drum and line patterns can be edited here
     routingLocked = false,        // Stage Lock, or an edition without the routing extras
     editorOpen = () => false, floatingOnly = () => false,
-    onpart = () => {}, onparams = () => {}, onrouting = () => {},
+    onshow = () => {},            // another chain to show: a part's id, 'master', a return's or a bus's
+    onaddshared = () => {},       // 'return' or 'bus'
+    onparams = () => {}, onrouting = () => {},
     onedit = () => {}, oneffectedit = () => {}, onfloat = () => {},
     ongesture = () => {}, ongestureend = () => {},
   } = $props();
 
   let parts = $derived($hostState.rack.parts);
-  let modules = $derived(part.liveInput ? [] : (part.midiChain ?? []));
-  let effects = $derived(part.effects ?? []);
+  let chainId = $derived(shared?.id ?? part.partId);
+  let modules = $derived(shared || part.liveInput ? [] : (part.midiChain ?? []));
+  let effects = $derived((shared ?? part).effects ?? []);
   let tempo = $derived($hostState.performance.transport?.tempo ?? 120);
-  let sourcePart = $derived(parts.find((p) => p.partId === part.midiSourcePartId) ?? null);
+  let sourcePart = $derived(parts.find((p) => p.partId === part?.midiSourcePartId) ?? null);
   let player = $derived($hostState.player === true);
 
   // --- which block is open ---------------------------------------------------------------------
-  const fixed = $derived(part.liveInput ? ['@input', '@addEffect', '@out']
+  const fixed = $derived(shared ? ['@in', '@addEffect', ...(shared.kind === 'master' ? ['@eq'] : []), '@out']
+    : part.liveInput ? ['@input', '@addEffect', '@out']
     : ['@addNote', '@instrument', '@addEffect', '@out', ...(patterns ? ['@drums', '@line'] : [])]);
   const known = (id) => fixed.includes(id) || modules.some((s) => s.slotId === id) || effects.some((e) => e.effectId === id);
   let current = $derived(known(selected) ? selected
+    : shared ? (shared.kind === 'master' ? '@eq' : effects[0]?.effectId ?? '@addEffect')
     : part.liveInput ? (effects[0]?.effectId ?? '@out') : '@instrument');
   let slot = $derived(modules.find((s) => s.slotId === current) ?? null);
   let effect = $derived(effects.find((e) => e.effectId === current) ?? null);
@@ -67,8 +78,8 @@
   $effect(() => {
     const ids = [...modules.map((s) => s.slotId), ...effects.map((e) => e.effectId)];
     const before = untrack(() => seen).split(' ');
-    seen = [part.partId, ...ids].join(' ');
-    if (before[0] !== part.partId) return;
+    seen = [chainId, ...ids].join(' ');
+    if (before[0] !== chainId) return;
     const added = ids.filter((id) => !before.includes(id));
     if (added.length === 1) selected = added[0];
   });
@@ -85,7 +96,7 @@
   let busy = $state(new Set());
   let counts = {};
   $effect(() => {
-    const now = $hostModuleActivity[part.partId] ?? {};
+    const now = $hostModuleActivity[chainId] ?? {};
     const moved = Object.keys(now).filter((id) => counts[id] !== undefined && now[id] !== counts[id]);
     counts = { ...now };
     if (!moved.length) return;
@@ -98,17 +109,17 @@
     if (change.options) setMidiSlotOptions(part.partId, target.slotId, change.options);
     if (change.bypassed !== undefined) setMidiSlotBypassed(part.partId, target.slotId, change.bypassed);
   }
-  const showOnController = (slotId) => showSurfaceStagePage('chain', { partId: part.partId, slotId });
+  const showOnController = (slotId) => showSurfaceStagePage('chain', { partId: chainId, slotId });
 
   // --- adding ----------------------------------------------------------------------------------
   let auditioned = '';
-  function audition(type, partId = part.partId) {
+  function audition(type, partId = chainId) {
     if (auditioned === type) return;
     auditioned = type;
     previewMidiModule(partId, type);
   }
   $effect(() => {
-    const id = part.partId;
+    const id = chainId;
     if (current !== '@addNote') return;
     return () => audition('', id);
   });
@@ -133,7 +144,7 @@
 
   function dragStart(event, kind, id, label) {
     drag = { kind, id, overId: '', after: false };
-    hostCanvasDrag.set({ kind, id, source: part.partId, label });
+    hostCanvasDrag.set({ kind, id, source: chainId, label });
     event.dataTransfer?.setData('text/plain', id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copyMove';
   }
@@ -157,7 +168,7 @@
     if (kind === 'insert' && $hostCanvasDrag.kind === 'effect') {
       event.preventDefault();
       event.stopPropagation();
-      addEffect(part.partId, $hostCanvasDrag.id, over + (rightHalf(event) ? 1 : 0));
+      addEffect(chainId, $hostCanvasDrag.id, over + (rightHalf(event) ? 1 : 0));
       dragEnd();
       return;
     }
@@ -171,8 +182,25 @@
 
   const percent = (v) => Math.round(v * 100);
   const sendOf = (returnId) => part.sends.find((s) => s.returnId === returnId)?.level ?? 0;
-  const instrumentName = $derived(part.hasInstrument ? part.pluginName || 'Instrument'
+  const instrumentName = $derived(!part ? '' : part.hasInstrument ? part.pluginName || 'Instrument'
     : part.hardware ? 'Hardware' : part.unresolved ? `${part.pluginName || 'Instrument'} (missing)` : 'Empty');
+
+  // --- a shared chain: what comes in, and how loud it goes out -----------------------------------
+  let returns = $derived($hostState.rack.returns);
+  let buses = $derived($hostState.rack.buses);
+  let kindName = $derived(shared?.kind === 'bus' ? 'bus' : 'return');
+  let level = $derived(!shared ? part.volume : shared.kind === 'master' ? $hostState.product.daw.masterLevel : shared.level);
+  function setSharedLevel(gain) {
+    if (shared.kind === 'master') setMasterLevel(gain);
+    else (shared.kind === 'bus' ? setBusLevel : setReturnLevel)(shared.id, gain);
+  }
+  // What reaches the master by itself, with the level it arrives at.
+  let arriving = $derived(shared?.kind !== 'master' ? [] : [
+    ...parts.map((p, i) => ({ to: p.destinationBusId, id: p.partId, name: hostPartLabel(p, i), level: p.volume,
+                              set: (volume) => setPartMixer(p.partId, { volume }) })),
+    ...buses.map((b) => ({ to: b.destinationBusId, id: b.busId, name: b.name, level: b.level, set: (v) => setBusLevel(b.busId, v) })),
+    ...returns.map((r) => ({ to: r.outputPair > 0 ? 'its own output' : '', id: r.returnId, name: r.name, level: r.level, set: (v) => setReturnLevel(r.returnId, v) })),
+  ].filter((row) => !row.to));
 </script>
 
 {#snippet arrow()}
@@ -213,6 +241,28 @@
              testid="block-power" onchange={set} />
 {/snippet}
 
+{#snippet ownerName()}
+  {#if shared.kind === 'master'}<strong>Master</strong>
+  {:else}
+    <input type="text" class="rename" value={shared.name} aria-label={`Name of this ${kindName}`} title="Rename it" onfocus={(e) => e.currentTarget.select()}
+           onchange={(e) => (shared.kind === 'bus' ? renameBus : renameReturn)(shared.id, e.currentTarget.value)} />
+  {/if}
+{/snippet}
+
+{#snippet removeOwner()}
+  <span class="space"></span>
+  {#if shared.kind !== 'master'}
+    <HostConfirmButton identity={shared.id} title={shared.kind === 'bus' ? 'Remove this bus; its parts go back to the master' : 'Remove this return and what is sent to it'}
+                       onclick={() => (shared.kind === 'bus' ? removeBus : removeReturn)(shared.id)}>{`Remove this ${kindName}`}</HostConfirmButton>
+  {/if}
+{/snippet}
+
+{#snippet levelField(name, value, set, max = 6)}
+  <div class="field"><span title={name}>{name}</span>
+    <ScrubValue value={levelToDb(value, max === 0 ? 0 : undefined)} min={LEVEL_OFF} {max} step={0.5} fineStep={0.1} format={dbLabel} label={name}
+                onchange={(db) => set(dbToLevel(db))} /></div>
+{/snippet}
+
 {#snippet windowButtons(id, available, toggle)}
   <button type="button" disabled={!available} onclick={toggle}
           title={floatingOnly(id) ? 'This editor opens in its own window and cannot be docked.' : "The plug-in's own interface"}
@@ -226,14 +276,20 @@
 
 <div class="chain" data-testid="host-chain">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <nav class="path" aria-label="Part signal chain"
+  <nav class="path" aria-label="Signal chain"
        ondragover={(e) => { if ($hostCanvasDrag.kind === 'effect') e.preventDefault(); }}
-       ondrop={(e) => { if ($hostCanvasDrag.kind === 'effect') { e.preventDefault(); addEffect(part.partId, $hostCanvasDrag.id); dragEnd(); } }}>
-    <div class="group"><small>Part</small>
-      <div class="part"><HostPartPicker {parts} partId={part.partId} label="" ariaLabel="Editing part" onchange={onpart} /></div>
+       ondrop={(e) => { if ($hostCanvasDrag.kind === 'effect') { e.preventDefault(); addEffect(chainId, $hostCanvasDrag.id); dragEnd(); } }}>
+    <div class="group"><small>Showing</small>
+      <div><ChainPicker rack={$hostState.rack} {chainId} onchange={onshow} /></div>
     </div>
     <span class="line"></span>
 
+    {#if shared}
+      <div class="group"><small>Comes in</small><div>
+        {@render block('@in', { master: 'Everything', return: 'Sends', bus: 'Parts' }[shared.kind], '')}
+      </div></div>
+      {@render arrow()}
+    {:else}
     {#if part.liveInput}
       <div class="group"><small>Input</small><div>{@render block('@input', hostPartTitle(part), '')}</div></div>
     {/if}
@@ -270,6 +326,7 @@
       </div></div>
       {@render arrow()}
     {/if}
+    {/if}
 
     <div class="group"><small>Sound (effects)</small><div>
       {#each effects as item (item.effectId)}
@@ -283,9 +340,22 @@
               aria-label="Add an effect" onclick={() => (selected = '@addEffect')}>+</button>
     </div></div>
     {@render arrow()}
-    <div class="group"><small>Out</small><div>{@render block('@out', 'Level', dbLabel(levelToDb(part.volume)))}</div></div>
+    {#if shared?.kind === 'master'}
+      {@const eq = $hostState.rack.masterEq}
+      <div class="group"><small>Tone</small><div>
+        {@render block('@eq', 'Master EQ', eq.enabled ? '' : 'off', { on: eq.enabled, onswitch: (enabled) => setMasterEq({ enabled }) })}
+      </div></div>
+      {@render arrow()}
+    {/if}
+    <div class="group"><small>Out</small><div>{@render block('@out', 'Level', dbLabel(levelToDb(level)))}</div></div>
 
-    {#if patterns && !part.liveInput}
+    {#if shared}
+      <span class="space"></span>
+      <div class="group"><small>For several parts at once</small><div class="patterns">
+        <button type="button" title="Effects that several parts share: each part sends as much as you like" data-testid="chain-add-return" onclick={() => onaddshared('return')}>+ Return</button>
+        <button type="button" title="A group: the parts in it go through its effects and its level together" data-testid="chain-add-bus" onclick={() => onaddshared('bus')}>+ Bus</button>
+      </div></div>
+    {:else if patterns && !part.liveInput}
       <span class="space"></span>
       <div class="group"><small>Patterns for this part</small><div class="patterns">
         {@render block('@drums', 'Drums', '')}{@render block('@line', 'Line', '')}
@@ -317,7 +387,7 @@
         {#if !effect.builtIn}{@render windowButtons(effect.effectId, effect.hasProcessor, () => oneffectedit(effect.effectId))}{/if}
         {#if $effectMeasurements[effect.effectId]}<EffectReading reading={$effectMeasurements[effect.effectId]} />{/if}
         {@render moving(effects, (index) => moveEffect(effect.effectId, index), effect.effectId)}
-        <HostConfirmButton identity={JSON.stringify([part.partId, effect.effectId])} title="Remove this effect"
+        <HostConfirmButton identity={JSON.stringify([chainId, effect.effectId])} title="Remove this effect"
                            onclick={() => removeEffect(effect.effectId)}>Remove</HostConfirmButton>
       </header>
       <div class="columns">
@@ -336,12 +406,12 @@
             <div class="field"><span>Mix</span>
               <ScrubValue value={percent(effect.mix)} min={0} max={100} step={1} unit="%" label={`Mix of ${name}`} testid="effect-mix"
                           onchange={(v) => setEffectMix(effect.effectId, v / 100)} /></div>
-            {#if !player}
+            {#if !shared && !player}
               <div class="field"><span title="Effects in lane A and lane B run side by side">Lane</span>
                 <Segmented options={[{ value: false, label: 'A' }, { value: true, label: 'B' }]} value={!!effect.laneB} label={`Lane of ${name}`}
                            onchange={(b) => { if (!routingLocked) setInsertLane(effect.effectId, b); }} /></div>
             {/if}
-            {#if effects.some((e) => e.laneB)}
+            {#if !shared && effects.some((e) => e.laneB)}
               <div class="field"><span>Lane blend</span>
                 <ScrubValue value={percent(part.insertBlend ?? 0.5)} min={0} max={100} step={1} format={(v) => `${v}% B`} label="Blend from lane A to lane B"
                             onchange={(v) => { if (!routingLocked) setPartMixer(part.partId, { insertBlend: v / 100 }); }} /></div>
@@ -352,7 +422,7 @@
             <Segmented options={[{ value: false, label: 'Pass the dry sound' }, { value: true, label: 'Silence' }]} value={!!effect.failSilent}
                        label="If it stops working" onchange={(v) => setEffectFailSilent(effect.effectId, v)} /></div>
           {/if}
-          {#if !player}
+          {#if !shared && !player}
             <div class="field"><span>Learn from a pedal</span>
               <div class="buttons">
                 <button type="button" disabled={routingLocked} title="Then press a footswitch: it turns this effect on and off"
@@ -400,7 +470,7 @@
       <header><strong>Add an effect</strong>
         <input type="search" placeholder="Search effects…" aria-label="Search effects" bind:value={effectSearch} use:focusSelect
                onfocus={(e) => e.currentTarget.select()}
-               onkeydown={(e) => { if (e.key === 'Enter' && effectChoices.length === 1) addEffect(part.partId, effectChoices[0].ceId); }} />
+               onkeydown={(e) => { if (e.key === 'Enter' && effectChoices.length === 1) addEffect(chainId, effectChoices[0].ceId); }} />
       </header>
       <div class="kinds" role="group" aria-label="Kind of effect">
         <button type="button" class="ctl" aria-pressed={!kindShown} onclick={() => (effectKind = '')}>All</button>
@@ -414,7 +484,7 @@
             <h4>{group.label}</h4>
             <div class="choices" role="group" aria-label={group.label}>
               {#each group.items as item (item.ceId)}
-                <button type="button" class="ctl choice" data-effect-class={item.ceId} onclick={() => addEffect(part.partId, item.ceId)}>
+                <button type="button" class="ctl choice" data-effect-class={item.ceId} onclick={() => addEffect(chainId, item.ceId)}>
                   <b>{item.name}</b><span>{item.builtIn ? EFFECT_HINTS[item.ceId] : item.vendor}</span></button>
               {/each}
             </div>
@@ -423,6 +493,54 @@
         {#if !effectChoices.length}<p class="note">Nothing matches the search.</p>{/if}
         {#if !$hostState.effectClasses.some((e) => !e.builtIn)}<p class="note">No effect plug-ins found yet. Scan for them in Health.</p>{/if}
       </div>
+
+    {:else if current === '@eq'}
+      <MasterEq />
+
+    {:else if current === '@in'}
+      <header>{@render ownerName()}
+        <span class="note">{{ master: 'What goes straight to the master, and how loud each one is.',
+                              return: 'How much each part sends here. The part itself stays as loud as it was.',
+                              bus: 'Click the parts that go through this bus.' }[shared.kind]}</span>
+        {@render removeOwner()}</header>
+      {#if shared.kind === 'bus'}
+        <div class="members">
+          {#each parts as p, i (p.partId)}
+            {@const here = p.destinationBusId === shared.id}
+            <button type="button" class="ctl" aria-pressed={here} onclick={() => setPartDestination(p.partId, here ? '' : shared.id)}>{hostPartLabel(p, i)}</button>
+          {/each}
+          {#each buses.filter((b) => b.busId !== shared.id) as b (b.busId)}
+            {@const here = b.destinationBusId === shared.id}
+            <button type="button" class="ctl" aria-pressed={here} disabled={!here && busDestinationWouldLoop($hostState.rack, b.busId, shared.id)}
+                    onclick={() => setBusDestination(b.busId, here ? '' : shared.id)}>{b.name}</button>
+          {/each}
+        </div>
+      {:else}
+        <div class="fields named">
+          {#if shared.kind === 'return'}
+            {#each parts as p, i (p.partId)}
+              {@render levelField(hostPartLabel(p, i), p.sends.find((s) => s.returnId === shared.id)?.level ?? 0, (v) => setSendLevel(p.partId, shared.id, v), 0)}
+            {/each}
+          {:else}
+            {#each arriving as row (row.id)}{@render levelField(row.name, row.level, row.set)}{/each}
+          {/if}
+        </div>
+      {/if}
+      {#if !parts.length}<p class="note">There are no parts yet.</p>{/if}
+
+    {:else if current === '@out' && shared}
+      <header>{@render ownerName()}{@render removeOwner()}</header>
+      <div class="fields">
+        {@render levelField('Level', level, setSharedLevel)}
+        {#if shared.kind === 'bus'}
+          <label class="field"><span>Goes to</span>
+            <select value={shared.destinationBusId} onchange={(e) => setBusDestination(shared.id, e.currentTarget.value)}>
+              <option value="">Master</option>
+              {#each buses.filter((b) => !busDestinationWouldLoop($hostState.rack, shared.id, b.busId)) as b (b.busId)}<option value={b.busId}>{b.name}</option>{/each}
+            </select></label>
+        {/if}
+      </div>
+      {#if shared.kind === 'master'}<p class="note after">The effects delay the sound by {$hostState.rack.masterLatencyMs.toFixed(1)} ms.</p>{/if}
 
     {:else if current === '@out'}
       <header><strong>Out</strong><span class="space"></span>
@@ -464,7 +582,7 @@
                       onclick={() => quickLearnParameter(part.partId, '@send:' + ret.returnId, 'throw')}>Learn a throw</button>{/if}
                   </div></div>
               </ModulationTarget>
-            {:else}<span class="note">None yet. Add one in the Rack tab.</span>{/each}
+            {:else}<button type="button" title="Effects that several parts share" onclick={() => onaddshared('return')}>+ Return</button>{/each}
           </div>
         </div>
         <div class="side"><h4>Movement: drag one onto a value</h4><ModulationSources /></div>
@@ -530,7 +648,17 @@
   .field > span { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
   .field :global(.scrub) { width: 100px; min-height: 32px; font-size: 13px; }
   .field select { height: 32px; max-width: 200px; }
+  .named .field { width: 150px; }
+  .named .field > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rename { width: 180px; font-size: 15px; font-weight: 600; }
+  .members { display: flex; flex-wrap: wrap; gap: 8px; }
+  .members button { height: 36px; padding: 0 14px; border: 1px solid var(--host-line, #3b4652); border-radius: 5px; cursor: pointer;
+                    background: var(--host-surface-raised, #20272e); font: 500 13px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); }
+  .members button:hover:enabled { border-color: var(--host-accent, #5b9bd5); }
+  .members button[aria-pressed='true'] { border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); }
+  .members button:disabled { opacity: .45; cursor: default; }
   .buttons { display: flex; gap: 6px; align-items: center; }
+  .note.after { margin-top: 12px; }
   .note { margin: 0; font-size: 13px; color: var(--host-text-dim, #8d99a5); }
   .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
   /* A plug-in collection can be any size: the list scrolls, the dock does not. */

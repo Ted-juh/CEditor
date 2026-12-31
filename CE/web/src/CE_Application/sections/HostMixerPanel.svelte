@@ -4,7 +4,7 @@
   import HostConfirmButton from './HostConfirmButton.svelte';
   import { onMount } from 'svelte';
 
-  // An effect clicked, or + (`@addEffect`): the part it is on, '' for a bus, a return or the master.
+  // An effect clicked, or + (`@addEffect`), and whose it is: a part, a bus, a return or 'master'.
   let { onOpenEffect = () => {} } = $props();
 
   /**
@@ -119,7 +119,7 @@
   </div>
 {/snippet}
 
-{#snippet stripEffects(effects, name, partId)}
+{#snippet stripEffects(effects, name, chainId)}
   <div class="strip-effects" role="group" aria-label={`Effects on ${name}`} data-testid="strip-effects">
     <div class="effect-list">
       {#each effects as effect (effect.effectId)}
@@ -129,12 +129,12 @@
                   title={effect.bypassed ? 'Off: click to switch it on' : 'On: click to switch it off'}
                   onclick={() => setEffectBypassed(effect.effectId, !effect.bypassed)}><i></i></button>
           <button type="button" class="ctl name" title={`${label}${effect.unresolved ? ' (missing)' : ''}: show its settings`}
-                  onclick={() => onOpenEffect(partId, effect.effectId)}>{label}</button>
+                  onclick={() => onOpenEffect(chainId, effect.effectId)}>{label}</button>
         </span>
       {/each}
     </div>
     <button type="button" class="ctl add" title={`Add an effect to ${name}`} aria-label={`Add an effect to ${name}`}
-            disabled={$hostState.stageLocked} onclick={() => onOpenEffect(partId, '@addEffect')}>{effects.length > 4 ? `+ (${effects.length} in all)` : effects.length ? '+' : '+ Effect'}</button>
+            disabled={$hostState.stageLocked} onclick={() => onOpenEffect(chainId, '@addEffect')}>{effects.length > 4 ? `+ (${effects.length} in all)` : effects.length ? '+' : '+ Effect'}</button>
   </div>
 {/snippet}
 
@@ -295,7 +295,7 @@
           {#if bus.latencyMs > 0.05}<br />+{bus.latencyMs.toFixed(1)} ms{/if}
         </span>
         </div>
-        {@render stripEffects(bus.effects, bus.name, '')}
+        {@render stripEffects(bus.effects, bus.name, bus.busId)}
         <div class="strip-upper"></div>
         {@render levelControl(bus.busId, `Bus · ${bus.name}`, `Bus level — ${bus.name}`, bus.level,
           (level) => setBusLevel(bus.busId, level))}
@@ -322,7 +322,7 @@
         <span class="strip-name" title={`Return — ${chain.name}`}>{chain.name}</span>
         <span class="strip-kind">return</span>
         </div>
-        {@render stripEffects(chain.effects, chain.name, '')}
+        {@render stripEffects(chain.effects, chain.name, chain.returnId)}
         <div class="strip-upper">
           {#if outputPairs > 1 || chain.outputPair > 0}
             <select aria-label={'Output for '+chain.name} value={chain.outputPair || 0}
@@ -347,7 +347,7 @@
       <span class="strip-name">{mix?.name ?? 'Master'}</span>
       <span class="strip-kind">{$hostState.rack.masterLatencyMs.toFixed(1)} ms</span>
       </div>
-      {@render stripEffects(mix ? mix.effects : $hostState.rack.masterEffects, mix?.name ?? 'Master', '')}
+      {@render stripEffects(mix ? mix.effects : $hostState.rack.masterEffects, mix?.name ?? 'Master', mix?.returnId ?? 'master')}
       <div class="strip-upper"><span class="strip-kind">Output {(mix?.outputPair ?? 0)*2+1}–{(mix?.outputPair ?? 0)*2+2}</span></div>
       {#if mix}
         {@const destination = mix.returnId}
