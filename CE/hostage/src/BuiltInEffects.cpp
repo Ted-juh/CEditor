@@ -23,10 +23,6 @@ namespace
 {
 
 constexpr const char* moduleId     = "hostage.builtin.effects";
-constexpr const char* reverbId     = "hostage.builtin.reverb";
-constexpr const char* delayId      = "hostage.builtin.delay";
-constexpr const char* compressorId = "hostage.builtin.compressor";
-constexpr const char* eqId         = "hostage.builtin.eq";
 
 // -- settings ------------------------------------------------------------------------------------
 //
@@ -276,6 +272,19 @@ public:
         return out;
     }
 
+    std::optional<SettingView> view (const std::string& id) const
+    {
+        for (const auto& setting : settings)
+            if (id == setting->spec.id)
+            {
+                const auto at = setting->getValue();
+                const auto off = setting->spec.offAt;
+                return SettingView { at, setting->realOf (at), (off == OffAt::low && at <= 0.0f) || (off == OffAt::high && at >= 1.0f),
+                                     setting->getNumSteps(), setting->getText (at, 0) };
+            }
+        return {};
+    }
+
     // ListenableProcessor: told on the controlling thread, as the worker's proxy tells its own.
     void addListener (ProcessorListener* listener) override
     {
@@ -521,6 +530,8 @@ private:
 
 // -- Delay ---------------------------------------------------------------------------------------
 
+constexpr double longestDelay = 6.0;      // a half note at 20 beats a minute
+
 /** Echoes, in milliseconds or in notes of the song's tempo, each one filtered a little more than
     the one before. A new time fades in over the old one, so moving it does not bend the pitch. */
 class Delay final : public Effect
@@ -549,20 +560,16 @@ public:
     }
 
 private:
-    static constexpr std::array<double, 8> beats { 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
-    static constexpr double longest = 6.0;      // a half note at 20 beats a minute
     static constexpr float wobbleMs = 3.0f;
 
     double wantedSeconds() const noexcept
     {
-        if (put (sync) < 0.5f) return put (time) * 0.001;
-        const auto bpm = tempo ? tempo() : 120.0;
-        return std::min (longest, beats[static_cast<std::size_t> (put (note))] * 60.0 / std::max (20.0, bpm));
+        return delaySeconds (put (sync) > 0.5f, static_cast<int> (put (note)), put (time), tempo ? tempo() : 120.0);
     }
 
     void allocate() override
     {
-        for (auto& ring : echo) ring.allocate ((longest + 2.0 * wobbleMs * 0.001) * rate);
+        for (auto& ring : echo) ring.allocate ((longestDelay + 2.0 * wobbleMs * 0.001) * rate);
         fadeFrames = std::max (1, static_cast<int> (rate * 0.05));
     }
     void clear() noexcept override
@@ -792,5 +799,18 @@ std::unique_ptr<cr::Processor> createEffect (const std::string& ceId, std::funct
 }
 
 bool isEffect (const cr::Processor& processor) { return dynamic_cast<const Effect*> (&processor) != nullptr; }
+
+std::optional<SettingView> settingOf (const cr::Processor& processor, const std::string& id)
+{
+    const auto* effect = dynamic_cast<const Effect*> (&processor);
+    return effect != nullptr ? effect->view (id) : std::nullopt;
+}
+
+double delaySeconds (bool followsTempo, int note, double milliseconds, double tempo) noexcept
+{
+    static constexpr std::array<double, 8> beats { 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
+    if (! followsTempo) return milliseconds * 0.001;
+    return std::min (longestDelay, beats[static_cast<std::size_t> (std::clamp (note, 0, 7))] * 60.0 / std::max (20.0, tempo));
+}
 
 } // namespace conspire::host::builtin

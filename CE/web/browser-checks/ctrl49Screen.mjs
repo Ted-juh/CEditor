@@ -58,6 +58,7 @@ try {
     changes: ['init', 'set_mode', 'set_changes', 'draw'],
     meters: ['init', 'set_mode', 'set_meters', 'draw'],
     live: ['init', 'set_mode', 'set_live', 'draw'],
+    effect: ['init', 'set_mode', 'set_effect', 'draw'],
     custom: ['init', 'set_mode', 'set_labels', 'set_values', 'draw'],
   };
   const drawn = {};

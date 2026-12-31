@@ -219,6 +219,8 @@ you are editing.
   HoSTage's own effects have no window: all their settings are in the dock, beside a picture of what
   they do. Reverb starts at 25% **Mix** and Delay at 30%, so you still hear the dry sound; on a return
   they start at 100%.
+  On the CTRL49 each has a page of its own: the same picture, its settings on the eight knobs, and on or off
+  on pad 1. Left and Right change the page, the big dial goes to the next block.
 
   Click the instrument or a plug-in effect and up to 18 of its own settings show in the dock: the ones you
   marked with **☆** first, then the ones you moved last, then the plug-in's first ones. **All settings**

@@ -2,6 +2,8 @@
 // page reloads the component that imports it, and losing every label typed so far on each save
 // would make the preview a chore to use.
 
+import { BUILT_IN_EFFECTS, builtInParameters } from '../CE_Application/utils/builtInEffects.js';
+
 const slot = (label, position, extra = {}) => ({ label, position, assigned: true, resolved: true, ...extra });
 
 export const preview = $state({
@@ -84,6 +86,12 @@ export const preview = $state({
 
   // The keys as played and the focused part's arp: C minor held with the left hand, the arp on
   // the strings part playing the third of it.
+  // One of HoSTage's own effects, with the settings each starts with.
+  effect: {
+    ceId: 'hostage.builtin.reverb', page: 0, mix: 0.25, on: true, tempo: 120,
+    settings: Object.fromEntries(Object.keys(BUILT_IN_EFFECTS).map((id) => [id, builtInParameters(id)])),
+  },
+
   live: {
     part: 'String Pad', arpOn: true, mode: 0, stepsPerBeat: 4, gate: 50, lane: true, cursor: 2, playing: 5, tempo: 112,
     steps: [100, 70, 90, 0, 110, 70, 90, 60, 100, 70, 0, 80, 120, 70, 90, 0].map((velocity, i) => ({

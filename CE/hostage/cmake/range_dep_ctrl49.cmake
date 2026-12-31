@@ -25,6 +25,7 @@ target_sources (hostage_core PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49Session.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49Reducer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49StagePages.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49EffectPage.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49LinuxEndpoints.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49WindowsEndpoints.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/Ctrl49MacEndpoints.cpp"

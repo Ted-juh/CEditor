@@ -9,6 +9,7 @@
    * What it cannot tell you: the device's own fonts (the shim approximates fonts 9/10), colour
    * depth, RAM for uploaded images, and how fast the link redraws. Those still need the keyboard.
    */
+  import { EFFECT_PAGES, effectPayload } from '../CE_Application/screen/ctrl49EffectPage.js';
   import { onDestroy } from 'svelte';
   import pageLua from '../../../../tools/ctrl49/Hostage_MultiKnob.lua?raw';
   import knobStripUrl from '../../../../tools/ctrl49/knob_strip.png?url';
@@ -37,6 +38,7 @@
     { id: 'changes', label: 'Changes' },
     { id: 'meters', label: 'Meters' },
     { id: 'live', label: 'Live' },
+    { id: 'effect', label: 'Effect' },
     { id: 'custom', label: 'Custom calls' },
   ];
 
@@ -144,6 +146,14 @@
           { name: 'set_mode', bytes: [1] },
           { name: 'set_live', bytes: livePayload({ ...p.live, arpNotes: p.live.arpOn ? p.live.arpNotes : [] }) },
         ];
+      case 'effect': {
+        const { ceId, page, mix, on, tempo } = p.effect, pages = EFFECT_PAGES[ceId].pages.length;
+        return [
+          { name: 'set_mode', bytes: [1] },
+          { name: 'set_effect', bytes: effectPayload(ceId, p.effect.settings[ceId], { page, mix, on, tempo,
+            right: `${pages > 1 ? `Page ${Math.min(page, pages - 1) + 1} of ${pages}    ` : ''}Effect 1 of 3` }) },
+        ];
+      }
       case 'meters': {
         // levels in dB (-60 or lower is silence), as the rack would meter them
         const lin = (db) => (db <= -60 ? 0 : 10 ** (db / 20));
@@ -360,6 +370,22 @@
         {/each}
       </div>
 
+    {:else if preview.scene === 'effect'}
+      <div class="grid2">
+        <label class="field">Effect
+          <select bind:value={preview.effect.ceId}>
+            {#each Object.entries(EFFECT_PAGES) as [id, about] (id)}<option value={id}>{about.title}</option>{/each}
+          </select></label>
+        <label class="field small">Page (0-1) <input type="number" min="0" max="1" value={preview.effect.page} onfocus={selectAll}
+               oninput={(e) => (preview.effect.page = int(e.currentTarget.value, 0, 1))} /></label>
+        <label class="field small">Tempo <input type="number" min="20" max="300" value={preview.effect.tempo} onfocus={selectAll}
+               oninput={(e) => (preview.effect.tempo = int(e.currentTarget.value, 20, 300))} /></label>
+        <button type="button" class="flag" class:on={preview.effect.on} onclick={() => (preview.effect.on = !preview.effect.on)}>On</button>
+        {#each preview.effect.settings[preview.effect.ceId] as setting (setting.id)}
+          <label class="field small">{setting.name} (0-1) <input type="number" min="0" max="1" step="0.01" value={+setting.value.toFixed(3)} onfocus={selectAll}
+                 oninput={(e) => (setting.value = Math.max(0, Math.min(1, Number(e.currentTarget.value) || 0)))} /></label>
+        {/each}
+      </div>
     {:else if preview.scene === 'live'}
       <div class="row wrap">
         <button type="button" class="flag" class:on={preview.live.arpOn} onclick={() => (preview.live.arpOn = !preview.live.arpOn)}>Arp on</button>

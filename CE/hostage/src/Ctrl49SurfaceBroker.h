@@ -302,6 +302,14 @@ private:
 
     const perf::MidiSlot* chainModule() const;
     std::vector<uint8_t> chainAudioPage (int encoder = -1, int delta = 0, int pad = -1);
+    /** Shows a block of a part's chain. One of HoSTage's own effects opens on its own page, a
+        plug-in's on EFFECTS; Left goes from the first to the second. */
+    void openChainBlock (const std::string& part, const std::string& block);
+    /** The page made for one of HoSTage's own effects (Ctrl49EffectPage.h); empty when the block is
+        not one, or shows EFFECTS. A knob or a pad is acted on as chainAudioPage does it. */
+    std::vector<uint8_t> chainEffectPage (int encoder = -1, int delta = 0, int pad = -1);
+    /** The last page Right reaches on this block: EFFECTS is 0. */
+    int lastChainEffectPage() const;
     void editChain (int encoder, int delta, int pad = -1);
     bool handleDeskChannel (const Ctrl49Action& action);
     void stepDeskBank (int delta);
