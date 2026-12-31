@@ -17,7 +17,7 @@
     onchange = () => {},
   } = $props();
 
-  const W = 520, H = 290, L = 50, R = 14, T = 14, B = 44;
+  const W = 420, H = 240, L = 54, R = 14, T = 12, B = 38;
   const IW = W - L - R, IH = H - T - B;
   const X = (v) => L + (v / 127) * IW;
   const Y = (v) => T + IH - (v / 127) * IH;
@@ -89,8 +89,8 @@
   {#each ticks as t (t)}
     <line x1={X(t)} x2={X(t)} y1={T} y2={T + IH} class="grid" />
     <line x1={L} x2={L + IW} y1={Y(t)} y2={Y(t)} class="grid" />
-    <text x={X(t)} y={T + IH + 27} class="tick" text-anchor="middle">{t}</text>
-    <text x={L - 19} y={Y(t) + 3} class="tick" text-anchor="end">{t}</text>
+    <text x={X(t)} y={T + IH + 31} class="tick" text-anchor="middle">{t}</text>
+    <text x={L - 19} y={Y(t) + 4} class="tick" text-anchor="end">{t}</text>
   {/each}
   <rect class="band-in" x={X(shape.inputMin)} y={T} width={X(shape.inputMax) - X(shape.inputMin)} height={IH} />
   <rect class="band-out" x={L} y={Y(shape.outputMax)} width={IW} height={Y(shape.outputMin) - Y(shape.outputMax)} />
@@ -128,16 +128,16 @@
     <text x={W - R} y={T + 12} class="readout" text-anchor="end">
       in {shape.inputMin}–{shape.inputMax} · out {shape.outputMin}–{shape.outputMax}</text>
   {/if}
-  <text x={L + IW} y={H - 4} class="axis" text-anchor="end">played →</text>
-  <text x={4} y={T + 2} class="axis">↑ sent</text>
+  <text x={L + IW - 8} y={T + IH - 7} class="axis" text-anchor="end">played →</text>
+  <text x={L + 8} y={T + 15} class="axis">↑ sent</text>
 </svg>
 
 <style>
-  .curve { width: 100%; max-width: 620px; display: block; touch-action: none; user-select: none;
+  .curve { width: 100%; max-width: 560px; display: block; touch-action: none; user-select: none;
            background: var(--host-field, #12171b); border: 1px solid var(--host-line-soft, #2c353e); border-radius: 5px; }
   .grid { stroke: var(--host-line-soft, #2c353e); stroke-width: 1; }
-  .tick, .axis { font: 9px var(--host-font-mono, monospace); fill: var(--host-text-faint, #65717c); }
-  .axis { font-size: 10px; fill: var(--host-text-dim, #7f8b96); }
+  .tick, .axis { pointer-events: none; font: 12px var(--host-font-mono, monospace); fill: var(--host-text-faint, #65717c); }
+  .axis { fill: var(--host-text-dim, #7f8b96); }
   .band-in { fill: var(--host-accent, #5b9bd5); opacity: .08; }
   .band-out { fill: #d7a44e; opacity: .07; }
   .line { fill: none; stroke: var(--host-accent-strong, #79b9ee); stroke-width: 2.5; }
@@ -148,5 +148,5 @@
   .grip.out { fill: #d7a44e; cursor: ns-resize; }
   .dot line { stroke: #ff9408; stroke-width: 1; }
   .dot circle { fill: #ff9408; }
-  .readout { font: 600 11px var(--host-font-mono, monospace); fill: var(--host-text, #d9e0e6); }
+  .readout { font: 600 12px var(--host-font-mono, monospace); fill: var(--host-text, #d9e0e6); }
 </style>

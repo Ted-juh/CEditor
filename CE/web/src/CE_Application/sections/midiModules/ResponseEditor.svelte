@@ -116,13 +116,13 @@
 </script>
 
 <div class="editor" data-testid="response-editor">
-  <div class="row">
+  <div class="row which">
     <Segmented options={[{ value: 'velocity', label: 'Velocity' }, { value: 'expression', label: 'Expression' }]}
                value={which} label="Which response" testid="response-which" onchange={(v) => { which = v; learn = null; }} />
     <span class="sub">{which === 'velocity' ? 'how hard each note arrives' : 'aftertouch or a controller, reshaped'}</span>
   </div>
 
-  <div class="panel" style:display={which === 'velocity' ? 'flex' : 'none'} data-testid="response-velocity">
+  <div class="panel" class:hidden={which !== 'velocity'} data-testid="response-velocity">
     <div class="row">
       <div class="mf"><span class="lbl">Shape</span>
         <Segmented options={SHAPES} value={fx.velocityCurve} label="Velocity shape" testid="velocity-shape"
@@ -147,7 +147,7 @@
     </div>
   </div>
 
-  <div class="panel" style:display={which === 'expression' ? 'flex' : 'none'} data-testid="response-expression">
+  <div class="panel" class:hidden={which !== 'expression'} data-testid="response-expression">
     <div class="row">
       <div class="mf"><span class="lbl">Reshape</span>
         <PropertyToggle compact label={fx.expressionEnabled ? 'On' : 'Off'} value={fx.expressionEnabled}
@@ -176,7 +176,7 @@
     <span class="sub">Only this message is reshaped. Put the MPE Transformer before or after this module when the format has to change too.</span>
   </div>
 
-  <div class="row">
+  <div class="row learning">
     <button type="button" class="ctl pill" class:armed={learn} data-testid="response-learn" onclick={toggleLearn}>
       {learn ? '■ done' : '● learn my touch'}</button>
     <span class="sub" data-testid="response-learn-text">
@@ -186,7 +186,7 @@
     </span>
   </div>
 
-  <div class="mf"><span class="lbl">Keyboard profile</span>
+  <div class="mf keeping"><span class="lbl">Keyboard profile</span>
     <div class="profiles" data-testid="response-profiles">
       {#each profiles as p (p.name)}
         <span class="profile" class:current={fx.responseProfileName === p.name}>
@@ -218,11 +218,12 @@
 
 <style>
   .editor { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-  .panel { flex-direction: column; gap: 10px; }
+  .panel { display: flex; flex-direction: column; gap: 10px; }
+  .panel.hidden { display: none; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub { font-size: 11px; color: var(--host-text-faint, #65717c); max-width: 620px; }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
+  .sub { font-size: 12px; color: var(--host-text-faint, #65717c); max-width: 620px; }
   .pill, .chip { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
                  background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
   .pill:hover, .chip:hover { border-color: var(--host-accent, #5b9bd5); }
@@ -239,4 +240,13 @@
   .save input { font: 12px var(--host-font, sans-serif); color: var(--host-text, #d9e0e6); background: var(--host-bg-deep, #101418);
                 border: 1px solid var(--host-line, #3b4652); border-radius: 3px; padding: 4px 7px; width: 170px; }
   .save input + input { width: 230px; }
+  /* In a wide dock: the curve, what shapes it, and the keyboard it was made for, side by side. */
+  @container module (min-width: 1000px) {
+    .editor { display: grid; grid-template-columns: 420px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: 26px; }
+    .panel:not(.hidden) { display: contents; }
+    .panel > :global(*), .which { grid-column: 2; }
+    .panel > :global(.curve) { grid-column: 1; grid-row: 1 / span 4; }
+    .learning { grid-column: 3; grid-row: 1; }
+    .keeping { grid-column: 3; grid-row: 2 / span 3; }
+  }
 </style>

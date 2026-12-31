@@ -8,7 +8,7 @@
 </script>
 
 <label class="part-picker" style={`--identity-color:${partColor(Math.max(0, index))}`}>
-  <span class="picker-label">{label}</span>
+  {#if label}<span class="picker-label">{label}</span>{/if}
   <span class="picker-control">
     {#if part}<span class="picker-thumbnail"><PluginTile ceId={part.pluginCeId || part.deviceProfileId || ''}
       name={part.pluginName || hostPartTitle(part)} vendor={part.pluginVendor || ''} fill /></span>{/if}

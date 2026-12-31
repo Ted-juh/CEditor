@@ -138,11 +138,17 @@
   .mark { stroke: #d7a44e; stroke-dasharray: 2 2; }
   .key { fill: #d8dde2; stroke: #0e1216; }
   .key.held { fill: var(--host-accent, #5b9bd5); }
-  .axis { font: 10px var(--host-font-mono, monospace); fill: var(--host-text-dim, #7f8b96); }
+  .axis { font: 12px var(--host-font-mono, monospace); fill: var(--host-text-dim, #7f8b96); }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .toggles { display: flex; gap: 6px; flex-wrap: wrap; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
   .pill { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
           background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
+  /* In a wide dock the picture stands beside the controls, so the dock stays short. */
+  @container module (min-width: 1000px) {
+    .editor { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: 26px; }
+    .editor > :global(*) { grid-column: 2; }
+    .editor > .picture { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+  }
 </style>

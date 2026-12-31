@@ -194,19 +194,38 @@ you are editing.
 - **Zone** — the part's key range and velocity range, its MIDI **Channel** (Omni or 1–16) and
   **Transpose** (up to 60 semitones either way). **● learn range by playing** sets the range from the
   lowest and highest key you play; **every key** opens it up again.
-- **Chain → MIDI** — choose a module in the signal strip to edit the notes before the instrument. **MIDI from** chooses where the part's notes
-  come from: your keyboard, or the output of another part's MIDI chain (choices that would make a loop
-  are greyed out). **+ Add module…** adds one of: **Arpeggiator**, **Step Sequencer**, **Key** (scale and transpose),
-  **Chords**, **Velocity / Expression**, **Drum Map**, **Echo**, **Strum**, **Humanize**, **Chance**,
-  **Note length**, **Latch**, **MPE Transformer** and **Articulation Manager** — up to eight per part.
-  Drag modules by their grip or use **▲▼** to reorder them; **Byp** bypasses one; each has its own
-  presets.
+- **Chain** — one row of blocks in the order the sound is made: where the notes come from, the modules
+  that change them, the instrument, the effects, and **Out**. Click a block and its settings open
+  below the row. The light on a block switches it on and off; drag a block, or use **◀ Earlier** and
+  **Later ▶**, to change the order; the **+** in each group adds one there.
+
+  **Notes from** chooses where the part's notes come from: your keyboard, or the notes another part
+  sends (choices that would make a loop are greyed out). The note modules are **Arpeggiator**,
+  **Step sequencer**, **Key** (scale and transpose), **Chords**, **Velocity / Expression**,
+  **Drum map**, **Echo**, **Strum**, **Humanize**, **Chance**, **Note length**, **Latch**,
+  **MPE Transformer** and **Articulation Manager** — up to eight per part, each with its own presets.
+  Hold a key and point at one in the list to hear it before you add it.
+
   Older racks can contain a combined **Note shaping** block. Choose **Split Note shaping into modules** inside that block to edit Velocity, Key and Chords separately. After a split, chord trigger ranges receive the output of Key. Rack history can undo the split.
 
   On **Articulations**, E1 chooses the entry to edit. The eight drum pads activate entries in the current group of eight on that part. The highlighted entry follows a trigger played from the keyboard as well. Velocity and Expression display the response curve and the last measured input and output. The Latch page shows the notes the module is still holding.
-- **Inserts** — use **+ Add effect…** to add a scanned effect after the instrument. Each effect has an editor, a parameter view, bypass and wet mix. In Pro, assign effects to lanes **A** and **B** for two parallel chains. **Parallel blend** sets how much of each lane reaches the part fader. Existing racks start with their effects in series on A. With an effect on B and A empty, A carries the dry signal.
+  Click the instrument or an effect and up to 18 of its own settings show in the dock: the ones you
+  marked with **☆** first, then the ones you moved last, then the plug-in's first ones. **All settings**
+  opens the full list in Params, and **Open plug-in window** opens the plug-in itself. A few plug-ins
+  share no settings with HoSTage; for those there is only the window.
 
-  To lower one part while another plays, open Inserts on the part that should get quieter. Choose the triggering part under **Duck under** and set **Maximum cut** in dB. For pedal control, **Learn stomp** toggles effect bypass and **Learn expression** controls its wet mix. **Learn throw** beside a return send opens it to unity while a momentary pedal is held and closes it on release.
+  Beside an effect's settings, **In this chain** holds what HoSTage does with it: **Mix**, what happens
+  **if it stops working**, and **Learn from a pedal** for its on/off and its mix. In Pro, assign
+  effects to lanes **A** and **B** for two parallel chains; **Lane blend** sets how much of each reaches the
+  part's level. Existing racks start with their effects in series on A. With an effect on B and A
+  empty, A carries the dry signal.
+
+  **Out** holds the part's level and what it sends to the shared effects. To lower one part while
+  another plays, open Out on the part that should get quieter, choose the other part under
+  **Duck under**, and set how far it goes down. **Learn a throw** beside a send opens it to unity while a
+  momentary pedal is held and closes it on release.
+
+  **Drums** and **Line**, at the right, open this part's drum and note patterns.
 - **Routing** — the part's sends to the return buses (once there are returns) and, for instruments
   with several outputs, where each output goes. For a hardware synth this tab holds its settings
   (see [External synths](#external-synths)).

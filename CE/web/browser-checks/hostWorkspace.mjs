@@ -167,12 +167,12 @@ try {
 
   await page.getByTestId('dock-tab-chain').click();
   const chain = page.getByRole('navigation', {name:'Part signal chain'});
-  await chain.getByRole('button', {name:'Fader & sends'}).click();
-  await page.getByRole('slider', {name:'Level',exact:true}).waitFor();
-  await chain.getByTitle('Add a MIDI module').click();
-  await page.getByRole('button',{name:'+ Add module…',exact:true}).waitFor();
-  await chain.getByTitle('Add an audio insert').click();
-  await page.getByTestId('host-part-fx').waitFor();
+  await chain.getByRole('button', {name:/^Level/}).click();
+  await page.getByTestId('chain-level').waitFor();
+  await chain.getByTitle('Add a note module').click();
+  await page.locator('[data-module-type=echo]').waitFor();
+  await chain.getByTitle('Add an effect').click();
+  await page.locator('[data-effect-class]').first().waitFor();
   await page.getByTestId('dock-tab-sounds').click();
 
   await page.getByTestId('host-utility-appearance').click();

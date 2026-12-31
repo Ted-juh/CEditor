@@ -93,12 +93,8 @@
 </script>
 
 <div class="editor" data-testid="arp-editor">
-  <div class="row">
-    <div class="mf"><span class="lbl">{sequencer ? "Sequencer" : "Arp"}</span>
-      <PropertyToggle compact label={arp.enabled ? 'On' : 'Off'} value={arp.enabled} ariaLabel={sequencer ? "Step sequencer" : "Arpeggiator"}
-                      onchange={(on) => set({ enabled: on })} />
-    </div>
-    {#if !sequencer}<div class="mf"><span class="lbl">Mode</span>
+  {#if !sequencer}
+    <div class="mf modes-col"><span class="lbl">Mode</span>
       <div class="modes" role="group" aria-label="Arpeggiator mode" data-testid="arp-mode">
         {#each ARP_MODES as m (m.value)}
           <button type="button" class="ctl mode" aria-pressed={arp.mode === m.value} data-value={m.value}
@@ -114,63 +110,89 @@
           </button>
         {/each}
       </div>
-    </div>{/if}
-  </div>
+    </div>
+  {/if}
 
-  <div class="row">
-    <div class="mf"><span class="lbl">Rate</span>
-      <ScrubValue value={arp.stepsPerBeat} choices={RATE_CHOICES} label="Arpeggiator rate" testid="arp-rate"
-                  onchange={(v) => set({ stepsPerBeat: v })} />
+  <div class="fields">
+    <div class="row">
+      <div class="mf"><span class="lbl">Feel</span>
+        <Segmented options={FEELS} value={arp.feel} label="Arpeggiator feel" testid="arp-feel" onchange={(v) => set({ feel: v })} />
+      </div>
+      <div class="mf"><span class="lbl">Octaves</span>
+        <Segmented options={OCTAVES} value={arp.octaves} label="Arpeggiator octaves" testid="arp-octaves" onchange={(v) => set({ octaves: v })} />
+      </div>
+      <div class="mf"><span class="lbl">Hold</span>
+        <PropertyToggle compact label={arp.latch ? 'Latched' : 'Latch'} value={arp.latch} ariaLabel="Latch the held chord"
+                        onchange={(on) => set({ latch: on })} />
+      </div>
     </div>
-    <div class="mf"><span class="lbl">Feel</span>
-      <Segmented options={FEELS} value={arp.feel} label="Arpeggiator feel" testid="arp-feel" onchange={(v) => set({ feel: v })} />
-    </div>
-    <div class="mf"><span class="lbl">Octaves</span>
-      <Segmented options={OCTAVES} value={arp.octaves} label="Arpeggiator octaves" testid="arp-octaves" onchange={(v) => set({ octaves: v })} />
-    </div>
-    {#if !drawn}
-      {#each [['repeat','Repeat',1,4],['transpose','Transpose',-12,12],['inversion','Inversion',0,15],['randomPercent','Random %',0,100]] as [field,label,min,max]}
-        <div class="mf"><span class="lbl">{label}</span>
-          <ScrubValue value={arp[field]} {min} {max} step={1} label={'Arpeggiator '+label}
-                      onchange={v => set({[field]:v})} />
+    <div class="grid">
+      <div class="mf"><span class="lbl">Rate</span>
+        <ScrubValue value={arp.stepsPerBeat} choices={RATE_CHOICES} label="Arpeggiator rate" testid="arp-rate"
+                    onchange={(v) => set({ stepsPerBeat: v })} />
+      </div>
+      <div class="mf"><span class="lbl">Gate</span>
+        <ScrubValue value={Math.round(arp.gate * 100)} min={5} max={100} step={5} unit="%" label="Arpeggiator gate" testid="arp-gate"
+                    onchange={(v) => set({ gate: v / 100 })} />
+      </div>
+      <div class="mf"><span class="lbl">Swing</span>
+        <ScrubValue value={Math.round(arp.swing * 100)} min={0} max={75} label="Arpeggiator swing" testid="arp-swing"
+                    format={(v) => (v === 0 ? 'off' : `${v}%`)} onchange={(v) => set({ swing: v / 100 })} />
+      </div>
+      <div class="mf"><span class="lbl">Accent</span>
+        <ScrubValue value={arp.accent} min={0} max={127} label="Accent amount" onchange={(v) => set({ accent: v })} />
+      </div>
+      {#if !drawn}
+        {#each [['repeat','Repeat',1,4,''],['transpose','Transpose',-12,12,''],['inversion','Inversion',0,15,''],['randomPercent','Random',0,100,'%']] as [field,label,min,max,unit]}
+          <div class="mf"><span class="lbl">{label}</span>
+            <ScrubValue value={arp[field]} {min} {max} step={1} {unit} label={'Arpeggiator '+label}
+                        onchange={v => set({[field]:v})} />
+          </div>
+        {/each}
+      {:else if placed}
+        <div class="mf"><span class="lbl">Root</span>
+          <ScrubValue value={arp.rootNote} min={0} max={127} format={pitchName} label="Root note" onchange={(v) => set({ rootNote: v })} />
         </div>
-      {/each}
-    {/if}
-    <div class="mf"><span class="lbl">Gate</span>
-      <ScrubValue value={Math.round(arp.gate * 100)} min={5} max={100} step={5} unit="%" label="Arpeggiator gate" testid="arp-gate"
-                  onchange={(v) => set({ gate: v / 100 })} />
+        <div class="mf"><span class="lbl">Keys from</span>
+          <ScrubValue value={firstNote} min={0} max={104} format={pitchName} label="Lowest key shown" onchange={(v) => (firstNote = v)} />
+        </div>
+      {/if}
+      <label class="mf"><span class="lbl">Octave order</span>
+        <select value={arp.octaveOrder} onchange={e=>set({octaveOrder:e.currentTarget.value})}>
+          {#each ['up','down','up-down','interleaved'] as order}<option value={order}>{order}</option>{/each}
+        </select></label>
+      <label class="mf"><span class="lbl">Reset</span>
+        <select value={arp.resetBars} onchange={e=>set({resetBars:Number(e.currentTarget.value)})}>
+          {#each [0,1,2,4] as bars}<option value={bars}>{bars?bars+' bar'+(bars>1?'s':''):'free'}</option>{/each}
+        </select></label>
+      <div class="mf"><span class="lbl">Steps</span>
+        <ScrubValue value={length} choices={LANE_LENGTHS.map((n) => [n, String(n)])} label="Lane length" testid="arp-length"
+                    onchange={(n) => set(resizeLane(arp, n))} />
+      </div>
     </div>
-    <div class="mf"><span class="lbl">Swing</span>
-      <ScrubValue value={Math.round(arp.swing * 100)} min={0} max={75} label="Arpeggiator swing" testid="arp-swing"
-                  format={(v) => (v === 0 ? 'off' : `${v}%`)} onchange={(v) => set({ swing: v / 100 })} />
-    </div>
-    <div class="mf"><span class="lbl">Hold</span>
-      <PropertyToggle compact label={arp.latch ? 'Latched' : 'Latch'} value={arp.latch} ariaLabel="Latch the held chord"
-                      onchange={(on) => set({ latch: on })} />
+    <div class="row">
+      <label class="mf"><span class="lbl">Start from</span>
+        <select data-testid="arp-patterns" value={pattern}
+                onchange={(e) => { const p = ARP_PATTERNS.find((x) => x.id === e.currentTarget.value); if (p) applyPattern(p); }}>
+          <option value="" disabled>A ready-made pattern…</option>
+          {#each ARP_PATTERNS as p (p.id)}<option value={p.id} title={p.title}>{p.label}</option>{/each}
+        </select></label>
+      {#if drawn && placed}
+        <div class="mf"><span class="lbl">Follow</span>
+          <Segmented options={['key','chord','off'].map((f) => ({ value: f, label: f }))} value={arp.noteFollow} label="Follow"
+                     onchange={(v) => set({ noteFollow: v })} />
+        </div>
+      {/if}
+      {#if drawn && !placed}<button type="button" onclick={openRoll}>Edit full keyboard notes</button>{/if}
+      <HostConfirmButton {identity} title="Clear the lane back to plain steps" type="button"
+                         onclick={() => { pattern = ''; set(clearLane()); }}>Clear steps</HostConfirmButton>
     </div>
   </div>
 
-  <div class="motion">
-    <label>Octave order <select value={arp.octaveOrder} onchange={e=>set({octaveOrder:e.currentTarget.value})}>
-      {#each ['up','down','up-down','interleaved'] as order}<option value={order}>{order}</option>{/each}
-    </select></label>
-    <label>Reset <select value={arp.resetBars} onchange={e=>set({resetBars:Number(e.currentTarget.value)})}>
-      {#each [0,1,2,4] as bars}<option value={bars}>{bars?bars+' bar'+(bars>1?'s':''):'Free'}</option>{/each}
-    </select></label>
-    <label>Accent <input aria-label="Accent amount" type="number" min="0" max="127" value={arp.accent} onchange={e=>set({accent:e.currentTarget.valueAsNumber})}/></label>
-    {#if drawn && !placed}<button type="button" onclick={openRoll}>Edit full keyboard notes</button>{/if}
-    {#if drawn && placed}
-      <label>Follow <select value={arp.noteFollow} onchange={e=>set({noteFollow:e.currentTarget.value})}>
-        {#each ['key','chord','off'] as f}<option value={f}>{f}</option>{/each}
-      </select></label>
-      <label>Root <input type="number" aria-label="Root MIDI note" min="0" max="127" value={arp.rootNote} onchange={e=>set({rootNote:e.currentTarget.valueAsNumber})}/>{pitchName(arp.rootNote)}</label>
-      <label>Visible keys <input type="range" min="0" max="104" bind:value={firstNote}/>{pitchName(firstNote)}–{pitchName(firstNote+23)}</label>
-    {/if}
-  </div>
   <div class="lane" data-testid="arp-lane" style:--steps={length}>
     {#if drawn}
-      <span class="rl">Melody
-        {#if placed}<span class="keynames">{#each Array.from({length:24},(_,i)=>firstNote+23-i) as n}<small>{pitchName(n)}</small>{/each}</span>{:else}<span class="rows-mode">
+      <span class="rl">{#if !placed}Melody{/if}
+        {#if placed}<span class="keynames">{#each Array.from({length:24},(_,i)=>firstNote+23-i) as n, i}{#if n % 12 === 0}<small style:top={`${(i + 0.5) / 24 * 100}%`}>{pitchName(n)}</small>{/if}{/each}</span>{:else}<span class="rows-mode">
           <button type="button" class="ctl" aria-pressed={!arp.patternSemitones} title="Rows are notes of the chord you hold"
                   onclick={() => set({ patternSemitones: false })}>chord</button>
           <button type="button" class="ctl" aria-pressed={arp.patternSemitones} data-testid="arp-rows-free"
@@ -194,11 +216,11 @@
     <span class="rl">Step type</span>
     <div class="types" style:--steps={length}>{#each steps as i}
       {@const kind=rowOf('kindPattern',i,0)}
-      <button type="button" aria-label={'Step '+(i+1)+' type'} onclick={()=>cycle('kind',i,(kind+1)%4)}>{['Note','Acc','Chord','Tie'][kind]}</button>
+      <button type="button" class="ctl cell" class:set={kind > 0} aria-label={'Step '+(i+1)+' type'} onclick={()=>cycle('kind',i,(kind+1)%4)}>{['Note','Acc','Chord','Tie'][kind]}</button>
     {/each}</div>
     <span class="rl">Velocity{#if !arp.velocityPattern.length}<small>as played</small>{/if}</span>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="vel" data-testid="arp-velocity" class:unset={!arp.velocityPattern.length && draft?.field !== 'velocityPattern'}
+    <div class="vel" data-testid="arp-velocity" title="Drag across the bars; the bottom is a rest" class:unset={!arp.velocityPattern.length && draft?.field !== 'velocityPattern'}
          onpointerdown={(e) => dragStart(e, 'velocityPattern', 100, velPaint)}>
       {#each steps as i (i)}
         {@const v = values('velocityPattern', 100)[i] ?? 100}
@@ -250,53 +272,39 @@
       {/each}
     </div>
   </div>
-
-  <div class="row">
-    <div class="mf"><span class="lbl">Steps</span>
-      <ScrubValue value={length} choices={LANE_LENGTHS.map((n) => [n, String(n)])} label="Lane length" testid="arp-length"
-                  onchange={(n) => set(resizeLane(arp, n))} />
-    </div>
-    <HostConfirmButton {identity} title="Clear the lane back to plain steps" type="button" class="ctl pill"
-                       onclick={() => { pattern = ''; set(clearLane()); }}>Clear lane</HostConfirmButton>
-    <span class="sub">Drag the velocity bars (bottom = rest); click the other cells to step through their values.</span>
-  </div>
-
-  <div class="mf"><span class="lbl">Patterns</span>
-    <div class="patterns" data-testid="arp-patterns">
-      {#each ARP_PATTERNS as p (p.id)}
-        <button type="button" class="ctl chip" aria-pressed={pattern === p.id} data-value={p.id} title={p.title}
-                onclick={() => applyPattern(p)}>{p.label}</button>
-      {/each}
-    </div>
-  </div>
 </div>
 
 <style>
-  .motion{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}.motion input[type=number]{width:4rem}
-  .types{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr))}.types button{min-width:0;padding:0;font-size:.65rem}
-  .keynames{display:grid;grid-template-rows:repeat(24,1fr);height:100%;min-height:9rem}.keynames small{font-size:7px;line-height:1}
+  .types{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));gap:2px}
+  .keynames { position: relative; height: 188px; font-size: 12px; }
+  .keynames small { position: absolute; right: 0; font-size: 12px; line-height: 1; transform: translateY(-50%); }
 
-  .editor { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+  /* Wide and short: the modes, the numbers and the lane stand side by side, so all of it is in
+     the dock without scrolling. In a narrow dock they wrap. */
+  .editor { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 26px; width: 100%; }
+  .fields { display: flex; flex-direction: column; gap: 9px; flex: 1 1 440px; max-width: 610px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 7px 11px; }
+  .grid :global(.scrub), .grid select { width: 92px; min-height: 32px; font-size: 13px; }
+  .fields .row { gap: 12px; }
   .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  .lbl, .rl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub { font-size: 11px; color: var(--host-text-faint, #65717c); }
+  .lbl, .rl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
 
-  .modes { display: flex; flex-wrap: wrap; gap: 4px; }
-  .mode { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 7px 3px; cursor: pointer;
-          font: 500 11px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be);
+  .modes { display: grid; grid-template-columns: repeat(5, 88px); gap: 5px; }
+  .mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 50px; padding: 4px; cursor: pointer;
+          font: 500 13px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be);
           background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line-soft, #2c353e); border-radius: 4px; }
   .mode svg { width: 34px; height: 18px; }
   .mode svg rect { fill: currentColor; }
   .mode:hover { border-color: var(--host-line-strong, #526170); }
   .mode[aria-pressed='true'] { background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); border-color: var(--host-accent, #5b9bd5); }
 
-  .lane { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 8px; align-items: center; max-width: 760px; }
+  .lane { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 3px 8px; align-items: center; flex: 1 1 560px; max-width: 760px; }
   .rl { display: flex; flex-direction: column; gap: 2px; }
-  .rl small { font: 400 9px var(--host-font-mono, monospace); letter-spacing: 0; text-transform: none; color: var(--host-text-faint, #65717c); }
+  .rl small { font-size: 12px; color: var(--host-text-faint, #65717c); }
   .cells, .vel, .melody { display: grid; grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); gap: 2px; }
   .vel, .melody { touch-action: none; cursor: crosshair; user-select: none; }
-  .vcol { height: 64px; display: flex; align-items: flex-end; padding: 2px; box-sizing: border-box;
+  .vcol { height: 48px; display: flex; align-items: flex-end; padding: 2px; box-sizing: border-box;
           background: var(--host-field, #12171b); border: 1px solid var(--host-line-soft, #2c353e); border-radius: 3px; }
   .vcol i { display: block; width: 100%; border-radius: 2px; background: var(--host-accent, #5b9bd5); }
   .vcol i.accent { background: #ff9408; }
@@ -308,7 +316,7 @@
   .mcol i.on { background: var(--host-accent-strong, #79b9ee); }
   .beat.vcol, .beat.mcol { border-color: var(--host-line, #3b4652); }
   .cell { min-width: 0; height: 22px; padding: 0; cursor: pointer; display: grid; place-items: center;
-          font: 600 10px var(--host-font-mono, monospace); color: var(--host-text-soft, #aab5be);
+          font: 600 12px var(--host-font-mono, monospace); color: var(--host-text-soft, #aab5be);
           background: var(--host-field, #12171b); border: 1px solid var(--host-line-soft, #2c353e); border-radius: 3px; }
   .cell.set { background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); border-color: #35536b; }
   .cell:hover { border-color: var(--host-line-strong, #526170); }
@@ -316,14 +324,7 @@
   .dots { display: flex; gap: 2px; }
   .dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: block; }
   .rows-mode { display: inline-flex; gap: 2px; margin-top: 3px; }
-  .rows-mode button { font: 500 10px var(--host-font, sans-serif); padding: 1px 5px; border-radius: 3px; cursor: pointer;
+  .rows-mode button { font: 500 12px var(--host-font, sans-serif); padding: 1px 5px; border-radius: 3px; cursor: pointer;
                       color: var(--host-text-soft, #aab5be); background: var(--host-field, #12171b); border: 1px solid var(--host-line-soft, #2c353e); }
   .rows-mode button[aria-pressed='true'] { color: var(--host-accent-strong, #79b9ee); border-color: var(--host-accent, #5b9bd5); }
-  .patterns { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chip { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
-          background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
-  .chip:hover { border-color: var(--host-accent, #5b9bd5); }
-  .chip[aria-pressed='true'] { color: var(--host-accent-strong, #79b9ee); border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); }
-  :global(.pill.ctl) { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
-                       background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
 </style>

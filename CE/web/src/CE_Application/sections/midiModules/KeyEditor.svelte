@@ -100,12 +100,17 @@
   .head, .row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
   .head { align-items: baseline; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub { font-size: 11px; color: var(--host-text-faint, #65717c); }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
+  .sub { font-size: 12px; color: var(--host-text-faint, #65717c); }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .chip { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); cursor: pointer;
           background: var(--host-surface-raised, #20272e); border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; }
   .chip:hover { border-color: var(--host-accent, #5b9bd5); }
   .chip[aria-pressed='true'] { color: var(--host-accent-strong, #79b9ee); border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); }
   .chip.reader[aria-pressed='false'] { border-style: dashed; color: var(--host-text-faint, #65717c); }
+  .block { align-items: flex-start; }
+  @container module (min-width: 1000px) {
+    .editor { flex-direction: row; }
+    .block { flex: 1 1 0; min-width: 0; }
+  }
 </style>

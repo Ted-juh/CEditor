@@ -11,10 +11,12 @@
   let {
     value = 0, text = '', unit = '', label = '', bipolar = false, steps = 0,
     onstart = () => {}, onchange = () => {}, onend = () => {}, ontype = () => {}, onreset = () => {},
+    inside = false,          // the number sits on the bar: drag anywhere on it, click the number to type
     testid = undefined,
   } = $props();
 
   let drag = null;
+  let track = $state(null);
   let typing = $state(false);
   let draft = $state('');
   let local = $state(null);          // the value while dragging, before the host answers
@@ -26,12 +28,21 @@
     if (e.button !== 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, v: value, width: e.currentTarget.clientWidth || 200, fine: e.shiftKey };
+    drag = { x: e.clientX, v: value, width: track?.clientWidth || 200, fine: e.shiftKey, begun: false };
+    if (e.currentTarget === track) begin();
+  }
+  function begin() {
+    drag.begun = true;
     local = value;
     onstart();
   }
   function move(e) {
     if (!drag) return;
+    // On the number a press is a click until it moves, so it can still be clicked to type.
+    if (!drag.begun) {
+      if (Math.abs(e.clientX - drag.x) < 3) return;
+      begin();
+    }
     const scale = e.shiftKey ? 0.1 : 1;
     const v = Math.max(0, Math.min(1, drag.v + ((e.clientX - drag.x) / drag.width) * scale));
     // Shift mid-drag re-anchors, so fine control starts from where the value is, not a jump.
@@ -41,15 +52,24 @@
   }
   function up() {
     if (!drag) return;
+    const { begun } = drag;
     drag = null;
+    if (!begun) return;
     onend();
     local = null;
   }
+  // The number's own press: a drag is the bar's, a click opens the field.
+  function release(e) {
+    const clicked = !!drag && !drag.begun && e.type === 'pointerup';
+    up();
+    if (clicked) openTyping();
+  }
+  function openTyping() { draft = text; typing = true; }
   function key(e) {
     const step = steps > 1 ? 1 / (steps - 1) : e.shiftKey ? 0.001 : 0.01;
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { onchange(Math.min(1, value + step)); e.preventDefault(); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { onchange(Math.max(0, value - step)); e.preventDefault(); }
-    if (e.key === 'Enter') { draft = text; typing = true; }
+    if (e.key === 'Enter') openTyping();
   }
   function commit() {
     if (!typing) return;
@@ -62,8 +82,8 @@
     : { left: 0, width: shown * 100 });
 </script>
 
-<div class="param-bar" data-testid={testid}>
-  <div class="track" class:bipolar role="slider" tabindex="0" aria-label={label}
+<div class="param-bar" class:inside data-testid={testid}>
+  <div class="track" class:bipolar bind:this={track} role="slider" tabindex="0" aria-label={label}
        aria-valuemin="0" aria-valuemax="1" aria-valuenow={Number(shown.toFixed(4))} aria-valuetext={text}
        title="Drag sideways (Shift for fine) · double-click for the default"
        onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
@@ -75,9 +95,14 @@
     <input class="typed" type="text" bind:value={draft} use:focusSelect aria-label={`Type a value for ${label}`}
            onkeydown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') typing = false; }}
            onblur={commit} />
+  {:else if inside}
+    <button type="button" class="ctl value" tabindex="-1" title="Drag sideways, or click to type a value"
+            data-testid={testid ? `${testid}-value` : undefined}
+            onpointerdown={down} onpointermove={move} onpointerup={release} onpointercancel={release}
+            onclick={(e) => { if (e.detail === 0) openTyping(); }}>{text}{unit ? ` ${unit}` : ''}</button>
   {:else}
     <button type="button" class="ctl value" title="Click to type a value" data-testid={testid ? `${testid}-value` : undefined}
-            onclick={() => { draft = text; typing = true; }}>{text}{unit ? ` ${unit}` : ''}</button>
+            onclick={openTyping}>{text}{unit ? ` ${unit}` : ''}</button>
   {/if}
 </div>
 
@@ -94,4 +119,10 @@
            background: none; border: 0; padding: 0; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .value:hover { color: var(--host-text, #d9e0e6); }
   .typed { flex: 0 0 96px; width: 96px; box-sizing: border-box; font: 12px var(--host-font-mono, monospace); text-align: right; }
+  .inside { position: relative; min-width: 0; width: 100%; }
+  .inside .track { height: 32px; box-sizing: border-box; border-color: var(--host-line, #3b4652); border-radius: 4px; }
+  .inside .track i { background: #2d5570; }
+  .inside .value { position: absolute; right: 0; top: 0; bottom: 0; max-width: 100%; padding: 0 10px; font-size: 13px;
+                   color: var(--host-text, #d9e0e6); cursor: ew-resize; touch-action: none; }
+  .inside .typed { position: absolute; inset: 0; width: 100%; height: 32px; }
 </style>

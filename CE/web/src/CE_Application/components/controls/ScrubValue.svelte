@@ -114,7 +114,7 @@
 
 <style>
   .scrub {
-    display: inline-flex; align-items: baseline; justify-content: center; gap: 3px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
     min-width: 58px; min-height: 26px; box-sizing: border-box; padding: 4px 9px;
     font: 600 12px var(--host-font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums;
     color: var(--host-text, #d9e0e6); background: var(--host-field, #12171b);

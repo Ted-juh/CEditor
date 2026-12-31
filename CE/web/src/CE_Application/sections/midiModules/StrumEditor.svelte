@@ -163,7 +163,7 @@
   .note { fill: var(--host-accent-surface, #243746); stroke: var(--host-accent, #5b9bd5); stroke-width: 1; }
   .onset { fill: var(--host-accent-strong, #79b9ee); }
   .velocity { fill: #ff9408; opacity: 0.85; }
-  .note-name, .axis, .vel-text { font: 10px var(--host-font-mono, monospace); fill: var(--host-text-dim, #7f8b96); }
+  .note-name, .axis, .vel-text { font: 12px var(--host-font-mono, monospace); fill: var(--host-text-dim, #7f8b96); }
   .vel-text { fill: var(--host-text-soft, #aab5be); }
   .axis.end { fill: var(--host-pending, #d7a44e); }
   .curve { fill: none; stroke: var(--host-text-soft, #aab5be); stroke-width: 1.5; stroke-dasharray: 2 3; }
@@ -172,8 +172,14 @@
   .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .mf.wide { flex-basis: 100%; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub { font-size: 11px; color: var(--host-text-faint, #65717c); }
-  .hint { font-size: 11px; color: var(--host-text-faint, #65717c); }
-  .link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--host-accent-strong, #79b9ee); font-size: 11px; cursor: pointer; text-decoration: underline; }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
+  .sub { font-size: 12px; color: var(--host-text-faint, #65717c); }
+  .hint { font-size: 12px; color: var(--host-text-faint, #65717c); }
+  .link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--host-accent-strong, #79b9ee); font-size: 12px; cursor: pointer; text-decoration: underline; }
+  /* In a wide dock the picture stands beside the controls, so the dock stays short. */
+  @container module (min-width: 1000px) {
+    .editor { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: 26px; }
+    .editor > :global(*) { grid-column: 2; }
+    .editor > .picture { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+  }
 </style>

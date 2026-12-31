@@ -180,7 +180,7 @@
               onclick={fillFromKey}>+ chords of {NOTE_NAMES[fx.scaleRoot]} {fx.scaleType}</button>
     </div>
     {#if fx.chordSet.length === 0}
-      <p class="empty">No chords yet. Build one, fill the set from the key, or learn one by playing it (Key map below).</p>
+      <p class="empty">No chords yet. Build one, fill the set from the key, or learn one by playing it (Key map).</p>
     {:else}
       <div class="set-strip" data-testid="chord-set">
         {#each fx.chordSet as c, i (i)}
@@ -254,8 +254,7 @@
     </div>
 
     <div class="panel" role="tabpanel" style:display={tab === 'follow' ? 'flex' : 'none'} data-testid="layer-follow">
-      <span class="sub">Every key plays this shape built on itself.</span>
-      <div class="tiles" role="group" aria-label="Follow shape" data-testid="follow-shape">
+      <div class="tiles" role="group" aria-label="Follow shape" title="Every key plays this shape built on itself" data-testid="follow-shape">
         {#each [...CHORD_SHAPES, ...DIATONIC_SHAPES] as s (s.id)}
           <button type="button" class="ctl tile" class:wide={s.id.startsWith('diatonic')}
                   aria-pressed={followLit && fx.chord === s.id} data-shape={s.id} title={s.title}
@@ -296,8 +295,6 @@
           <PropertyToggle compact label="Root below" value={fx.chordBass}
                           onchange={(on) => set({ chordBass: on })} />
         </div>
-      </div>
-      <div class="row">
         <div class="mf"><span class="lbl">Lowest key</span>
           <ScrubValue value={fx.chordFollowLow} choices={NOTE_CHOICES} label="Follow from" testid="follow-low"
                       onchange={(v) => set({ chordFollowLow: Math.min(v, fx.chordFollowHigh) })} />
@@ -450,8 +447,8 @@
   .head { align-items: center; }
   .grow { flex: 1; }
   .mf { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-  .lbl { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--host-text-dim, #7f8b96); }
-  .sub, .empty { font-size: 11px; color: var(--host-text-faint, #65717c); margin: 0; }
+  .lbl { font-size: 12px; line-height: 15px; color: var(--host-text-dim, #8d99a5); }
+  .sub, .empty { font-size: 12px; color: var(--host-text-faint, #65717c); margin: 0; }
   .pill { font: 500 12px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); background: var(--host-surface-raised, #20272e);
           border: 1px solid var(--host-line, #3b4652); border-radius: 12px; padding: 3px 10px; cursor: pointer; }
   .pill:hover:not(:disabled) { border-color: var(--host-accent, #5b9bd5); }
@@ -465,8 +462,8 @@
               background: var(--host-field, #12171b); border: 1px solid var(--host-line, #3b4652); border-radius: 5px; cursor: pointer;
               color: var(--host-text, #d9e0e6); text-align: left; }
   .set-card b { font: 600 13px var(--host-font, sans-serif); }
-  .set-card small { font: 10px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
-  .card-keys { font: 600 9px var(--host-font-mono, monospace); color: #ff9408; }
+  .set-card small { font: 12px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
+  .card-keys { font: 600 12px var(--host-font-mono, monospace); color: #ff9408; }
   .set-card[aria-pressed='true'] { border-color: var(--host-accent, #5b9bd5); box-shadow: inset 0 0 0 1px var(--host-accent, #5b9bd5);
                                    background: var(--host-accent-surface, #243746); }
   .builder { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 5px; background: var(--host-field, #12171b); }
@@ -495,7 +492,7 @@
   .preview { font-size: 12px; color: var(--host-text-soft, #aab5be); }
   .preview b { color: var(--host-accent-strong, #79b9ee); }
   .assign { align-items: center; }
-  .key-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: #ffb45a;
+  .key-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #ffb45a;
                border: 1px solid #5a4020; border-radius: 10px; padding: 1px 4px 1px 8px; }
   :global(.key-badge .x) { background: none; border: 0; color: var(--host-text-dim, #7f8b96); cursor: pointer; padding: 0 3px; }
   .pads { display: grid; grid-template-columns: repeat(4, minmax(0, 110px)); gap: 8px; }
@@ -505,19 +502,24 @@
          border: 1px solid hsl(var(--hue) 60% 40%); box-shadow: inset 0 -4px 0 hsl(var(--hue) 80% 45% / .8); touch-action: none; }
   .pad.empty { border-color: var(--host-line-soft, #2c353e); box-shadow: none; color: var(--host-text-faint, #65717c); }
   .pad b { font: 700 16px var(--host-font, sans-serif); }
-  .pad-num { font: 600 10px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
+  .pad-num { font: 600 12px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
   .pad.sel { outline: 2px solid var(--host-accent-strong, #79b9ee); outline-offset: 1px; }
   .pad.lit { background: hsl(var(--hue) 70% 30%); box-shadow: 0 0 18px -4px hsl(var(--hue) 90% 55%), inset 0 -4px 0 hsl(var(--hue) 90% 55%); }
   .steps { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .step { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 8px; border-radius: 5px;
           border: 1px solid var(--host-line, #3b4652); background: var(--host-field, #12171b); }
-  .step small { font: 10px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
+  .step small { font: 12px var(--host-font-mono, monospace); color: var(--host-text-dim, #7f8b96); }
   .step b { font: 600 13px var(--host-font, sans-serif); }
   .step.next { border-color: var(--host-active, #58a879); box-shadow: 0 0 0 1px var(--host-active, #58a879); }
   .step .x { background: none; border: 0; color: var(--host-text-dim, #7f8b96); cursor: pointer; padding: 0 3px; font-size: 13px; }
   .step .x:hover { color: var(--host-text, #d9e0e6); }
   .step-buttons { display: flex; gap: 4px; }
-  .link { background: none; border: 0; padding: 0; color: var(--host-accent-strong, #79b9ee); font-size: 11px; cursor: pointer; text-decoration: underline; }
+  .link { background: none; border: 0; padding: 0; color: var(--host-accent-strong, #79b9ee); font-size: 12px; cursor: pointer; text-decoration: underline; }
   select { font: 12px var(--host-font, sans-serif); color: var(--host-text, #d9e0e6); background: var(--host-field, #12171b);
            border: 1px solid var(--host-line, #3b4652); border-radius: 3px; padding: 3px 5px; }
+  @container module (min-width: 1100px) {
+    .editor { flex-direction: row; align-items: stretch; }
+    .block { flex: 1 1 0; min-width: 0; }
+    .block + .block { flex-grow: 1.7; }
+  }
 </style>

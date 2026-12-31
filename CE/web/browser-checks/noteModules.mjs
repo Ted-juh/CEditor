@@ -1,5 +1,5 @@
 // The Strum and Humanize editors in the HoSTage MIDI chain, in a real browser: the pictures draw
-// what the engines would play, the controls change the module, and the collapsed row names it.
+// what the engines would play, the controls change the module, and the block names it.
 // (The arithmetic itself is pinned to the engine in test/noteModuleViews.test.js.)
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
@@ -37,17 +37,17 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/host.html`, { timeout: DEV_SERVER_FIRST_LOAD_MS });
   await page.getByRole('button', { name: 'Rack', exact: true }).first().click();
   await page.getByTestId('dock-tab-chain').click();
-  await page.getByTitle('Add a MIDI module').click();
+  const chain = page.getByTestId('host-chain');
   const addModule = async (type) => {
-    await page.getByRole('button',{name:'+ Add module…',exact:true}).click();
+    await chain.getByTitle('Add a note module').click();
     await page.locator(`[data-module-type="${type}"]`).click();
   };
 
   // Arpeggiator: the lane
-  const arpRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Arpeggiator/ });
+  const arpRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^\s*Arpeggiator/ });
   await arpRow.click();
   const arpEd = page.getByTestId('arp-editor');
-  await arpEd.getByRole('switch', { name: 'Arpeggiator' }).click();
+  await chain.locator('[data-testid=block-power] [data-value=true]').click();
   await arpEd.locator('[data-testid=arp-mode] [data-value=pattern]').click();
   assert.equal(await arpEd.getByTestId('arp-melody').count(), 1, 'Drawn mode puts the melody on the lane');
   const cellsOf = (row) => arpEd.locator(`[data-row=${row}] .cell`);
@@ -70,17 +70,17 @@ try {
   await arpEd.getByTestId('arp-length').press('ArrowDown');
   assert.equal(await cellsOf('repeats').count(), 12, 'the lane shortens as one');
   assert.equal(await cellsOf('repeats').nth(2).locator('.dots i').count(), 3, 'keeping what was drawn');
-  await arpEd.locator('[data-testid=arp-patterns] [data-value=rolls]').click();
+  await arpEd.getByTestId('arp-patterns').selectOption('rolls');
   assert.equal(await cellsOf('repeats').nth(15).locator('.dots i').count(), 4, 'a pattern fills the lane');
   assert.equal(await cellsOf('chance').nth(3).innerText(), '', 'and clears the rows it does not use');
   await arpEd.locator('[data-testid=arp-feel] [data-value=triplet]').click();
-  assert.match(await arpRow.innerText(), /1\/16T.*repeats/, 'the collapsed row names the feel and the repeats');
+  assert.match(await arpRow.innerText(), /1\/16T.*repeats/, 'the block names the feel and the repeats');
   await addModule('strum');
   await addModule('humanize');
 
   // Velocity & Expression: drag the curve, learn from played notes, save a profile
   await addModule('velocity');
-  const velRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Velocity/ });
+  const velRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^\s*Velocity/ });
   await velRow.click();
   const resp = page.getByTestId('response-editor');
   const curve = resp.getByTestId('velocity-curve');
@@ -132,7 +132,7 @@ try {
   assert.equal(await resp.getByTestId('expression-curve').isVisible(), true, 'the expression tab has its own curve');
 
   // Key: the song key and this module's transpose and scale
-  await page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Note shaping/ }).click();
+  await page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^\s*Note shaping/ }).click();
   const keyEd = page.getByTestId('key-editor');
   await keyEd.locator('[data-testid=song-key-root] [data-value="9"]').click();
   await keyEd.locator('[data-testid=song-key-scale] [data-value=minor]').click();
@@ -154,7 +154,7 @@ try {
   await keyEd.locator('[data-testid=song-key-scale] [data-value=major]').click();
 
   // Echo, Chance, Length, Latch
-  const rowOf = (name) => page.locator('[data-testid=midi-slot] .slot-name', { hasText: new RegExp(`^${name}`) });
+  const rowOf = (name) => page.locator('[data-testid=midi-slot] .slot-name', { hasText: new RegExp(`^\\s*${name}`) });
   await addModule('echo');
   await rowOf('Echo').click();
   const echoEd = page.getByTestId('echo-editor');
@@ -167,7 +167,7 @@ try {
   await echoEd.getByTestId('echo-climb').press('ArrowUp');
   const echoLabels = await echoEd.locator('text.label').allTextContents();
   assert.deepEqual(echoLabels.map((t) => t.split(' ')[0]), ['C', 'E', 'G'], 'climbing in the scale is drawn C, E, G');
-  assert.match(await rowOf('Echo').innerText(), /2× · 1\/8 dotted · \+2 steps/, 'the collapsed row reads it back');
+  assert.match(await rowOf('Echo').innerText(), /2× · 1\/8 dotted · \+2 steps/, 'the block reads it back');
 
   await addModule('chance');
   await rowOf('Chance').click();
@@ -185,9 +185,9 @@ try {
 
   // Eight modules is the most a chain holds: make room by removing the ones already checked.
   const removeSlot = async (name) => {
-    const slot = page.locator('[data-testid=midi-slot]').filter({ has: page.locator('.slot-name', { hasText: new RegExp(`^${name}`) }) });
-    await slot.getByRole('button', { name: 'Remove this module' }).click();
-    await slot.getByRole('button', { name: 'Confirm: Remove this module' }).click();
+    await rowOf(name).click();
+    await chain.getByRole('button', { name: 'Remove this module' }).click();
+    await chain.getByRole('button', { name: 'Confirm: Remove this module' }).click();
   };
   await removeSlot('Chance');
   await addModule('latch');
@@ -222,7 +222,7 @@ try {
   assert.ok(up.reduce((a, b) => (b.y > a.y ? b : a)).x < up.reduce((a, b) => (b.y < a.y ? b : a)).x,
     'and an up-stroke the lowest');
   assert.equal(await picture.locator('circle.handle').count(), 1, 'the feel has a handle on the curve');
-  assert.match(await strumRow.innerText(), /1\/16/, 'the collapsed row says what the strum does');
+  assert.match(await strumRow.innerText(), /1\/16/, 'the block says what the strum does');
   await page.getByTestId('strum-editor').getByRole('switch', { name: 'Six strings' }).click();
   assert.equal(await picture.locator('rect.note').count(), 5,
     'guitar mode draws C on the keys as the five strings of the open C chord');
@@ -233,7 +233,7 @@ try {
   await page.locator('[data-testid=humanize-feel] [data-value=human]').click();
   assert.equal(await page.locator('[data-testid=humanize-feel] [aria-pressed=true]').innerText(), 'Human');
   assert.equal(await page.getByTestId('humanize-velocity').innerText(), '±18', 'a feel sets its amounts');
-  assert.match(await humanRow.innerText(), /Human/, 'and the collapsed row names it');
+  assert.match(await humanRow.innerText(), /Human/, 'and the block names it');
   await page.getByTestId('humanize-velocity').press('ArrowUp');
   assert.equal(await page.locator('[data-testid=humanize-feel] [aria-pressed=true]').count(), 0,
     'changing an amount by hand leaves the named feels');
@@ -249,21 +249,21 @@ try {
 
   // Every module: presets, A/B, Amount and the light (on the Strum module)
   await strumRow.click();
-  const strumSlot = page.locator('[data-testid=midi-slot]').filter({ has: page.locator('.slot-name', { hasText: /^Strum/ }) });
-  const bar = strumSlot.getByTestId('module-bar');
-  const spreadNow = () => strumSlot.getByTestId('strum-spread').innerText();
+  const strumSlot = page.locator('[data-testid=midi-slot]').filter({ has: page.locator('.slot-name', { hasText: /^\s*Strum/ }) });
+  const bar = chain.getByTestId('module-bar');
+  const spreadNow = () => chain.getByTestId('strum-spread').innerText();
   await bar.getByTestId('module-save').click();
   await bar.getByLabel('Preset name').fill('Folk');
   await bar.getByLabel('Preset name').press('Enter');
   assert.equal(await bar.locator('.chip[data-name=Folk]').count(), 1, 'a preset is saved for the Strum type');
   const saved = await spreadNow();
-  await strumSlot.getByTestId('strum-spread').press('ArrowUp');
+  await chain.getByTestId('strum-spread').press('ArrowUp');
   assert.notEqual(await spreadNow(), saved);
   await bar.locator('.chip[data-name=Folk]').click();
   assert.equal(await spreadNow(), saved, 'loading the preset brings its settings back');
 
   await bar.locator('[data-testid=module-ab] [data-value=B]').click();
-  await strumSlot.getByTestId('strum-spread').press('ArrowUp');
+  await chain.getByTestId('strum-spread').press('ArrowUp');
   const onB = await spreadNow();
   await bar.locator('[data-testid=module-ab] [data-value=A]').click();
   assert.equal(await spreadNow(), saved, 'A is what it was');
@@ -273,9 +273,9 @@ try {
   await bar.getByTestId('module-amount').press('ArrowDown');
   assert.equal(await bar.getByTestId('module-amount').getAttribute('aria-valuenow'), '95', 'the Amount scrubs');
 
-  await strumSlot.locator('[data-testid=strum-stroke] [data-value="by velocity"]').click();
-  await strumSlot.locator('[data-testid=strum-repeat] [data-value="4"]').click();
-  assert.match(await strumSlot.innerText(), /the held chord, 4× a beat/, 're-strum is set per beat');
+  await chain.locator('[data-testid=strum-stroke] [data-value="by velocity"]').click();
+  await chain.locator('[data-testid=strum-repeat] [data-value="4"]').click();
+  assert.match(await chain.getByTestId('strum-editor').innerText(), /the held chord, 4× a beat/, 're-strum is set per beat');
 
   const strumId = await strumSlot.evaluate(async () => {
     const store = await import('/src/CE_Application/stores/instrumentHost.js');
@@ -295,7 +295,7 @@ try {
 
   // Chords: the set, the builder, and the two layers
   await addModule('chord');
-  const chordRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^Chords/ });
+  const chordRow = page.locator('[data-testid=midi-slot] .slot-name', { hasText: /^\s*Chords/ });
   await chordRow.click();
   const editor = page.getByTestId('chords-editor');
   await editor.getByTestId('chord-add').click();
@@ -333,7 +333,7 @@ try {
   await editor.getByTestId('keymap-keys').locator('rect[data-note="62"]').click();
   await editor.locator('[data-testid=keymap-assign] .tile[data-index="0"]').click();
   assert.equal(await badges.count(), 2, 'a clicked key can be pointed at any set chord');
-  assert.match(await chordRow.innerText(), /follow min.*2 mapped keys/, 'the collapsed row names both layers');
+  assert.match(await chordRow.innerText(), /follow min.*2 mapped keys/, 'the block names both layers');
   // Pads: fill a bank, hear a pad light while held, point an empty pad at a chord.
   await editor.getByTestId('layer-tab-pads').click();
   await editor.getByTestId('pad-fill').click();
@@ -367,7 +367,7 @@ try {
   await editor.getByTestId('prog-back').click();
   await editor.getByTestId('prog-back').click();
   assert.equal(await steps.nth(3).getAttribute('class').then((c) => c.includes('next')), true, 'and back, wrapping');
-  assert.match(await chordRow.innerText(), /9 pads.*4-step progression/, 'the collapsed row counts pads and steps');
+  assert.match(await chordRow.innerText(), /9 pads.*4-step progression/, 'the block counts pads and steps');
 
   await editor.getByTestId('layer-light-follow').click();
   assert.doesNotMatch(await chordRow.innerText(), /follow/, 'the light switches following off');
