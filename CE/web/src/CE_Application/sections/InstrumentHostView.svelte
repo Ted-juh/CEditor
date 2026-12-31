@@ -1630,7 +1630,11 @@
       {/if}
 
       {#if rackView === 'canvas'}
-        <HostRackCanvas onInspectPart={inspectPartIssue} />
+        <HostRackCanvas onInspectPart={inspectPartIssue}
+                        onOpenEffect={(partId, effectId) => {
+                          if (partId) { openChainBlock(partId, effectId); return; }
+                          dockTab = 'rack'; dockOpen = true;     // a bus's, a return's or the master's
+                        }} />
       {/if}
 
       {#if selectedParts.length && rackView === 'list'}

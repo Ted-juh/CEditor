@@ -111,6 +111,7 @@ import {
   saveChainToLibrary,
   rackCanvasLayout,
   CANVAS_NODE_H,
+  CANVAS_EFFECT_H,
   reorderIndexForDrop,
   canvasDropTargets,
   busDestinationWouldLoop,
@@ -2584,7 +2585,7 @@ test('rackCanvasLayout puts columns in signal order, sources first', () => {
   assert.ok(nodeOf(layout, 'p1').x < nodeOf(layout, 'b1').x, 'columns turn into left-to-right x');
   assert.equal(nodeOf(layout, 'p1').focused, true, 'the focused part is marked for the drawing');
   assert.equal(nodeOf(layout, 'p1').midi, 2, 'the node counts what is on the part');
-  assert.equal(nodeOf(layout, 'p1').inserts, 1);
+  assert.equal(nodeOf(layout, 'p1').effects.length, 1);
 });
 
 test('rackCanvasLayout reserves the slot a new part would land in', () => {
@@ -2593,8 +2594,8 @@ test('rackCanvasLayout reserves the slot a new part would land in', () => {
   const p2 = nodeOf(layout, 'p2');
 
   assert.equal(layout.newPartSlot.x, p1.x, 'a new part joins the instrument column');
-  assert.equal(layout.newPartSlot.y, p2.y + (p2.y - p1.y),
-    'one row below the last part, on the same pitch as the rows above it');
+  assert.equal(p2.y - p1.y, (layout.newPartSlot.y - p2.y) + CANVAS_EFFECT_H,
+    'below the last part, on the same pitch as the rows above it; an effect under a part makes room for itself');
   assert.ok(layout.height >= layout.newPartSlot.y + CANVAS_NODE_H,
     'the canvas already has room for it, so it does not grow the moment a drag starts');
 
