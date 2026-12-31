@@ -39,7 +39,7 @@ export function moduleSummary(slot, part, tempo = 120) {
            + (slot.arp.feel === 'triplet' ? 'T' : slot.arp.feel === 'dotted' ? '.' : ''),
          `${slot.arp.octaves} oct`,
          ...(slot.arp.ratchetPattern.some((n) => n > 1) ? ['repeats'] : []),
-         ...(slot.arp.latch ? ['latched'] : [])].join(' · ')
+         ...(slot.arp.latch ? ['hold'] : [])].join(' · ')
       : 'off';
   if (slot.type === 'key') {
     const key = songKeyOf(slot, part);

@@ -368,6 +368,11 @@
       {@const name = midiSlotLabels[slot.type]}
       <header><strong>{name}</strong>
         {@render power(name, moduleOn(slot), (on) => switchModule(slot, on))}
+        {#if slot.type === 'arp' || slot.type === 'sequencer'}
+          <button type="button" class="hold" data-testid="arp-hold" aria-pressed={slot.arp.latch}
+                  title="Keeps playing your last chord after you let go. A new chord takes over."
+                  onclick={() => setMidiSlotOptions(part.partId, slot.slotId, { latch: !slot.arp.latch })}>Hold</button>
+        {/if}
         {#if slot.type !== 'articulation'}
           <ModuleBar {slot} partId={part.partId} presets={$hostState.modulePresets.filter((p) => p.type === slot.type)}
                      set={(fields) => setMidiSlotOptions(part.partId, slot.slotId, fields)}
@@ -655,6 +660,7 @@
   .members button { height: 36px; padding: 0 14px; border: 1px solid var(--host-line, #3b4652); border-radius: 5px; cursor: pointer;
                     background: var(--host-surface-raised, #20272e); font: 500 13px var(--host-font, sans-serif); color: var(--host-text-soft, #aab5be); }
   .members button:hover:enabled { border-color: var(--host-accent, #5b9bd5); }
+  .hold[aria-pressed='true'] { border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); }
   .members button[aria-pressed='true'] { border-color: var(--host-accent, #5b9bd5); background: var(--host-accent-surface, #243746); color: var(--host-accent-strong, #79b9ee); }
   .members button:disabled { opacity: .45; cursor: default; }
   .buttons { display: flex; gap: 6px; align-items: center; }

@@ -211,6 +211,9 @@ you are editing.
   **MPE Transformer** and **Articulation Manager** — up to eight per part, each with its own presets.
   Hold a key and point at one in the list to hear it before you add it.
 
+  **Hold**, beside **On / Off** on the arpeggiator and the step sequencer, keeps playing your last
+  chord after you let go. A new chord takes over; click **Hold** again to stop.
+
   Older racks can contain a combined **Note shaping** block. Choose **Split Note shaping into modules** inside that block to edit Velocity, Key and Chords separately. After a split, chord trigger ranges receive the output of Key. Rack history can undo the split.
 
   On **Articulations**, E1 chooses the entry to edit. The eight drum pads activate entries in the current group of eight on that part. The highlighted entry follows a trigger played from the keyboard as well. Velocity and Expression display the response curve and the last measured input and output. The Latch page shows the notes the module is still holding.
