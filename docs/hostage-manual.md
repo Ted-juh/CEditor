@@ -176,7 +176,7 @@ left, then buses, then the master, with returns in a band of their own.
 - Drop an effect on a part, a bus, a return or the master to add it there.
 - **Reset layout** forgets the places you dragged boxes to.
 
-Both show a part's effects. In the List each effect is a card under its instrument, joined to it by a line in the order the sound goes through them: click the light to switch one on or off, the card to open its settings in the dock's **Chain** tab, and **+** to add one. The Canvas names them in the box.
+Both show a part's effects. In the List each effect is a card under its instrument, joined to it by a line in the order the sound goes through them: click the light to switch one on or off, the card to open its settings in the dock's **Chain** tab, and **+** to add one. When they don't fit on one row, the line turns back and goes on in a row below. The Canvas names them in the box.
 
 Drag an instrument or sound onto a rack row to replace that part. Drop between rows to add a part there. Dropping onto a key splits the rack at that key. Bass takes the lower keys, other sounds take the upper keys, and a pad offers a layer. Hold Shift while dragging to flip the split or change the pad to a split. Drop directly on a part’s coloured keyboard band to copy its range. Undo restores the original zones and sound together.
 
