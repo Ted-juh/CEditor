@@ -2199,6 +2199,94 @@ function draw_midi_module()
     say(SMALL,"DIAL: MODULE    LEFT/RIGHT: PAGE",GREY,8,250,464,18)
 end
 
+-- One of HoSTage's own effects: a picture of what it does, its pads, and its settings over the
+-- eight knobs. The host works the picture out (Ctrl49EffectPage.h has the bytes), so every effect
+-- is drawn by the same few shapes; places in it run 0 to 250.
+local effect_page = nil
+function set_effect(args)
+    set_labels(args)
+    page_kind = 22
+    local e = { pads = {}, at = {}, rules = {}, marks = {}, line = {}, dots = {}, bars = {} }
+    local i = 0
+    for n = 1, 9 do i = i + get_byte(args, i) + 1 end
+    local function byte() i = i + 1; return get_byte(args, i - 1) end
+    local function word() local w; w, i = read_string(args, i); return w end
+    for n = 1, 8 do e.at[n] = byte() end
+    e.right = word()
+    e.on = byte() == 1
+    for n = 1, byte() do e.pads[n] = { name = word(), on = byte() == 1 } end
+    for n = 1, byte() do e.rules[n] = { byte(), word() } end
+    for n = 1, byte() do e.marks[n] = { byte(), word() } end
+    e.limit = byte()
+    for n = 1, byte() do e.line[n] = byte() end
+    for n = 1, byte() do e.dots[n] = { byte(), byte() } end
+    for n = 1, byte() do e.bars[n] = { byte(), byte(), byte() } end
+    e.tail = { byte(), byte(), byte() }
+    effect_page = e
+end
+
+local function draw_effect()
+    local e = effect_page
+    local left, top, wide, high = 32, 29, 440, 112
+    local accent = e.on and role(12, ORANGE) or DIM
+    local soft = role(10, DIM)
+    local function px(v) return left + math.floor(v * (wide - 1) / 250 + 0.5) end
+    local function py(v) return top + high - 1 - math.floor(v * (high - 1) / 250 + 0.5) end
+    title_bar(title, e.right)
+    draw_rect(left, top, wide, high, ROW)
+    for _, r in ipairs(e.rules) do
+        draw_rect(left, py(r[1]), wide, 1, role(11, DARK))
+        say(SMALL, r[2], GREY, 4, py(r[1]) - 8, 27, 16)
+    end
+    for _, m in ipairs(e.marks) do
+        draw_rect(px(m[1]), top, 1, high, role(11, DARK))
+        say(LBL, m[2], GREY, math.min(px(m[1]) - 25, 480 - 52), top + high + 1, 50, 15)
+    end
+    -- A tail: one column a pixel, the whole of it dim and the highs, which go first, bright.
+    if e.tail[2] > 0 then
+        local from, whole, bright = px(e.tail[1]), px(e.tail[2]), px(e.tail[3])
+        local middle = top + math.floor(high / 2)
+        for pass, stop in ipairs({ whole, bright }) do
+            for x = from, stop - 1, 2 do
+                local h = math.floor((high / 2 - 3) * (stop - x) / math.max(1, stop - from))
+                draw_rect(x, middle - h, 2, h * 2 + 1, pass == 1 and soft or accent)
+            end
+        end
+    end
+    if #e.bars > 0 then draw_rect(left, py(125), wide, 1, soft) end
+    for _, b in ipairs(e.bars) do draw_rect(px(b[1]) - 2, py(b[2]), 5, math.max(1, py(b[3]) - py(b[2])), accent) end
+    if e.limit <= 250 then draw_rect(px(e.limit), top, 1, high, READY) end
+    local count = #e.line
+    for n = 1, count - 1 do
+        local x, nx = px((n - 1) * 250 / (count - 1)), px(n * 250 / (count - 1))
+        local y, ny = py(e.line[n]), py(e.line[n + 1])
+        for c = x, nx - 1 do
+            local a = y + math.floor((ny - y) * (c - x) / (nx - x) + 0.5)
+            local b = y + math.floor((ny - y) * (c + 1 - x) / (nx - x) + 0.5)
+            draw_rect(c, math.min(a, b) - 1, 1, math.abs(a - b) + 2, accent)
+        end
+    end
+    for _, d in ipairs(e.dots) do draw_rect(px(d[1]) - 3, py(d[2]) - 3, 7, 7, WHITE) end
+    for n = 1, 8 do
+        local x = 4 + (n - 1) * 59
+        local pad = e.pads[n]
+        if pad and pad.name ~= "" then
+            panel(x, 160, 57, 23, pad.on and READY or ROW)
+            say(LBL, pad.name, pad.on and role(17, BLACK) or WHITE, x, 160, 57, 23)
+        end
+        local split = labels[n]:find("|", 1, true)
+        if split then
+            local text = labels[n]:sub(split + 1)
+            panel(x, 188, 57, 56, ROW)
+            say(LBL, labels[n]:sub(1, split - 1), GREY, x, 190, 57, 17)
+            say(#text > 7 and VALS or VALM, text, WHITE, x, 208, 57, 22)
+            draw_rect(x + 5, 234, 47, 4, role(8, EMPTY))
+            draw_rect(x + 5, 234, math.floor(e.at[n] * 47 / 127), 4, accent)
+        end
+    end
+    say(SMALL, "DIAL: NEXT BLOCK    LEFT/RIGHT: PAGE", GREY, 8, 251, 464, 17)
+end
+
 function set_chain(args)
     set_labels(args)
     page_kind = 19
@@ -2488,6 +2576,7 @@ function draw(args)
         return
     end
 
+    if page_kind == 22 then draw_effect(); return end
     if page_kind == 21 then draw_build_kit(); return end
     if page_kind == 18 then draw_feedback(); return end
     if page_kind == 17 then draw_channel(); return end
