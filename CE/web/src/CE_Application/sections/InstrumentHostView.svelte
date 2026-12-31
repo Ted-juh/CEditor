@@ -1670,6 +1670,7 @@
       {#each rackView === 'list' ? parts : [] as part, partIndex (part.partId)}
         {@const levelMatch = evenLevel(part, parts)}
         {@render insertionGap(part.partId)}
+        <div class="part-line">
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="part" class:drop-ready={!!rowDrops[$hostCanvasDrag.kind] && $hostCanvasDrag.id !== part.partId}
              class:drop-here={hoveredPart === part.partId}
@@ -1804,9 +1805,6 @@
                         onclick={() => walkPartPreset(part.partId, 1)}>›</button>
               </span>
             {/if}
-            <PartEffects effects={part.effects} part={partTitle(part)}
-                         onopen={(effectId) => openChainBlock(part.partId, effectId)}
-                         onadd={() => openChainBlock(part.partId, '@addEffect')} />
             <div class="part-controls">
             {#if !part.liveInput}
             <button type="button" class="toggle range-button"
@@ -1850,6 +1848,14 @@
             </div>
           </div>
           </div>
+        </div>
+        <PartEffects effects={part.effects} part={partTitle(part)}
+                     selected={dockOpen && dockTab === 'chain' && part.partId === focusedPartId ? chainSelected : ''}
+                     onopen={(effectId) => openChainBlock(part.partId, effectId)}
+                     onadd={() => openChainBlock(part.partId, '@addEffect')}
+                     ondragover={(e) => allowPartDrop(e, part.partId)}
+                     ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hoveredPart = ''; }}
+                     ondrop={(e) => dropOnPart(e, part.partId, partIndex)} />
         </div>
       {/each}
 
@@ -3587,7 +3593,12 @@
 
   .empty-hint { color: var(--skin-label, #96a2ad); padding: 12px 4px; }
 
+  /* The instrument's card, and under it the effects its sound goes through. */
+  .part-line { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 6px; }
   .part {
+    flex: 1 1 0;
+    min-width: 0;
+    box-sizing: border-box;
     position: relative;
     display: flex;
     flex-direction: row;
@@ -3681,7 +3692,7 @@
                  font-size: 12px; color: var(--skin-label, #aab4bd); }
   .part-vendor { color: var(--skin-label, #96a2ad); font-size: 12px; }
 
-  .part-controls { flex: 0 1 auto; margin-left: auto; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+  .part-controls { flex: 1; min-width: 290px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 
   .instrument-list { display: flex; flex-direction: column; gap: 4px; }
   .instrument {
