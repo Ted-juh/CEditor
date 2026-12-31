@@ -59,6 +59,8 @@ endif()
 include ("${CMAKE_CURRENT_SOURCE_DIR}/cmake/MacDialogs.cmake")
 add_executable (CONspire WIN32 MACOSX_BUNDLE src/Main.cpp src/Platform.cpp)
 target_link_libraries (CONspire PRIVATE conspire_core ce_window)
+include ("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ProgramIcon.cmake")
+ce_program_icon (CONspire conspire)
 # A release names the public key its licence codes are checked against (a PEM, or the text of one).
 # Without it, CONspire checks no licence and counts as Pro (src/Licence.h).
 set (CONSPIRE_LICENCE_PUBLIC_KEY "" CACHE STRING "The public key CONspire's licence codes are checked against")

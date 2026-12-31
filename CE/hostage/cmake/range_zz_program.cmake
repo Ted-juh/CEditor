@@ -15,6 +15,8 @@ endif()
 
 add_executable (HoSTage WIN32 MACOSX_BUNDLE $<TARGET_OBJECTS:hostage_shell>)
 target_link_libraries (HoSTage PRIVATE hostage_service hostage_window hostage_tempo_sync)
+include ("${CMAKE_CURRENT_LIST_DIR}/../../cmake/ProgramIcon.cmake")
+ce_program_icon (HoSTage hostage)
 if (MSVC)
     # main(), not WinMain(), in a program without a console window: MinGW accepts that, MSVC's
     # linker needs to be told where to start (as CONspire, INFOrmant and the rest do).
