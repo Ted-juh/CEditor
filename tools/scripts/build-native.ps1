@@ -80,7 +80,8 @@ Push-Location $repoRoot
 try {
     $configurePreset = if ($HoSTageOnly) { "hostage-windows" } else { "native" }
     $buildPreset = "$configurePreset-$($Configuration.ToLowerInvariant())"
-    $cmd = "`"$vcvars`" && cmake --preset $configurePreset -DCONSPIRE_RELEASE_DATE=$ReleaseDate && cmake --build --preset $buildPreset"
+    # -k 0: carry on past an error, so one run shows everything that is wrong and not just the first.
+    $cmd = "`"$vcvars`" && cmake --preset $configurePreset -DCONSPIRE_RELEASE_DATE=$ReleaseDate && cmake --build --preset $buildPreset -- -k 0"
     Invoke-Logged $cmd
 }
 finally {

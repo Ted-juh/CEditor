@@ -121,9 +121,12 @@ std::optional<std::filesystem::path> fileUnderRoot (const std::filesystem::path&
     if (error)
         return {};
 
+    // A root written with a slash at its end has an empty name last. The iterator's own --, not
+    // std::prev: MSVC calls a path's iterator an input iterator, and refuses to go back with it.
     auto baseEnd = base.end();
-    if (baseEnd != base.begin() && std::prev (baseEnd)->empty())
-        --baseEnd;   // a root written with a slash at its end
+    if (baseEnd != base.begin())
+        if (auto last = baseEnd; (--last)->empty())
+            baseEnd = last;
     const auto [inBase, inFile] = std::mismatch (base.begin(), baseEnd, file.begin(), file.end());
     if (inBase != baseEnd || inFile == file.end())
         return {};
