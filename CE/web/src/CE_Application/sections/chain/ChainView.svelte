@@ -60,6 +60,7 @@
   let tempo = $derived($hostState.performance.transport?.tempo ?? 120);
   let sourcePart = $derived(parts.find((p) => p.partId === part?.midiSourcePartId) ?? null);
   let player = $derived($hostState.player === true);
+  let partBus = $derived(shared ? null : $hostState.rack.buses.find((b) => b.busId === part.destinationBusId) ?? null);
 
   // --- which block is open ---------------------------------------------------------------------
   const fixed = $derived(shared ? ['@in', '@addEffect', ...(shared.kind === 'master' ? ['@eq'] : []), '@out']
@@ -347,17 +348,18 @@
       </div></div>
       {@render arrow()}
     {/if}
-    <div class="group"><small>Out</small><div>{@render block('@out', 'Level', dbLabel(levelToDb(level)))}</div></div>
+    <div class="group"><small>Out</small><div>{@render block('@out', 'Level', dbLabel(levelToDb(level)) + (partBus ? ` · to ${partBus.name}` : ''))}</div></div>
 
-    {#if shared}
-      <span class="space"></span>
+    <span class="space"></span>
+    {#if shared || (patterns && !player)}
       <div class="group"><small>For several parts at once</small><div class="patterns">
         <button type="button" title="Effects that several parts share: each part sends as much as you like" data-testid="chain-add-return" onclick={() => onaddshared('return')}>+ Return</button>
-        <button type="button" title="A group: the parts in it go through its effects and its level together" data-testid="chain-add-bus" onclick={() => onaddshared('bus')}>+ Bus</button>
+        <button type="button" title={`A group: the parts in it go through its effects and its level together.${shared || partBus ? '' : ' This part goes in it.'}`}
+                data-testid="chain-add-bus" onclick={() => onaddshared('bus', shared || partBus ? '' : part.partId)}>+ Bus</button>
       </div></div>
-    {:else if patterns && !part.liveInput}
-      <span class="space"></span>
-      <div class="group"><small>Patterns for this part</small><div class="patterns">
+    {/if}
+    {#if !shared && patterns && !part.liveInput}
+      <div class="group after"><small>Patterns for this part</small><div class="patterns">
         {@render block('@drums', 'Drums', '')}{@render block('@line', 'Line', '')}
       </div></div>
     {/if}
@@ -552,6 +554,17 @@
               <ScrubValue value={levelToDb(part.volume)} min={LEVEL_OFF} max={6} step={0.5} fineStep={0.1} format={dbLabel} label="Level" testid="chain-level"
                           onchange={(db) => setPartMixer(part.partId, { volume: dbToLevel(db) })} /></div>
           </ModulationTarget>
+          {#if $hostState.rack.buses.length}
+            {@const places = [{ value: '', label: 'Master' }, ...$hostState.rack.buses.map((b) => ({ value: b.busId, label: b.name }))]}
+            <div class="field" data-testid="part-goes-to"><span>Goes to</span>
+              {#if places.length < 5}
+                <Segmented options={places} value={part.destinationBusId || ''} label="Goes to" onchange={(id) => setPartDestination(part.partId, id)} />
+              {:else}
+                <select aria-label="Goes to" value={part.destinationBusId || ''} onchange={(e) => setPartDestination(part.partId, e.currentTarget.value)}>
+                  {#each places as place (place.value)}<option value={place.value}>{place.label}</option>{/each}
+                </select>
+              {/if}</div>
+          {/if}
           {#if parts.length > 1}
             <label class="field"><span>Duck under</span>
               <select disabled={routingLocked} value={part.duckSourcePartId || ''} title="Gets quieter while the other part plays"
@@ -602,6 +615,7 @@
   .group > div { display: flex; align-items: center; height: 44px; }
   .group select { height: 44px; max-width: 190px; font-size: 14px; }
   .patterns { gap: 6px; }
+  .after { margin-left: 18px; }
   .line { align-self: stretch; width: 1px; flex: none; margin: 0 18px; background: var(--host-line-soft, #2c353e); }
   .space { flex: 1; min-width: 14px; }
   .arrow { width: 22px; height: 44px; flex: none; margin: 0 2px; }

@@ -248,8 +248,11 @@ you are editing.
   The master, a return and a bus have no notes and no instrument; their first block shows what comes in.
   For a return that is how much each part sends to it, for a bus the parts that go through it, and for
   the master the level of everything that goes straight to it. **Out** holds the level and, for a bus,
-  where it goes. **+ Return** makes effects that several parts share; **+ Bus** makes a group whose parts
-  go through its effects and level together. The master also has the [Master EQ](#master-eq).
+  where it goes. The master also has the [Master EQ](#master-eq).
+
+  At the right, on every chain, **+ Return** makes effects that several parts share and **+ Bus** makes a
+  group whose parts go through its effects and level together. Press **+ Bus** on a part's chain and that
+  part goes in it. Afterwards a part's **Out** has **Goes to**: the master, or one of the buses.
 
   In the picture of an EQ you can drag the numbered points: sideways for the tone, up or down for louder
   or softer. Hold Shift for fine steps; double-click a point for 0 dB.

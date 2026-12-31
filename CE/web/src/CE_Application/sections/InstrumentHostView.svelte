@@ -59,7 +59,7 @@
 
     addEffect, openEffectEditor, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
-    addMacroTarget, addReturn, addBus, setSendLevel,
+    addMacroTarget, addReturn, addBus, setSendLevel, setPartDestination,
     setExtraOut, removeExtraOut, setHardwareConfig, clearHardware, sendHardwareProgram, setPluginMidiOutput,
     hostKeyboardMode, showPartRange, showKeyboardPlay, partColor,
     captureHardwarePatch, cancelHardwarePatchCapture, finishHardwarePatchCapture,
@@ -763,9 +763,14 @@
     lastFocusedId = id;
     playedPartId = '';
   });
-  // A return or a bus added from the dock opens at once, ready for its first effect.
+  // A return or a bus added from the dock opens at once, ready for its first effect. A bus added
+  // while a part's chain is shown takes that part in.
   let awaitingShared = null;
-  function addShared(kind) {
+  let joiningPartId = '';
+  let askedAt = 0;      // one that was refused never comes: an add from elsewhere, later, is not it
+  function addShared(kind, partId = '') {
+    joiningPartId = kind === 'bus' ? partId : '';
+    askedAt = Date.now();
     awaitingShared = [...$hostState.rack.returns.map((r) => r.returnId), ...$hostState.rack.buses.map((b) => b.busId)];
     if (kind === 'bus') addBus(); else addReturn();
   }
@@ -775,6 +780,9 @@
     const added = ids.find((id) => !awaitingShared.includes(id));
     if (!added) return;
     awaitingShared = null;
+    if (Date.now() - askedAt > 5000) return;
+    if (joiningPartId) setPartDestination(joiningPartId, added);
+    joiningPartId = '';
     openChain(added, '@addEffect');
   });
   let pinDock = $state(false);
