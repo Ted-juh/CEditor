@@ -70,7 +70,8 @@
 
   let { onShowMixer = () => {} } = $props();
   const stopMeasurement = () => { if ($hostState.soundcheck.activeItemId) finishSoundcheck(); };
-  const songCount = (sceneId) => performance.setlist.items.filter((item) => item.sceneId === sceneId).length;
+  const songCount = (sceneId) => performance.setlist.items.filter((item) => item.sceneId === sceneId
+    || item.sections.some((section) => section.sceneId === sceneId)).length;
 
   // The Launcher: scenes are rows and clips columns, so what a scene starts is visible at a
   // glance. Picking a column or a row shows that clip's or scene's settings under the grid.
@@ -108,7 +109,7 @@
     return target ? `then ${target.name}` : 'then a clip';
   };
   const sceneUse = (sceneId) => {
-    const songs = performance.setlist.items.filter((item) => item.sceneId === sceneId).length;
+    const songs = songCount(sceneId);
     return songs === 0 ? 'no song' : songs === 1 ? '1 song' : `${songs} songs`;
   };
   onDestroy(stopMeasurement);

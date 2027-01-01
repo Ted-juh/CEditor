@@ -6,20 +6,19 @@
    */
   import { barsFromDrag, dropIndex, sceneColour } from '../../utils/songSections.js';
   import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, leadTrack, patternBeats, patternOf } from '../../utils/songGrid.js';
-  import { hostPlayhead } from '../../utils/playhead.js';
   import Playhead from './Playhead.svelte';
   import { notesOf } from '../../utils/noteGrid.js';
   import { chordName } from '../../utils/chordBuilder.js';
   import { hostPartTitle } from '../../utils/hostTargetContext.js';
-  import { addArrangementItem, addSongSection, moveArrangementItem, moveSongTrack, setArrangementItem, setSongBlock } from '../../stores/instrumentHost.js';
+  import { addArrangementItem, addSongSection, moveArrangementItem, moveSong, moveSongTrack, setArrangementItem, setSongBlock } from '../../stores/instrumentHost.js';
 
-  let { performance, song, parts, playing = false, picked = null, onpick = () => {}, onaddtrack = () => {} } = $props();
+  let { performance, song, parts, playing = false, place = null, picked = null, onpick = () => {}, onaddtrack = () => {} } = $props();
   // picked: { kind: 'section', itemId } | { kind: 'track', trackId } | { kind: 'block', trackId, itemId }
 
   const distinct = $derived(distinctSections(song));
   const lead = $derived(leadTrack(song));
   const colour = (section) => sceneColour(distinct.findIndex((s) => s.sceneId === section.sceneId));
-  const beatsPerBar = $derived((performance.transport.timeSignatureNumerator * 4) / (performance.transport.timeSignatureDenominator || 4) || 4);
+  const beatsPerBar = $derived((performance.transport.numerator * 4) / (performance.transport.denominator || 4) || 4);
   const others = $derived(performance.scenes.filter((s) => !s.songId && !distinct.some((d) => d.sceneId === s.sceneId)));
   const sourceOf = (track) => {
     const part = parts.find((p) => p.partId === track.partId);
@@ -77,6 +76,33 @@
     else if (how === 'scene') addArrangementItem(id, undefined, song.itemId, 8);
   }
 
+  // ---- the bars over the sections: point at one and the song goes there, drag to look for it --
+  let rulerWidth = $state({});
+  const barsUpTo = (index) => song.sections.slice(0, index).reduce((sum, s) => sum + bars(s), 0);
+  function numbered(section) {
+    const wide = (rulerWidth[section.itemId] ?? 0) / bars(section);
+    return [1, 2, 4, 8, 16, 32].find((step) => wide * step >= 26) ?? 64;
+  }
+  let pointedAt = -1;
+  function point(event) {
+    const cell = event.type === 'pointerdown' ? event.currentTarget
+      : document.elementsFromPoint(event.clientX, event.currentTarget.getBoundingClientRect().top + 4).find((el) => el.dataset?.ruler);
+    if (!cell) return;
+    const box = cell.getBoundingClientRect(), index = Number(cell.dataset.ruler) - 1;
+    const count = song.sections[index].bars;
+    const bar = barsUpTo(index) + Math.max(0, Math.min(count - 1, Math.floor(((event.clientX - box.left) / box.width) * count)));
+    if (bar === pointedAt) return;
+    pointedAt = bar;
+    moveSong(song.itemId, { bars: bar });
+  }
+  function pointDown(event) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    pointedAt = -1;
+    point(event);
+  }
+  const pointMove = (event) => { if (!playing && event.buttons === 1 && pointedAt >= 0) point(event); };
+
   // ---- blocks -------------------------------------------------------------------------------
   let carry = $state(null);     // { trackId, from, over, x, y, moved, copy }
   function blockDown(event, track, section, clip) {
@@ -111,6 +137,21 @@
 
 <div class="wrap" data-testid="song-grid">
   <div class="grid" style:grid-template-columns={columns}>
+    {#if song.sections.length}
+      <div class="row ruler">
+        <span></span>
+        {#each song.sections as section, index (section.itemId)}
+          {@const step = numbered(section)}
+          <div class="bars" role="presentation" data-ruler={index + 1} data-testid="song-ruler" title="Click to play from this bar" bind:clientWidth={rulerWidth[section.itemId]}
+               onpointerdown={pointDown} onpointermove={pointMove}>
+            {#each { length: bars(section) } as _, bar (bar)}
+              {#if step < 8 || bar % (step / 4) === 0}<i class:first={bar === 0} style:left={`${(bar / bars(section)) * 100}%`}>{bar % step === 0 ? barsUpTo(index) + bar + 1 : ''}</i>{/if}
+            {/each}
+            {#if place?.index === index}<Playhead head at={place.progress} />{/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
     <div class="row" bind:this={head}>
       <span></span>
       {#each song.sections as section, index (section.itemId)}
@@ -180,8 +221,8 @@
         {/each}
       </div>
     {/each}
-    {#if playing && $hostPlayhead.section}
-      <div class="now-line" style:grid-column={`${$hostPlayhead.section.index + 2} / span 1`}><Playhead at={$hostPlayhead.section.progress} /></div>
+    {#if place}
+      <div class="now-line" style:grid-column={`${place.index + 2} / span 1`}><Playhead at={place.progress} /></div>
     {/if}
   </div>
   <button type="button" class="add-track" data-testid="song-add-track" onclick={onaddtrack}>+ Track</button>
@@ -193,6 +234,10 @@
   .wrap { overflow-x: auto; }
   .grid { position: relative; display: grid; gap: 5px; min-width: min-content; user-select: none; }
   .row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+  .bars { position: relative; height: 24px; cursor: pointer; touch-action: none; }
+  .bars:hover { background: #1b232b; }
+  .bars i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #46535f; padding-left: 4px; font-style: normal; font-size: 12px; color: var(--skin-label, #98a4ae); pointer-events: none; }
+  .bars i.first { border-color: #9fb0be; color: var(--skin-text, #e6edf3); }
   .section { position: relative; height: 46px; box-sizing: border-box; padding: 5px 14px 5px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
              border-radius: 5px; background: var(--c); color: #0d1115; cursor: grab; touch-action: none; }
   .section b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

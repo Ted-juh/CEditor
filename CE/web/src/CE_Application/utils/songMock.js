@@ -14,14 +14,18 @@ export function dropUnusedSongScenes(perf) {
 
 /** Where the preview's blocks are; `elapsed` is how long since the last look, in seconds. */
 let gone = 0;
+let placed = null;
 export function songPlayhead(perf, elapsed) {
   const { transport, arrangement } = perf;
   if (!transport.playing) { gone = 0; return null; }
   const bpm = transport.tempo || 120;
-  gone += (elapsed * bpm) / 60;
+  const beatsPerBar = transport.numerator * 4 / transport.denominator || 4;
+  if (arrangement.placed && arrangement.placed !== placed) { placed = arrangement.placed; gone = placed.into * beatsPerBar; }
+  else gone += (elapsed * bpm) / 60;
   const item = arrangement.playing ? arrangement.items[arrangement.currentIndex] : null;
-  const length = (item?.bars ?? 1) * (transport.timeSignatureNumerator * 4 / transport.timeSignatureDenominator || 4);
-  return { bpm, clips: perf.clips.filter((clip) => clip.active).map((clip) => {
+  const length = (item?.bars ?? 1) * beatsPerBar;
+  const beat = Math.floor(gone);
+  return { bpm, bar: Math.floor(beat / beatsPerBar) + 1, beat: (beat % beatsPerBar) + 1, clips: perf.clips.filter((clip) => clip.active).map((clip) => {
     const beats = patternBeats(perf.patterns.find((p) => p.patternId === clip.patternId));
     return { clipId: clip.clipId, beats: gone % beats, length: beats };
   }), ...(item ? { section: { index: arrangement.currentIndex, beats: gone % length, length } } : {}) };
@@ -74,7 +78,7 @@ export function songCommand(perf, payload, normalize, mint) {
       where.clipIds = where.clipIds.filter((id) => id !== old);
       if (clipId && !where.clipIds.includes(clipId)) where.clipIds.push(clipId);
     };
-    const beatsPerBar = perf.transport.timeSignatureNumerator * 4 / perf.transport.timeSignatureDenominator || 4;
+    const beatsPerBar = perf.transport.numerator * 4 / perf.transport.denominator || 4;
     const add = (pattern) => {
       const clipId = mint('mock-clip');
       perf.patterns.push(pattern);

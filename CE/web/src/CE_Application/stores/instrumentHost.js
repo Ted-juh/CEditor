@@ -1,6 +1,7 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
 import { SONG_COMMANDS, dropUnusedSongScenes, songCommand, songPlayhead } from '../utils/songMock.js';
 import { receivePlayhead } from '../utils/playhead.js';
+import { sectionAt, songPlace } from '../utils/songTransport.js';
 import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
@@ -4248,6 +4249,8 @@ export function normalizePerformance(payload) {
       rehearsalLoopId:String(arrangement.rehearsalLoopId ?? ''),
       items: (Array.isArray(arrangement.items) ? arrangement.items : []).map(normalizeSection),
       songId: String(arrangement.songId ?? ''),
+      cursor: Number(arrangement.cursor ?? 0),
+      cursorSongId: String(arrangement.cursorSongId ?? ''),
       loop: arrangement.loop === true,
       playing: arrangement.playing === true,
       currentIndex: Number(arrangement.currentIndex ?? -1),
@@ -8032,9 +8035,43 @@ function applyMockEdit(state, payload) {
     .find((candidate) => candidate.effectId === id);
 
 
-  // On stage, play plays the song that is up.
-  if (cmd === 'transportPlay' && next.stageLocked && !perf.transport.playing && !perf.arrangement.playing && perf.arrangement.items.length)
-    return applyMockCommand(next, { cmd: 'startArrangement', index: 0 });
+  // The song, as the host keeps it: play starts at its cursor, stop goes back there, and stop
+  // once more goes to its beginning.
+  if (cmd === 'moveSong' || ((cmd === 'transportPlay' || cmd === 'transportStop') && (payload.songId || perf.arrangement.playing || next.stageLocked || perf.setlist.items.some((item) => item.sections?.length)))) {
+    const show = perf.arrangement;
+    const place = songPlace(perf, payload.songId);
+    const startAt = (bars) => {
+      const at = perf.setlist.items.findIndex((item) => item.itemId === place.songId);
+      let state = next;
+      if (at >= 0 && at !== perf.setlist.currentIndex) state = applyMockCommand(state, { cmd: 'setlistGo', index: at });
+      const song = state.performance.arrangement;
+      const { index, into } = sectionAt(song.items, bars);
+      if (!song.items[index]) return state;
+      state = applyMockCommand(state, { cmd: 'startArrangement', index });
+      Object.assign(state.performance.arrangement, { cursorSongId: place.songId, placed: { into } });
+      return state;
+    };
+    if (cmd === 'transportStop' && show.playing) {
+      const state = applyMockCommand(next, { cmd: 'stopArrangement' });
+      state.performance.transport.playing = false;
+      return state;
+    }
+    if (place.bars > 0) {
+      const last = place.bars - 1;
+      if (cmd === 'transportPlay') {
+        if (place.playing) return next;
+        const from = payload.fromTop || next.stageLocked ? 0 : place.cursor;
+        const state = startAt(from);
+        state.performance.arrangement.cursor = from;
+        return state;
+      }
+      const to = Math.max(0, Math.min(last, cmd === 'transportStop' ? 0 : payload.by !== undefined ? place.cursor + Number(payload.by) : Math.floor(Number(payload.bars) || 0)));
+      if (cmd === 'transportStop' && perf.transport.playing) perf.transport.playing = false;
+      else Object.assign(show, { cursor: to, cursorSongId: place.songId });
+      return show.playing ? startAt(to) : next;
+    }
+    if (cmd === 'moveSong') return next;
+  }
   if (cmd === 'transportPlay' || cmd === 'transportStop' || cmd === 'transportContinue') {
     perf.transport.playing = cmd !== 'transportStop';
     if (cmd === 'transportPlay') { perf.transport.positionPpq = 0; perf.transport.bar = 1; perf.transport.beat = 1; }
@@ -11422,13 +11459,14 @@ export const loadLibraryRecord = (recordId, action = 'focused', partId, placemen
   send(partId ? { cmd: 'loadLibraryRecord', recordId, action, partId }
               : { cmd: 'loadLibraryRecord', recordId, action, ...(placement ? {placement} : {}) });
 // --- Stage 6: the performance system -------------------------------------------------------
-export const transportPlay = () => send({ cmd: 'transportPlay' });
+/** Plays from the place the song is at. `songId` is the song to play; without it, the one that is up, or the patterns. */
+export const transportPlay = (songId = '', fromTop = false) => send({ cmd: 'transportPlay', songId, fromTop });
 export const transportStop = () => send({ cmd: 'transportStop' });
-export const transportContinue = () => send({ cmd: 'transportContinue' });
 export const setTempo = (tempo) => send({ cmd: 'setTempo', tempo });
 export const setTimeSignature = (numerator, denominator) =>
   send({ cmd: 'setTimeSignature', numerator, denominator });
-export const setTransportPosition = (ppq) => send({ cmd: 'setTransportPosition', ppq });
+/** To a bar of the song, { bars } counted from 0, or { by } so many bars on or back. */
+export const moveSong = (songId, to) => send({ cmd: 'moveSong', songId, ...to });
 export const setExternalClock = (enabled) => send({ cmd: 'setExternalClock', enabled });
 export const addPattern = (name,kind) => send({cmd:'addPattern',name,kind});
 export const doubleBuildPattern = patternId => send({cmd:'doubleBuildPattern',patternId});
@@ -11540,14 +11578,12 @@ export const setArrangementItem = (itemId, fields, songId) =>
 export const moveArrangementItem = (itemId, index, songId) =>
   send(withSong({ cmd: 'moveArrangementItem', itemId, index }, songId));
 export const setArrangementOptions = (fields, songId) => send(withSong({ cmd: 'setArrangementOptions', ...fields }, songId));
-export const startArrangement = (index = 0) => send({ cmd: 'startArrangement', index });
 /** Goes there when this section ends; asked for twice, at the next bar. */
 export const goToSection = (index) => send({ cmd: 'goToSection', index });
 export const stayInSection = (on) => send({ cmd: 'stayInSection', on });
 export const setTrackByHand = (trackId, on) => send({ cmd: 'setTrackByHand', trackId, on });
 /** The notes of the song's chord now and of the one after it, while it plays. */
 export const hostSongChords = writable({ chord: [], nextChord: [] });
-export const stopArrangement = () => send({ cmd: 'stopArrangement' });
 export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, ...fields });
 export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});
 export const previewMidiModule = (partId, type) => send({cmd: "previewMidiModule", partId, type});

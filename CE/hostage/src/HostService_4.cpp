@@ -2395,6 +2395,11 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
     sceneMorph = {};
     pendingArrangementLaunches.clear();
     arrangementPlaying = false;
+    songToStart.clear();
+    songCursorId.clear();
+    songCursor = 0.0;
+    songStoppedAt = -1.0;
+    shownAtCursor = false;
     arrangementCurrentIndex = -1;
     arrangementQueuedIndex = -1;
     arrangementItemStartPpq = 0.0;

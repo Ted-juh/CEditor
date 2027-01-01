@@ -18,7 +18,9 @@ export function playheadAt(said, now) {
   const clips = {};
   for (const [id, clip] of Object.entries(said.clips)) clips[id] = wrap(clip.beats + on, clip.length);
   const { section } = said;
-  return { clips, section: section && { index: section.index, progress: section.length > 0 ? Math.min(1, (section.beats + on) / section.length) : 0 } };
+  if (!section) return { clips, section: null };
+  const beats = section.length > 0 ? Math.min(section.length, section.beats + on) : 0;
+  return { clips, section: { index: section.index, beats, progress: section.length > 0 ? beats / section.length : 0 } };
 }
 
 /** A message comes a little early or late; a small difference is eased in, or the line would shake. */
@@ -45,7 +47,7 @@ export function receivePlayhead(payload) {
   wake();
 }
 
-/** { clips: { clipId: beats into the block }, section: { index, progress } | null } */
+/** { clips: { clipId: beats into the block }, section: { index, beats, progress } | null } */
 export const hostPlayhead = readable(STILL, (set) => {
   let frame = 0;
   const step = () => {

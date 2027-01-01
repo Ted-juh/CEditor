@@ -92,9 +92,10 @@ public:
 
     /** A scene's clips, launched together at one boundary. `token` comes back through the
         outbound FIFO when the launch actually lands, so the message thread applies the
-        non-audio half of the scene (macros, mixer, focus) at the same musical instant. */
+        non-audio half of the scene (macros, mixer, focus) at the same musical instant.
+        `intoPpq` is how far in the clips begin, as if they had been launched that much earlier. */
     bool launchScene (const std::vector<int>& clipIndices, bool stopOthers, Quantize quantize,
-                      int token);
+                      int token, double intoPpq = 0.0);
 
     /** All notes off, everywhere, now. */
     void panic();
@@ -247,6 +248,7 @@ private:
         Quantize quantize = Quantize::bar;
         bool stopOthers = false;
         int token = 0;
+        double intoPpq = 0.0;
         // A scene's clip list rides along as a fixed bitset: no allocation, no pointer into
         // message-thread memory the audio thread would have to trust.
         std::array<std::uint64_t, 4> clipMask {};
@@ -257,6 +259,7 @@ private:
         // These five readouts are also polled by the controller/UI thread.
         std::atomic<bool> active {false}, pending {false};
         double pendingLaunchPpq = 0.0;
+        double launchIntoPpq = 0.0; // how far in it starts: a song picked up halfway a section
         std::atomic<double> startPpq {0.0};
         double stopAtPpq = -1.0;
         int sceneToken = 0;         // non-zero when this launch belongs to a scene
@@ -286,6 +289,7 @@ private:
     void cancelEmptyScene();
     void handleCommands (double positionPpq);
     void applyLaunch (int clipIndex, double atPpq, int offset, int sceneToken);
+    void endClip (int index, int offset);
     void finishClip (int index, const CompiledSong& song, double beat, int offset, bool follow);
     void renderClip (int clipIndex, const CompiledSong& song, const Transport::BlockTime& block,
                      int numSamples, double clipStart, double clipEnd);

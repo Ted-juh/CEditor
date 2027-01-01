@@ -59,9 +59,11 @@ See [chapter 11](#11-on-stage).
 **The header** also holds:
 
 - **Undo**, **Redo** and **History** cover up to 100 Build edits within a 64 MB budget. Open History to undo or redo several edits at once. Loading an instrument or instrument preset is a step. Closing an edited plug-in window or leaving its part records the visit. The label shows which controls changed when the plug-in reports them. Stop playback and recording and leave Stage Lock to use history. Opening a different show starts a new history. Hardware patch memory and library management are outside rack history.
-- The **transport**: play, **▷** continue from where it stopped, stop, **↤** back to the beginning, the
-  position in bars and beats, the tempo, **tap tempo**, the time signature, and **EXT** to follow an
-  external MIDI clock.
+- The **transport**: to the beginning, a bar back, play, stop, a bar forward and loop, then the position in
+  bars and beats, the tempo, **tap tempo**, the time signature, and **EXT** to follow an external MIDI clock.
+  The space bar plays and stops. These are the same buttons as the ones over a song on the **Songs** page:
+  they play the song that is open there, or else the current one. Without a song, or with blocks set ready
+  in the **Launcher**, they play those. Stop twice lets go of them.
 - **Panic**, which silences every note on every part.
 - A status line for the audio: the device, sample rate, buffer, CPU load and dropouts ("xruns"), or
   "No audio device".
@@ -470,10 +472,16 @@ retuned; the MTS device ID and program are set here.
 - its **tempo**, planned length and notes for the stage (words in CAPITALS are shown as cues);
 - its **Rig**: the rack as it is now, or a saved rack to load;
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
-- its **sections** and **tracks** (below), and **Loop**, which starts the song again from its first
-  section when it reaches the end;
-- **▶ Play from the top**. A white line runs over the song, and over the block you have open, to show where
-  it is playing.
+- its **sections** and **tracks** (below).
+
+**Playing a song.** The buttons over the sections are the same ones as in the header:
+
+- **Play** starts where the white line is. The line runs over the song, and over the block you have open.
+- **Stop** puts the line back where you started. Press it again to go to the beginning of the song.
+- **Back** and **forward** move one bar. Hold them to keep going.
+- **Loop** starts the song again when it ends.
+- Click a **bar number** over the sections to put the line there, also halfway through a section. While the
+  song plays, it jumps there.
 
 **Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
 each other. Where they cross is a block: what that track plays in that section.
