@@ -21,6 +21,10 @@ option (HOSTAGE_TESTS "Build HoSTage's tests" ON)
 if (MSVC)
     set (CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
+# The VST 3 SDK's headers pack their structures on purpose, and Clang warns at every one of them.
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options (-Wno-pragma-pack)
+endif()
 
 if (NOT TARGET cv_value)
     add_subdirectory ("${CMAKE_CURRENT_SOURCE_DIR}/../core/value" cv_value)

@@ -12,6 +12,8 @@
 // The number readers are lenient in one stated way, which the scripting code relies on: they read
 // the longest number at the start of the text and ignore the rest ("12abc" is 12, "abc" is 0).
 
+#include "cb/Number.h"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -381,7 +383,7 @@ inline double doubleValue (std::string_view s) noexcept
     std::string number (s.substr (start, end - start));
     if (! number.empty() && number[0] == '+') number.erase (0, 1);
     double d = 0.0;
-    std::from_chars (number.data(), number.data() + number.size(), d);
+    cb::readDouble (number.data(), number.data() + number.size(), d);
     return d;
 }
 

@@ -1,5 +1,7 @@
 #include "cv/Json.h"
 
+#include "cb/Number.h"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -210,7 +212,7 @@ private:
         }
 
         double d = 0;
-        const auto r = std::from_chars (first, last, d);
+        const auto r = cb::readDouble (first, last, d);
         if (r.ptr != last)
         {
             pos = start;

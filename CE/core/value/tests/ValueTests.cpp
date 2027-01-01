@@ -4,9 +4,9 @@
 #include "cv/Json.h"
 
 #include <bit>
-#include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -126,15 +126,14 @@ void testDoubles()
     check (cv::formatDouble (1e21).find ('e') != std::string::npos, "1e21 uses an exponent");
     check (cv::parse ("1E+2").asDouble() == 100.0 && cv::parse ("1e-2").asDouble() == 0.01, "exponent forms");
 
-    // Long input: the nearest double, as from_chars reads it.
+    // Long input: the nearest double, as strtod reads it.
     const char* longs[] = { "0.1000000000000000055511151231257827021181583404541015625",
                             "2.4703282292062327208828439643411068618252990130716238221279284125033775364e-324",
                             "1.00000000000000011102230246251565404236316680908203125",
                             "179769313486231580793728971405301e276" };
     for (const char* s : longs)
     {
-        double expected = 0;
-        std::from_chars (s, s + std::strlen (s), expected);
+        const double expected = std::strtod (s, nullptr);
         const auto v = cv::parse (s);
         check (v.isDouble() && bitsOf (v.asDouble()) == bitsOf (expected), std::string ("nearest double for ") + s);
     }

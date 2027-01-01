@@ -5,6 +5,7 @@
 #ifdef PROBE_EDITOR
  #include "Editor.h"
 #endif
+#include <cb/Number.h>
 #include <cv/Json.h>
 #include <clap/clap.h>
 #include <algorithm>
@@ -205,7 +206,8 @@ struct Instance
     const clap_host_timer_support_t* timerHost = nullptr;
     std::atomic<clap_id> scriptTimer { CLAP_INVALID_ID };
     std::atomic<bool> tickRequested {};
-    std::jthread fallback;
+    std::thread fallback;
+    std::atomic<bool> fallbackDone {};   // std::jthread is not in the macOS C++ library
 
     // A wrapper can deliver timer notifications on its idle thread. Only
     // on_main_thread touches the script runtime or changes registrations.
@@ -219,7 +221,12 @@ struct Instance
     {
         auto id = scriptTimer.exchange (CLAP_INVALID_ID);
         if (id != CLAP_INVALID_ID) timerHost->unregister_timer (host, id);
-        if (fallback.joinable()) fallback = std::jthread {};
+        if (fallback.joinable())
+        {
+            fallbackDone.store (true);
+            fallback.join();
+            fallbackDone.store (false);
+        }
     }
 
     void syncClock()
@@ -240,12 +247,12 @@ struct Instance
         }
        #endif
         // Timer support is optional. This thread only wakes the host.
-        fallback = std::jthread ([this, period] (std::stop_token stop)
+        fallback = std::thread ([this, period]
         {
-            while (!stop.stop_requested())
+            while (!fallbackDone.load())
             {
                 std::this_thread::sleep_for (std::chrono::milliseconds (period));
-                if (!stop.stop_requested()) requestTick();
+                if (!fallbackDone.load()) requestTick();
             }
         });
     }
@@ -419,7 +426,7 @@ inline const clap_plugin_params_t params {
         for (size_t i = 0; i < param->labels.size(); ++i)
             if (param->labels[i] == text) { *v = param->info.min_value + i; return true; }
         auto end = text + std::strlen (text);
-        auto result = std::from_chars (text, end, *v);
+        auto result = cb::readDouble (text, end, *v);
         return result.ec == std::errc{} && result.ptr == end && std::isfinite (*v) && *v == param->constrain (*v);
     },
     [] (const clap_plugin_t* p, const clap_input_events_t* in, const clap_output_events_t* out)

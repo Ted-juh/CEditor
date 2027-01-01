@@ -517,7 +517,7 @@ struct Player final : Engines
             else
             {
                 auto end = text.data() + text.size();
-                auto parsed = std::from_chars (text.data(), end, v);
+                auto parsed = cb::readDouble (text.data(), end, v);
                 if (parsed.ec != std::errc{} || parsed.ptr != end) return {};
             }
         }
