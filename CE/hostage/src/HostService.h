@@ -898,6 +898,8 @@ public:
 
     float masterLevel() const;
     void setMasterLevel (float level);
+    /** The macros and the master level to the page, after the DAW moved one. */
+    void emitDawValues();
 
     /** What the DAW should be told about this instance: what the render sequence actually
         costs, and the longest tail anything loaded claims.

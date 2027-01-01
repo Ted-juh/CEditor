@@ -51,7 +51,8 @@ struct Plugin
     std::mutex processLock;                     // the audio thread only tries it
     std::unique_ptr<HostageProcess> hostage;
     std::string problem;                        // why there is none
-    bool active = false, offline = false;
+    bool active = false;
+    std::atomic<bool> offline { false };
     double sampleRate = 44100.0;
     std::uint32_t maxFrames = 512;
     int restartedFor = 0;                       // the latency the DAW was last asked to take
@@ -384,8 +385,9 @@ struct Plugin
                 block.transportFlags |= plugin_worker::transportPlaying;
         }
 
-        // Blocks longer than the shared memory holds go in parts.
-        const auto step = hostage->maxFrames();
+        // Blocks longer than the shared memory holds, or than HoSTage was prepared for (an LV2 host's
+        // now and then), go in parts.
+        const auto step = std::clamp (maxFrames, 1u, hostage->maxFrames());
         const bool whole = frames <= step;
         for (std::uint32_t done = 0; done < frames; done += step)
         {

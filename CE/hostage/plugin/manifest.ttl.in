@@ -1,0 +1,13 @@
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
+
+<urn:modusoperandi:hostage>
+    a lv2:Plugin, lv2:InstrumentPlugin ;
+    lv2:binary <HoSTage@HOSTAGE_LV2_SUFFIX@> ;
+    rdfs:seeAlso <hostage.ttl> .
+
+<urn:modusoperandi:hostage#ui>
+    a ui:@HOSTAGE_LV2_UI@ ;
+    lv2:binary <HoSTage@HOSTAGE_LV2_SUFFIX@> ;
+    rdfs:seeAlso <hostage.ttl> .

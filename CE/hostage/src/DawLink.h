@@ -121,6 +121,8 @@ private:
     double toldTail = 0.0;
     int latencyTicks = 0;      // since seenLatency last changed
     int toldEdits = 0;
+    bool evenTick = false;
+    bool movedByDaw = false;   // not on the page yet
     int quietTicks = 0;        // after a project was loaded: what that changes is not an edit
     double sampleRate = 0.0;
     int blockSize = 0;

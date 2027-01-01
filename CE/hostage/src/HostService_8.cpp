@@ -1196,6 +1196,17 @@ void InstrumentHostService::setMasterLevel (float level)
     }
 }
 
+void InstrumentHostService::emitDawValues()
+{
+    if (! options.emit)
+        return;
+    cv::Array macros;
+    for (const auto& macro : rack->getPerformance().macros)
+        macros.push_back (cv::Value (cv::Object { { "macroId", cv::Value (macro.macroId) }, { "value", cv::Value ((double) macro.value) } }));
+    options.emit ("instrumentHostDawValues", cv::Value (cv::Object { { "macros", cv::Value (std::move (macros)) },
+                                                                    { "masterLevel", cv::Value ((double) masterLevel()) } }));
+}
+
 int InstrumentHostService::reportedLatencySamples() const
 {
     // The DAW compensates one number for the whole instance, and the graph is the only thing

@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #if defined (__linux__)
  #include <poll.h>
@@ -290,6 +291,7 @@ void DawLink::tick()
         {
             last = hostValue;
             writeToRack (hostValue);
+            movedByDaw = true;
         }
         else if (std::abs (rackValue - last) > moved)
         {
@@ -318,6 +320,10 @@ void DawLink::tick()
         if (value > 0.5f)
             service->selectSceneByIndex ((int) std::lround (value) - 1);
     }
+
+    // The page's knobs move with the automation, 15 times a second.
+    if (evenTick = ! evenTick; evenTick && std::exchange (movedByDaw, false))
+        service->emitDawValues();
 
     const auto latency = service->reportedLatencySamples();
     const auto tail = service->tailLengthSeconds();

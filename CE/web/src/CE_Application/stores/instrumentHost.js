@@ -49,6 +49,7 @@ import {
   onInstrumentHostEnvelopeActivity,
   onInstrumentHostMsegActivity,
   onInstrumentHostRandomModulatorActivity,
+  onInstrumentHostDawValues,
   onInstrumentHostChordLearn,
   onInstrumentHostChordsLive,
   onInstrumentHostModuleActivity,
@@ -9433,6 +9434,21 @@ export function initInstrumentHostBridge() {
           ? { ...route, sourceValue: values.get(route.sourceId).value }
           : route),
       },
+    };
+  }));
+  onInstrumentHostDawValues((payload) => hostState.update((state) => {
+    const values = new Map((Array.isArray(payload?.macros) ? payload.macros : []).map((macro) => [
+      String(macro?.macroId ?? ''), Math.max(0, Math.min(1, Number(macro?.value) || 0)),
+    ]));
+    const masterLevel = Math.min(2, Math.max(0, Number(payload?.masterLevel ?? 1)));
+    return {
+      ...state,
+      rack: {
+        ...state.rack,
+        macros: state.rack.macros.map((macro) => (values.has(macro.macroId)
+          ? { ...macro, value: values.get(macro.macroId) } : macro)),
+      },
+      product: { ...state.product, daw: { ...state.product.daw, masterLevel } },
     };
   }));
   onInstrumentHostModuleActivity((payload) => hostModuleActivity.update((all) => ({

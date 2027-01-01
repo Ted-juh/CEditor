@@ -1133,7 +1133,7 @@ go, and the others leave it alone.
 
 ## HoSTage in your DAW
 
-The installer also puts HoSTage where your DAW looks for plug-ins, as a **VST3** and a **CLAP**. Your
+The installer also puts HoSTage where your DAW looks for plug-ins, as a **VST3**, a **CLAP** and an **LV2**. Your
 DAW lists it as the instrument **HoSTage**, by Modus Operandi. Put it on an instrument track, and
 the whole rack plays from that one track: layers, splits, effects and songs.
 
@@ -1144,7 +1144,7 @@ the whole rack plays from that one track: layers, splits, effects and songs.
 - **Outputs**: the main pair and three more (3-4, 5-6, 7-8), which your DAW may want switched on first.
   There is also a stereo **Live input**.
 - **Automation**: Macro 1 to 16, Scene and Master Level. Turning a macro in HoSTage moves it in the DAW
-  too.
+  too. (The LV2 can only do that while HoSTage's window is open.)
 - **The editors of the plug-ins in the rack** open in the side pane or in windows of their own, as in
   the program.
 - **Your licence** is the one you installed in the HoSTage program.

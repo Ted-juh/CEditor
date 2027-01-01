@@ -110,6 +110,7 @@ Source: "{#MySourceDir}\VST3\{#MyVst3BundleName}\*"; DestDir: "{commoncf64}\VST3
 ; HoSTage in a DAW: small plug-ins where every DAW looks, which start the program in {app}.
 Source: "{#MySourceDir}\DawPlugins\HoSTage.vst3\*"; DestDir: "{commoncf64}\VST3\HoSTage.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MySourceDir}\DawPlugins\HoSTage.clap"; DestDir: "{commoncf64}\CLAP"; Flags: ignoreversion
+Source: "{#MySourceDir}\DawPlugins\HoSTage.lv2\*"; DestDir: "{commoncf64}\LV2\HoSTage.lv2"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
 ; Where those plug-ins find it (CE/hostage/plugin/HostageProcess.cpp).

@@ -1270,6 +1270,13 @@ export function onInstrumentHostMsegActivity(callback) {
   return () => hostBackend().removeEventListener(token);
 }
 
+/** HoSTage in a DAW: the DAW's automation moved a macro or the master level. */
+export function onInstrumentHostDawValues(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostDawValues', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 /** Lightweight seeded-random phase/value updates; authored settings remain in full state. */
 export function onInstrumentHostRandomModulatorActivity(callback) {
   if (!isHostAvailable()) return () => {};

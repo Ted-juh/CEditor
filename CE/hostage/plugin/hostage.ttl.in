@@ -1,0 +1,37 @@
+@prefix atom: <http://lv2plug.in/ns/ext/atom#> .
+@prefix bufs: <http://lv2plug.in/ns/ext/buf-size#> .
+@prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix midi: <http://lv2plug.in/ns/ext/midi#> .
+@prefix opts: <http://lv2plug.in/ns/ext/options#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rsz: <http://lv2plug.in/ns/ext/resize-port#> .
+@prefix state: <http://lv2plug.in/ns/ext/state#> .
+@prefix time: <http://lv2plug.in/ns/ext/time#> .
+@prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
+@prefix urid: <http://lv2plug.in/ns/ext/urid#> .
+
+# The ports are in the order of `Port` in Lv2.cpp. Their symbols are what a project saves: they never
+# change.
+<urn:modusoperandi:hostage>
+    a lv2:Plugin, lv2:InstrumentPlugin ;
+    doap:name "HoSTage" ;
+    rdfs:comment "Your rack of instruments on one track" ;
+    doap:maintainer [ foaf:name "Modus Operandi" ] ;
+    lv2:minorVersion @PROJECT_VERSION_MINOR@ ;
+    lv2:microVersion @PROJECT_VERSION_PATCH@ ;
+    lv2:requiredFeature urid:map ;
+    lv2:optionalFeature opts:options, state:threadSafeRestore ;
+    opts:supportedOption bufs:nominalBlockLength, bufs:maxBlockLength ;
+    lv2:extensionData state:interface ;
+    ui:ui <urn:modusoperandi:hostage#ui> ;
+    lv2:port @HOSTAGE_LV2_PORTS@ .
+
+<urn:modusoperandi:hostage#ui>
+    a ui:@HOSTAGE_LV2_UI@ ;
+    lv2:requiredFeature ui:parent, ui:idleInterface, <http://lv2plug.in/ns/ext/instance-access> ;
+    lv2:optionalFeature ui:resize, opts:options ;
+    opts:supportedOption ui:scaleFactor ;
+    lv2:extensionData ui:idleInterface, ui:resize .

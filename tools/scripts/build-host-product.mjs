@@ -60,7 +60,7 @@ export function normalizeProject(raw, { officialHostage = false } = {}) {
     // product is compiled from beside the program, where HostRuntimeShared.h looks for it. Only
     // HoSTage's own packaging (--official-hostage) may: a product someone builds is never a creator.
     includeCreatorTools: officialHostage && raw?.includeCreatorTools === true,
-    // HoSTage in a DAW (CE/hostage/plugin): a VST3 and a CLAP that start the installed program.
+    // HoSTage in a DAW (CE/hostage/plugin): a VST3, a CLAP and an LV2 that start the installed program.
     includeDawPlugins: officialHostage && raw?.includeDawPlugins === true,
   };
 
@@ -333,12 +333,13 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
   }
 
   if (project.includeDawPlugins) {
-    if (!artifacts.dawPlugins) missing.push('HoSTage.vst3 and HoSTage.clap (no plugins/HoSTage in the build folder)');
+    if (!artifacts.dawPlugins) missing.push('HoSTage.vst3, HoSTage.clap and HoSTage.lv2 (no plugins/HoSTage in the build folder)');
     else {
-      for (const name of ['HoSTage.vst3', 'HoSTage.clap'])
+      for (const name of ['HoSTage.vst3', 'HoSTage.clap', 'HoSTage.lv2'])
         ops.push({ kind: 'copyDir', from: path.join(artifacts.dawPlugins, name), to: path.join(stageDir, 'DawPlugins', name) });
       if (artifacts.notices)
-        ops.push({ kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'DawPlugins', 'HoSTage.vst3', 'Contents', 'Resources', 'THIRD-PARTY-NOTICES.txt') });
+        ops.push({ kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'DawPlugins', 'HoSTage.vst3', 'Contents', 'Resources', 'THIRD-PARTY-NOTICES.txt') },
+          { kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'DawPlugins', 'HoSTage.lv2', 'THIRD-PARTY-NOTICES.txt') });
     }
   }
 
@@ -490,7 +491,7 @@ async function main() {
   const webDist = path.join(REPO, 'CE', 'web', 'dist');
   artifacts.webDist = existsSync(path.join(webDist, 'host.html')) ? webDist : null;
   const dawPlugins = path.join(args.buildDir, 'plugins', 'HoSTage');
-  artifacts.dawPlugins = ['HoSTage.vst3', 'HoSTage.clap'].every((name) => existsSync(path.join(dawPlugins, name))) ? dawPlugins : null;
+  artifacts.dawPlugins = ['HoSTage.vst3', 'HoSTage.clap', 'HoSTage.lv2'].every((name) => existsSync(path.join(dawPlugins, name))) ? dawPlugins : null;
   for (const [kind, found] of Object.entries(artifacts))
     console.log(`  ${kind}: ${found ?? '(not found)'}`);
 
@@ -573,7 +574,7 @@ async function main() {
   const allMissing = [...missing, ...symbolPlan.missing];
   if (allMissing.length > 0) {
     for (const m of allMissing) console.error(`MISSING: ${m}`);
-    console.error('Build the C++ targets first (cmake --build build/native --target HoSTage HoSTagePluginScanner HoSTagePluginWorker HoSTage_vst3 HoSTage_clap).');
+    console.error('Build the C++ targets first (cmake --build build/native --target HoSTage HoSTagePluginScanner HoSTagePluginWorker HoSTage_vst3 HoSTage_clap HoSTage_lv2).');
     process.exit(3);
   }
 

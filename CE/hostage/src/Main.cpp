@@ -740,6 +740,11 @@ int main (int argc, char** argv)
 {
     DawArguments daw;
     const bool forDaw = DawArguments::parse (argc, argv, daw);
+   #if defined (__linux__)
+    // WebKitGTK draws the lists that drop down from a select with GTK's own colours.
+    if (forDaw)
+        setenv ("GTK_THEME", "Adwaita:dark", 0);   // the program's launcher sets it otherwise
+   #endif
     catchQuitSignals();
     EditorWindows::preferPluginWindowSystem();
     if (! cw::initialise())
