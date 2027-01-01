@@ -15,6 +15,9 @@
 #include <cstring>
 
 #if defined (_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX   // or windows.h makes macros of min and max
+ #endif
  #include <windows.h>
 #endif
 

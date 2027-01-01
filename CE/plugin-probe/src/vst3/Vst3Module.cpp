@@ -210,10 +210,10 @@ template<size_t N> void ascii (char8 (&target)[N], const char* text)
 class Factory final : public IPluginFactory3
 {
 public:
-    tresult PLUGIN_API queryInterface (const TUID iid, void** obj) override
+    tresult PLUGIN_API queryInterface (const TUID wanted, void** obj) override
     {
-        if (same (iid, FUnknown_iid) || same (iid, IPluginFactory_iid) || same (iid, IPluginFactory2_iid)
-            || same (iid, IPluginFactory3_iid))
+        if (same (wanted, FUnknown_iid) || same (wanted, IPluginFactory_iid) || same (wanted, IPluginFactory2_iid)
+            || same (wanted, IPluginFactory3_iid))
         {
             *obj = static_cast<IPluginFactory3*> (this);
             addRef();
@@ -289,9 +289,9 @@ public:
 
     tresult PLUGIN_API setHostContext (FUnknown*) override { return kResultOk; }
 
-    tresult PLUGIN_API createInstance (FIDString cid, FIDString iid, void** obj) override
+    tresult PLUGIN_API createInstance (FIDString cid, FIDString wanted, void** obj) override
     {
-        if (!cid || !iid || !obj) return kInvalidArgument;
+        if (!cid || !wanted || !obj) return kInvalidArgument;
         *obj = nullptr;
         for (int32 i = 0; i < countClasses(); ++i)
         {
@@ -302,7 +302,7 @@ public:
             Plugin* instance = nullptr;
             try { instance = new Plugin (*d); }
             catch (...) { return kOutOfMemory; }
-            auto result = instance->queryInterface (iid, obj);
+            auto result = instance->queryInterface (wanted, obj);
             instance->release();
             return result;
         }

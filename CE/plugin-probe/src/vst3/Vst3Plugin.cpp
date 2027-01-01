@@ -135,16 +135,16 @@ Plugin::~Plugin()
     }
 }
 
-tresult PLUGIN_API Plugin::queryInterface (const TUID iid, void** obj)
+tresult PLUGIN_API Plugin::queryInterface (const TUID wanted, void** obj)
 {
     if (!obj) return kInvalidArgument;
     void* result = nullptr;
-    if (same (iid, FUnknown_iid) || same (iid, IPluginBase_iid) || same (iid, Vst::IComponent_iid))
+    if (same (wanted, FUnknown_iid) || same (wanted, IPluginBase_iid) || same (wanted, Vst::IComponent_iid))
         result = static_cast<Vst::IComponent*> (this);
-    else if (same (iid, Vst::IAudioProcessor_iid)) result = static_cast<Vst::IAudioProcessor*> (this);
-    else if (same (iid, Vst::IEditController_iid)) result = static_cast<Vst::IEditController*> (this);
-    else if (same (iid, Vst::IMidiMapping_iid) && midiMapping) result = static_cast<Vst::IMidiMapping*> (this);
-    else if (same (iid, Vst::IProcessContextRequirements_iid)) result = static_cast<Vst::IProcessContextRequirements*> (this);
+    else if (same (wanted, Vst::IAudioProcessor_iid)) result = static_cast<Vst::IAudioProcessor*> (this);
+    else if (same (wanted, Vst::IEditController_iid)) result = static_cast<Vst::IEditController*> (this);
+    else if (same (wanted, Vst::IMidiMapping_iid) && midiMapping) result = static_cast<Vst::IMidiMapping*> (this);
+    else if (same (wanted, Vst::IProcessContextRequirements_iid)) result = static_cast<Vst::IProcessContextRequirements*> (this);
     *obj = result;
     if (!result) return kNoInterface;
     addRef();
@@ -1027,8 +1027,8 @@ bool Plugin::output (const clap_event_header_t* h)
         default: break;
     }
     // Notes and MIDI leave through the event bus; with nothing connected to it they have nowhere to go.
-    auto* list = block ? block->outputEvents : nullptr;
-    if (!list) return true;
+    auto* outgoing = block ? block->outputEvents : nullptr;
+    if (!outgoing) return true;
     Vst::Event e {};
     e.sampleOffset = int32 (h->time);
     e.flags = Vst::Event::kIsLive;
@@ -1068,7 +1068,7 @@ bool Plugin::output (const clap_event_header_t* h)
         }
     }
     else return true;
-    return list->addEvent (e) == kResultOk;
+    return outgoing->addEvent (e) == kResultOk;
 }
 
 tresult PLUGIN_API Plugin::process (Vst::ProcessData& data)

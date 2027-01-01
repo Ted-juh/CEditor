@@ -413,7 +413,7 @@ void DawLink::renderAudio()
         out.clear();
         graph.process (in.block().data(), (int) inputs, out.block().data(), (int) config.maxOutputChannels, midi, (int) frames);
         for (std::uint32_t c = 0; c < config.maxOutputChannels; ++c)
-            std::copy_n (out.channel ((int) c), frames, block.outputChannel (c));
+            std::transform (out.channel ((int) c), out.channel ((int) c) + frames, block.outputChannel (c), [] (auto sample) { return static_cast<float> (sample); });
 
         block.finishOutput (sequence, 0);
         plane.getHeader()->latestOutputSequence.store (sequence, std::memory_order_release);

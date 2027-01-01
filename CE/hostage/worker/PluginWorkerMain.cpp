@@ -1927,7 +1927,7 @@ int main (int argc, char* argv[])
         // idle(), which runs beside process(): the audio thread is held off as for any prepare.
         if (processor->restartWanted())
         {
-            const ProcessorControl control (processorControlActive);
+            const ProcessorControl heldOff (processorControlActive);
             // A plug-in that will not start again plays nothing from here on, and no request is
             // open to answer with an error as a failed prepare is. The worker ends instead, with
             // the exit code of a processor that failed: the host's next block finds it gone,

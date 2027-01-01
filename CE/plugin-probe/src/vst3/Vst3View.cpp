@@ -54,12 +54,12 @@ void View::shutdown()
     frame = nullptr;
 }
 
-tresult PLUGIN_API View::queryInterface (const TUID iid, void** obj)
+tresult PLUGIN_API View::queryInterface (const TUID wanted, void** obj)
 {
     if (!obj) return kInvalidArgument;
     void* result = nullptr;
-    if (same (iid, FUnknown_iid) || same (iid, IPlugView_iid)) result = static_cast<IPlugView*> (this);
-    else if (same (iid, IPlugViewContentScaleSupport_iid)) result = static_cast<IPlugViewContentScaleSupport*> (this);
+    if (same (wanted, FUnknown_iid) || same (wanted, IPlugView_iid)) result = static_cast<IPlugView*> (this);
+    else if (same (wanted, IPlugViewContentScaleSupport_iid)) result = static_cast<IPlugViewContentScaleSupport*> (this);
     *obj = result;
     if (!result) return kNoInterface;
     addRef();
