@@ -82,10 +82,11 @@ elseif (APPLE)
 else()
     find_package (PkgConfig REQUIRED)
     pkg_check_modules (ce_window_gtk REQUIRED IMPORTED_TARGET gtk+-3.0 webkit2gtk-4.1)
+    find_package (X11 REQUIRED)   # a window inside another program's (AppWindowGtk.cpp)
     find_package (Threads REQUIRED)
     target_sources (ce_window PRIVATE src/linux/MessageLoopGtk.cpp src/linux/AppWindowGtk.cpp src/linux/WebViewGtk.cpp
                                       src/linux/EmbeddedViewGtk.cpp)
-    target_link_libraries (ce_window PUBLIC PkgConfig::ce_window_gtk Threads::Threads)
+    target_link_libraries (ce_window PUBLIC PkgConfig::ce_window_gtk ${X11_LIBRARIES} Threads::Threads)
 endif()
 
 if (MSVC)
