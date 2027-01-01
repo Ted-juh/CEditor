@@ -1,5 +1,6 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
-import { SONG_COMMANDS, dropUnusedSongScenes, songCommand } from '../utils/songMock.js';
+import { SONG_COMMANDS, dropUnusedSongScenes, songCommand, songPlayhead } from '../utils/songMock.js';
+import { receivePlayhead } from '../utils/playhead.js';
 import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
@@ -53,6 +54,7 @@ import {
   onInstrumentHostRandomModulatorActivity,
   onInstrumentHostDawValues,
   onInstrumentHostSongPlace,
+  onInstrumentHostPlayhead,
   onInstrumentHostChordLearn,
   onInstrumentHostChordsLive,
   onInstrumentHostModuleActivity,
@@ -9263,6 +9265,7 @@ export function initInstrumentHostBridge() {
         if (next.rack.msegs.length > 0) next = advanceMockMsegs(next, elapsed);
         if (next.rack.randomModulators.length > 0)
           next = advanceMockRandomModulators(next, elapsed);
+        receivePlayhead(songPlayhead(next.performance, elapsed));
         return next;
       });
     }, 50);
@@ -9485,6 +9488,13 @@ export function initInstrumentHostBridge() {
       },
     };
   }));
+  onInstrumentHostPlayhead((payload) => {
+    receivePlayhead(payload);
+    const bar = Number(payload?.bar ?? 0), beat = Number(payload?.beat ?? 0);
+    const { transport } = get(hostState).performance;
+    if (transport.bar !== bar || transport.beat !== beat)
+      hostState.update((state) => ({ ...state, performance: { ...state.performance, transport: { ...state.performance.transport, bar, beat } } }));
+  });
   onInstrumentHostSongPlace((payload) => {
     hostSongChords.set({ chord: payload?.chord ?? [], nextChord: payload?.nextChord ?? [] });
     hostState.update((state) => ({ ...state, performance: { ...state.performance,

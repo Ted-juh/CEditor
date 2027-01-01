@@ -6,6 +6,8 @@
    */
   import { barsFromDrag, dropIndex, sceneColour } from '../../utils/songSections.js';
   import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, leadTrack, patternBeats, patternOf } from '../../utils/songGrid.js';
+  import { hostPlayhead } from '../../utils/playhead.js';
+  import Playhead from './Playhead.svelte';
   import { notesOf } from '../../utils/noteGrid.js';
   import { chordName } from '../../utils/chordBuilder.js';
   import { hostPartTitle } from '../../utils/hostTargetContext.js';
@@ -123,7 +125,6 @@
              onpointercancel={() => (moving = null)} onkeydown={(e) => sectionKey(e, section, index)}>
           <b>{section.name}</b>
           <small>{bars(section)} {bars(section) === 1 ? 'bar' : 'bars'}</small>
-          {#if now}<i class="progress" style:width={`${performance.arrangement.progress * 100}%`}></i>{/if}
           {#if !playing}
             <span class="edge" data-testid="song-section-edge" title="Drag to change its length" role="presentation"
                   onpointerdown={(e) => edgeDown(e, section)} onpointermove={edgeMove} onpointerup={edgeUp} onpointercancel={() => (edge = null)}></span>
@@ -179,6 +180,9 @@
         {/each}
       </div>
     {/each}
+    {#if playing && $hostPlayhead.section}
+      <div class="now-line" style:grid-column={`${$hostPlayhead.section.index + 2} / span 1`}><Playhead at={$hostPlayhead.section.progress} /></div>
+    {/if}
   </div>
   <button type="button" class="add-track" data-testid="song-add-track" onclick={onaddtrack}>+ Track</button>
   {#if song.sections.length === 0}<span class="hint">Start with <b>+ Section</b>: an Intro or a Verse. Then click where it crosses a track to write in it.</span>{/if}
@@ -187,7 +191,7 @@
 
 <style>
   .wrap { overflow-x: auto; }
-  .grid { display: grid; gap: 5px; min-width: min-content; user-select: none; }
+  .grid { position: relative; display: grid; gap: 5px; min-width: min-content; user-select: none; }
   .row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
   .section { position: relative; height: 46px; box-sizing: border-box; padding: 5px 14px 5px 10px; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
              border-radius: 5px; background: var(--c); color: #0d1115; cursor: grab; touch-action: none; }
@@ -199,7 +203,7 @@
   .section.moving { opacity: .5; }
   .section.before { box-shadow: -4px 0 0 #fff; }
   .section.after { box-shadow: 4px 0 0 #fff; }
-  .progress { position: absolute; left: 0; bottom: 0; height: 4px; background: #0d1115aa; }
+  .now-line { position: absolute; inset: 0; grid-row: 1 / auto; pointer-events: none; }
   .edge { position: absolute; right: 0; top: 0; bottom: 0; width: 12px; cursor: ew-resize; touch-action: none; }
   .edge::after { content: ''; position: absolute; right: 4px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: #0d111588; }
   .add { height: 46px; font-size: 13px; }

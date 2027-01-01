@@ -5,7 +5,8 @@
   import ChordEditor from './ChordEditor.svelte';
   import TrackChords from './TrackChords.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
-  import { blockAt, patternBeats, followedNote, patternOf, playingStep, sectionChords, trackBlocks, usesOf } from '../../utils/songGrid.js';
+  import { blockAt, patternBeats, followedNote, patternOf, playingAt, sectionChords, trackBlocks, usesOf } from '../../utils/songGrid.js';
+  import { hostPlayhead } from '../../utils/playhead.js';
   import { chordName } from '../../utils/chordNames.js';
   import { laneNotes, setClipOptions, setSongBlock, setSteps } from '../../stores/instrumentHost.js';
 
@@ -58,14 +59,14 @@
     <DrumGrid {pattern} {clip} onedit={(drum, steps) => setSteps(pattern.patternId, drum.laneId, steps)}
               onhear={(drum) => laneNotes(pattern.patternId, drum.laneId, [drum.drumNote])} />
   {:else if track.kind === 'chords' && lane?.type === 'chord'}
-    <ChordEditor {lane} {beatsPerBar} playing={playingStep(clip, pattern, lane)}
+    <ChordEditor {lane} {beatsPerBar} at={playingAt(clip, lane, $hostPlayhead)}
                  onedit={(steps) => setSteps(pattern.patternId, lane.laneId, steps)} onhear={hear} />
   {:else if lane}
     {#if follows}
       <p class="follow" data-testid="song-follow-note">{track.follow === 'root' ? 'Write as if the chord were C: C plays its root, E its third, G its fifth.' : 'Every note goes to the closest note of the chord.'}
         {#if chords.length}Chords in {section.name}: <b>{chords.map(chordName).filter((c, i, all) => c !== all[i - 1]).join(' · ')}</b>{:else}{section.name} has no chords yet, so it plays as written.{/if}</p>
     {/if}
-    <NoteEditor {lane} playing={playingStep(clip, pattern, lane)} selected={step} onselect={(i) => (step = i)} degrees={follows && track.follow === 'root'}
+    <NoteEditor {lane} at={playingAt(clip, lane, $hostPlayhead)} selected={step} onselect={(i) => (step = i)} degrees={follows && track.follow === 'root'}
                 onedit={(steps) => setSteps(pattern.patternId, lane.laneId, steps)} onhear={hear} />
   {/if}
 </section>

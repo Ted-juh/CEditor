@@ -2,7 +2,9 @@
   /** A drum block: a row per drum, a cell per step. Press a cell to set or clear it, and drag
       along to do the same to the ones after it. */
   import { copySteps, changedSteps } from '../../utils/noteGrid.js';
-  import { playingStep } from '../../utils/songGrid.js';
+  import { playingAt, playingStep } from '../../utils/songGrid.js';
+  import { hostPlayhead } from '../../utils/playhead.js';
+  import Playhead from './Playhead.svelte';
 
   let { pattern, clip = null, onedit = () => {}, onhear = () => {} } = $props();
   const lanes = $derived(pattern.lanes.filter((lane) => lane.type === 'drum'));
@@ -41,7 +43,7 @@
 
 <div class="drums" data-testid="drum-grid">
   {#each lanes as lane (lane.laneId)}
-    {@const playing = playingStep(clip, pattern, lane)}
+    {@const playing = playingStep(clip, lane, $hostPlayhead)}
     <button type="button" class="name" title="Hear it" onclick={() => onhear(lane)}>{lane.name || lane.drumNote}</button>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="row" onpointerdown={(e) => down(e, lane)} onpointermove={(e) => painting && paint(e, lane)}
@@ -52,10 +54,12 @@
       {/each}
     </div>
   {/each}
+  <div class="line"><Playhead at={playingAt(clip, lanes[0], $hostPlayhead)} /></div>
 </div>
 
 <style>
-  .drums { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 8px; user-select: none; }
+  .line { position: absolute; inset: 0 0 0 118px; pointer-events: none; }
+  .drums { position: relative; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 8px; user-select: none; }
   .name { height: 32px; padding: 0 8px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row { display: flex; gap: 2px; touch-action: none; cursor: pointer; }
   .row i { flex: 1; min-width: 0; border-radius: 3px; background: var(--skin-card, #1b2127); box-shadow: inset 0 0 0 1px #2c353e; }

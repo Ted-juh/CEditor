@@ -58,11 +58,18 @@ export function blockPicture(pattern) {
     y: 0.84 * (1 - (pitch - low) / span), h: 0.16 })));
 }
 
-/** The step a lane is at, from where its block is; -1 while it is not playing. */
-export function playingStep(clip, pattern, lane) {
-  if (!clip?.active || !pattern) return -1;
+/** How far through a lane its block is, 0..1, from hostPlayhead; null while it does not play. */
+export function playingAt(clip, lane, playhead) {
+  const gone = clip && playhead.clips[clip.clipId];
+  if (gone === undefined || gone === null || !lane?.stepCount) return null;
   const beats = lane.stepCount / Math.max(1, lane.stepsPerBeat);
-  return Math.floor((((clip.phase * patternBeats(pattern)) % beats) / beats) * lane.stepCount) % lane.stepCount;
+  return (gone % beats) / beats;
+}
+
+/** The step a lane is at; -1 while it does not play. */
+export function playingStep(clip, lane, playhead) {
+  const at = playingAt(clip, lane, playhead);
+  return at === null ? -1 : Math.min(lane.stepCount - 1, Math.floor(at * lane.stepCount));
 }
 
 /** The track the others follow: the song's first chords track. */

@@ -1785,6 +1785,7 @@ private:
     struct SongPlace { int bar = 0; double progress = 0.0; std::vector<int> chord, nextChord; };
     SongPlace songPlace() const;
     void tellSongPlace();
+    void tellPlayhead();
     void stopArrangementPlayback (bool stopClips);
     // What plays: the current song's sections, or the show-wide arrangement when no song is
     // current. `arrangementFor` finds a song's sections by its setlist item id ("" = show-wide).
@@ -2370,6 +2371,9 @@ private:
     int chosenSection = -1;                  // to go to when this one ends; -1 the next in line
     bool sectionStays = false;
     std::string toldSongPlace;
+    std::vector<std::string> toldPlayingClips;
+    bool toldPlayhead = false;
+    int playheadTicks = 0;
     double arrangementItemStartPpq = 0.0;
     double arrangementStopAtPpq = -1.0;
     std::string captureClipId, captureLaneId;

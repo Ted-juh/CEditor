@@ -1,5 +1,5 @@
 /** The browser preview's answer to the song commands; the host's own is handleSongCommands. */
-import { blockAt } from './songGrid.js';
+import { blockAt, patternBeats } from './songGrid.js';
 
 export const SONG_COMMANDS = ['addSongTrack', 'setSongTrack', 'removeSongTrack', 'moveSongTrack', 'addSongSection', 'setSongBlock'];
 
@@ -10,6 +10,21 @@ export function dropUnusedSongScenes(perf) {
   const gone = perf.clips.filter((c) => c.trackId && (!tracks.has(c.trackId) || !perf.scenes.some((s) => s.clipIds.includes(c.clipId))));
   perf.clips = perf.clips.filter((c) => !gone.includes(c));
   perf.patterns = perf.patterns.filter((p) => !gone.some((c) => c.patternId === p.patternId) || perf.clips.some((c) => c.patternId === p.patternId));
+}
+
+/** Where the preview's blocks are; `elapsed` is how long since the last look, in seconds. */
+let gone = 0;
+export function songPlayhead(perf, elapsed) {
+  const { transport, arrangement } = perf;
+  if (!transport.playing) { gone = 0; return null; }
+  const bpm = transport.tempo || 120;
+  gone += (elapsed * bpm) / 60;
+  const item = arrangement.playing ? arrangement.items[arrangement.currentIndex] : null;
+  const length = (item?.bars ?? 1) * (transport.timeSignatureNumerator * 4 / transport.timeSignatureDenominator || 4);
+  return { bpm, clips: perf.clips.filter((clip) => clip.active).map((clip) => {
+    const beats = patternBeats(perf.patterns.find((p) => p.patternId === clip.patternId));
+    return { clipId: clip.clipId, beats: gone % beats, length: beats };
+  }), ...(item ? { section: { index: arrangement.currentIndex, beats: gone % length, length } } : {}) };
 }
 
 /** Edits `perf` in place. `normalize` is normalizePerformance, `mint` makes ids. */

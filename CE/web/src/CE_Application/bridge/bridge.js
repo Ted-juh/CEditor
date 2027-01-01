@@ -1277,6 +1277,13 @@ export function onInstrumentHostSongPlace(callback) {
   return () => hostBackend().removeEventListener(token);
 }
 
+/** About ten times a second while HoSTage plays, and once when it stops: the bar and beat, and how far each block is. */
+export function onInstrumentHostPlayhead(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostPlayhead', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 /** HoSTage in a DAW: the DAW's automation moved a macro or the master level. */
 export function onInstrumentHostDawValues(callback) {
   if (!isHostAvailable()) return () => {};

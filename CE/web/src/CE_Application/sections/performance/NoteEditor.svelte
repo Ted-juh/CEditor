@@ -10,17 +10,19 @@
    * empty place puts a note there, dragging on makes it longer; a press on a note takes it away,
    * dragging it moves it, dragging its end changes its length. A right click picks its step.
    */
+  import Playhead from './Playhead.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import { HOST_SCALES, NOTE_NAMES, noteLabel, chordName } from '../../utils/chordBuilder.js';
   import { notesOf, copySteps, changedSteps, placeNote, removeNote, setLength, lengthOf, coveredBy, pitchesOf, starts } from '../../utils/noteGrid.js';
 
-  let { lane, playing = -1, selected = -1, locked = () => false, scrollbar = $bindable(0), degrees = false,
+  let { lane, at: place = null, selected = -1, locked = () => false, scrollbar = $bindable(0), degrees = false,
         onedit = () => {}, onselect = () => {}, onhear = () => {} } = $props();
 
   // degrees: the lane is written as if the chord were C, so those rows say what they are of it.
   const label = (pitch) => { const name = degrees && { 0: 'Root', 4: '3rd', 7: '5th', 11: '7th' }[pitch % 12]; return name ? `${name} ${Math.floor(pitch / 12) - 1}` : noteLabel(pitch); };
   const ROW = 26, KEYS = 64, LOWEST = 21, HIGHEST = 108;      // the 88 keys
   const chord = $derived(lane.type === 'chord');
+  const playing = $derived(place === null ? -1 : Math.min(lane.stepCount - 1, Math.floor(place * lane.stepCount)));
   let draft = $state(null);         // the steps while a drag lasts, and until the change is back
   let steps = $derived(draft ?? lane.steps);
   let notes = $derived(notesOf(steps, chord));
@@ -174,6 +176,7 @@
       {#each beats as beat (beat)}
         <span class:bar={beat % 4 === 0} style:left={`${(beat * lane.stepsPerBeat / count) * 100}%`}>{beat % 4 === 0 ? Math.floor(beat / 4) + 1 : `${Math.floor(beat / 4) + 1}.${beat % 4 + 1}`}</span>
       {/each}
+      <Playhead at={place} head />
     </div>
     {#if chord}
       <div class="chords">
@@ -213,6 +216,7 @@
                   style:top={`${rowOf.get(pitch) * ROW + 2}px`} style:height={`${ROW - 4}px`} style:--loud={0.5 + note.step.velocity / 254}><b>{label(pitch)}</b></span>
           {/each}
         {/each}
+        <Playhead at={place} />
       </div>
     </div>
   </div>
