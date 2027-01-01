@@ -2398,6 +2398,7 @@ void InstrumentHostService::loadShowState()
     }
     refreshShowList();
     refreshSavedList();
+    refreshKept();
 }
 
 void InstrumentHostService::saveShowState() const
@@ -3454,11 +3455,11 @@ cv::Value InstrumentHostService::performancePayload() const
     }
 
     std::vector<cv::Value> grooves;
-    for (const auto& groove : performance.grooves)
+    for (const auto& groove : allGrooves())
         grooves.push_back (perf::grooveTemplateToVar (groove));
 
     std::vector<cv::Value> gestureShapes;
-    for (const auto& gesture : performance.gestureShapes)
+    for (const auto& gesture : allShapes())
         gestureShapes.push_back (perf::gestureShapeToVar (gesture));
 
     std::vector<cv::Value> clips;

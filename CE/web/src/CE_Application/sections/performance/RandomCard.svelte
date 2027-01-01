@@ -72,7 +72,7 @@
   }
 </script>
 
-<ModulatorCard name={random.name} enabled={random.enabled} kind="random modulator" identity={JSON.stringify([random.randomId])}
+<ModulatorCard name={random.name} enabled={random.enabled} kind="random modulator" savedKind="random" id={random.randomId} identity={JSON.stringify([random.randomId])}
                readout={`${modeLabel(random.mode)} · ${Math.round(random.value * 100)}%`} testid="random-card"
                onenable={(on) => set({ enabled: on })} onrename={(name) => set({ name })}
                onrestart={() => resetRandomModulator(random.randomId)} onremove={() => removeRandomModulator(random.randomId)}>

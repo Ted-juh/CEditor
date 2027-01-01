@@ -1,5 +1,6 @@
 // HostService_10.cpp — what is kept on its own, to be opened in any rack and any show: single songs,
-// patterns, and what stands in a block (notes, a drum grid, chords).
+// patterns, what stands in a block (notes, a drum grid, chords), and the LFOs, envelopes, MSEGs and
+// random sources of the rack. Grooves and movements go here by themselves when they are kept.
 // Not ported (Michael, 2027-01-01: "inside those it should be able to save certain stuff").
 //
 // Each is a file: Saved/<kind>/<name>.json in the data folder. Opening one gives a copy with ids of its
@@ -44,6 +45,34 @@ std::optional<Performance> patternAlone (const Performance& from, const std::str
     only.savedAs.clear();
     only.patterns.push_back (*pattern);
     return only;
+}
+
+/** Where the model keeps one kind of modulator. */
+struct ModulatorKind { const char* kind; const char* list; const char* id; };
+const ModulatorKind* modulatorKind (const std::string& kind)
+{
+    static constexpr ModulatorKind kinds[] { { "lfo", "midiLfos", "lfoId" }, { "envelope", "envelopes", "envelopeId" },
+                                             { "mseg", "msegs", "msegId" }, { "random", "randomModulators", "randomId" } };
+    for (const auto& one : kinds) if (kind == one.kind) return &one;
+    return nullptr;
+}
+
+/** One modulator as it is saved: how it moves, not where an LFO sends MIDI on this computer. */
+cv::Value modulatorAlone (const Performance& from, const ModulatorKind& as, const std::string& id)
+{
+    Performance only;
+    const auto pick = [&] (const auto* found, auto& list) { if (found != nullptr) list.assign (1, *found); return found != nullptr; };
+    auto& model = const_cast<Performance&> (from);
+    const std::string kind = as.kind;
+    const bool found = kind == "lfo" ? pick (model.findMidiLfo (id), only.midiLfos)
+                     : kind == "envelope" ? pick (model.findEnvelope (id), only.envelopes)
+                     : kind == "mseg" ? pick (model.findMseg (id), only.msegs)
+                     : pick (model.findRandomModulator (id), only.randomModulators);
+    if (! found) return {};
+    for (auto& lfo : only.midiLfos) lfo.outputs.clear();
+    const auto root = only.toVar();
+    const auto* list = arrayOf (prop (root, as.list));
+    return list != nullptr && ! list->empty() ? list->front() : cv::Value();
 }
 
 /** The song alone: its sections, blocks and what they play, in a rack that is only names. */
@@ -106,6 +135,8 @@ std::optional<cv::Value> InstrumentHostService::savedContent (const std::string&
         stripHistoryRuntime (value);
         return value;
     }
+    if (const auto* as = modulatorKind (kind))
+        if (auto value = modulatorAlone (performance, *as, id); value.isObject()) return value;
     return {};
 }
 
@@ -170,6 +201,10 @@ void InstrumentHostService::callSaved (const std::string& kind, const std::strin
     if (kind == "song")
         for (auto& item : performance.setlist.items)
             if (item.itemId == id) item.name = name;
+    if (kind == "lfo") { if (auto* lfo = performance.findMidiLfo (id)) lfo->name = name; }
+    if (kind == "envelope") { if (auto* envelope = performance.findEnvelope (id)) envelope->name = name; }
+    if (kind == "mseg") { if (auto* mseg = performance.findMseg (id)) mseg->name = name; }
+    if (kind == "random") { if (auto* random = performance.findRandomModulator (id)) random->name = name; }
     if (holdsPattern (kind))
         if (auto* pattern = performance.findPattern (id))
         {
@@ -318,6 +353,125 @@ bool InstrumentHostService::openSavedPattern (const std::string& kind, const cv:
     return true;
 }
 
+/** What is on the card becomes what was saved. It stays the same source, so its routes stay too. */
+bool InstrumentHostService::openSavedModulator (const std::string& kind, const cv::Value& content, const std::string& name, const std::string& id)
+{
+    const auto& as = *modulatorKind (kind);
+    if (! content.isObject()) return false;
+    auto one = content;
+    one.asObject().set (as.id, id);
+    auto root = Performance::create().toVar();
+    root.asObject().set (as.list, cv::Array { one });
+    Performance saved;
+    if (! Performance::fromVar (root, saved)) return false;
+
+    auto& performance = const_cast<Performance&> (rack->getPerformance());
+    const auto put = [&] (auto* here, auto& list)
+    {
+        if (here == nullptr) { emitError ("There is nothing here to open it in."); return true; }
+        if (list.size() != 1) return false;
+        auto next = list.front();
+        next.enabled = here->enabled;
+        if constexpr (std::is_same_v<std::decay_t<decltype (next)>, MidiLfo>) next.outputs = here->outputs;
+        *here = std::move (next);
+        callSaved (kind, id, name);
+        noteSavedAs (kind, id, name);
+        return true;
+    };
+    const bool read = kind == "lfo" ? put (performance.findMidiLfo (id), saved.midiLfos)
+                    : kind == "envelope" ? put (performance.findEnvelope (id), saved.envelopes)
+                    : kind == "mseg" ? put (performance.findMseg (id), saved.msegs)
+                    : put (performance.findRandomModulator (id), saved.randomModulators);
+    if (! read) return false;
+    tickMidiLfos();
+    tickEnvelopeGenerators();
+    tickMsegs();
+    tickRandomModulators();
+    return true;
+}
+
+// -- grooves and movements: kept once, there in every rack -------------------------------------
+
+void InstrumentHostService::refreshKept()
+{
+    keptGrooves.clear();
+    keptShapes.clear();
+    const auto each = [this] (const char* kind, const auto& take)
+    {
+        const auto folder = savedFolder (kind);
+        if (! folderExists (folder)) return;
+        auto files = filesWithExtension (folder, ".json");
+        std::sort (files.begin(), files.end());
+        for (const auto& file : files)
+        {
+            const auto document = fromJson (loadFileAsString (file));
+            if (textOf (prop (document, "format")) == savedFormat && textOf (prop (document, "kind")) == kind) take (prop (document, "content"), file);
+        }
+    };
+    each ("groove", [this] (const cv::Value& content, const fs::path& file)
+    {
+        if (perf::GrooveTemplate groove; perf::grooveTemplateFromVar (content, groove)) keptGrooves.push_back ({ std::move (groove), file });
+    });
+    each ("movement", [this] (const cv::Value& content, const fs::path& file)
+    {
+        if (perf::GestureShape shape; perf::gestureShapeFromVar (content, shape)) keptShapes.push_back ({ std::move (shape), file });
+    });
+}
+
+/** Writes one under a name no other has; "" when there is no data folder or it will not be written. */
+bool InstrumentHostService::keepInFile (const char* kind, const std::string& wanted, const std::function<cv::Value (const std::string&)>& content)
+{
+    if (options.dataDirectory.empty()) return false;
+    const auto folder = savedFolder (kind);
+    auto base = savedName (wanted);
+    if (base.empty()) base = kind;
+    auto name = base;
+    for (int n = 2; fileExists (folder / cb::pathFromUtf8 (name + ".json")); ++n) name = base + " " + std::to_string (n);
+    const cv::Value document (cv::Object { { "format", savedFormat }, { "version", 1 }, { "kind", kind }, { "content", content (name) } });
+    if (! makeFolder (folder) || ! writeTextAtomically (folder / cb::pathFromUtf8 (name + ".json"), toJson (document))) return false;
+    refreshKept();
+    return true;
+}
+
+void InstrumentHostService::keepGroove (perf::GrooveTemplate groove)
+{
+    if (! keepInFile ("groove", groove.name, [&] (const auto& name) { groove.name = name; return perf::grooveTemplateToVar (groove); }))
+        const_cast<Performance&> (rack->getPerformance()).grooves.push_back (std::move (groove));
+}
+
+void InstrumentHostService::keepShape (perf::GestureShape shape)
+{
+    if (! keepInFile ("movement", shape.name, [&] (const auto& name) { shape.name = name; return perf::gestureShapeToVar (shape); }))
+        const_cast<Performance&> (rack->getPerformance()).gestureShapes.push_back (std::move (shape));
+}
+
+std::vector<perf::GrooveTemplate> InstrumentHostService::allGrooves() const
+{
+    auto all = rack->getPerformance().grooves;
+    for (const auto& kept : keptGrooves)
+        if (std::none_of (all.begin(), all.end(), [&] (const auto& one) { return one.grooveId == kept.first.grooveId; })) all.push_back (kept.first);
+    return all;
+}
+
+std::vector<perf::GestureShape> InstrumentHostService::allShapes() const
+{
+    auto all = rack->getPerformance().gestureShapes;
+    for (const auto& kept : keptShapes)
+        if (std::none_of (all.begin(), all.end(), [&] (const auto& one) { return one.gestureId == kept.first.gestureId; })) all.push_back (kept.first);
+    return all;
+}
+
+void InstrumentHostService::dropKept (const std::string& id)
+{
+    std::error_code ignored;
+    for (const auto& kept : keptGrooves) if (kept.first.grooveId == id) fs::remove (kept.second, ignored);
+    for (const auto& kept : keptShapes) if (kept.first.gestureId == id) fs::remove (kept.second, ignored);
+    auto& performance = const_cast<Performance&> (rack->getPerformance());
+    std::erase_if (performance.grooves, [&] (const auto& one) { return one.grooveId == id; });
+    std::erase_if (performance.gestureShapes, [&] (const auto& one) { return one.gestureId == id; });
+    refreshKept();
+}
+
 bool InstrumentHostService::handleSavedCommands (const std::string& cmd, const cv::Value& payload)
 {
     if (cmd != "saveAs" && cmd != "openSaved" && cmd != "deleteSaved" && cmd != "refreshSaved") return false;
@@ -388,6 +542,7 @@ bool InstrumentHostService::handleSavedCommands (const std::string& cmd, const c
 bool InstrumentHostService::openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place)
 {
     if (kind == "song") return ! requireFeature (cl::Feature::scenesAndSetlists) || openSavedSong (content, name);
+    if (modulatorKind (kind) != nullptr) return openSavedModulator (kind, content, name, textOf (prop (place, "id")));
     if (holdsPattern (kind)) return ! requireFeature (cl::Feature::patternEngine) || openSavedPattern (kind, content, name, place);
     return false;
 }

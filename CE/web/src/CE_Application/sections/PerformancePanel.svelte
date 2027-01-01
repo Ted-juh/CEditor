@@ -875,10 +875,8 @@
               Apply
             </button>
             <button type="button" data-testid="steal-groove"
-                    disabled={!selectedPattern || grooves.length >= 32}
-                    title={grooves.length >= 32
-                      ? 'Remove a groove before keeping another one'
-                      : "Read this pattern's own feel into a groove you can wear on other patterns. Timing comes back exactly; velocity is kept as a multiplier, so it shapes another pattern's dynamics rather than reproducing these."}
+                    disabled={!selectedPattern}
+                    title="Read this pattern's own feel into a groove you can wear on other patterns. Timing comes back exactly; velocity is kept as a multiplier, so it shapes another pattern's dynamics rather than reproducing these."
                     onclick={() => extractGrooveTemplate(selectedPattern.patternId)}>
               Steal this feel
             </button>
@@ -1428,9 +1426,8 @@
                 Put on lane
               </button>
               {#if shape.source !== 'factory'}
-                <button type="button" class="ghost danger" data-testid="remove-gesture"
-                        title="Remove this gesture"
-                        onclick={() => removeGestureShape(shape.gestureId)}>×</button>
+                <HostConfirmButton identity={shape.gestureId} data-testid="remove-gesture" title={`Remove ${shape.name}`} aria-label={`Remove ${shape.name}`}
+                        onclick={() => removeGestureShape(shape.gestureId)}>×</HostConfirmButton>
               {/if}
             </div>
           {/each}

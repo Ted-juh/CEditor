@@ -134,7 +134,7 @@
   }
 </script>
 
-<ModulatorCard name={mseg.name} enabled={mseg.enabled} kind="MSEG" identity={JSON.stringify([mseg.msegId])}
+<ModulatorCard name={mseg.name} enabled={mseg.enabled} kind="MSEG" savedKind="mseg" id={mseg.msegId} identity={JSON.stringify([mseg.msegId])}
                readout={`phase ${Math.round(mseg.phase * 100)}% · ${Math.round(mseg.value * 100)}%`} testid="mseg-card"
                onenable={(on) => set({ enabled: on })} onrename={(name) => set({ name })}
                onrestart={() => resetMseg(mseg.msegId)} onremove={() => removeMseg(mseg.msegId)}>

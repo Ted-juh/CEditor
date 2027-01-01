@@ -1400,7 +1400,7 @@ private:
     bool rackMarkDirty = true, rackSettling = false, rackChanged = false;
     // HostService_10.cpp: what is kept in files of its own.
     struct SavedEntry { std::string kind, name; std::int64_t savedAtMs = 0; };
-    static constexpr std::array<const char*, 5> savedKinds { "song", "pattern", "notes", "drums", "chords" };
+    static constexpr std::array<const char*, 9> savedKinds { "song", "pattern", "notes", "drums", "chords", "lfo", "envelope", "mseg", "random" };
     std::vector<SavedEntry> savedList;
     std::set<std::string> savedChanged;
     fs::path savedFolder (const std::string& kind) const;
@@ -1415,6 +1415,16 @@ private:
     cv::Value savedPayload() const;
     bool openSavedSong (const cv::Value& content, const std::string& name);
     bool openSavedPattern (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place);
+    bool openSavedModulator (const std::string& kind, const cv::Value& content, const std::string& name, const std::string& id);
+    std::vector<std::pair<perf::GrooveTemplate, fs::path>> keptGrooves;
+    std::vector<std::pair<perf::GestureShape, fs::path>> keptShapes;
+    void refreshKept();
+    bool keepInFile (const char* kind, const std::string& wanted, const std::function<cv::Value (const std::string&)>& content);
+    void keepGroove (perf::GrooveTemplate groove);
+    void keepShape (perf::GestureShape shape);
+    std::vector<perf::GrooveTemplate> allGrooves() const;
+    std::vector<perf::GestureShape> allShapes() const;
+    void dropKept (const std::string& id);
     bool openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& payload);
     bool handleSavedCommands (const std::string& cmd, const cv::Value& payload);
     void makeSongRigFromSound(const std::string& itemId,const std::string& partId,const std::string& recordId);

@@ -429,7 +429,8 @@ The pattern itself has a name, **Swing**, a **Seed** for its random parts (**NEW
 **Variations**: **Create B/C/D** makes three variations, **Subtle**, **Balanced** or **Bold**. The
 **groove** bar puts the feel of a groove on the pattern — choose one, its **Strength** and whether it
 shapes the **Velocity accents** too, and press **Apply**. **Steal this feel** keeps this pattern's own
-feel as a groove for other patterns; **Import JSON…** loads one.
+feel as a groove for other patterns; **Import JSON…** loads one. Grooves you keep this way
+are there in every rack and every show, and so are the movements you keep under **Gestures**.
 
 ### Launcher
 
@@ -469,6 +470,10 @@ any of your LFOs, envelopes, MSEGs, random sources and macros — then the desti
 **MIDI LFOs**, **Envelopes**, **MSEG** (a curve you draw) and **Random** each make up to 32 sources,
 which you route in the Matrix. A MIDI LFO can also go straight to a hardware synth, as a CC, NRPN or
 SysEx message: **+ Output** on the LFO (there must be a hardware part).
+
+Each of them has **Open**, **Save** and **Save as**, next to its name. Open shows only its own kind, MSEGs on
+an MSEG, and puts the saved one in this card. The card keeps its routes, whether it is on, and an LFO its
+hardware outputs. **Undo** brings back what was there.
 
 ### Tuning
 

@@ -74,7 +74,7 @@
   }
 </script>
 
-<ModulatorCard name={envelope.name} enabled={envelope.enabled} kind="envelope" identity={JSON.stringify([envelope.envelopeId])}
+<ModulatorCard name={envelope.name} enabled={envelope.enabled} kind="envelope" savedKind="envelope" id={envelope.envelopeId} identity={JSON.stringify([envelope.envelopeId])}
                readout={`${envelope.stage} · ${Math.round(envelope.value * 100)}%`} testid="envelope-card"
                onenable={(on) => set({ enabled: on })} onrename={(name) => set({ name })}
                onrestart={() => resetEnvelope(envelope.envelopeId)} restartLabel="Reset"

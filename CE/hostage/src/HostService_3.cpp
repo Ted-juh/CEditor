@@ -578,12 +578,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             return true;
 
         auto& performance = const_cast<Performance&> (rack->getPerformance());
-        if (performance.grooves.size() >= 32)
-        {
-            emitError ("Remove a groove before keeping another one.");
-            return true;
-        }
-
         const auto* pattern = performance.findPattern (
             textOf (prop (payload, "patternId")));
         if (pattern == nullptr)
@@ -604,7 +598,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         }
 
         groove.grooveId = cb::uuid();
-        performance.grooves.push_back (std::move (groove));
+        keepGroove (std::move (groove));
         savePerformance();
         emitState();
         return true;
@@ -619,12 +613,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         if (cmd == "importGrooveTemplate")
         {
-            if (performance.grooves.size() >= 32)
-            {
-                emitError ("Remove a groove before importing another one.");
-                return true;
-            }
-
             perf::GrooveTemplate groove;
             groove.grooveId = cb::uuid();
             groove.name = firstCharacters (txt::trim (textOf (propOr (payload, "name", "Imported groove"))), 80);
@@ -654,19 +642,14 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                     groove.velocityMultipliers.push_back (clampTo (0.25f, 2.0f,
                                                                     (float) doubleOf (value)));
                 }
-            performance.grooves.push_back (std::move (groove));
+            keepGroove (std::move (groove));
         }
         else
         {
             const auto grooveId = textOf (prop (payload, "grooveId"));
-            int grooveIndex = -1;
-            for (int i = 0; i < performance.grooves.size(); ++i)
-                if (performance.grooves[i].grooveId == grooveId)
-                {
-                    grooveIndex = i;
-                    break;
-                }
-            if (grooveIndex < 0)
+            const auto grooves = allGrooves();
+            const auto groove = std::find_if (grooves.begin(), grooves.end(), [&] (const auto& one) { return one.grooveId == grooveId; });
+            if (groove == grooves.end())
             {
                 emitError ("Unknown groove template.");
                 return true;
@@ -674,12 +657,12 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
             if (cmd == "removeGrooveTemplate")
             {
-                if (performance.grooves[grooveIndex].source == "factory")
+                if (groove->source == "factory")
                 {
                     emitError ("Factory grooves cannot be removed.");
                     return true;
                 }
-                performance.grooves.erase (performance.grooves.begin() + (grooveIndex));
+                dropKept (grooveId);
             }
             else
             {
@@ -690,7 +673,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                     emitError ("Unknown pattern.");
                     return true;
                 }
-                perf::applyGrooveTemplate (*pattern, performance.grooves[grooveIndex],
+                perf::applyGrooveTemplate (*pattern, *groove,
                     clampTo (0.0f, 1.0f,
                         (float) doubleOf (propOr (payload, "amount", 1.0))),
                     boolOf (propOr (payload, "applyVelocity", true)));
@@ -709,12 +692,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             return true;
 
         auto& performance = const_cast<Performance&> (rack->getPerformance());
-        if (performance.gestureShapes.size() >= 32)
-        {
-            emitError ("Remove a gesture before keeping another one.");
-            return true;
-        }
-
         const auto* pattern = performance.findPattern (
             textOf (prop (payload, "patternId")));
         if (pattern == nullptr)
@@ -736,7 +713,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         }
 
         shape.gestureId = cb::uuid();
-        performance.gestureShapes.push_back (std::move (shape));
+        keepShape (std::move (shape));
         savePerformance();
         emitState();
         return true;
@@ -751,12 +728,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         if (cmd == "importGestureShape")
         {
-            if (performance.gestureShapes.size() >= 32)
-            {
-                emitError ("Remove a gesture before importing another one.");
-                return true;
-            }
-
             perf::GestureShape shape;
             shape.gestureId = cb::uuid();
             shape.name = firstCharacters (txt::trim (textOf (propOr (payload, "name", "Imported gesture"))), 80);
@@ -776,19 +747,14 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                            "not a movement.");
                 return true;
             }
-            performance.gestureShapes.push_back (std::move (shape));
+            keepShape (std::move (shape));
         }
         else
         {
             const auto gestureId = textOf (prop (payload, "gestureId"));
-            int gestureIndex = -1;
-            for (int i = 0; i < performance.gestureShapes.size(); ++i)
-                if (performance.gestureShapes[i].gestureId == gestureId)
-                {
-                    gestureIndex = i;
-                    break;
-                }
-            if (gestureIndex < 0)
+            const auto shapes = allShapes();
+            const auto shape = std::find_if (shapes.begin(), shapes.end(), [&] (const auto& one) { return one.gestureId == gestureId; });
+            if (shape == shapes.end())
             {
                 emitError ("Unknown gesture shape.");
                 return true;
@@ -796,12 +762,12 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
             if (cmd == "removeGestureShape")
             {
-                if (performance.gestureShapes[gestureIndex].source == "factory")
+                if (shape->source == "factory")
                 {
                     emitError ("Factory gestures cannot be removed.");
                     return true;
                 }
-                performance.gestureShapes.erase (performance.gestureShapes.begin() + (gestureIndex));
+                dropKept (gestureId);
             }
             else
             {
@@ -815,7 +781,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 // A gesture goes on ONE named lane, unlike a groove, which is the timing of a
                 // whole pattern. A filter sweep is a movement of one thing.
                 if (! perf::applyGestureShape (*pattern,
-                                               performance.gestureShapes[gestureIndex],
+                                               *shape,
                                                textOf (prop (payload, "laneId")),
                                                clampTo (0.0f, 1.0f,
                                                    (float) doubleOf (propOr (payload, "amount", 1.0)))))
@@ -1079,7 +1045,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         const auto id=textOf (prop (payload, "patternId"));
         const auto* pattern=rig.findPattern(id);
         if (!pattern || !transport.isPlaying()) { emitError("Play along with the running transport before taking the groove."); return true; }
-        if(rig.grooves.size()>=32){emitError("Remove a groove before keeping another one.");return true;}
         const int bars=clampTo(1,16,intOf (propOr (payload, "bars", 4)));
         int size=clampTo(1,64,roundToInt(transport.barLengthPpq()*4));
         const double end=transport.getPositionPpq(), start=end-bars*transport.barLengthPpq();
@@ -1118,7 +1083,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             groove.timingOffsets.push_back (n<2?0.0f:(float)(timing[(size_t)i]/n));
             groove.velocityMultipliers.push_back (n<2||!dynamics?1.0f:clampTo(.25f,2.0f,(float)(strength[(size_t)i]/n)));
         }
-        rig.grooves.push_back (std::move(groove));savePerformance();emitState();return true;
+        keepGroove (std::move(groove));savePerformance();emitState();return true;
     }
     if (cmd == "kitRelease") { releaseBuildPad (textOf (prop (payload, "key"))); return true; }
     if (cmd == "kitEraseSteps")

@@ -1,4 +1,4 @@
-/** The browser preview's answer to saving a song or a pattern on its own; the host's is HostService_10.cpp. */
+/** The browser preview's answer to saving a song, a pattern or a modulator on its own; the host's is HostService_10.cpp. */
 export const SAVED_COMMANDS = ['saveAs', 'openSaved', 'deleteSaved', 'refreshSaved'];
 
 const files = new Map();   // "kind/name" -> what was saved
@@ -54,6 +54,17 @@ const openPattern = (state, saved, mint, { id, trackId, sceneId }) => {
   return saved.patternId;
 };
 for (const kind of ['pattern', ...BLOCKS]) { call[kind] = callPattern; open[kind] = openPattern; }
+
+const MODULATORS = { lfo: ['midiLfos', 'lfoId'], envelope: ['envelopes', 'envelopeId'], mseg: ['msegs', 'msegId'], random: ['randomModulators', 'randomId'] };
+for (const [kind, [list, key]] of Object.entries(MODULATORS)) {
+  find[kind] = (state, id) => state.rack[list].find((one) => one[key] === id);
+  call[kind] = (state, id, name) => { find[kind](state, id).name = name; };
+  open[kind] = (state, { outputs, enabled, ...saved }, mint, { id }) => {
+    const here = find[kind](state, id);
+    if (here) Object.assign(here, saved, { [key]: id });
+    return here && id;
+  };
+}
 
 /** Edits `state` in place and returns its new `saved`. */
 export function savedCommand(state, payload, mint) {
