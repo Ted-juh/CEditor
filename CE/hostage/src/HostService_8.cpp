@@ -2694,8 +2694,14 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
             emitState();
             return;
         }
-        openShow (file, fileName, builtIn);
+        if (savedFirst (payload, true)) openShow (file, fileName, builtIn);
         emitState();
+        return;
+    }
+
+    if (cmd == "newShow")
+    {
+        if (savedFirst (payload, true)) newShow();
         return;
     }
 
@@ -3840,6 +3846,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 {
     if (markShowChanged) noteShowChanged();
     ++rackEdits;
+    rackMarkDirty = true;
     ++performanceSaveGeneration;
     if (! options.persistSession)
     {
@@ -3858,6 +3865,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 void InstrumentHostService::schedulePerformanceSave()
 {
     ++rackEdits;
+    rackMarkDirty = true;
     if (! options.persistSession)
         return;
 
@@ -3875,6 +3883,7 @@ void InstrumentHostService::schedulePerformanceSave()
 void InstrumentHostService::savePerformanceModel()
 {
     ++rackEdits;
+    rackMarkDirty = true;
     if (! options.persistSession)
         return;
 

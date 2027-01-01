@@ -96,7 +96,7 @@ try {
   });
   assert.ok(bounds.libraryLeft >= bounds.rackRight, 'management is beside the rack');
   assert.ok(bounds.libraryBottom <= bounds.dockTop, 'management never overlays Sounds');
-  for (const id of ['host-save-preset', 'host-save-chain', 'host-save-rack'])
+  for (const id of ['host-save-preset', 'host-save-chain'])
     assert.equal(await page.getByTestId(id).isVisible(), true, 'save stays directly available');
   assert.equal(await page.getByTestId('audition-bar').isVisible(), true);
   await page.getByTestId('host-library-close').click();
@@ -212,7 +212,7 @@ try {
   // it and the rack down when they came, and back up five seconds after every save.
   const keyboardTop = () => page.getByTestId('host-keyboard').evaluate((el) => el.getBoundingClientRect().y);
   const still = await keyboardTop();
-  for (const [id, command] of [['host-save-preset', 'saveUserPreset'], ['host-save-chain', 'saveChainToLibrary'], ['host-save-rack', 'saveRackToLibrary']]) {
+  for (const [id, command] of [['host-save-preset', 'saveUserPreset'], ['host-save-chain', 'saveChainToLibrary']]) {
     const save = page.getByTestId('host-dock').getByTestId(id);
     assert.match(await save.getAttribute('title'), /library/);
     await save.click();
@@ -224,7 +224,7 @@ try {
   }
   await page.getByTestId('host-save-notice').waitFor({ state: 'detached', timeout: 6500 });
   assert.equal(await keyboardTop(), still, 'nor does its going');
-  await page.getByTestId('host-dock').getByTestId('host-save-rack').click();
+  await page.getByTestId('host-dock').getByTestId('host-save-chain').click();
   await page.evaluate(() => window.soundEvent('instrumentHostError', { message: 'Could not save the rack: library is not writable.' }));
   assert.equal(await page.getByTestId('host-save-notice').count(), 0);
   await page.getByRole('alert').filter({ hasText: 'library is not writable' }).waitFor();
@@ -232,10 +232,10 @@ try {
   assert.equal(await page.getByTestId('host-notices').evaluate((el) => getComputedStyle(el).position), 'absolute');
   const dock = page.getByTestId('host-dock');
   const button = name => dock.getByRole('button', { name, exact: true });
-  await button('Save current rack as').click();
-  await dock.getByLabel('Rack name', { exact: true }).fill('Rehearsal');
-  await button('Save').click();
-  assert.deepEqual(await page.evaluate(() => window.soundCommands.at(-1)), { cmd: 'saveRackToLibrary', name: 'Rehearsal' });
+  await page.getByTestId('rack-saved-save-as').click();
+  await page.getByTestId('rack-saved-as-name').fill('Rehearsal');
+  await page.getByTestId('rack-saved-as-ok').click();
+  assert.deepEqual(await page.evaluate(() => window.soundCommands.at(-1)), { cmd: 'saveRack', name: 'Rehearsal' });
   await dock.getByLabel('Preset type').selectOption('rack');
   await page.getByTestId('browser-search').fill('Keyboard rig');
   await page.getByTestId('preset-row').first().getByRole('button', { name: /^Keyboard rig/ }).click();

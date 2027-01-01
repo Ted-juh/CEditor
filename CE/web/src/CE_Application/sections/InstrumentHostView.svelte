@@ -59,7 +59,8 @@
     setPresetAudition,
     generateControlPages,
 
-    saveUserPreset, saveRackToLibrary, saveChainToLibrary,
+    saveUserPreset, saveChainToLibrary, hostSaveFirst, hostRackCaptures, requestRackCaptures, removeLibraryRecord,
+    saveRack, openRack, newRack, newShow, saveShow, openShow, deleteShow, refreshShows, showUnsaved,
 
     addEffect, openEffectEditor, setPluginArtwork, clearPluginArtwork, customArtworkIds,
     hostParamDrag,
@@ -129,6 +130,8 @@
   import HostShowsPanel from './HostShowsPanel.svelte';
   import ReliabilityPanel from './ReliabilityPanel.svelte';
   import LicencePanel from './LicencePanel.svelte';
+  import SavedBar from './SavedBar.svelte';
+  import HostSaveFirst from './HostSaveFirst.svelte';
   import HostProOffer from './HostProOffer.svelte';
   import HostKeyboard from './HostKeyboard.svelte';
   import StageView from './StageView.svelte';
@@ -865,6 +868,7 @@
     else loadLibraryRecord(id, 'focused', partId);
     hostCanvasDrag.set({ kind: '', id: '', label: '' });
   }
+  const showId = (show) => (show ? `${show.builtIn ? 'b' : 'u'}:${show.file}` : '');
 </script>
 
 <svelte:window onkeydown={(event) => {
@@ -900,6 +904,7 @@
 <div class="host-workspace" style={skinStyle(programSkin)} data-skin={programSkin} ondragover={e => { if (draggingFile(e)) e.preventDefault(); }}
      ondrop={e => { if (draggingFile(e)) void dropFile(e); }} data-testid="instrument-host-workspace" use:selectAllOnFocus use:hostNativeDock={(layout) => nativeDockVisible = layout.visible}>
   {#if commandPaletteOpen}<HostCommandPalette onclose={() => commandPaletteOpen = false} />{/if}
+  {#if $hostSaveFirst}<HostSaveFirst />{/if}
   {#if $hostProOffer}
     <HostProOffer onclose={() => hostProOffer.set(false)} onenterkey={() => (activeUtility = 'licence')} />
   {/if}
@@ -1046,6 +1051,14 @@
                 data-testid={`host-workspace-${workspace.id}`}
                 onclick={() => (buildWorkspace = workspace.id)}>{workspace.label}</button>
       {/each}
+    </div>
+    <div class="show-bar" title="A show is your songs, the Launcher and your recordings, with the rack they play on">
+      <span class="navigation-label">Show</span>
+      <SavedBar kind="Show" testid="show-saved" name={$hostState.shows.current?.name ?? ''} changed={showUnsaved($hostState)}
+                currentId={showId($hostState.shows.current)} onlist={refreshShows}
+                items={$hostState.shows.list.map((s) => ({ id: showId(s), name: s.name, note: s.builtIn ? 'built in' : '', fixed: s.builtIn, show: s }))}
+                onnew={newShow} onopen={(item) => openShow(item.show.file, item.show.builtIn)}
+                onsave={(name) => (name ? saveShow(name) : saveShow())} ondelete={(item) => deleteShow(item.show.file)} />
     </div>
     {#if $hostState.rangeCapture}
       {@const range = $hostState.rangeCapture}
@@ -1545,9 +1558,6 @@
                      : 'Focus a part with an instrument first'}
               onclick={() => saveChainToLibrary(focusedPart.partId)}
               data-testid="host-save-chain">Save chain</button>
-      <button type="button"  onclick={() => saveRackToLibrary()}
-              title="Save the complete HoSTage rack and performance settings to the library"
-              data-testid="host-save-rack">Save rack</button>
     </div>
   {/snippet}
 
@@ -1594,7 +1604,11 @@
   <div class="host-columns" class:sounds-rack={soundsDockActive} class:catalogue-open={soundCatalogueOpen}>
     <section class="rack-column" aria-label="Instrument rack">
       <div class="column-head">
-        <strong>Rack</strong>
+        <span class="navigation-label">Rack</span>
+        <SavedBar kind="Rack" testid="rack-saved" name={$hostState.rack.name} changed={$hostState.rack.changed} currentId={$hostState.rack.recordId}
+                  items={$hostRackCaptures.map((r) => ({ id: r.recordId, name: r.name, fixed: r.factory }))} onlist={requestRackCaptures}
+                  onnew={newRack} onopen={(item) => openRack(item.id)} onsave={saveRack}
+                  ondelete={(item) => { removeLibraryRecord(item.id); requestRackCaptures(); }} />
         <button type="button" class="toggle" class:on={pinDock} aria-pressed={pinDock}
           title="Keep the dock on this part while playing" onclick={() => pinDock = !pinDock}>Pin dock</button>
         <button type="button" class="toggle" disabled={!hasPro($hostState.licence.edition)} class:on={hasPro($hostState.licence.edition) && $hostState.surfacePages.knobsFollow}
@@ -3006,6 +3020,7 @@
   }
   .workspace-tabs, .utility-tabs { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .utility-tabs { margin-left: auto; }
+  .show-bar { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .navigation-label {
     margin-right: 3px;
     color: var(--skin-label, #8795a0);

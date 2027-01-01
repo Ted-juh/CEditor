@@ -49,6 +49,8 @@ bool withHardwareClaimLock (const fs::path& file, Callback&& callback)
 }
 
 void removeUnusedClipPattern (Performance& rig, const std::string& id);
+void stripShow (Performance& rack);                               // HostService_9.cpp: leaves the rack
+void carryShow (const Performance& from, Performance& to);        // and this puts the songs over another one
 bool prewarmWorkerEditorIfIdle (cr::Processor* processor, int quietMs);
 void stripHistoryRuntime (cv::Value& value);
 void applyArpFields (perf::ArpSettings& arp, const cv::Value& payload, const cv::Object& fields);

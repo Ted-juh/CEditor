@@ -1413,6 +1413,9 @@ cv::Value Performance::toVar() const
     cv::Object root;
     root.set ("performanceId", performanceId);
     root.set ("name", name);
+    root.set ("rackRecordId", rackRecordId);
+    root.set ("rackBaseline", rackBaseline);
+    root.set ("rackTouched", rackTouched);
     root.set ("focusedPartId", focusedPartId);
 
     // A position whose node has gone is dropped: kept, it would land on whatever reuses the id.
@@ -1559,6 +1562,9 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
     Performance parsed = Performance::create();
     parsed.performanceId = text (stored, "performanceId");
     parsed.name = text (stored, "name");
+    parsed.rackRecordId = text (stored, "rackRecordId");
+    parsed.rackBaseline = text (stored, "rackBaseline");
+    if (const auto* touched = read::field (stored, "rackTouched")) parsed.rackTouched = touched->isBool() && touched->asBool();
     parsed.focusedPartId = text (stored, "focusedPartId");
     parsed.schemaVersion = integer (stored, "schemaVersion", 1, 1, currentSchemaVersion);
     if (const auto* levels = read::array (stored, "outputLevels"))

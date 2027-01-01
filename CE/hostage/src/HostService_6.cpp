@@ -365,8 +365,16 @@ bool InstrumentHostService::saveCatalog()
     return false;
 }
 
-std::string InstrumentHostService::saveRackCapture(const Performance& captured,const std::string& name)
+/** A saved rack is the rack: the songs stay where they are, in the show. */
+LibraryRecord InstrumentHostService::rackRecordOf (const Performance& played, const std::string& name) const
 {
+    auto captured = played;
+    stripShow (captured);
+    captured.name = name;
+    captured.rackRecordId.clear();
+    captured.rackBaseline.clear();
+    captured.rackTouched = false;
+
     LibraryRecord record;
     record.type = "rack";
     record.sourceType = "rackCapture";
@@ -393,8 +401,12 @@ std::string InstrumentHostService::saveRackCapture(const Performance& captured,c
         }
         record.parts.push_back (std::move (description));
     }
+    return record;
+}
 
-    return saveCapturedLibraryRecord(std::move(record));
+std::string InstrumentHostService::saveRackCapture(const Performance& captured,const std::string& name)
+{
+    return saveCapturedLibraryRecord (rackRecordOf (captured, name));
 }
 
 void InstrumentHostService::makeSongRigFromSound(const std::string& itemId,const std::string& partId,
@@ -1898,10 +1910,9 @@ void InstrumentHostService::loadRackRecord (const LibraryRecord& record)
     if (const auto reason = recordUnavailableReason (record); ! reason.empty())
         emitError ("Degraded restore of " + record.name + " — " + reason);
 
-
-    applyPerformance (std::move (restored));
-    savePerformance();
-    emitState();
+    restored.name = record.name;
+    restored.rackRecordId = record.recordId;
+    replaceRack (std::move (restored), "Open rack · " + record.name);
 }
 
 std::string InstrumentHostService::soundcheckCurrentItem() const

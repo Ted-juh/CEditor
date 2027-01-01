@@ -1527,27 +1527,6 @@ void InstrumentHostService::tickArrangement()
     pendingArrangementLaunches[token] = { nextIndex, endPpq };
 }
 
-/** Songs belong to the setlist, which outlives a change of rig: what is written in them goes along. */
-static void carrySongs (const Performance& from, Performance& to)
-{
-    std::erase_if (to.scenes, [] (const auto& scene) { return ! scene.songId.empty(); });
-    for (const auto& clip : to.clips)
-        if (! clip.trackId.empty())
-            std::erase_if (to.patterns, [&] (const auto& pattern) { return pattern.patternId == clip.patternId; });
-    std::erase_if (to.clips, [] (const auto& clip) { return ! clip.trackId.empty(); });
-
-    for (const auto& scene : from.scenes)
-        if (! scene.songId.empty()) to.scenes.push_back (scene);
-    for (const auto& clip : from.clips)
-    {
-        if (clip.trackId.empty()) continue;
-        to.clips.push_back (clip);
-        for (const auto& id : { clip.patternId, clip.fillPatternId })
-            if (const auto* pattern = from.findPattern (id); pattern != nullptr && to.findPattern (id) == nullptr)
-                to.patterns.push_back (*pattern);
-    }
-}
-
 bool InstrumentHostService::goToSetlistItem (int index)
 {
     const auto refuse = [this] (std::string reason)
@@ -1578,7 +1557,9 @@ bool InstrumentHostService::goToSetlistItem (int index)
         Performance restored;
         if (! Performance::fromVar (fromJson (record->rackManifestJson), restored))
             return refuse ("The saved rack is unreadable.");
-        carrySongs (rack->getPerformance(), restored);
+        restored.name = record->name;
+        restored.rackRecordId = record->recordId;
+        carryShow (rack->getPerformance(), restored);
         if (! item.sceneId.empty() && restored.findScene (item.sceneId) == nullptr)
             return refuse ("The selected scene is missing.");
         if (! item.pageId.empty() && restored.findPage (item.pageId) == nullptr)
@@ -1592,11 +1573,8 @@ bool InstrumentHostService::goToSetlistItem (int index)
         }
 
         // A rack capture supplies the song, while the Setlist itself is the show-level
-        // document and must survive the swap. Whole-performance takes remain reachable too.
-        auto retainedSetlist = currentSetlist;
-        retainedSetlist.currentIndex = index;
-        restored.setlist = std::move (retainedSetlist);
-        restored.performanceTakes = rack->getPerformance().performanceTakes;
+        // document and survived the swap (carryShow).
+        restored.setlist.currentIndex = index;
 
         auto warm = setlistPreloads.find (item.rackRecordId);
         if (warm != setlistPreloads.end() && warm->second.manifestJson != record->rackManifestJson)
@@ -1638,6 +1616,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         if (arrangementPlaying) stopArrangementPlayback (false);
         consumingSetlistPreloadRecordId = item.rackRecordId;
         applyPerformance (std::move (restored));
+        rackSettling = true;
         consumingSetlistPreloadRecordId.clear();
         setlistPreloads.erase (item.rackRecordId);
 
@@ -4158,6 +4137,7 @@ cv::Value InstrumentHostService::scanProgressPayload (const std::string& line, b
 
 void InstrumentHostService::emitState()
 {
+    refreshRackMark();
     if (options.emit != nullptr)
         options.emit ("instrumentHostState", buildStatePayload());
 }
@@ -4866,6 +4846,9 @@ cv::Value InstrumentHostService::buildStatePayload()
     cv::Object rackObj;
     rackObj.set ("performanceId", performance.performanceId);
     rackObj.set ("focusedPartId", performance.focusedPartId);
+    rackObj.set ("name", performance.name);
+    rackObj.set ("recordId", performance.rackRecordId);
+    rackObj.set ("changed", rackChanged);
     rackObj.set ("parts", std::move (parts));
     rackObj.set("shortcutBanks",performance.bankState());
     rackObj.set ("controllerNavigation", performance.controllerNavigation);

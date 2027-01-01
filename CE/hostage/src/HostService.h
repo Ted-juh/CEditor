@@ -108,7 +108,8 @@
 //   generateControlPages {partId}   (the automatic first pass over the part's registry;
 //     replaces only that part's previously generated pages, never a user-authored one)
 //   getLibrary {query?,type?} | scanLibrary | addLibraryPath {path} | removeLibraryPath {path}
-//   browseLibraryPath | saveUserPreset {partId,name?,category?} | saveRackToLibrary {name?}
+//   browseLibraryPath | saveUserPreset {partId,name?,category?} | saveRack {name?} | newRack |
+//   openRack {recordId} | newShow (the last three: saveFirst?, saveName?)
 //   setPresetAudition {enabled?,phrase?,rootNote?,velocity?,noteLengthMs?,gapMs?}
 //   auditionLibraryRecord {recordId,action,partId?}
 //   startSoundComparison {partId?,recordIds?} | stepSoundComparison {delta}
@@ -1385,7 +1386,18 @@ private:
                       int offset = 0, int limit = 0);
     std::uint64_t songRigSerial = 0;
     std::map<std::string,std::uint64_t> pendingSongRigs;
+    LibraryRecord rackRecordOf (const Performance&, const std::string& name) const;
     std::string saveRackCapture(const Performance&,const std::string& name);
+    // HostService_9.cpp: the rack is opened and saved on its own, and the songs stay (carryShow).
+    bool handleRackCommands (const std::string& cmd, const cv::Value& payload);
+    bool saveRack (std::string name);
+    void emitRacks();
+    void replaceRack (Performance&& next, const std::string& label);
+    bool savedFirst (const cv::Value& payload, bool show);
+    void newShow();
+    void refreshRackMark();
+    void noteRackTouched();
+    bool rackMarkDirty = true, rackSettling = false, rackChanged = false;
     void makeSongRigFromSound(const std::string& itemId,const std::string& partId,const std::string& recordId);
     std::string saveCapturedLibraryRecord (LibraryRecord record);
     void scanVstPresets();

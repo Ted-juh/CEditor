@@ -1268,7 +1268,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         handleGigCommand(cmd,payload);
         return;
     }
-    if (cmd == "saveShow" || cmd == "openShow" || cmd == "importShow" || cmd == "exportShow"
+    if (cmd == "newShow" || cmd == "saveShow" || cmd == "openShow" || cmd == "importShow" || cmd == "exportShow"
         || cmd == "revertShow" || cmd == "deleteShow" || cmd == "setShowChanges" || cmd == "refreshShows")
     {
         handleShowCommand (cmd, payload);
@@ -1362,6 +1362,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
     if (handleSceneCommands (cmd, payload)) return;
     if (handleRigCommands (cmd, payload)) return;
     if (handleLibraryCommands (cmd, payload)) return;
+    if (handleRackCommands (cmd, payload)) return;
     if (handleModuleCommands (cmd, payload)) return;
 
     emitError ("Unknown instrument-host command: " + cmd);

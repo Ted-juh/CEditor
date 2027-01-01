@@ -101,8 +101,19 @@ them (…)".
 **Removing things.** Removing a part, a plugin, a pattern and most other things asks for a second
 click within five seconds before it happens; many buttons say **Confirm** while they wait.
 
-**Saving.** There is no Save command. HoSTage saves the rack, its pages, scenes and songs by itself
-after every change. To keep a copy, use **Save rack** (see [Saving and presets](#saving-and-presets)).
+**Saving.** HoSTage keeps everything as it is after every change, so closing it loses nothing. Two things
+can be saved under a name and opened again, each with **New**, **Open**, **Save** and **Save as**:
+
+- a **rack**, on the **Rack** page: the instruments and effects, the mixer, zones, control pages, macros,
+  modulation and tuning;
+- a **show**, in the row at the top: your songs, the Launcher and your recordings, with the rack they play on.
+
+An orange dot means: changed since it was saved. Opening another rack or show asks first when there is
+something to save.
+
+Opening another **rack** keeps your songs. Each track looks for an instrument with the same name in the
+new rack; a track that finds none says **choose an instrument**. **Undo** brings the old rack back.
+**New show** empties the songs, the Launcher and the recordings, and keeps the rack.
 
 ## 3. Plugins
 
@@ -302,9 +313,10 @@ its audio comes back on).
 
 ### Saving and presets
 
-The rack saves itself after every change. To keep things in the library, use **Save preset** (or
-**Save patch** for a hardware part), **Save chain** (the part with its MIDI and audio effects) and
-**Save rack** (everything). They then appear in [Sounds](#5-sounds).
+To keep a sound in the library, use **Save preset** (or **Save patch** for a hardware part) or **Save
+chain** (the part with its MIDI and audio effects). The whole rack is saved with the buttons after its
+name, above the parts. Saving under a name that is taken replaces that rack. All of them then appear in
+[Sounds](#5-sounds), where a saved rack can be renamed, duplicated or deleted.
 
 ### When a plugin crashes
 
@@ -927,14 +939,14 @@ A **show** is a whole evening in one file. It holds:
 - captured hardware patches;
 - the controller description, and which CTRL49 stage pages are on;
 - every sound from the library that a song, a morph or a page points at. A song that loads its own
-  rack ("Save rack") takes that rack with it.
+  saved rack takes that rack with it.
 
 Plug-ins are never in a show. It names the ones it needs.
 
 - **Save as new show** keeps the rig as a show under the name you type. **Save show** saves the open
   show again.
 - The list shows every show this HoSTage knows. **Open** switches to one. If the open show has
-  changes that are not saved, **Open** asks for a second click, because those changes are lost.
+  changes that are not saved, HoSTage asks whether to save them first.
 - **Delete** removes a show, after a second click. Shows that came with the program are marked
   **built in** and cannot be deleted. Saving one keeps your own copy in its place.
 - After you open a show whose plug-ins are not installed here, HoSTage says so: "This show needs
@@ -1169,8 +1181,8 @@ DAW lists it as the instrument **HoSTage**, by Modus Operandi. Put it on an inst
 the whole rack plays from that one track: layers, splits, effects and songs.
 
 - **The rack is saved in your DAW's project.** Each HoSTage in a project has a rack of its own, and
-  starts empty. To use a rack you already have, save it in the HoSTage program with **Save rack** and
-  load it here from **Sounds**.
+  starts empty. To use a rack you already have, save it in the HoSTage program and open it here, on
+  the **Rack** page.
 - **Tempo, play and stop come from the DAW.** Press play there to run a song or a pattern.
 - **Outputs**: the main pair and three more (3-4, 5-6, 7-8), which your DAW may want switched on first.
   There is also a stereo **Live input**.

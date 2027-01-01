@@ -1403,23 +1403,6 @@ bool InstrumentHostService::handleLibraryCommands (const std::string& cmd, const
         return true;
     }
 
-    if (cmd == "saveRackToLibrary")
-    {
-        ensureLibrary();
-        auto name = txt::trim (textOf (prop (payload, "name")));
-        if (name.empty()) name = ! rack->getPerformance().name.empty() ? rack->getPerformance().name : std::string("Rack capture");
-        std::string captureError;
-        const auto captured = rack->captureState (&captureError);
-        if (! captureError.empty())
-        {
-            emitError ("Rack was not saved: " + captureError);
-            return true;
-        }
-        if (saveRackCapture(captured,name).empty()) return true;
-        emitLibrary (*libraryView);
-        return true;
-    }
-
     if (cmd == "setLibraryUserMetadata")
     {
         ensureLibrary();
@@ -2435,6 +2418,8 @@ void InstrumentHostService::applyPerformance (Performance&& performance, std::ve
         for (auto& part : performance.parts)
             if (part.liveInput) part.mute = true;
     std::vector<std::string> kept;
+    rackMarkDirty = true;
+    rackSettling = false;
     for (const auto& unresolved : rack->loadModel (std::move (performance), ! consumingSetlistPreloadRecordId.empty(),
                                                    keptPlugins != nullptr ? &kept : nullptr))
         if (! restoringEditHistory || ! txt::contains (historyUnloadedParts, unresolved.partId))
@@ -3034,6 +3019,7 @@ void InstrumentHostService::finishEditorVisit(const std::string& id)
     if(restoringEditHistory || ! historyBlockedReason().empty() || visit.classId!=targetClassCeId(id)) return;
     auto blob=rack->captureTargetBlob(id);
     if(!blob || *blob==visit.blob) return;
+    noteRackTouched();
     auto model=rack->getPerformance();
     auto* processor=rack->getInstrument(id);
     if(auto* part=model.findPart(id))
