@@ -9,6 +9,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <thread>
 #include <string>
@@ -24,6 +25,29 @@ void check (bool condition, const char* what)
     std::printf ("%s  %s\n", condition ? "ok  " : "FAIL", what);
     if (! condition) ++failures;
 }
+
+/** Names for a control pipe made without its mapping. On macOS the pipe lives in a folder of its
+    own that the mapping makes, so here the test makes it, and takes it away again. */
+struct PipeNames
+{
+    SharedMemoryNames names = SharedMemoryNames::createUnique();
+    PipeNames()
+    {
+       #if defined (__APPLE__)
+        std::error_code ignored;
+        std::filesystem::create_directory (folder(), ignored);
+        std::filesystem::permissions (folder(), std::filesystem::perms::owner_all, ignored);
+       #endif
+    }
+    ~PipeNames()
+    {
+       #if defined (__APPLE__)
+        std::error_code ignored;
+        std::filesystem::remove_all (folder(), ignored);
+       #endif
+    }
+    std::filesystem::path folder() const { return std::filesystem::path (names.controlPipe).parent_path(); }
+};
 }
 
 int main()
@@ -93,16 +117,17 @@ int main()
     // -- the control pipe -----------------------------------------------------------------------
     {
         const auto names = SharedMemoryNames::createUnique();
+        const PipeNames pipe;
         PluginWorkerControlChannel host;
         std::string error;
-        check (host.createHost (names.controlPipe, error), "the host makes the control pipe");
+        check (host.createHost (pipe.names.controlPipe, error), "the host makes the control pipe");
 
         std::atomic<bool> done { false };
         std::thread worker ([&]
         {
             PluginWorkerControlChannel side;
             std::string workerError;
-            if (! side.openWorker (names.controlPipe, workerError))
+            if (! side.openWorker (pipe.names.controlPipe, workerError))
                 return;
             const auto request = side.receive (5000);
             if (! request)
@@ -142,10 +167,10 @@ int main()
         {
             // A channel destroyed while another thread is still reading from it waits for that
             // read, as close() does: the pipe is not freed under it.
-            const auto shortLived = SharedMemoryNames::createUnique();
+            const PipeNames shortLived;
             auto channel = std::make_unique<PluginWorkerControlChannel>();
             std::string ignored;
-            channel->createHost (shortLived.controlPipe, ignored);
+            channel->createHost (shortLived.names.controlPipe, ignored);
             std::atomic<bool> reading { false };
             std::thread reader ([&, raw = channel.get()]
             {

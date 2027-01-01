@@ -27,4 +27,11 @@ function(ce_mac_bundle target identifier)
         endforeach()
         target_sources(${target} PRIVATE ${assets})
     endforeach()
+    # Ninja copies the files above only on the way to one of the target's own objects. HoSTage
+    # is linked from an object library alone, so its bundle stayed without its page ("HoSTage
+    # could not find its page"). One small source of its own makes the copies part of every build.
+    set(anchor "${CMAKE_CURRENT_BINARY_DIR}/${target}_bundle_anchor.c")
+    string(MAKE_C_IDENTIFIER "${target}" anchor_name)
+    file(CONFIGURE OUTPUT "${anchor}" CONTENT "void ce_bundle_anchor_${anchor_name}(void);\nvoid ce_bundle_anchor_${anchor_name}(void) {}\n" @ONLY)
+    target_sources(${target} PRIVATE "${anchor}")
 endfunction()
