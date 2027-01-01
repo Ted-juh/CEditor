@@ -6,6 +6,7 @@
 #include <gtk/gtk.h>
 #ifdef GDK_WINDOWING_X11
  #include <gdk/gdkx.h>
+ #include <gtk/gtkx.h>
 #endif
 
 #include <algorithm>
@@ -21,6 +22,14 @@ struct AppWindow::Impl
     int lastWidth = 0, lastHeight = 0;
 
     explicit Impl (AppWindow& o) : owner (o) {}
+
+    void take (GtkWidget* made)
+    {
+        window = made;
+        g_object_ref_sink (window);
+        g_signal_connect (window, "delete-event", G_CALLBACK (deleteEvent), this);
+        g_signal_connect (window, "configure-event", G_CALLBACK (configureEvent), this);
+    }
 
     static gboolean deleteEvent (GtkWidget*, GdkEvent*, gpointer data)
     {
@@ -47,11 +56,72 @@ struct AppWindow::Impl
 AppWindow::AppWindow (Bounds bounds) : impl (std::make_unique<Impl> (*this))
 {
     gtk_init_check (nullptr, nullptr);
-    impl->window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
-    g_object_ref_sink (impl->window);
-    g_signal_connect (impl->window, "delete-event", G_CALLBACK (Impl::deleteEvent), impl.get());
-    g_signal_connect (impl->window, "configure-event", G_CALLBACK (Impl::configureEvent), impl.get());
+    impl->take (gtk_window_new (GTK_WINDOW_TOPLEVEL));
     setBounds (bounds);
+}
+
+AppWindow::AppWindow (Bounds bounds, ForAnotherWindow) : impl (std::make_unique<Impl> (*this))
+{
+    gtk_init_check (nullptr, nullptr);
+#ifdef GDK_WINDOWING_X11
+    if (GDK_IS_X11_DISPLAY (gdk_display_get_default()))
+        impl->take (gtk_plug_new (0));
+    else
+#endif
+        impl->take (gtk_window_new (GTK_WINDOW_TOPLEVEL));
+    setBounds (bounds);
+}
+
+bool AppWindow::embedIn (std::int64_t parent, int width, int height)
+{
+#ifdef GDK_WINDOWING_X11
+    auto* display = gtk_widget_get_display (impl->window);
+    if (parent == 0 || ! GDK_IS_X11_DISPLAY (display))
+        return false;
+    gtk_widget_realize (impl->window);
+    auto* own = gtk_widget_get_window (impl->window);
+    gdk_x11_display_error_trap_push (display);
+    XReparentWindow (GDK_DISPLAY_XDISPLAY (display), GDK_WINDOW_XID (own), static_cast<::Window> (parent), 0, 0);
+    if (gdk_x11_display_error_trap_pop (display) != 0)
+        return false;
+    resizeEmbedded (width, height);
+    gtk_widget_show_all (impl->window);
+    gdk_window_show (own);   // a plain X11 parent does not map a plug; only a GtkSocket does
+    resizeEmbedded (width, height);
+    gdk_display_sync (display);
+    return true;
+#else
+    (void) parent; (void) width; (void) height;
+    return false;
+#endif
+}
+
+void AppWindow::resizeEmbedded (int width, int height)
+{
+    // GTK counts in units of its own scale, the DAW in the screen's pixels.
+    const int scale = std::max (1, gtk_widget_get_scale_factor (impl->window));
+    const int w = std::max (1, (width + scale - 1) / scale), h = std::max (1, (height + scale - 1) / scale);
+    // As cw::EmbeddedView does: a plug in a plain X11 window takes its size from its request.
+    gtk_widget_set_size_request (impl->window, w, h);
+    if (auto* own = gtk_widget_get_window (impl->window))
+        gdk_window_resize (own, w, h);
+}
+
+void AppWindow::leaveParent()
+{
+    gtk_widget_hide (impl->window);
+#ifdef GDK_WINDOWING_X11
+    auto* display = gtk_widget_get_display (impl->window);
+    auto* own = gtk_widget_get_window (impl->window);
+    if (own == nullptr || ! GDK_IS_X11_DISPLAY (display))
+        return;
+    // Out of the DAW's window before the DAW destroys it, and this one with it.
+    gdk_x11_display_error_trap_push (display);
+    XUnmapWindow (GDK_DISPLAY_XDISPLAY (display), GDK_WINDOW_XID (own));
+    XReparentWindow (GDK_DISPLAY_XDISPLAY (display), GDK_WINDOW_XID (own), DefaultRootWindow (GDK_DISPLAY_XDISPLAY (display)), 0, 0);
+    gdk_display_sync (display);
+    gdk_x11_display_error_trap_pop_ignored (display);
+#endif
 }
 
 AppWindow::~AppWindow()

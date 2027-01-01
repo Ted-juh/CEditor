@@ -6,5 +6,6 @@
   "includeStandalone": true,
   "bundleWindowsRuntimes": true,
   "includeVst3": false,
+  "includeDawPlugins": true,
   "includeCreatorTools": true
 }

@@ -1252,6 +1252,27 @@ void InstrumentHostService::setOfflineRender (bool offline)
         else
             openHardwareMidi (part.partId);
     }
+
+    // And every plug-in is waited for, however long it takes over a block.
+    const auto& performance = rack->getPerformance();
+    const auto tell = [offline] (cr::Processor* processor)
+    {
+        if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor))
+            proxy->setNonRealtime (offline);
+    };
+    const auto tellAll = [this, &tell] (const std::vector<EffectSlot>& effects)
+    {
+        for (const auto& slot : effects)
+            tell (rack->getEffect (slot.effectId));
+    };
+    for (const auto& part : performance.parts)
+    {
+        tell (rack->getInstrument (part.partId));
+        tellAll (part.effects);
+    }
+    for (const auto& bus : performance.buses) tellAll (bus.effects);
+    for (const auto& back : performance.returns) tellAll (back.effects);
+    tellAll (performance.masterEffects);
 }
 
 cv::Value InstrumentHostService::productPayload() const
@@ -3802,6 +3823,7 @@ void InstrumentHostService::savePerformance()
 void InstrumentHostService::savePerformance (bool markShowChanged)
 {
     if (markShowChanged) noteShowChanged();
+    ++rackEdits;
     ++performanceSaveGeneration;
     if (! options.persistSession)
     {
@@ -3819,6 +3841,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 
 void InstrumentHostService::schedulePerformanceSave()
 {
+    ++rackEdits;
     if (! options.persistSession)
         return;
 
@@ -3835,6 +3858,7 @@ void InstrumentHostService::schedulePerformanceSave()
 
 void InstrumentHostService::savePerformanceModel()
 {
+    ++rackEdits;
     if (! options.persistSession)
         return;
 

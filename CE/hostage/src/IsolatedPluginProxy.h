@@ -300,6 +300,7 @@ private:
     // setNonRealtime is a no-op here and not a pipe round-trip on the audio thread.
     std::atomic<int> lastSentNonRealtime { -1 };
     std::atomic<bool> nonRealtimeMode { false };
+    bool waitForBlockOut() noexcept;
     // latency() answers the plug-in's own latency and one prepared block (the pipeline's).
     std::atomic<int> latencySamples { 0 };
     std::atomic<int> pluginLatency { 0 }, preparedBlockSize { 0 };

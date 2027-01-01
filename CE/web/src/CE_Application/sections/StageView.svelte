@@ -7,6 +7,7 @@
    * Three layouts, remembered per machine: Full for the laptop, Minimal (now, next, the time)
    * for a tablet on the floor, Controls for playing mostly knobs. Daylight contrast for outdoors.
    */
+  import { hostInitialisationData } from '../../shared/hostBridge.js';
   import { skinStyle } from '../utils/hostageSkin.js';
   let { skin = 0 } = $props();
   import { onDestroy, onMount } from 'svelte';
@@ -26,6 +27,7 @@
   import StageRig from './stage/StageRig.svelte';
   import StageTrouble from './stage/StageTrouble.svelte';
 
+  const insideDaw = hostInitialisationData()?.insideDaw === true;
   const PREFS_KEY = 'conspire.instrumentHost.stageScreen.v1';
   const prefs = readStoredJson(PREFS_KEY, {}) ?? {};
   let layout = $state(['full', 'minimal', 'controls'].includes(prefs.layout) ? prefs.layout : 'full');
@@ -168,6 +170,7 @@
   onDestroy(() => { clearTimeout(movementTimer); clearTimeout(armTimer); clearTimeout(panicFlash); clearInterval(clockTimer); if (panicHold && panicHold !== 'fired') clearTimeout(panicHold); });
 
   const audioStatus = (audio) => {
+    if (insideDaw) return 'In your DAW';
     if (!audio.enabled) return 'Audio off';
     if (!audio.running) return 'Audio starting';
     return `${audio.deviceName || 'Audio'} · ${Math.round(audio.cpu * 100)}% CPU`;

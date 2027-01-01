@@ -1131,6 +1131,30 @@ go, and the others leave it alone.
   software.
 
 
+## HoSTage in your DAW
+
+The installer also puts HoSTage where your DAW looks for plug-ins, as a **VST3** and a **CLAP**. Your
+DAW lists it as the instrument **HoSTage**, by Modus Operandi. Put it on an instrument track, and
+the whole rack plays from that one track: layers, splits, effects and songs.
+
+- **The rack is saved in your DAW's project.** Each HoSTage in a project has a rack of its own, and
+  starts empty. To use a rack you already have, save it in the HoSTage program with **Save rack** and
+  load it here from **Sounds**.
+- **Tempo, play and stop come from the DAW.** Press play there to run a song or a pattern.
+- **Outputs**: the main pair and three more (3-4, 5-6, 7-8), which your DAW may want switched on first.
+  There is also a stereo **Live input**.
+- **Automation**: Macro 1 to 16, Scene and Master Level. Turning a macro in HoSTage moves it in the DAW
+  too.
+- **The editors of the plug-ins in the rack** open in the side pane or in windows of their own, as in
+  the program.
+- **Your licence** is the one you installed in the HoSTage program.
+
+Each one runs as its own program behind the DAW. When a plug-in in the rack crashes, the DAW plays on.
+If HoSTage itself stops, it is started again with the rack as the project last saved it.
+
+The CTRL49 and the **Audio & MIDI** page belong to the program and are not there in a DAW. The installed
+HoSTage program has to stay on the computer: the plug-in starts it. Not on macOS yet.
+
 ## Live audio inputs
 
 In Rack, choose **+ Audio input**. In its **Routing** tab, choose the interface channel, select **Stereo pair** for two adjacent channels, and set input trim. The Mixer input meter shows the level arriving at the interface even while the part is muted. CLIP lights at 0 dBFS. Check this meter before unmuting. Input parts open muted whenever a show is recalled.

@@ -11,6 +11,8 @@
   import ModulationTarget from './ModulationTarget.svelte';
   import { hostNativeDock, setNativeDockVisible, nativeDockHoverFlyOut, setNativeDockHoverFlyOut } from './hostNativeDock.js';
   const nativeDockSupported = !!hostInitialisationData()?.hostDockLayout?.[0];
+  // HoSTage as a plug-in: the DAW has the sound card, the MIDI ports and the clock.
+  const insideDaw = hostInitialisationData()?.insideDaw === true;
   let nativeDockVisible = $state(true);
   let nativeDockHover = $state(nativeDockHoverFlyOut());
   import HostConfirmButton from './HostConfirmButton.svelte';
@@ -213,7 +215,7 @@
   const hostUtilities = [
     { id: 'shows', label: 'Shows' },
     { id: 'library', label: 'Library' },
-    { id: 'devices', label: 'Audio & MIDI' },
+    ...(insideDaw ? [] : [{ id: 'devices', label: 'Audio & MIDI' }]),
     { id: 'appearance', label: 'Appearance' },
     { id: 'project', label: 'Project' },
     { id: 'product', label: 'Product' },
@@ -611,7 +613,9 @@
   let hsResolved = $derived(focusedPart?.hardwareHandshakeResolved ?? { active: false, id: '', name: '', source: 'none' });
   let lastScanLine = $derived($hostScanLog.at(-1) ?? '');
   let audioLine = $derived(
-    $hostState.audio.running
+    insideDaw
+      ? 'Playing in your DAW'
+      : $hostState.audio.running
       ? `${$hostState.audio.deviceName} · ${Math.round($hostState.audio.sampleRate / 100) / 10} kHz · ${$hostState.audio.bufferSize}`
         + ` · CPU ${Math.round($hostState.audio.cpu * 100)}%`
         + ($hostState.audio.xruns > 0 ? ` · ${$hostState.audio.xruns} xruns` : '')
@@ -964,12 +968,14 @@
             <ScrubValue value={transport.denominator} choices={[[2, '2'], [4, '4'], [8, '8'], [16, '16']]} pixelsPerStep={10} compact
                         label="Beat unit" testid="host-ts-denominator"
                         onchange={(v) => setTimeSignature(transport.numerator, v)} />
+            {#if !insideDaw}
             <button type="button" class="toggle" class:on={transport.externalClock}
                     class:warn={transport.clockLost}
                     title={transport.clockLost
                              ? 'External clock selected, but nothing is sending one'
                              : 'Follow an external MIDI clock'}
                     onclick={() => setExternalClock(!transport.externalClock)}>EXT</button>
+            {/if}
           </span>
         </div>
         <div class="host-global-actions">

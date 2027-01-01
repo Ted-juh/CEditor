@@ -596,6 +596,8 @@ public:
         the catalogue first if it has not loaded yet, so part ceIds can resolve; a var that
         does not parse keeps the current rack rather than tearing it down. */
     void restoreFromVar (const cv::Value& state);
+    /** Goes up with every change to the rack, for a DAW that has to know its project changed. */
+    int rackEditCount() const noexcept { return rackEdits.load(); }
 
     /** Swaps the editor-pane hooks. The plug-in's editor component owns the real pane and
         comes and goes at the DAW's pleasure: it attaches on construction and detaches (empty
@@ -2028,6 +2030,7 @@ private:
         changes such as focus and MIDI zones that must never call into every VST. */
     void savePerformanceModel();
     /** Atomically writes one session document and reports a run of failures once. */
+    std::atomic<int> rackEdits { 0 };
     bool writePerformanceDocument (const cv::Value& document);
     /** Keeps previous manifest revisions beside the session file: before an overwrite, the
         current file is copied into the revisions directory when the newest copy there is

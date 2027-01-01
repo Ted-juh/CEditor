@@ -42,7 +42,9 @@
       "targets": [
         "HoSTage",
         "HoSTagePluginScanner",
-        "HoSTagePluginWorker"
+        "HoSTagePluginWorker",
+        "HoSTage_vst3",
+        "HoSTage_clap"
       ]
     }
   ],

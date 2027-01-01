@@ -170,6 +170,40 @@ AppWindow::~AppWindow()
     DestroyWindow (impl->window);
 }
 
+AppWindow::AppWindow (Bounds bounds, ForAnotherWindow) : AppWindow (bounds)
+{
+    // No frame: the program it goes into draws one.
+    SetWindowLongPtrW (impl->window, GWL_STYLE, static_cast<LONG_PTR> (WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS));
+    SetWindowPos (impl->window, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+bool AppWindow::embedIn (std::int64_t parent, int width, int height)
+{
+    auto* other = reinterpret_cast<HWND> (static_cast<std::intptr_t> (parent));
+    if (impl->window == nullptr || ! IsWindow (other))
+        return false;
+    SetWindowLongPtrW (impl->window, GWL_STYLE, static_cast<LONG_PTR> (WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS));
+    if (SetParent (impl->window, other) == nullptr && GetAncestor (impl->window, GA_PARENT) != other)
+    {
+        leaveParent();
+        return false;
+    }
+    SetWindowPos (impl->window, HWND_TOP, 0, 0, std::max (1, width), std::max (1, height), SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    return true;
+}
+
+void AppWindow::resizeEmbedded (int width, int height)
+{
+    SetWindowPos (impl->window, nullptr, 0, 0, std::max (1, width), std::max (1, height), SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void AppWindow::leaveParent()
+{
+    ShowWindow (impl->window, SW_HIDE);
+    SetParent (impl->window, nullptr);
+    SetWindowLongPtrW (impl->window, GWL_STYLE, static_cast<LONG_PTR> (WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS));
+}
+
 void AppWindow::setTitle (const std::string& title)
 {
     SetWindowTextW (impl->window, win32::wide (title).c_str());
