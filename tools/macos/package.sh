@@ -1,6 +1,6 @@
 #!/bin/bash
 # Package an already built app. The destination must not exist; the build tree stays untouched.
-# Local preview: bash tools/macos/package.sh build/mac build/mac-preview
+# Local preview: bash tools/macos/package.sh build/hostage build/mac-preview
 # Then, for an installer: bash tools/macos/installer.sh build/mac-preview
 # Signed distribution: set HOSTAGE_SIGN_IDENTITY and optionally HOSTAGE_NOTARY_PROFILE.
 set -euo pipefail
@@ -9,8 +9,13 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 build=${1:?Supply the CMake build directory}
 out=${2:?Supply a new output directory}
 [[ ! -e "$out" ]] || { echo 'Output already exists; choose a new directory.' >&2; exit 1; }
-app="$build/CE/hostage/HoSTage.app"
-[[ -d "$app" ]] || { echo "App missing: $app" >&2; exit 1; }
+# HoSTage built on its own (cmake -S CE/hostage) or as part of the whole repository.
+app=
+for candidate in "$build/HoSTage.app" "$build/CE/hostage/HoSTage.app"; do
+    if [[ -d "$candidate" ]]; then app=$candidate; break; fi
+done
+[[ -n "$app" ]] || { echo "App missing: no HoSTage.app in $build or $build/CE/hostage" >&2; exit 1; }
+[[ -f "$app/Contents/Resources/web/dist/host.html" ]] || { echo "The app has no page: $app/Contents/Resources/web/dist/host.html" >&2; exit 1; }
 for binary in HoSTage HoSTagePluginScanner HoSTagePluginWorker; do
     [[ -x "$app/Contents/MacOS/$binary" ]] || { echo "Missing executable: $binary" >&2; exit 1; }
 done
