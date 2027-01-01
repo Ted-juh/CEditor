@@ -152,7 +152,7 @@ void midiScore (const MidiFile& midi, int type, Builder& build, int trackOffset 
             const int ch = m.getChannel();
             build.add (std::to_string (t) + (ch == 10 ? "-drums" : ""), name + (ch == 10 ? " · Drums" : ""),
                        {}, ch == 10, { beat, beatAt (event->noteOffObject->message.getTimeStamp()) - beat,
-                                       m.getNoteNumber(), m.getVelocity(), ch, 0 });
+                                       m.getNoteNumber(), m.getVelocity(), ch, 0, {} });
         }
         if (build.noteCount == before) build.score.silentMidiTracks.push_back (trackOffset + t + 1);
     }
@@ -211,7 +211,7 @@ struct Measure
     int repeatTimes = 0;
     std::set<int> endings;
     std::vector<std::pair<double, double>> tempo;
-    struct Tone { Note note; int staff; std::string voice; bool startTie, stopTie, unpitched; };
+    struct Tone { Note note; int staff = 1; std::string voice; bool startTie = false, stopTie = false, unpitched = false; };
     std::vector<Tone> notes;
 };
 
@@ -353,7 +353,7 @@ std::vector<Measure> xmlPart (const XmlElement& part, const XmlElement* definiti
                 const auto voice = e->getChildByName ("voice") ? childText (*e, "voice") : std::string ("1");
                 const int velocity = clampTo (1, 127, roundToInt (0.9 * clampTo (0.0, 200.0, e->getDoubleAttribute ("dynamics", 100))));
                 if (e->getChildByName ("unpitched") && instrument.drumPitch >= 0 && length > 0 && !e->getChildByName ("cue"))
-                    m.notes.push_back ({{ onset, length, instrument.drumPitch, velocity, instrument.channel, 0 },
+                    m.notes.push_back ({{ onset, length, instrument.drumPitch, velocity, instrument.channel, 0, {} },
                                         staff, voice, false, false, true });
                 if (auto* pitch = e->getChildByName ("pitch"); pitch && length > 0 && !e->getChildByName ("cue"))
                 {
@@ -362,9 +362,15 @@ std::vector<Measure> xmlPart (const XmlElement& part, const XmlElement* definiti
                     if (degree >= 0 && degree < 7)
                     {
                         constexpr int offsets[] { 0, 2, 4, 5, 7, 9, 11 };
-                        Measure::Tone tone {{ onset, length,
-                            12 * (number (*pitch, "octave", 4) + 1) + offsets[degree] + transpose + number (*pitch, "alter", 0),
-                            velocity, instrument.channel, 0 }, staff, voice, false, false, false };
+                        Measure::Tone tone;
+                        tone.note.beat = onset;
+                        tone.note.duration = length;
+                        tone.note.pitch = 12 * (number (*pitch, "octave", 4) + 1) + offsets[degree] + transpose
+                                        + number (*pitch, "alter", 0);
+                        tone.note.velocity = velocity;
+                        tone.note.channel = instrument.channel;
+                        tone.staff = staff;
+                        tone.voice = voice;
                         if (spellTransposed && isPositiveAndBelow (tone.note.pitch, 128))
                         {
                             const int letterIndex = 7 * (number (*pitch, "octave", 4) + 1) + degree + diatonicShift;

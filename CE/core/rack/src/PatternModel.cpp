@@ -238,7 +238,7 @@ int MidiFxSettings::findOrAddSetChord (std::vector<int> notes)
     std::sort (notes.begin(), notes.end());
     while (notes.size() > 6)
         notes.pop_back();
-    for (int i = 0; i < chordSet.size(); ++i)
+    for (int i = 0; i < (int) chordSet.size(); ++i)
         if (chordSet[i].notes == notes)
             return i;
     if (chordSet.size() >= maxSetChords || notes.empty())
@@ -450,9 +450,9 @@ std::vector<bool> euclideanPattern (int steps, int pulses, int rotation)
 void Lane::resizeSteps()
 {
     stepCount = clampTo (1, 128, stepCount);
-    while (steps.size() < stepCount)
+    while ((int) steps.size() < stepCount)
         steps.push_back (PatternStep());
-    while (steps.size() > stepCount)
+    while ((int) steps.size() > stepCount)
         steps.pop_back();
 }
 
@@ -699,7 +699,7 @@ GestureShape gestureFromLane (const Pattern& pattern,
     // Only active steps carry a value. The rest are what the lane's glide passes through, so
     // reading them would read zeroes that nobody ever heard.
     std::vector<int> activeIndices;
-    for (int i = 0; i < source->steps.size(); ++i)
+    for (int i = 0; i < (int) source->steps.size(); ++i)
         if (source->steps[i].active)
             activeIndices.push_back (i);
 
@@ -717,7 +717,7 @@ GestureShape gestureFromLane (const Pattern& pattern,
         // the last, hold the nearest — the lane had no movement out there to describe.
         int before = activeIndices.front();
         int after = activeIndices.back();
-        for (int k = 0; k < activeIndices.size(); ++k)
+        for (int k = 0; k < (int) activeIndices.size(); ++k)
         {
             if ((double) activeIndices[k] <= position)
                 before = activeIndices[k];
@@ -768,7 +768,7 @@ bool applyGestureShape (Pattern& pattern, const GestureShape& shape,
         sum += (double) asProp (point);
     const auto mean = (float) (sum / (double) shape.points.size());
 
-    const auto steps = target->steps.size();
+    const auto steps = (int) target->steps.size();
     for (int i = 0; i < steps; ++i)
     {
         auto& step = target->steps[i];
@@ -796,7 +796,7 @@ void applyGrooveTemplate (Pattern& pattern, const GrooveTemplate& groove,
     for (auto& lane : pattern.lanes)
     {
         const auto laneRate = std::max (1, lane.stepsPerBeat);
-        for (int i = 0; i < lane.steps.size(); ++i)
+        for (int i = 0; i < (int) lane.steps.size(); ++i)
         {
             auto& step = lane.steps[i];
             const auto phase = (double) asProp (i) * (double) asProp (grooveRate) / (double) asProp (laneRate);
@@ -849,7 +849,7 @@ namespace
 
     void makeFeelVariation (Lane& lane, std::uint32_t seed, int laneIndex, float amount)
     {
-        for (int stepIndex = 0; stepIndex < lane.steps.size(); ++stepIndex)
+        for (int stepIndex = 0; stepIndex < (int) lane.steps.size(); ++stepIndex)
         {
             auto& step = lane.steps[stepIndex];
             if (! step.active)
@@ -878,7 +878,7 @@ namespace
     {
         int firstActive = -1;
         int remaining = 0;
-        for (int stepIndex = 0; stepIndex < lane.steps.size(); ++stepIndex)
+        for (int stepIndex = 0; stepIndex < (int) lane.steps.size(); ++stepIndex)
         {
             auto& step = lane.steps[stepIndex];
             if (! step.active)
@@ -903,7 +903,7 @@ namespace
                 const int octave = variationUnit (seed, laneIndex, stepIndex, 0x165667b1u) < 0.5f
                                      ? -12 : 12;
                 step.note = clampTo (0, 127, step.note + octave);
-                for (int noteIndex = 0; noteIndex < step.chordNotes.size(); ++noteIndex)
+                for (int noteIndex = 0; noteIndex < (int) step.chordNotes.size(); ++noteIndex)
                     step.chordNotes[(size_t) noteIndex] = clampTo (0, 127, step.chordNotes[(size_t) noteIndex] + octave);
             }
         }
@@ -989,7 +989,7 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
     variation.variationAmount = intensity;
 
     std::vector<std::string> oldLaneIds, newLaneIds;
-    for (int laneIndex = 0; laneIndex < source.lanes.size(); ++laneIndex)
+    for (int laneIndex = 0; laneIndex < (int) source.lanes.size(); ++laneIndex)
     {
         auto& lane = variation.lanes[laneIndex];
         oldLaneIds.push_back (lane.laneId);
@@ -1008,7 +1008,7 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
 
     // Repoint each implementation lane at the generated visible lane. Its trigger timing
     // follows that lane, but a D fill never invents parameter locks for newly filled notes.
-    for (int laneIndex = 0; laneIndex < variation.lanes.size(); ++laneIndex)
+    for (int laneIndex = 0; laneIndex < (int) variation.lanes.size(); ++laneIndex)
     {
         auto& lockLane = variation.lanes[laneIndex];
         if (lockLane.lockSourceLaneId.empty())
@@ -1023,7 +1023,7 @@ Pattern makePatternVariation (const Pattern& source, char label, float amount)
 
         lockLane.lockSourceLaneId = newLaneIds[sourceIndex];
         const auto& triggerLane = variation.lanes[sourceIndex];
-        const auto stepCount = std::min (lockLane.steps.size(), triggerLane.steps.size());
+        const auto stepCount = (int) std::min (lockLane.steps.size(), triggerLane.steps.size());
         for (int stepIndex = 0; stepIndex < stepCount; ++stepIndex)
         {
             auto& lock = lockLane.steps[stepIndex];
@@ -1860,7 +1860,7 @@ bool readBackingStems (const cv::Value& value, std::vector<BackingStem>& out)
             const auto* names = getProp (row, "trackNames").getArray();
             const auto* parts = getProp (row, "trackParts").getArray();
             if (hasMidi || ! names || ! parts || names->empty() || names->size() != parts->size()) return false;
-            for (int i = 0; i < names->size(); ++i)
+            for (int i = 0; i < (int) names->size(); ++i)
             {
                 stem.trackNames.push_back (textStr ((*names)[i]));
                 stem.trackParts.push_back (textStr ((*parts)[i]));
