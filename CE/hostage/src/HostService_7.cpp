@@ -128,7 +128,7 @@ bool InstrumentHostService::isPerformanceReplayableCommand (const std::string& c
         "setRandomModulator", "resetRandomModulator", "launchScene", "launchClip",
         "stopClip", "stopAllClips", "setPerformanceFill", "setlistGo", "setlistNext",
         "setlistPrev", "startArrangement", "goToSection", "stayInSection", "setTrackByHand", "stopArrangement", "transportPlay",
-        "transportContinue", "transportStop", "setTransportPosition", "setTempo",
+        "transportContinue", "transportStop", "setTransportPosition", "moveSong", "setTempo",
         "setTimeSignature", "setExternalClock", "focusPart", "surfacePerformanceEncoder",
         "surfaceStepPad"
     };
@@ -868,7 +868,7 @@ void InstrumentHostService::captureSceneFromRack (perf::Scene& scene)
 }
 
 int InstrumentHostService::queueSceneLaunch (const std::string& sceneId,
-                                             perf::Quantize quantize)
+                                             perf::Quantize quantize, double intoPpq)
 {
     const auto& performance = rack->getPerformance();
     const auto* scene = performance.findScene (sceneId);
@@ -886,7 +886,7 @@ int InstrumentHostService::queueSceneLaunch (const std::string& sceneId,
     // The engine decides WHEN (the quantization boundary) and tells us when it landed; the
     // rest of the scene is applied at that instant, so the whole recall is one musical event.
     const auto token = nextSceneToken++;
-    if (!rack->getEngine().launchScene (clipIndices, scene->stopOtherClips, quantize, token))
+    if (!rack->getEngine().launchScene (clipIndices, scene->stopOtherClips, quantize, token, intoPpq))
         return 0;
     pendingScenes[token] = sceneId;
     if (!sequencePath.empty()) sceneSequencePaths[token] = sequencePath;
@@ -928,54 +928,271 @@ perf::Arrangement* InstrumentHostService::arrangementFor (const std::string& son
     return nullptr;
 }
 
+static double barsBefore (const perf::Arrangement& song, int index)
+{
+    double bars = 0.0;
+    for (int i = 0; i < index && i < (int) song.items.size(); ++i)
+        bars += song.items[(size_t) i].bars;
+    return bars;
+}
+
+static double barsIn (const perf::Arrangement& song)
+{
+    return barsBefore (song, (int) song.items.size());
+}
+
+std::string InstrumentHostService::currentSongId() const
+{
+    const auto& setlist = rack->getPerformance().setlist;
+    return isPositiveAndBelow (setlist.currentIndex, setlist.items.size())
+             ? setlist.items[(size_t) setlist.currentIndex].itemId : std::string();
+}
+
 bool InstrumentHostService::startArrangementPlayback (int index)
 {
-    const auto& arrangement = playingArrangement();
-    if (! isPositiveAndBelow (index, arrangement.items.size()))
+    const auto& song = playingArrangement();
+    if (! isPositiveAndBelow (index, song.items.size()))
+        return false;
+    const auto bars = barsBefore (song, index);
+    if (! startSong (bars, true))
+        return false;
+    songCursor = bars;
+    return true;
+}
+
+bool InstrumentHostService::startSong (double bars, bool atNextBar)
+{
+    const auto& song = playingArrangement();
+    if (song.items.empty())
         return false;
 
-    const auto& item = arrangement.items[(size_t) index];
-    if (rack->getPerformance().findScene (item.sceneId) == nullptr)
+    bars = clampTo (0.0, std::max (0.0, barsIn (song) - 0.001), bars);
+    int index = 0;
+    while (index + 1 < (int) song.items.size() && bars >= barsBefore (song, index + 1) - 1.0e-6)
+        ++index;
+    const auto& item = song.items[(size_t) index];
+    const auto* scene = rack->getPerformance().findScene (item.sceneId);
+    if (scene == nullptr)
         return false;
-
-    if (arrangementPlaying)
-        stopArrangementPlayback (true);
 
     auto& transport = rack->getEngine().getTransport();
-    const auto wasPlaying = transport.isPlaying();
-    const auto startPpq = wasPlaying
-                            ? transport.nextBoundary (transport.getPositionPpq() + 1.0e-4,
-                                                      perf::Quantize::bar)
-                            : 0.0;
-    const auto token = queueSceneLaunch (item.sceneId, wasPlaying ? perf::Quantize::bar
-                                                                  : perf::Quantize::immediate);
-    if (token == 0)
-        return false;
-
-    arrangementPlaying = true;
-    arrangementStopAtPpq = -1.0;
-    arrangementItemStartPpq = startPpq;
-    if (wasPlaying)
+    const bool running = transport.isPlaying();
+    const bool followsDaw = transport.isHostSyncEnabled();
+    if (followsDaw && ! running)
     {
+        emitError ("Your DAW starts and stops HoSTage here. Press play there first, then play the song.");
+        return true;
+    }
+
+    const auto barPpq = transport.barLengthPpq();
+    const auto sectionPpq = barsBefore (song, index) * barPpq;
+    const auto intoPpq = std::max (0.0, bars * barPpq - sectionPpq);
+    const bool wasInSong = arrangementPlaying;
+    const bool waits = running && (atNextBar || followsDaw);
+    // Moved about inside the section that plays: its sounds are set already, and its loop stays.
+    const bool sameSection = ! waits && wasInSong && arrangementQueuedIndex < 0 && index == arrangementCurrentIndex;
+    const bool stays = sameSection && sectionStays;
+    const auto loop = sameSection ? rehearsalLoopId : std::string();
+
+    if (wasInSong)
+        stopArrangementPlayback (true);
+
+    if (waits)
+    {
+        const auto startPpq = transport.nextBoundary (transport.getPositionPpq() + 1.0e-4, perf::Quantize::bar);
+        const auto token = queueSceneLaunch (item.sceneId, perf::Quantize::bar, intoPpq);
+        if (token == 0) return false;
+        arrangementItemStartPpq = startPpq - intoPpq;
         arrangementCurrentIndex = -1;
         arrangementQueuedIndex = index;
-        pendingArrangementLaunches[token] = { index, startPpq };
+        pendingArrangementLaunches[token] = { index, arrangementItemStartPpq };
     }
     else
     {
-        // Start is the MIDI "start" verb and therefore rewinds. The scene is made visible
-        // immediately while parked, then its clips begin at PPQ zero in the first audio block.
+        // The clock counts the song's own bars, so what follows it (a MIDI clock, a synced LFO)
+        // is where the song is.
+        transport.setPosition (sectionPpq + intoPpq);
+        if (sameSection)
+        {
+            std::vector<int> clips;
+            for (const auto& clipId : scene->clipIds)
+                if (const auto at = rack->getPerformance().indexOfClip (clipId); at >= 0) clips.push_back (at);
+            if (! rack->getEngine().launchScene (clips, false, perf::Quantize::immediate, 0, intoPpq)) return false;
+        }
+        else if (queueSceneLaunch (item.sceneId, perf::Quantize::immediate, intoPpq) == 0)
+            return false;
+        arrangementItemStartPpq = sectionPpq;
         arrangementCurrentIndex = index;
         arrangementQueuedIndex = -1;
-        transport.start();
-        queueCommandSequence (item.commandSteps, item.itemId);
+        if (! running) transport.continuePlayback();
+        if (! sameSection) queueCommandSequence (item.commandSteps, item.itemId);
     }
 
-    cv::Object event;
-    event.set ("index", index);
-    event.set ("name", item.name);
-    emitScriptEvent ("arrangementStarted", cv::Value (std::move (event)));
+    arrangementPlaying = true;
+    arrangementStopAtPpq = -1.0;
+    sectionStays = stays;
+    rehearsalLoopId = loop;
+    songCursorId = currentSongId();
+    songStoppedAt = -1.0;
+    shownAtCursor = false;
+
+    if (! wasInSong)
+    {
+        cv::Object event;
+        event.set ("index", index);
+        event.set ("name", item.name);
+        emitScriptEvent ("arrangementStarted", cv::Value (std::move (event)));
+    }
     return true;
+}
+
+double InstrumentHostService::songBars() const
+{
+    const auto& song = playingArrangement();
+    if (arrangementPlaying && isPositiveAndBelow (arrangementCurrentIndex, song.items.size()))
+    {
+        const auto& transport = rack->getEngine().getTransport();
+        return barsBefore (song, arrangementCurrentIndex)
+             + clampTo (0.0, (double) song.items[(size_t) arrangementCurrentIndex].bars,
+                        (transport.getPositionPpq() - arrangementItemStartPpq) / transport.barLengthPpq());
+    }
+    return songCursorId == currentSongId() ? std::min (songCursor, std::max (0.0, barsIn (song) - 1.0)) : 0.0;
+}
+
+void InstrumentHostService::shownPosition (int& bar, int& beat, double& fraction) const
+{
+    const auto& transport = rack->getEngine().getTransport();
+    if ((arrangementPlaying && arrangementCurrentIndex >= 0) || (shownAtCursor && ! transport.isPlayingOrPending()))
+        transport.barsBeatsAt (songBars() * transport.barLengthPpq(), bar, beat, fraction);
+    else
+        transport.positionInBarsBeats (bar, beat, fraction);
+}
+
+std::optional<std::string> InstrumentHostService::songToPlay (const std::string& asked)
+{
+    if (! entitlements().allows (cl::Feature::scenesAndSetlists)) return {};
+    const auto written = [this] (const std::string& songId)
+    {
+        const auto* song = arrangementFor (songId);
+        return song != nullptr && ! song->items.empty();
+    };
+    if (! asked.empty()) return written (asked) ? std::optional (asked) : std::nullopt;
+    if (arrangementPlaying) return currentSongId();
+
+    const auto& engine = rack->getEngine();
+    if (engine.getTransport().isPlayingOrPending()) return {};   // patterns are playing
+
+    // Clips set ready by hand are what play then starts. A song takes its own along when it stops.
+    const auto& performance = rack->getPerformance();
+    for (int i = 0; i < (int) performance.clips.size(); ++i)
+        if (engine.isClipActive (i) || engine.isClipPending (i)) return {};
+
+    if (isPositiveAndBelow (performance.setlist.currentIndex, performance.setlist.items.size()))
+        return written (currentSongId()) ? std::optional (currentSongId()) : std::nullopt;
+    for (const auto& item : performance.setlist.items)
+        if (! item.sections.items.empty()) return item.itemId;
+    return written ({}) ? std::optional (std::string()) : std::nullopt;
+}
+
+void InstrumentHostService::playTransport (const std::string& asked, bool fromTop)
+{
+    auto& transport = rack->getEngine().getTransport();
+    const auto song = songToPlay (asked);
+    if (! song)
+    {
+        shownAtCursor = false;
+        if (! transport.isPlayingOrPending()) transport.start();
+        return;
+    }
+    if (arrangementPlaying && currentSongId() == *song) return;
+    if (fromTop || songCursorId != *song) songCursor = 0.0;
+    songCursorId = *song;
+
+    const auto& items = rack->getPerformance().setlist.items;
+    for (int i = 0; i < (int) items.size(); ++i)
+        if (items[(size_t) i].itemId == *song && currentSongId() != *song)
+        {
+            songToStart = *song;
+            if (! goToSetlistItem (i)) songToStart.clear();
+            return;
+        }
+    if (! startSong (songBars(), false))
+        emitError ("That section cannot be played: its scene is gone.");
+}
+
+void InstrumentHostService::parkSong()
+{
+    auto& transport = rack->getEngine().getTransport();
+    transport.stop();
+    transport.setPosition (songBars() * transport.barLengthPpq());
+    shownAtCursor = true;
+}
+
+void InstrumentHostService::stopTransport()
+{
+    auto& transport = rack->getEngine().getTransport();
+    queuedCommands.clear();
+    sequenceRamps.clear();
+    songToStart.clear();
+    if (arrangementPlaying)
+    {
+        const auto at = songBars();
+        stopArrangementPlayback (true);
+        parkSong();
+        songStoppedAt = at;
+    }
+    else if (transport.isPlayingOrPending() && ! transport.isHostSyncEnabled())
+    {
+        transport.stop();
+        shownAtCursor = false;
+    }
+    else
+    {
+        // Stopped already: once more goes to the beginning, and lets go of what was set ready by hand.
+        rack->getEngine().stopAllClips (perf::Quantize::immediate);
+        songCursor = 0.0;
+        songStoppedAt = -1.0;
+        transport.setPosition (0.0);
+        shownAtCursor = true;
+    }
+}
+
+void InstrumentHostService::continueTransport()
+{
+    auto& transport = rack->getEngine().getTransport();
+    if (transport.isPlayingOrPending()) return;
+    if (songStoppedAt >= 0.0 && songCursorId == currentSongId() && startSong (songStoppedAt, false)) return;
+    shownAtCursor = false;
+    transport.continuePlayback();
+}
+
+void InstrumentHostService::moveSong (const std::string& songId, double bars, bool byBars)
+{
+    const auto* song = arrangementFor (songId);
+    if (song == nullptr || song->items.empty()) return;
+    const auto last = barsIn (*song) - 1.0;
+    const bool current = songId == currentSongId();
+
+    if (arrangementPlaying && current)
+    {
+        // A bar back or on keeps the beat; a bar that is pointed at begins there.
+        const auto to = byBars ? songBars() + bars : bars;
+        if (to > last + 1.0 - 1.0e-3) return;
+        startSong (std::max (0.0, to), false);
+        if (! byBars) songCursor = clampTo (0.0, last, bars);
+        return;
+    }
+
+    const auto from = songCursorId == songId ? songCursor : 0.0;
+    songCursor = clampTo (0.0, last, std::floor (byBars ? from + bars : bars));
+    songCursorId = songId;
+    songStoppedAt = -1.0;
+    auto& transport = rack->getEngine().getTransport();
+    if (! transport.isPlayingOrPending())
+    {
+        transport.setPosition (songCursor * transport.barLengthPpq());
+        shownAtCursor = true;
+    }
 }
 
 void InstrumentHostService::endSectionEnergy()
@@ -1155,7 +1372,7 @@ void InstrumentHostService::tellSongPlace()
     const auto place = songPlace();
     int bar = 0, beat = 0;
     double fraction = 0.0;
-    rack->getEngine().getTransport().positionInBarsBeats (bar, beat, fraction);
+    shownPosition (bar, beat, fraction);
     // Once a beat, and when what it says changes. The rest of the state comes when it changes.
     const auto key = std::to_string (arrangementCurrentIndex) + ":" + std::to_string (sectionAfterThis()) + ":" + std::to_string (bar)
                    + ":" + std::to_string (beat) + ":" + chordText (place.chord) + ":" + chordText (place.nextChord);
@@ -1207,7 +1424,7 @@ void InstrumentHostService::tellPlayhead()
 
     int bar = 0, beat = 0;
     double fraction = 0.0;
-    transport.positionInBarsBeats (bar, beat, fraction);
+    shownPosition (bar, beat, fraction);
     cv::Object packet { { "bpm", cv::Value (transport.getTempo()) }, { "bar", cv::Value (bar) }, { "beat", cv::Value (beat) },
                         { "clips", cv::Value (std::move (clips)) } };
     if (inSong)
@@ -1223,19 +1440,31 @@ void InstrumentHostService::tickArrangement()
         return;
 
     auto& transport = rack->getEngine().getTransport();
+    // What another program's clock starts and stops waits here while that stands still.
+    const bool follows = transport.isHostSyncEnabled() || transport.isExternalClockEnabled();
     if (! transport.isPlaying())
     {
-        stopArrangementPlayback (false);
+        if (follows || transport.isPlayingOrPending()) return;
+        stopArrangementPlayback (true);
+        parkSong();
         emitState();
         return;
     }
 
     const auto position = transport.getPositionPpq();
+    // That clock went back to before the section: its blocks began again there, and so does it.
+    if (follows && arrangementQueuedIndex < 0 && arrangementCurrentIndex >= 0 && position < arrangementItemStartPpq - 1.0e-3)
+    {
+        arrangementItemStartPpq = std::floor (position / transport.barLengthPpq() + 1.0e-6) * transport.barLengthPpq();
+        arrangementStopAtPpq = -1.0;
+    }
     if (arrangementStopAtPpq >= 0.0)
     {
         if (position + 1.0e-6 >= arrangementStopAtPpq)
         {
-            stopArrangementPlayback (false);
+            stopArrangementPlayback (true);
+            // The song is over, and the clock with it.
+            parkSong();
             emitScriptEvent ("arrangementStopped", cv::Value());
             emitState();
         }
@@ -1323,6 +1552,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
 {
     const auto refuse = [this] (std::string reason)
     {
+        songToStart.clear();
         emitError ("Song switch cancelled. " + reason);
         return false;
     };
@@ -1331,6 +1561,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         return refuse ("That setlist item cannot be recalled; staying where we are.");
 
     const auto item = currentSetlist.items[(size_t) index];
+    if (songToStart != item.itemId) songToStart.clear();
     const auto previous = currentSetlist.currentIndex;
     const bool resuming = pendingSetlistRecall.active && pendingSetlistRecall.itemId == item.itemId;
     const auto recallStartedMs = resuming ? pendingSetlistRecall.startedMs : cb::counterMs();
@@ -1357,8 +1588,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
             [] (const auto& part) { return ! part.hardware && ! part.pluginCeId.empty(); });
         if (instruments > entitlements().maxLoadedParts)
         {
-            emitError ("Song switch cancelled. This rack exceeds the loaded instrument limit.");
-            return false;
+            return refuse ("This rack exceeds the loaded instrument limit.");
         }
 
         // A rack capture supplies the song, while the Setlist itself is the show-level
@@ -1388,8 +1618,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
             const auto reason = warm == setlistPreloads.end() ? std::string ("Rack could not be prepared.") : warm->second.error;
             pendingSetlistRecall = {};
             setlistPreloads.erase (item.rackRecordId);
-            emitError ("Song switch cancelled. " + reason);
-            return false;
+            return refuse (reason);
         }
         if (warm->second.ready != warm->second.total)
             return true;
@@ -1502,7 +1731,12 @@ bool InstrumentHostService::goToSetlistItem (int index)
     // waits on its first section's scene until Play.
     if (! item.sections.items.empty())
     {
-        if (rack->getEngine().getTransport().isPlaying())
+        if (songToStart == item.itemId)
+        {
+            songToStart.clear();
+            startSong (songBars(), false);
+        }
+        else if (rack->getEngine().getTransport().isPlaying())
             startArrangementPlayback (0);
         else if (item.sceneId.empty())
             launchScene (item.sections.items.front().sceneId);

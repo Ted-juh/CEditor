@@ -129,7 +129,7 @@
       return;
     }
     if (event.repeat) return;
-    if (action.kind === 'playStop') { event.preventDefault(); transport.playing ? transportStop() : transportPlay(); }
+    if (action.kind === 'playStop') { event.preventDefault(); transport.playing ? transportStop() : transportPlay('', true); }
     else if (action.kind === 'next' && setlist.canNext) { event.preventDefault(); setlistNext(); }
     else if (action.kind === 'previous' && setlist.canPrevious) { event.preventDefault(); setlistPrev(); }
     else if (action.kind === 'song' && setlist.items[action.index]) { event.preventDefault(); tapSong(action.index); }
@@ -291,7 +291,7 @@
     </div>
     <div class="hero-tempo">
       <button type="button" class="ctl play" class:playing={transport.playing} aria-label={transport.playing ? 'Stop' : 'Play'}
-              onclick={() => (transport.playing ? transportStop() : transportPlay())}>{transport.playing ? '■' : '▶'}</button>
+              onclick={() => (transport.playing ? transportStop() : transportPlay('', true))}>{transport.playing ? '■' : '▶'}</button>
       <span class="bpm" data-testid="stage-tempo">{Math.round(transport.tempo)}<small>BPM</small></span>
       <span class="pos">{transport.bar}.{transport.beat} · {transport.numerator}/{transport.denominator}</span>
       <span class="beats" aria-hidden="true" data-testid="stage-beats">

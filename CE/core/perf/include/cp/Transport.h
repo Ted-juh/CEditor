@@ -233,7 +233,11 @@ public:
     /** Bars/beats for display: bar and beat are 1-based, the way a musician counts. */
     void positionInBarsBeats (int& bar, int& beat, double& fractionOfBeat) const noexcept
     {
-        const auto ppq = positionPpq.load();
+        barsBeatsAt (positionPpq.load(), bar, beat, fractionOfBeat);
+    }
+
+    void barsBeatsAt (double ppq, int& bar, int& beat, double& fractionOfBeat) const noexcept
+    {
         const auto barPpq = barLengthPpq();
         const auto beatPpq = 4.0 / (double) tsDenominator.load();
         const auto barIndex = std::floor (ppq / barPpq);

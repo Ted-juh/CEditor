@@ -1,5 +1,7 @@
 #include "cp/PerformanceEngine.h"
 
+#include <utility>
+
 namespace conspire::perf
 {
 
@@ -113,13 +115,14 @@ void PerformanceEngine::setClipFill (int clipIndex, int patternIndex, Quantize q
 }
 
 bool PerformanceEngine::launchScene (const std::vector<int>& clipIndices, bool stopOthers,
-                                     Quantize quantize, int token)
+                                     Quantize quantize, int token, double intoPpq)
 {
     Command command;
     command.type = Command::Type::launchScene;
     command.quantize = quantize;
     command.stopOthers = stopOthers;
     command.token = token;
+    command.intoPpq = intoPpq;
 
     for (const auto clipIndex : clipIndices)
         if (isPositiveAndBelow (clipIndex, maxClips))
@@ -401,6 +404,15 @@ void PerformanceEngine::handleCommands (double positionPpq)
 {
     Command command;
 
+    // While nothing plays there is no beat to wait for. A stop left waiting for one would let the
+    // next start play the old blocks up to where the last one ended.
+    const auto stopAt = [this] (ClipState& state, int index, double beat)
+    {
+        if (! state.active) return;
+        if (transport.isPlaying()) state.stopAtPpq = beat;
+        else endClip (index, 0);
+    };
+
     while (commandFifo.getNumReady() > 0)
     {
         {
@@ -423,6 +435,7 @@ void PerformanceEngine::handleCommands (double positionPpq)
                     cancelPendingLaunch (state);
                     state.pending = true;
                     state.pendingLaunchPpq = boundary;
+                    state.launchIntoPpq = 0.0;
                     state.sceneToken = 0;
                 }
                 break;
@@ -431,8 +444,7 @@ void PerformanceEngine::handleCommands (double positionPpq)
                 if (isPositiveAndBelow (command.index, maxClips))
                 {
                     auto& state = clips[(size_t) command.index];
-                    if (state.active)
-                        state.stopAtPpq = boundary;
+                    stopAt (state, command.index, boundary);
                     cancelPendingLaunch (state);
                 }
                 break;
@@ -443,8 +455,7 @@ void PerformanceEngine::handleCommands (double positionPpq)
                 {
                     auto& state = clips[(size_t) i];
                     cancelPendingLaunch (state);
-                    if (state.active)
-                        state.stopAtPpq = boundary;
+                    stopAt (state, i, boundary);
                 }
                 break;
 
@@ -462,11 +473,12 @@ void PerformanceEngine::handleCommands (double positionPpq)
                         cancelPendingLaunch (state);
                         state.pending = true;
                         state.pendingLaunchPpq = boundary;
+                        state.launchIntoPpq = command.intoPpq;
                         state.sceneToken = command.token;
                     }
                     else if (command.stopOthers && state.active)
                     {
-                        state.stopAtPpq = boundary;
+                        stopAt (state, i, boundary);
                         cancelPendingLaunch (state);
                     }
                     else if (command.stopOthers)
@@ -635,7 +647,7 @@ void PerformanceEngine::flushNotes (int clipIndex, int sampleOffset)
     }
 }
 
-void PerformanceEngine::finishClip (int index, const CompiledSong& song, double beat, int offset, bool follow)
+void PerformanceEngine::endClip (int index, int offset)
 {
     auto& state = clips[(size_t) index];
     flushNotes (index, offset);
@@ -645,6 +657,11 @@ void PerformanceEngine::finishClip (int index, const CompiledSong& song, double 
     state.pendingFillPatternIndex = -2;
     state.fillAtPpq = -1.0;
     pushEvent (OutEvent::Type::clipStopped, index, 0.0f);
+}
+
+void PerformanceEngine::finishClip (int index, const CompiledSong& song, double beat, int offset, bool follow)
+{
+    endClip (index, offset);
     if (!follow) return;
 
     const auto& clip = song.clips[(size_t) index];
@@ -671,6 +688,7 @@ void PerformanceEngine::finishClip (int index, const CompiledSong& song, double 
         cancelPendingLaunch (target);
         target.pending = true;
         target.pendingLaunchPpq = beat;
+        target.launchIntoPpq = 0.0;
         target.sceneToken = 0;
     }
 }
@@ -1247,8 +1265,16 @@ void PerformanceEngine::processBlock (int numSamples, MidiBuffer& liveInput)
 
     // A jump or a stop releases everything the engine is holding: no orphan notes, ever
     // (§18.8.13). The notes belong to this engine, so nothing else has to know.
-    if (transport.consumeJumped() || block.justStopped)
+    const bool jumped = transport.consumeJumped();
+    if (jumped || block.justStopped)
         flushNotes (-1, 0);
+    // Started or moved to before a block's own beginning: it begins here, not silently later.
+    if (jumped || block.justStarted)
+        for (auto& state : clips)
+        {
+            if (state.active && state.startPpq > block.startPpq) state.startPpq = block.startPpq;
+            if (state.pending && block.justStarted) state.pendingLaunchPpq = std::min (state.pendingLaunchPpq, block.startPpq);
+        }
     if (block.justStopped)
     {
         cancelEmptyScene();
@@ -1316,12 +1342,14 @@ void PerformanceEngine::processBlock (int numSamples, MidiBuffer& liveInput)
             if (state.pending && state.pendingLaunchPpq <= from + timingEpsilon)
             {
                 const auto token = state.sceneToken;
-                applyLaunch (i, from, offset, token);
+                applyLaunch (i, from - std::exchange (state.launchIntoPpq, 0.0), offset, token);
                 if (token != 0 && std::none_of (clips.begin(), clips.begin() + i,
                     [token] (const ClipState& other) { return other.sceneToken == token; }))
                     pushEvent (OutEvent::Type::sceneApplied, token, 0.0f);
             }
             if (state.pending) to = std::min (to, state.pendingLaunchPpq);
+            // Picked up past the end of a block that plays once: there is nothing left of it.
+            if (state.active && naturalEnd (i) <= from + timingEpsilon) endClip (i, offset);
             if (!state.active) continue;
             to = std::min (to, naturalEnd (i));
             if (state.stopAtPpq >= 0) to = std::min (to, state.stopAtPpq);

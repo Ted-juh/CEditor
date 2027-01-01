@@ -10,11 +10,13 @@
     hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
     removeArrangementItem, setArrangementItem,
-    setArrangementOptions, startArrangement, stopArrangement,
   } from '../../stores/instrumentHost.js';
   import { dropIndex, songSummary, totalBars } from '../../utils/songSections.js';
   import { parseSongLength } from '../../utils/stageScreen.js';
   import { TRACK_KINDS, freshName } from '../../utils/songGrid.js';
+  import { hostPlayhead } from '../../utils/playhead.js';
+  import { sectionAt, songOnPage, songPlace } from '../../utils/songTransport.js';
+  import TransportButtons from '../TransportButtons.svelte';
   import SongGrid from './SongGrid.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import TrackChords from './TrackChords.svelte';
@@ -26,7 +28,6 @@
   import SongBackingFiles from './SongBackingFiles.svelte';
   import ShowOscCues from './ShowOscCues.svelte';
   import ControllerPagePick from './ControllerPagePick.svelte';
-  import PropertyToggle from '../../properties/PropertyToggle.svelte';
   import HostConfirmButton from '../HostConfirmButton.svelte';
   import SetlistSoundcheckRow from '../SetlistSoundcheckRow.svelte';
 
@@ -55,11 +56,22 @@
   function addSong() {
     addNewSong(freshName(`Song ${songs.length + 1}`, songs.map((s) => s.name)));
   }
-  function play(fromTop = true) {
-    if (!song) return;
-    if (songIndex !== current) setlistGo(songIndex);
-    if (song.sections.length > 0 && fromTop) startArrangement(0);
-  }
+
+  // The transport, here and in the header, works on the song that is open.
+  const playable = $derived(song?.sections.length ? song.itemId : '');
+  $effect(() => { songOnPage.set(playable); return () => songOnPage.set(''); });
+  const beatLength = $derived(4 / (performance.transport.denominator || 4));
+  const barLength = $derived((performance.transport.numerator || 4) * beatLength);
+  const place = $derived.by(() => {
+    if (!song?.sections.length) return null;
+    const running = playingThis ? $hostPlayhead.section : null;
+    const at = running && song.sections[running.index] ? running : sectionAt(song.sections, songPlace(performance, song.itemId).cursor);
+    const section = song.sections[at.index];
+    const beats = Math.min(section.bars * barLength - 0.001, running ? at.beats : at.into * barLength);
+    const bar = Math.floor(beats / barLength);
+    return { index: at.index, progress: beats / (section.bars * barLength), name: section.name, bars: section.bars,
+      bar: bar + 1, beat: Math.floor((beats - bar * barLength) / beatLength) + 1 };
+  });
 
   let assignment = $state(null);
   let hover = $state('');
@@ -223,12 +235,9 @@
                                 onchange={(pageId) => setSetlistItem(song.itemId, { pageId })} />
           </div>
           <span class="spacer"></span>
-          {#if playingThis}
-            <button type="button" data-testid="song-stop" onclick={() => stopArrangement()}>■ Stop</button>
-          {:else}
-            <button type="button" class="primary" data-testid="song-play"
-                    title={song.sections.length ? 'Make this the current song and play its sections from the top' : 'Make this the current song'}
-                    onclick={() => play()}>{song.sections.length ? '▶ Play from the top' : 'Go to this song'}</button>
+          {#if !song.sections.length}
+            <button type="button" class="primary" data-testid="song-go" title="Make this the current song"
+                    disabled={songIndex === current} onclick={() => setlistGo(songIndex)}>Go to this song</button>
           {/if}
         </div>
 
@@ -241,11 +250,16 @@
             <span class="spacer"></span>
             {#if song.sections.length}
               <button type="button" onclick={() => exportSectionMarkers(song.itemId)}>Export MIDI markers…</button>
-              <PropertyToggle compact label="Loop" value={song.sectionsLoop} disabled={playingThis}
-                              onchange={(loop) => setArrangementOptions({ loop }, song.itemId)} />
             {/if}
           </div>
-          <SongGrid {performance} {song} {parts} playing={playingThis} {picked} onpick={(what) => (picked = what)} onaddtrack={openAddTrack} />
+          {#if place}
+            <div class="song-transport">
+              <TransportButtons />
+              <b data-testid="song-position">{place.name} {place.bar}.{place.beat}</b>
+              <span class="hint">bar {place.bar} of {place.bars}</span>
+            </div>
+          {/if}
+          <SongGrid {performance} {song} {parts} {place} playing={playingThis} {picked} onpick={(what) => (picked = what)} onaddtrack={openAddTrack} />
           {#if song.sections.length === 0 && performance.scenes.some((s) => !s.songId)}
             <div class="no-sections">
               <span>Or let the whole song stay on one scene:</span>
@@ -434,4 +448,6 @@
     .songs-grid { grid-template-columns: minmax(0, 1fr); }
     .name-field input { width: 100%; }
   }
+  .song-transport { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; }
+  .song-transport b { margin-left: 8px; font: 700 19px ui-monospace, 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; white-space: pre; }
 </style>

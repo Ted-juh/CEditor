@@ -214,7 +214,7 @@
 //
 //   -- the Stage 6 performance system (§18.8) --
 //   transportPlay | transportStop | transportContinue | setTempo {tempo}
-//   setTimeSignature {numerator,denominator} | setTransportPosition {ppq}
+//   setTimeSignature {numerator,denominator} | setTransportPosition {ppq} | moveSong {songId?, bars | by}
 //   setExternalClock {enabled}
 //     (one transport for everything: the sequencer, the arpeggiators and the hardware
 //      display all read it, and nothing else schedules musical events.)
@@ -1774,8 +1774,24 @@ private:
     /** Shared scene-launch primitive. Returns the engine token, or zero for an unknown scene.
         The quantize override lets the arranger make every transition a bar boundary without
         changing how the same scene behaves when launched manually. */
-    int queueSceneLaunch (const std::string& sceneId, perf::Quantize quantize);
+    int queueSceneLaunch (const std::string& sceneId, perf::Quantize quantize, double intoPpq = 0.0);
+    /** Starts the song at a section: at the next bar when something plays already. */
     bool startArrangementPlayback (int index);
+    /** Starts the current song at a bar of it, counted from 0 and not only whole ones. While it
+        plays this moves it there, at once or at the next bar. */
+    bool startSong (double bars, bool atNextBar);
+
+    // What the play, stop and position buttons do, wherever they are. They work on the song when
+    // there is one to play, and otherwise on the patterns and the clock.
+    std::optional<std::string> songToPlay (const std::string& asked);
+    void playTransport (const std::string& songId, bool fromTop);
+    void stopTransport();
+    void continueTransport();
+    void moveSong (const std::string& songId, double bars, bool byBars);
+    std::string currentSongId() const;
+    double songBars() const;                 // where the current song is, in bars from its beginning
+    void parkSong();                         // back to where it was started
+    void shownPosition (int& bar, int& beat, double& fraction) const;
     /** Goes to a section of the song while it plays: when this one ends, or with `now` (or asked
         for twice) at the next bar. Starts the song there when it is not playing. */
     bool goToSection (int index, bool now);
@@ -2368,6 +2384,11 @@ private:
     int arrangementCurrentIndex = -1;
     int arrangementQueuedIndex = -1;
     std::string rehearsalLoopId;
+    std::string songCursorId;                // whose place songCursor is
+    double songCursor = 0.0;                 // in bars: where play starts
+    double songStoppedAt = -1.0;             // where continue picks it up; -1 when it was not stopped
+    std::string songToStart;                 // plays as soon as its rack is up
+    bool shownAtCursor = false;              // stopped in a song: the counter shows its place
     int chosenSection = -1;                  // to go to when this one ends; -1 the next in line
     bool sectionStays = false;
     std::string toldSongPlace;

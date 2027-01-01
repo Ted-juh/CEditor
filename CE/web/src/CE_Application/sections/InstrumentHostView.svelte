@@ -7,6 +7,8 @@
   import { isHostAvailable } from '../bridge/bridge.js';
   import { rangeCommand, startMacroLearn, finishMacroLearn, cancelMacroLearn } from '../stores/instrumentHost.js';
   import SoundMark from './SoundMark.svelte';
+  import TransportButtons from './TransportButtons.svelte';
+  import { songOnPage } from '../utils/songTransport.js';
   import ModulationSources from './ModulationSources.svelte';
   import ModulationTarget from './ModulationTarget.svelte';
   import { hostNativeDock, setNativeDockVisible, nativeDockHoverFlyOut, setNativeDockHoverFlyOut } from './hostNativeDock.js';
@@ -68,7 +70,7 @@
     clearHardwarePatch, sendHardwarePatch, setHardwareRestorePolicy, setHardwareHandshake,
     hostPatchCapture, hostPatchSends, hostPatchPrompt,
     hostPatchCompare, compareHardwarePatch, clearPatchCompare, hostLibrary as hostLibraryStore,
-    transportPlay, transportContinue, transportStop, setTransportPosition,
+    transportPlay, transportStop,
     setTempo, setTimeSignature, setExternalClock,
     setPartArp, setPartMidiFx,
     setStageLock, beginStageUnlock, cancelStageUnlock,
@@ -873,6 +875,14 @@
   }
   if (commandPaletteOpen) return;
   if (event.key === 'Escape') { selectedIds = []; clearTimeout(destructiveTimer); pendingDestructive = ''; }
+  // Play and stop, also right after a click on a button. Stage and Practice have a space bar of their own.
+  if (event.key === ' ' && hostMode !== 'stage' && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !event.target?.closest?.('input, textarea, select, [contenteditable="true"], .cm-editor, [role="dialog"]')
+      && !document.querySelector('[data-testid="host-primary-practice"]')) {
+    event.preventDefault();
+    if (!event.repeat) (transport.playing ? transportStop() : transportPlay($songOnPage));
+    return;
+  }
   if (hostMode !== 'build' || !(event.ctrlKey || event.metaKey) || event.altKey
       || !event.target?.closest?.('[data-testid="instrument-host-workspace"]')
       || event.target?.closest?.('input, textarea, [contenteditable="true"], .cm-editor')) return;
@@ -944,18 +954,8 @@
       <!-- The transport is always visible: it is the one clock everything else follows,
            and a player needs to see whether it is running without opening a panel. -->
         <div class="host-transport-group">
-          <span class="header-group-label">Transport</span>
           <span class="transport" data-testid="host-transport">
-            <button type="button" class="toggle" class:on={transport.playing}
-                    title={transport.playing ? 'Stop' : 'Play from the beginning'}
-                    onclick={() => (transport.playing ? transportStop() : transportPlay())}
-                    data-testid="host-transport-play">{transport.playing ? '■' : '▶'}</button>
-            <button type="button" class="ghost transport-action" disabled={transport.playing}
-                    title="Continue from the current position" aria-label="Continue playback"
-                    onclick={() => transportContinue()}>▷</button>
-            <button type="button" class="ghost transport-action"
-                    title="Return to the beginning" aria-label="Return transport to start"
-                    onclick={() => setTransportPosition(0)}>↤</button>
+            <TransportButtons compact />
             <span class="transport-position" title="Bar and beat">{transport.bar}.{transport.beat}</span>
             <!-- Where the bar is, at a glance: one dot per beat, the current one lit while it runs. -->
             <span class="beat-dots" aria-hidden="true" data-testid="host-beat-dots">
@@ -2900,7 +2900,7 @@
   .host-header {
     flex: none;
     display: grid;
-    grid-template-columns: minmax(260px, 1fr) auto minmax(430px, 1.35fr);
+    grid-template-columns: minmax(260px, 1fr) auto auto;
     align-items: center;
     gap: 14px;
     min-height: 60px;
@@ -2964,13 +2964,6 @@
   }
   .host-command-area { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
   .host-transport-group { display: flex; align-items: center; gap: 7px; }
-  .header-group-label {
-    color: var(--host-text-dim);
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
   .host-global-actions { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .host-global-actions .panic { flex: none; }
   .stage-header-actions { justify-self: end; display: flex; align-items: center; gap: 12px; }
@@ -2993,7 +2986,7 @@
 
   @media (max-width: 720px) {
     .host-header { gap: 9px; padding-inline: 10px; }
-    .host-purpose, .header-group-label, .scan-status { display: none; }
+    .host-purpose, .scan-status { display: none; }
     .host-command-area { overflow-x: auto; }
     .host-global-actions { margin-left: auto; }
   }

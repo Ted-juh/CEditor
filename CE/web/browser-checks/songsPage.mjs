@@ -218,14 +218,14 @@ try {
   if (process.env.SONGS_SCREENSHOT) await page.screenshot({ path: process.env.SONGS_SCREENSHOT });
 
   // Play from the top: it becomes the current song and its sections run.
-  await page.getByTestId('song-play').click();
+  await page.getByTestId('song-transport').getByTestId('transport-play').click();
   let p = await perf();
   assert.equal(p.setlist.currentIndex, 0);
   assert.equal(p.arrangement.playing, true);
   assert.equal(p.arrangement.songId, songId, 'what plays is this song\'s sections');
   assert.equal(await blocks.first().evaluate((el) => el.classList.contains('now')), true);
   assert.equal(await page.getByTestId('song-add-section').count(), 0, 'a song playing its sections is not edited mid-way');
-  await page.getByTestId('song-stop').click();
+  await page.getByTestId('song-transport').getByTestId('transport-stop').click();
   assert.equal((await perf()).arrangement.playing, false);
 
   // Songs move with Alt+arrows, and by their grip.

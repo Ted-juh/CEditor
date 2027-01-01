@@ -361,13 +361,12 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
     if (cmd == "transportPlay" || cmd == "transportStop" || cmd == "transportContinue")
     {
-        auto& transport = rack->getEngine().getTransport();
-        // On stage, play plays the song that is up.
-        if (cmd == "transportPlay" && stageLocked && ! arrangementPlaying && ! transport.isPlaying()
-            && entitlements().allows (cl::Feature::scenesAndSetlists) && startArrangementPlayback (0)) {}
-        else if (cmd == "transportPlay")     transport.start();
-        else if (cmd == "transportStop") { transport.stop(); queuedCommands.clear(); sequenceRamps.clear(); }
-        else                                 transport.continuePlayback();
+        // "songId" is the song on the page where play was pressed. On stage it starts from the top.
+        const auto songId = textOf (prop (payload, "songId"));
+        if (! songId.empty() && ! requireFeature (cl::Feature::scenesAndSetlists)) return true;
+        if (cmd == "transportPlay")      playTransport (songId, stageLocked || boolOf (propOr (payload, "fromTop", false)));
+        else if (cmd == "transportStop") stopTransport();
+        else                             continueTransport();
         emitState();
         return true;
     }
@@ -398,7 +397,25 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
     if (cmd == "setTransportPosition")
     {
-        rack->getEngine().getTransport().setPosition (doubleOf (propOr (payload, "ppq", 0.0)));
+        auto& transport = rack->getEngine().getTransport();
+        const auto ppq = doubleOf (propOr (payload, "ppq", 0.0));
+        if (const auto song = songToPlay ({})) moveSong (*song, ppq / transport.barLengthPpq(), false);
+        else { shownAtCursor = false; transport.setPosition (ppq); }
+        emitState();
+        return true;
+    }
+
+    // To a bar of the song, counted from 0, or "by" so many bars on or back.
+    if (cmd == "moveSong")
+    {
+        const auto asked = textOf (prop (payload, "songId"));
+        if (const auto song = songToPlay (asked))
+        {
+            const bool by = hasProp (*objectOf (payload), "by");
+            moveSong (*song, doubleOf (propOr (payload, by ? "by" : "bars", 0.0)), by);
+        }
+        else if (! hasProp (*objectOf (payload), "by"))
+            rack->getEngine().getTransport().setPosition (0.0);
         emitState();
         return true;
     }

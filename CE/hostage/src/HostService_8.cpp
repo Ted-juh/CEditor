@@ -424,7 +424,7 @@ InstrumentHostService::SurfaceTransport InstrumentHostService::surfaceTransport(
     view.playing = transport.isPlayingOrPending();
     view.tempo = transport.getTempo();
     double fraction = 0.0;
-    transport.positionInBarsBeats (view.bar, view.beat, fraction);
+    shownPosition (view.bar, view.beat, fraction);
     view.beatsPerBar = transport.getTimeSignatureNumerator();
     view.externalClock = transport.isExternalClockEnabled();
     view.clockLost = transport.hasLostExternalClock();
@@ -744,9 +744,9 @@ cv::Value InstrumentHostService::runScriptAction (const std::string& action, con
     if (action == "performance.state")
         return scriptPerformanceState();
 
-    if (action == "transport.play")        { rack->getEngine().getTransport().start(); }
-    else if (action == "transport.stop")   { rack->getEngine().getTransport().stop(); }
-    else if (action == "transport.continue") { rack->getEngine().getTransport().continuePlayback(); }
+    if (action == "transport.play")        { playTransport ({}, false); }
+    else if (action == "transport.stop")   { stopTransport(); }
+    else if (action == "transport.continue") { continueTransport(); }
     else if (action == "transport.setTempo")
     {
         const auto tempo = clampTo (20.0, 300.0, doubleOf (propOr (payload, "tempo", 120.0)));
@@ -3314,7 +3314,7 @@ cv::Value InstrumentHostService::performancePayload() const
 
     int bar = 0, beat = 0;
     double fraction = 0.0;
-    transport.positionInBarsBeats (bar, beat, fraction);
+    shownPosition (bar, beat, fraction);
 
     cv::Object transportObj;
     transportObj.set ("playing",       transport.isPlayingOrPending());
@@ -3634,6 +3634,9 @@ cv::Value InstrumentHostService::performancePayload() const
                                                     ? performance.setlist.items[performance.setlist.currentIndex].itemId
                                                     : std::string());
     arrangementObj.set ("playing",      arrangementPlaying);
+    // Where play starts, in bars from the beginning of the song it belongs to.
+    arrangementObj.set ("cursor",       songCursor);
+    arrangementObj.set ("cursorSongId", songCursorId);
     arrangementObj.set ("currentIndex", arrangementCurrentIndex);
     arrangementObj.set ("rehearsalLoopId",rehearsalLoopId);
     arrangementObj.set ("queuedIndex",  arrangementQueuedIndex >= 0 ? arrangementQueuedIndex : chosenSection);

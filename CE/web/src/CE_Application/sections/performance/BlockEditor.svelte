@@ -14,7 +14,7 @@
   const clip = $derived(blockAt(performance, section.sceneId, track.trackId));
   const pattern = $derived(patternOf(performance, clip));
   const lane = $derived(pattern?.lanes.find((l) => l.type === 'note' || l.type === 'chord') ?? null);
-  const beatsPerBar = $derived((performance.transport.timeSignatureNumerator * 4) / (performance.transport.timeSignatureDenominator || 4) || 4);
+  const beatsPerBar = $derived((performance.transport.numerator * 4) / (performance.transport.denominator || 4) || 4);
   const bars = $derived(patternBeats(pattern) / beatsPerBar);
   const uses = $derived(clip ? usesOf(performance, song, clip) : 0);
   const others = $derived(trackBlocks(performance, song, track.trackId));
