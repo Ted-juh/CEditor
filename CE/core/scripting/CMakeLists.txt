@@ -60,6 +60,22 @@ FetchContent_Declare (sol2
     GIT_REPOSITORY https://github.com/ThePhD/sol2.git
     GIT_TAG        v3.3.0)
 FetchContent_MakeAvailable (sol2)
+# sol2 3.3.0's optional<T&>::emplace calls a member that class does not have. Nobody uses it, but GCC 15
+# reads templates nobody uses too, and refuses it. So the line is put right in the fetched copy: an
+# optional reference keeps the address of what it is given. optional<T> has the same line and does have
+# the member, so only the last one in the file is changed, and only where the file still has both.
+set (_cs_file "${sol2_SOURCE_DIR}/include/sol/optional_implementation.hpp")
+set (_cs_line "this->construct(std::forward<Args>(args)...);")
+file (READ "${_cs_file}" _cs_text)
+string (FIND "${_cs_text}" "${_cs_line}" _cs_first)
+string (FIND "${_cs_text}" "${_cs_line}" _cs_last REVERSE)
+if (NOT _cs_first EQUAL _cs_last)
+    string (LENGTH "${_cs_line}" _cs_length)
+    math (EXPR _cs_after "${_cs_last} + ${_cs_length}")
+    string (SUBSTRING "${_cs_text}" 0 ${_cs_last} _cs_head)
+    string (SUBSTRING "${_cs_text}" ${_cs_after} -1 _cs_tail)
+    file (WRITE "${_cs_file}" "${_cs_head}return *(m_value = std::addressof(args...));${_cs_tail}")
+endif()
 
 # The QuickJS-ng engine, vendored (CE/thirdparty/quickjs/VENDORED.md).
 if (NOT TARGET conspire_quickjs)
