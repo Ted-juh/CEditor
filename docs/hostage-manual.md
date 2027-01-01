@@ -494,7 +494,8 @@ each other. Where they cross is a block: what that track plays in that section.
   **Root** is for a bass or a riff: write it as if the chord were C, and C plays the chord's root, E
   its third and G its fifth. In a section without chords the track plays what is written. Turn the
   Chords track's **Sound** off to have it lead without being heard.
-- Leave a place empty to play it yourself. **All settings** opens the block under **Patterns**, with
+- Leave a place empty to play it yourself. Or click a track and set **Played by** to **You**: the
+  song leaves the whole track to you and keeps what is written. **All settings** opens the block under **Patterns**, with
   swing, energy and every setting of a step.
 
 **Before the show** prepares the set:
@@ -799,7 +800,7 @@ eight **Pads**, and the arrow keys change page. It is how you check your pages w
 
 | Page | What it shows | What the encoders and pads do |
 |---|---|---|
-| **Cue** | The setlist. | Encoder 1 picks a song; pad 1 goes to it. |
+| **Cue** | The setlist. | Encoder 1 picks a song; pad 1 goes to it. Encoder 2 picks a section of the song; pad 2 goes there when this one ends, and at the next bar when you press it again. Pad 3 stays in this section. Pads 4 to 8 are the song's first five tracks: the song plays it, or you do. |
 | **Live** | The keys as you play them, every part's zone, and the focused part's arpeggiator. | Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Pad N turns a step on or off. |
 | **Layers** | Every part's zone over the keys, and the notes you hold. | Encoder 1 picks the part; 2–6 set its lowest and highest key, transpose and velocity range. |
 | **Meters** | Every part's level and fader, and the master's. | Encoders 1–5 are the faders of the parts shown, 6 the master; 7 shows more parts. |
@@ -846,12 +847,18 @@ Switch the header to **Stage**. HoSTage shows the stage screen and turns on **St
   screen; **STAGE LOCKED**; and **PANIC**, which acts at once and shows "ALL OFF".
 - **The songs.** Tap a song once to choose it, and again within four seconds to go to it.
 - **Now**: the song, the scene, the tempo and clock source (**INTERNAL**, **EXT CLOCK** or **NO CLOCK**),
-  the time left, and the sections ahead ("4 bars to Chorus").
+  and the time left.
+- **The song's sections** under it. Tap one to go there when this section ends, and tap it again to go
+  at the next bar. When nothing plays, a tap starts the song there; **▶** starts it from the top.
+  - **Stay here** repeats this section until you tap it again or go to another one.
+  - The chord now and the one after it, in a song with a **Chords** track.
+  - The song's tracks. **Song** plays it, **Rests** has nothing in this section. Tap one to play it
+    yourself (**You**), and again to give it back. A Chords track you take still leads the others.
 - **Next**: the next song, whether its rig is "Rig preloaded", "Loads on selection" or "Needs
   attention"; **◀ PREV** and **START** / **NEXT ▶**.
 - **Notes** in large type, with **A−** / **A+** for the size; words in CAPITALS are highlighted as cues.
 - **Controls**: the knobs of the current control page (they move when you turn the hardware), the
-  scene buttons, the parts and the macros.
+  scenes that are not sections of this song, the parts and the macros.
 - When something goes wrong while you play — a plugin that stopped or is restarting, a stuck note, a
   MIDI input that disappeared — the row under the status says what, with a button to fix it where
   there is one, and **Hide** to put it away until it changes. The row is there all the time and says
@@ -875,7 +882,7 @@ Switch the header to **Stage**. HoSTage shows the stage screen and turns on **St
 
 Stage Lock stops accidental changes to the rig while you play. HoSTage itself refuses anything that
 would change the set-up ("Stage Lock blocked '…'. Hold Build for one second before changing the
-rig."). What you need to play still works: the transport and tempo, songs and scenes, clips, part
+rig."). What you need to play still works: the transport and tempo, songs, sections and scenes, clips, part
 levels, mute and solo, macros and parameters, stepping through presets, bypassing effects, send and
 return levels, the looper and recording, and panic. Plugin windows in the pane are hidden; windows you
 popped out stay open.

@@ -103,6 +103,7 @@ struct SongRole
     int song = -1;                // -1 = the clip belongs to no song
     bool leads = false, silent = false;
     Follow follow = Follow::off;
+    std::shared_ptr<std::atomic<bool>> byHand;   // set while it plays: the song leaves the track out
 };
 
 /** A written note as it sounds over `chord`. nearest: the closest note of the chord, the lower of

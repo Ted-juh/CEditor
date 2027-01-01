@@ -236,6 +236,7 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
         if (const auto follow = textOf (prop (payload, "follow")); follow == "off" || follow == "nearest" || follow == "root")
             track->follow = follow;
         track->silent = boolOf (propOr (payload, "silent", track->silent));
+        track->byHand = boolOf (propOr (payload, "byHand", track->byHand));
         if (const auto partId = textOf (prop (payload, "partId")); ! partId.empty() && partId != track->partId)
         {
             track->partId = partId;
@@ -361,7 +362,10 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
     if (cmd == "transportPlay" || cmd == "transportStop" || cmd == "transportContinue")
     {
         auto& transport = rack->getEngine().getTransport();
-        if (cmd == "transportPlay")          transport.start();
+        // On stage, play plays the song that is up.
+        if (cmd == "transportPlay" && stageLocked && ! arrangementPlaying && ! transport.isPlaying()
+            && entitlements().allows (cl::Feature::scenesAndSetlists) && startArrangementPlayback (0)) {}
+        else if (cmd == "transportPlay")     transport.start();
         else if (cmd == "transportStop") { transport.stop(); queuedCommands.clear(); sequenceRamps.clear(); }
         else                                 transport.continuePlayback();
         emitState();
@@ -2934,6 +2938,33 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             return true;
         if (! startArrangementPlayback (intOf (propOr (payload, "index", 0))))
             emitError ("That arrangement item cannot be played.");
+        emitState();
+        return true;
+    }
+
+    if (cmd == "goToSection")
+    {
+        if (! requireFeature (cl::Feature::scenesAndSetlists))
+            return true;
+        if (! goToSection (intOf (propOr (payload, "index", 0)), boolOf (propOr (payload, "now", false))))
+            emitError ("That section cannot be played.");
+        emitState();
+        return true;
+    }
+
+    if (cmd == "stayInSection")
+    {
+        sectionStays = arrangementPlaying && boolOf (propOr (payload, "on", ! sectionStays));
+        if (sectionStays) chosenSection = -1;
+        emitState();
+        return true;
+    }
+
+    if (cmd == "setTrackByHand")
+    {
+        if (! setTrackByHand (textOf (prop (payload, "trackId")), boolOf (propOr (payload, "on", true))))
+            emitError ("That track is no longer in the song.");
+        else savePerformance();
         emitState();
         return true;
     }

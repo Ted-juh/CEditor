@@ -1007,6 +1007,12 @@ public:
         std::string nextSong;
         int nextReady = -1;               // the next song's rig preloaded, 0-100; -1 = nothing to preload
         std::vector<std::string> names;          // every song's name, for E1's pick
+        std::vector<std::string> sections;       // the song's, for E2's pick
+        int playingSection = -1;
+        bool staying = false;                    // the section repeats until told to go on
+        std::string chord, nextChord;            // "Am7"; empty when the section has none
+        struct Track { std::string trackId, name; bool byHand = false, plays = true; };
+        std::vector<Track> tracks;
     };
     SurfaceCue surfaceCue();
 
@@ -1770,6 +1776,15 @@ private:
         changing how the same scene behaves when launched manually. */
     int queueSceneLaunch (const std::string& sceneId, perf::Quantize quantize);
     bool startArrangementPlayback (int index);
+    /** Goes to a section of the song while it plays: when this one ends, or with `now` (or asked
+        for twice) at the next bar. Starts the song there when it is not playing. */
+    bool goToSection (int index, bool now);
+    int sectionAfterThis() const;            // -1: the song ends
+    bool setTrackByHand (const std::string& trackId, bool byHand);
+    /** Where the song is, for the stage: its chord and the different one after it. */
+    struct SongPlace { int bar = 0; double progress = 0.0; std::vector<int> chord, nextChord; };
+    SongPlace songPlace() const;
+    void tellSongPlace();
     void stopArrangementPlayback (bool stopClips);
     // What plays: the current song's sections, or the show-wide arrangement when no song is
     // current. `arrangementFor` finds a song's sections by its setlist item id ("" = show-wide).
@@ -2352,6 +2367,9 @@ private:
     int arrangementCurrentIndex = -1;
     int arrangementQueuedIndex = -1;
     std::string rehearsalLoopId;
+    int chosenSection = -1;                  // to go to when this one ends; -1 the next in line
+    bool sectionStays = false;
+    std::string toldSongPlace;
     double arrangementItemStartPpq = 0.0;
     double arrangementStopAtPpq = -1.0;
     std::string captureClipId, captureLaneId;

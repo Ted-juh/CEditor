@@ -2162,8 +2162,36 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 cv::Object payloadObject; auto* payload = &payloadObject;
                 payload->set ("cmd", "setlistGo");
                 payload->set ("index", cuePicked);
-                cuePicked = -1;
+                cuePicked = cueSection = -1;
                 service.handleCommand (cv::Value (*payload));
+            }
+            // E2 picks a section and pad 2 goes there when this one ends, or at the next bar when
+            // pressed again. Pad 3 stays in this one. Pads 4-8 take a track by hand, or give it back.
+            else if (action->encoderMoved && action->encoderSlot == 1)
+            {
+                const auto read = service.surfaceCue();
+                if (! read.sections.empty())
+                    cueSection = clampTo (0, (int) read.sections.size() - 1,
+                                          (cueSection >= 0 ? cueSection : read.playingSection) + action->encoderDelta);
+            }
+            else if (action->padChanged && action->velocity > 0 && action->pad >= 2)
+            {
+                const auto read = service.surfaceCue();
+                cv::Object payload;
+                if (action->pad == 2 && cueSection >= 0)
+                {
+                    payload.set ("cmd", "goToSection");
+                    payload.set ("index", cueSection);
+                }
+                else if (action->pad == 3 && read.playingSection >= 0)
+                    payload.set ("cmd", "stayInSection");
+                else if (const auto at = action->pad - 4; at >= 0 && at < (int) read.tracks.size())
+                {
+                    payload.set ("cmd", "setTrackByHand");
+                    payload.set ("trackId", read.tracks[(size_t) at].trackId);
+                    payload.set ("on", ! read.tracks[(size_t) at].byHand);
+                }
+                if (hasProp (&payload, "cmd")) service.handleCommand (cv::Value (std::move (payload)));
             }
         }
         else if (reducer.page() == layout.discover)
@@ -2623,6 +2651,17 @@ void Ctrl49SurfaceBroker::paintSwitches()
     }
 }
 
+int Ctrl49SurfaceBroker::cuePadLight (int pad) const
+{
+    constexpr int go = 0xFFA500, plays = 0x10A040, rests = 0x06200E;
+    if (pad == 1) return cuePicked >= 0 ? go : 0;
+    if (pad == 2) return cueSection >= 0 ? go : 0;
+    if (pad == 3) return cueRead.staying ? go : 0;
+    if (const auto at = (size_t) pad - 4; at < cueRead.tracks.size())
+        return cueRead.tracks[at].byHand ? go : cueRead.tracks[at].plays ? plays : rests;
+    return 0;
+}
+
 void Ctrl49SurfaceBroker::paintPads()
 {
     if (session == nullptr)
@@ -2636,6 +2675,7 @@ void Ctrl49SurfaceBroker::paintPads()
     const auto& performance = service.getRackHost().getPerformance();
     const auto page = reducer.page();
     const auto layout = pages();
+    if (page == layout.cue) cueRead = service.surfaceCue();
     const auto onControlPage = page < layout.control;
     const auto discoverRows = std::min (kDiscoverRows, (int) discoverRead.sounds.size()
                                                          - discoverFirstRow (hostCount (discoverRead.sounds.size()), discoverSelected));
@@ -2710,7 +2750,7 @@ void Ctrl49SurfaceBroker::paintPads()
                        : page == layout.meters ? deskLight ((size_t) pad-1)
                        : page == layout.layers || page == layout.soundcheck
                          || page == layout.changes ? 0
-                       : page == layout.cue ? (pad == 1 && cuePicked >= 0 ? 0xFFA500 : 0)
+                       : page == layout.cue ? cuePadLight (pad)
                        : page == layout.discover ? (pad <= discoverRows ? 0xFFA500 : 0)
                                                  : 0xFFA500;
         auto& blue = blueLights[(std::size_t) (pad - 1)];
@@ -3548,6 +3588,16 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         view.nextReady = read.nextReady;
         if (cuePicked >= 0)
             view.pickedSong = safeAt (read.names, cuePicked);
+        // Picked until the song gets there.
+        if (cueSection >= (int) read.sections.size() || cueSection == read.playingSection)
+            cueSection = -1;
+        if (cueSection >= 0)
+            view.pickedSection = read.sections[(size_t) cueSection];
+        view.staying = read.staying;
+        view.chord = read.chord;
+        view.nextChord = read.nextChord;
+        for (const auto& track : read.tracks)
+            view.tracks.push_back ({ track.name, track.byHand ? 2 : track.plays ? 1 : 0 });
         stage = buildCuePayload (view);
         stageCall = "set_cue";
     }

@@ -3554,6 +3554,7 @@ cv::Value InstrumentHostService::performancePayload() const
             t.set ("kind",    track.kind);
             t.set ("follow",  track.follow);
             t.set ("silent",  track.silent);
+            t.set ("byHand",  track.byHand);
             tracks.push_back (cv::Value (std::move (t)));
         }
         i.set ("tracks", tracks);
@@ -3635,7 +3636,8 @@ cv::Value InstrumentHostService::performancePayload() const
     arrangementObj.set ("playing",      arrangementPlaying);
     arrangementObj.set ("currentIndex", arrangementCurrentIndex);
     arrangementObj.set ("rehearsalLoopId",rehearsalLoopId);
-    arrangementObj.set ("queuedIndex",  arrangementQueuedIndex);
+    arrangementObj.set ("queuedIndex",  arrangementQueuedIndex >= 0 ? arrangementQueuedIndex : chosenSection);
+    arrangementObj.set ("staying",      sectionStays);
     arrangementObj.set ("ending",       arrangementStopAtPpq >= 0.0);
     auto arrangementProgress = 0.0;
     auto arrangementBar = 0;

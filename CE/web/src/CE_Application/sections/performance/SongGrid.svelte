@@ -149,7 +149,7 @@
       <div class="row">
         <button type="button" class="track" class:leads={track.trackId === lead?.trackId} class:follows={lead && track.follow !== 'off'} class:picked={isPicked('track', track.trackId)} data-testid="song-track" title={`${track.follow !== 'off' && lead ? 'Follows the chords · ' : ''}Name and instrument · Alt+↑/↓ moves it`}
                 onclick={() => onpick({ kind: 'track', trackId: track.trackId })} onkeydown={(e) => trackKey(e, row)}>
-          <b>{track.name}</b><small>{sourceOf(track)}</small>
+          <b>{track.name}</b><small>{track.byHand ? 'You play · ' : ''}{sourceOf(track)}</small>
         </button>
         {#each song.sections as section, index (section.itemId)}
           {@const clip = blockAt(performance, section.sceneId, track.trackId)}

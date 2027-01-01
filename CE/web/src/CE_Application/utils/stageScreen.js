@@ -50,7 +50,7 @@ export function arrangementBlocks(arrangement = {}) {
     progress: index === current ? Math.max(0, Math.min(1, Number(arrangement.progress) || 0)) : index < current ? 1 : 0,
   }));
   const playing = items[current];
-  const nextIndex = queued >= 0 ? queued : current + 1 < items.length ? current + 1 : (arrangement.loop ? 0 : -1);
+  const nextIndex = queued >= 0 ? queued : arrangement.staying ? current : current + 1 < items.length ? current + 1 : (arrangement.loop ? 0 : -1);
   return {
     playing: true,
     blocks,

@@ -280,7 +280,8 @@ export function layersPayload(view) {
  * @param {{ songs?: number, current?: number, picked?: number, loading?: boolean, song?: string, tempo?: number,
  *   songSeconds?: number, setSeconds?: number, plannedSeconds?: number, notes?: string[], section?: string,
  *   sectionBar?: number, sectionBars?: number, nextSection?: string, nextSong?: string, nextReady?: number,
- *   pickedSong?: string }} view
+ *   pickedSong?: string, pickedSection?: string, staying?: boolean, chord?: string, nextChord?: string,
+ *   tracks?: { name: string, state?: number }[] }} view
  */
 export function cuePayload(view) {
   const songs = view.songs ?? 0;
@@ -304,6 +305,13 @@ export function cuePayload(view) {
   const lines = (view.notes ?? []).slice(0, 3);
   out.push(lines.length);
   for (const line of lines) appendCut(out, line, 44, true);
+  out.push(view.staying ? 1 : 0);
+  appendCut(out, view.pickedSection, 16);
+  appendCut(out, view.chord, 10);
+  appendCut(out, view.nextChord, 10);
+  const tracks = (view.tracks ?? []).slice(0, 5);
+  out.push(tracks.length);
+  for (const track of tracks) { out.push(clampTo(track.state ?? 1, 0, 2)); appendCut(out, track.name, 9); }
   return out;
 }
 
@@ -594,7 +602,11 @@ export function readCuePayload(bytes = []) {
   const [song, section, nextSection, nextSong, pickedSong] = [r.text(), r.text(), r.text(), r.text(), r.text()];
   const notes = [];
   for (let i = 0, n = r.byte(); i < n; i++) notes.push(r.text());
-  return { songs, current: current - 1, picked: picked - 1, loading: loading !== 0, songSeconds, setSeconds,
+  const staying = r.byte() === 1;
+  const [pickedSection, chord, nextChord] = [r.text(), r.text(), r.text()];
+  const tracks = [];
+  for (let i = 0, n = r.byte(); i < n; i++) tracks.push({ state: r.byte(), name: r.text() });
+  return { staying, pickedSection, chord, nextChord, tracks, songs, current: current - 1, picked: picked - 1, loading: loading !== 0, songSeconds, setSeconds,
            plannedSeconds, tempo, sectionBar, sectionBars, nextReady: ready === 255 ? -1 : ready,
            song, section, nextSection, nextSong, pickedSong, notes };
 }

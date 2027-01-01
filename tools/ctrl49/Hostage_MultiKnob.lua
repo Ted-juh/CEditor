@@ -832,7 +832,7 @@ end
 -- and pad 1 goes to it.
 local cue = { songs = 0, current = 0, picked = 0, loading = 0, song_s = 0, set_s = 0, planned = 0, tempo = 0,
               bar = 0, bars = 0, ready = 255, song = "", section = "", next_section = "", next_song = "",
-              picked_song = "", notes = {} }
+              picked_song = "", notes = {}, staying = 0, picked_section = "", chord = "", next_chord = "", tracks = {} }
 
 function set_cue(args)
     local function two(i) return get_byte(args, i) + 256 * get_byte(args, i + 1) end
@@ -849,6 +849,17 @@ function set_cue(args)
     cue.notes = {}
     local n = get_byte(args, i); i = i + 1
     for k = 1, n do cue.notes[k], i = read_string(args, i) end
+    cue.staying = get_byte(args, i); i = i + 1
+    cue.picked_section, i = read_string(args, i)
+    cue.chord, i = read_string(args, i)
+    cue.next_chord, i = read_string(args, i)
+    cue.tracks = {}
+    n = get_byte(args, i); i = i + 1
+    for k = 1, n do
+        local t = { state = get_byte(args, i) }
+        t.name, i = read_string(args, i + 1)
+        cue.tracks[k] = t
+    end
     page_kind = 5
 end
 
@@ -876,7 +887,8 @@ local function draw_cue()
         say(HEAD, "LOADING THE SONG...", WARN, 18, 112, 290, 24)
     elseif cue.bars > 0 then
         say(CUEBIG, cue.section, accent, 18, 84, 290, 40)
-        say(SMALL, "BAR " .. tostring(cue.bar) .. " OF " .. tostring(cue.bars), GREY, 18, 128, 200, 16)
+        say(SMALL, "BAR " .. tostring(cue.bar) .. " OF " .. tostring(cue.bars), GREY, 18, 128, 130, 16)
+        if cue.chord ~= "" then say(ROWNUM, tostring(cue.bars - cue.bar + 1) .. " LEFT", WHITE, 190, 128, 118, 16) end
         local w = math.floor(272 / math.min(cue.bars, 16))
         for b = 1, math.min(cue.bars, 16) do
             local c = DARK
@@ -889,7 +901,12 @@ local function draw_cue()
         say(SMALL, "NO SECTIONS OR NOTES FOR THIS SONG", DIM, 18, 116, 290, 16)
     end
     -- bars left, or the song's clock against the time planned for it
-    if cue.bars > 0 and cue.loading == 0 then
+    if cue.bars > 0 and cue.loading == 0 and cue.chord ~= "" then
+        say(SMALL, "CHORD", GREY, 334, 86, 128, 14)
+        if #cue.chord > 5 then say(CUEBIG, cue.chord, WHITE, 334, 104, 134, 36)
+        else say(CUENUM, cue.chord, WHITE, 324, 100, 148, 44) end
+        if cue.next_chord ~= "" then say(ROWNUM, "THEN " .. cue.next_chord, GREY, 334, 148, 128, 16) end
+    elseif cue.bars > 0 and cue.loading == 0 then
         say(SMALL, "BARS LEFT", GREY, 324, 86, 148, 14)
         say(CUENUM, tostring(cue.bars - cue.bar + 1), accent, 324, 104, 148, 50)
     else
@@ -906,6 +923,14 @@ local function draw_cue()
         say(SMALL, "GO TO", ORANGE, 18, 178, 200, 14)
         say(HEAD, cue.picked_song, WHITE, 18, 194, 300, 24)
         say(ROWNUM, "PAD 1 GOES", ORANGE, 330, 196, 132, 18)
+    elseif cue.picked_section ~= "" then
+        say(SMALL, cue.picked_section == cue.next_section and "NEXT" or "GO TO", ORANGE, 18, 178, 200, 14)
+        say(HEAD, cue.picked_section, WHITE, 18, 194, 300, 24)
+        say(ROWNUM, "PAD 2 GOES", ORANGE, 330, 196, 132, 18)
+    elseif cue.staying == 1 then
+        say(SMALL, "STAYING IN", ORANGE, 18, 178, 200, 14)
+        say(HEAD, cue.section, WHITE, 18, 194, 300, 24)
+        say(ROWNUM, "PAD 3 GOES ON", ORANGE, 330, 196, 132, 18)
     else
         say(SMALL, "NEXT", GREY, 18, 178, 200, 14)
         local upcoming = cue.next_section
@@ -921,8 +946,21 @@ local function draw_cue()
             draw_rect(370, 206, math.floor(cue.ready * 92 / 100), 3, READY)
         end
     end
-    if cue.bars > 0 and #cue.notes > 0 then say(SMALL, cue.notes[1], GREY, 12, 230, 456, 16) end
-    say(SMALL, "E1 PICKS A SONG   PAD 1 GOES TO IT   SHIFT + PAGE STEPS THE SET", DARK, 12, 250, 456, 16)
+    if cue.bars > 0 and #cue.notes > 0 then say(SMALL, cue.notes[1], GREY, 12, 230, 456, 16)
+    elseif #cue.tracks > 0 then say(SMALL, "E1 SONG   E2 SECTION   PAD 3 STAYS   PADS 4-8 TRACKS", DARK, 12, 230, 456, 16) end
+    -- the song's tracks over pads 4 to 8: played by the song, resting here, or left to you
+    for k = 1, #cue.tracks do
+        local t = cue.tracks[k]
+        local x = 8 + (k - 1) * 93
+        draw_rect(x, 248, 90, 20, ROW)
+        local edge, ink = READY, WHITE
+        if t.state == 0 then edge, ink = DIM, GREY end
+        if t.state == 2 then edge, ink = ORANGE, ORANGE end
+        draw_rect(x, 248, 3, 20, edge)
+        local name = t.name
+        if t.state == 2 then name = name .. ": YOU" end
+        say(SMALL, name, ink, x + 8, 250, 82, 16)
+    end
 end
 
 -- CHANGES: set_changes (Ctrl49StagePages.h has the bytes). The focused part's sound against a
@@ -1946,11 +1984,13 @@ local footer_slots = {
     [2] = { "Song", "", "", "", "", "", "", "Recheck" },
     [3] = { "Part", "Low key", "High key", "Transp.", "Low vel", "High vel" },
     [4] = { "Pick", "Reach", "Kind", "Keep" },
-    [5] = { "Song" },
+    [5] = { "Song", "Section" },
     [6] = { "Listen", "Change", "Put back", "History" }
 }
 
 local function draw_stage_footer()
+    -- CUE puts the song's tracks there, over the pads that take them
+    if page_kind == 5 and cue.current > 0 and #cue.tracks > 0 then return end
     local cells = footer_slots[page_kind]
     draw_rect(0, 248, 480, 24, BLACK)
     for i = 1, #cells do

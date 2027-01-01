@@ -8,6 +8,7 @@
 
 #include <cb/Environment.h>
 #include "HostServiceAll.h"
+#include "ChordText.h"
 
 #include <cstring>
 #include <set>
@@ -126,7 +127,7 @@ bool InstrumentHostService::isPerformanceReplayableCommand (const std::string& c
         "setEnvelope", "triggerEnvelope", "resetEnvelope", "setMseg", "resetMseg",
         "setRandomModulator", "resetRandomModulator", "launchScene", "launchClip",
         "stopClip", "stopAllClips", "setPerformanceFill", "setlistGo", "setlistNext",
-        "setlistPrev", "startArrangement", "stopArrangement", "transportPlay",
+        "setlistPrev", "startArrangement", "goToSection", "stayInSection", "setTrackByHand", "stopArrangement", "transportPlay",
         "transportContinue", "transportStop", "setTransportPosition", "setTempo",
         "setTimeSignature", "setExternalClock", "focusPart", "surfacePerformanceEncoder",
         "surfaceStepPad"
@@ -1004,8 +1005,171 @@ void InstrumentHostService::stopArrangementPlayback (bool stopClips)
     arrangementPlaying = false;
     arrangementCurrentIndex = -1;
     arrangementQueuedIndex = -1;
+    chosenSection = -1;
+    sectionStays = false;
     arrangementItemStartPpq = 0.0;
     arrangementStopAtPpq = -1.0;
+}
+
+int InstrumentHostService::sectionAfterThis() const
+{
+    const auto count = (int) playingArrangement().items.size();
+    if (arrangementQueuedIndex >= 0) return arrangementQueuedIndex;
+    if (isPositiveAndBelow (chosenSection, count)) return chosenSection;
+    if (sectionStays || (isPositiveAndBelow (arrangementCurrentIndex, count)
+        && playingArrangement().items[(size_t) arrangementCurrentIndex].itemId == rehearsalLoopId))
+        return arrangementCurrentIndex;
+    if (arrangementCurrentIndex + 1 < count) return arrangementCurrentIndex + 1;
+    return playingArrangement().loop && count > 0 ? 0 : -1;
+}
+
+bool InstrumentHostService::goToSection (int index, bool now)
+{
+    const auto& items = playingArrangement().items;
+    if (! isPositiveAndBelow (index, items.size())
+        || rack->getPerformance().findScene (items[(size_t) index].sceneId) == nullptr)
+        return false;
+    if (! arrangementPlaying || arrangementCurrentIndex < 0)
+        return startArrangementPlayback (index);
+
+    sectionStays = false;
+    const bool ending = arrangementStopAtPpq >= 0.0;
+    if (! now && chosenSection != index && ! ending)
+    {
+        chosenSection = index;
+        // The next one is already on its way in the last half beat: this one goes in its place.
+        if (arrangementQueuedIndex < 0 || arrangementQueuedIndex == index) return true;
+    }
+
+    const auto& transport = rack->getEngine().getTransport();
+    const auto startPpq = transport.nextBoundary (transport.getPositionPpq() + 1.0e-4, perf::Quantize::bar);
+    const auto token = queueSceneLaunch (items[(size_t) index].sceneId, perf::Quantize::bar);
+    if (token == 0) return false;
+    arrangementStopAtPpq = -1.0;
+    chosenSection = -1;
+    arrangementQueuedIndex = index;
+    pendingArrangementLaunches[token] = { index, startPpq };
+    return true;
+}
+
+bool InstrumentHostService::setTrackByHand (const std::string& trackId, bool byHand)
+{
+    auto& performance = const_cast<Performance&> (rack->getPerformance());
+    for (auto& song : performance.setlist.items)
+        for (auto& track : song.tracks)
+        {
+            if (track.trackId != trackId) continue;
+            track.byHand = byHand;
+            // Into the song as it plays: nothing is compiled again, and a note under way rings out.
+            if (const auto* compiled = rack->getEngine().getSong())
+                for (const auto& clip : performance.clips)
+                    if (const auto at = clip.trackId == trackId ? compiled->indexOfClip (clip.clipId) : -1; at >= 0)
+                        if (const auto& flag = compiled->clips[(size_t) at].role.byHand)
+                            flag->store (byHand);
+            return true;
+        }
+    return false;
+}
+
+InstrumentHostService::SongPlace InstrumentHostService::songPlace() const
+{
+    SongPlace out;
+    const auto& performance = rack->getPerformance();
+    const auto& items = playingArrangement().items;
+    if (! arrangementPlaying || ! isPositiveAndBelow (arrangementCurrentIndex, items.size()))
+        return out;
+
+    const auto& transport = rack->getEngine().getTransport();
+    const auto& section = items[(size_t) arrangementCurrentIndex];
+    const auto length = section.bars * transport.barLengthPpq();
+    const auto at = std::max (0.0, transport.getPositionPpq() - arrangementItemStartPpq);
+    out.progress = length > 0.0 ? clampTo (0.0, 1.0, at / length) : 0.0;
+    out.bar = clampTo (1, section.bars, 1 + (int) std::floor (at / transport.barLengthPpq()));
+
+    if (! isPositiveAndBelow (performance.setlist.currentIndex, performance.setlist.items.size()))
+        return out;
+    const auto& tracks = performance.setlist.items[(size_t) performance.setlist.currentIndex].tracks;
+    const auto lead = std::find_if (tracks.begin(), tracks.end(), [] (const auto& track) { return track.kind == "chords"; });
+    if (lead == tracks.end()) return out;
+
+    struct Chord { double ppq = 0.0; std::vector<int> notes; };
+    const auto chordsOf = [&] (const std::string& sceneId, double& loop)
+    {
+        std::vector<Chord> chords;
+        const auto* scene = performance.findScene (sceneId);
+        if (scene == nullptr) return chords;
+        for (const auto& clipId : scene->clipIds)
+        {
+            const auto* clip = performance.findClip (clipId);
+            const auto* pattern = clip != nullptr && clip->trackId == lead->trackId ? performance.findPattern (clip->patternId) : nullptr;
+            if (pattern == nullptr) continue;
+            for (const auto& lane : pattern->lanes)
+            {
+                if (lane.type != perf::LaneType::chord) continue;
+                loop = lane.lengthPpq();
+                for (int i = 0; i < std::min ((int) lane.steps.size(), lane.stepCount); ++i)
+                {
+                    const auto& step = lane.steps[(size_t) i];
+                    if (! step.active || step.tie) continue;
+                    Chord chord { (double) i / std::max (1, lane.stepsPerBeat), step.chordNotes };
+                    chord.notes.push_back (step.note);
+                    chords.push_back (std::move (chord));
+                }
+                return chords;
+            }
+        }
+        return chords;
+    };
+
+    double loop = 0.0;
+    const auto chords = chordsOf (section.sceneId, loop);
+    if (chords.empty() || loop <= 0.0) return out;
+    const auto local = std::fmod (at + 1.0e-3, loop);
+    size_t now = chords.size() - 1;      // before the first it is still the last: the block goes round
+    for (size_t i = 0; i < chords.size() && chords[i].ppq <= local; ++i) now = i;
+    out.chord = chords[now].notes;
+
+    // The different one that follows: in this section, or the first of the section after it.
+    const auto name = chordText (out.chord);
+    for (size_t ahead = 1; ahead <= chords.size(); ++ahead)
+    {
+        const auto& next = chords[(now + ahead) % chords.size()];
+        auto wait = next.ppq - local;
+        if (wait <= 0.0) wait += loop;
+        if (at + wait >= length - 1.0e-3) break;
+        if (chordText (next.notes) != name) { out.nextChord = next.notes; return out; }
+    }
+    if (const auto after = sectionAfterThis(); isPositiveAndBelow (after, items.size()))
+    {
+        double unusedLoop = 0.0;
+        if (const auto following = chordsOf (items[(size_t) after].sceneId, unusedLoop);
+            ! following.empty() && chordText (following.front().notes) != name)
+            out.nextChord = following.front().notes;
+    }
+    return out;
+}
+
+void InstrumentHostService::tellSongPlace()
+{
+    if (! options.emit || ! arrangementPlaying || arrangementCurrentIndex < 0) return;
+    const auto place = songPlace();
+    int bar = 0, beat = 0;
+    double fraction = 0.0;
+    rack->getEngine().getTransport().positionInBarsBeats (bar, beat, fraction);
+    // Once a beat, and when what it says changes. The rest of the state comes when it changes.
+    const auto key = std::to_string (arrangementCurrentIndex) + ":" + std::to_string (sectionAfterThis()) + ":" + std::to_string (bar)
+                   + ":" + std::to_string (beat) + ":" + chordText (place.chord) + ":" + chordText (place.nextChord);
+    if (key == toldSongPlace) return;
+    toldSongPlace = key;
+    const auto notes = [] (const std::vector<int>& chord)
+    {
+        cv::Array out;
+        for (const auto note : chord) out.push_back (cv::Value (note));
+        return cv::Value (std::move (out));
+    };
+    options.emit ("instrumentHostSongPlace", cv::Value (cv::Object {
+        { "bar", cv::Value (bar) }, { "beat", cv::Value (beat) }, { "sectionBar", cv::Value (place.bar) },
+        { "progress", cv::Value (place.progress) }, { "chord", notes (place.chord) }, { "nextChord", notes (place.nextChord) } }));
 }
 
 void InstrumentHostService::tickArrangement()
@@ -1066,17 +1230,13 @@ void InstrumentHostService::tickArrangement()
     if (position + 0.5 < endPpq)
         return;
 
-    auto nextIndex = current.itemId==rehearsalLoopId ? arrangementCurrentIndex : arrangementCurrentIndex+1;
-    if (nextIndex >= (int) arrangement.items.size())
+    const auto nextIndex = sectionAfterThis();
+    chosenSection = -1;
+    if (nextIndex < 0)
     {
-        if (arrangement.loop && ! arrangement.items.empty())
-            nextIndex = 0;
-        else
-        {
-            rack->getEngine().stopAllClips (perf::Quantize::bar);
-            arrangementStopAtPpq = endPpq;
-            return;
-        }
+        rack->getEngine().stopAllClips (perf::Quantize::bar);
+        arrangementStopAtPpq = endPpq;
+        return;
     }
 
     const auto& next = arrangement.items[(size_t) nextIndex];
@@ -1438,7 +1598,8 @@ void InstrumentHostService::drainEngineEvents()
                 if (arranged != pendingArrangementLaunches.end())
                 {
                     arrangementCurrentIndex = arranged->second.index;
-                    arrangementQueuedIndex = -1;
+                    if (pendingArrangementLaunches.size() == 1)   // no other on its way
+                        arrangementQueuedIndex = -1;
                     arrangementItemStartPpq = arranged->second.startPpq;
                     const auto& items = playingArrangement().items;
                     if (isPositiveAndBelow (arrangementCurrentIndex, items.size()))
@@ -2996,6 +3157,7 @@ void InstrumentHostService::drainParameterEvents()
     drainEngineEvents();
     tickSceneMorph();
     tickArrangement();
+    tellSongPlace();
     tickBeatbox();
     tickBuildPads();
     const auto drumNow = cb::counterMs();

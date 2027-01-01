@@ -9,6 +9,10 @@
   const lead = $derived(leadTrack(song));
 </script>
 
+<span class="field">Played by
+  <Segmented options={[{ value: false, label: 'The song' }, { value: true, label: 'You', title: 'The song leaves this track to you; what is written stays' }]}
+             value={track.byHand} label="Played by" testid="song-track-hand" onchange={(byHand) => setSongTrack(song.itemId, track.trackId, { byHand })} /></span>
+
 {#if track.kind === 'chords'}
   <span class="field">Sound
     <Segmented options={[{ value: false, label: 'On' }, { value: true, label: 'Off', title: 'Not heard; the tracks that follow it still do' }]}

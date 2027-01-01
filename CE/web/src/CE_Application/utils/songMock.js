@@ -40,6 +40,7 @@ export function songCommand(perf, payload, normalize, mint) {
     if (payload.name) track.name = payload.name;
     if (payload.follow) track.follow = payload.follow;
     if (payload.silent !== undefined) track.silent = payload.silent;
+    if (payload.byHand !== undefined) track.byHand = payload.byHand;
     if (payload.partId) {
       track.partId = payload.partId;
       for (const clip of perf.clips.filter((c) => c.trackId === track.trackId))

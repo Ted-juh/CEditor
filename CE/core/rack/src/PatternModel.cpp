@@ -1909,6 +1909,7 @@ cv::Value setlistToVar (const Setlist& setlist)
             t->setProperty ("kind",    track.kind);
             t->setProperty ("follow",  track.follow);
             t->setProperty ("silent",  track.silent);
+            t->setProperty ("byHand",  track.byHand);
             tracks.push_back (toValue (t));
         }
         i->setProperty ("tracks", tracks);
@@ -1958,7 +1959,7 @@ bool setlistFromVar (const cv::Value& stored, Setlist& out)
                 {
                     SongTrack track { getProp (t, "trackId", {}).toString(), getProp (t, "name", {}).toString(),
                                       getProp (t, "partId", {}).toString(), getProp (t, "kind", {}).toString(),
-                                      getProp (t, "follow", {}).toString(), (bool) getProp (t, "silent", false) };
+                                      getProp (t, "follow", {}).toString(), (bool) getProp (t, "silent", false), (bool) getProp (t, "byHand", false) };
                     if (track.trackId.empty()) continue;
                     if (track.kind != "chords" && track.kind != "drums") track.kind = "notes";
                     if (track.follow != "nearest" && track.follow != "root") track.follow = "off";

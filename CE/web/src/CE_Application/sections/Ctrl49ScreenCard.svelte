@@ -379,9 +379,11 @@
   const finder = $derived($ctrl49Screen.call === 'set_feedback');
   const finderPads = ['Apply notch','Remove notch','','','','','','Back'];
   const rowLabel = $derived($ctrl49Screen.call === "set_effect" ? "Effect switches" : $ctrl49Screen.pageKind === "chain" ? "Pattern steps" : finder ? 'Feedback finder controls' : channel ? 'Channel controls' : desk?.mixId ? 'Monitor mix controls' : $ctrl49Screen.pageKind === 'lineCheck' ? 'Line check' : live ? 'Sequencer steps' : $ctrl49Screen.pageKind === 'practice' ? 'Practice controls' : 'Performance pads');
-  const cuePick = $derived($ctrl49Screen.pageKind === 'cue' && readCuePayload($ctrl49Screen.payload).pickedSong !== '');
+  const cue = $derived($ctrl49Screen.pageKind === 'cue' ? readCuePayload($ctrl49Screen.payload) : null);
+  const cuePads = $derived(cue ? [cue.pickedSong && 'Go to song', cue.pickedSection && 'Go to section', cue.sectionBars > 0 && (cue.staying ? 'Go on' : 'Stay here'),
+    ...cue.tracks.map((t) => `${t.name}${t.state === 2 ? ' · You' : ''}`)] : []);
   const padIdle = (index) => modulePads ? !modulePads[index]?.name : finder ? !finderPads[index] || (index === 0 && !$hostState.product.daw.feedbackHz) || (index === 1 && !$hostState.product.daw.feedbackNotchHz) : channel ? !channelPads[index] : desk?.mixId ? index !== 7 && !desk.mixNames[index] : stage && !($ctrl49Screen.pageKind === 'chain' || $ctrl49Screen.pageKind === 'lineCheck' || $ctrl49Screen.pageKind === 'practice' || $ctrl49Screen.pageKind === 'discover' || $ctrl49Screen.pageKind === 'live'
-                                       || (cuePick && index === 0));
+                                       || cuePads[index]);
   const setlists = $derived(($hostState.licence?.features ?? [])
     .find((f) => f.feature === 'scenesAndSetlists')?.allowed !== false);
   const pages = $derived($hostState.rack?.pages ?? []);
@@ -420,7 +422,7 @@
     soundcheck: 'Encoder 1 walks the set; encoder 8 checks it again.',
     live: 'Octave takes four detents per octave (−10 to +10). Click a step to select it. Drag or scroll its controls below the keys. Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Blue B1–B8 below the faders toggle steps. The drum pads play their rack assignments. Shift-click a step to set the pattern length.',
     meters: 'F1–F8 adjust the eight strips. VOL adjusts Main. Drag or scroll a fader here to change its level. Encoders pan input and instrument strips. Bank Left and Right switch banks. Turn the big dial to select a strip and press it to open. Hold Shift and press the dial for Feedback Finder.',
-    cue: 'Encoder 1 picks a song; pad 1 goes to it. Shift + Page steps the set from any page.',
+    cue: 'Encoder 1 picks a song; pad 1 goes to it. Encoder 2 picks a section; pad 2 goes there. Pad 3 stays in this one. Pads 4 to 8: the song plays a track, or you do. Shift + Page steps the set from any page.',
     changes: 'Encoder 1 listens between the save and now, 2 picks a change, 3 puts it back (the other way takes it back), 4 walks back through the saves.',
     discover: 'Encoder 1 picks, 2 reaches further, 3 keeps to one kind, 4 keeps a sound as a favourite. Pad N plays row N.',
   };
@@ -594,7 +596,7 @@
                   aria-pressed={channel && index < 5 ? !!(channel.flags & (1<<index)) : live && step ? enabled : undefined}
                   title={padIdle(index) ? 'The pads do nothing on this page'
                          : $ctrl49Screen.pageKind === 'discover' ? `Audition row ${index + 1}`
-                         : $ctrl49Screen.pageKind === 'cue' ? 'Go to the song encoder 1 picked'
+                         : $ctrl49Screen.pageKind === 'cue' ? (index > 2 ? 'Who plays this track: the song or you' : cuePads[index])
                          : $ctrl49Screen.pageKind === 'live' ? 'Click: this step on or off. Shift-click: the pattern ends here'
                          : `Pad ${index + 1}`}
                   onclick={(event) => pad(index, event.shiftKey)}>
@@ -604,6 +606,7 @@
             {:else if finder}{finderPads[index] || '—'}
             {:else if channel}{channelPads[index] || '—'}
             {:else if desk?.mixId}{index===7 ? 'Back to desk' : desk.mixNames[index] || '—'}
+            {:else if cue}{cuePads[index] || '—'}
             {:else if kind === 'lineCheck'}{['OK','Identify','Skip','Again','Back'][index] || '—'}
             {:else if kind === 'practice'}{practicePads[index]}
             {:else}

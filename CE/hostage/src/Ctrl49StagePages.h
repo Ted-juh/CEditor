@@ -161,9 +161,15 @@ struct CueView
     std::string nextSong;                // the song after the current one
     int nextReady = -1;                  // its rig preloaded, 0-100%; -1 = nothing to preload
     std::string pickedSong;              // the name of `picked`, when it is not the current song
+    std::string pickedSection;           // the section E2 has picked to go to; empty = none
+    bool staying = false;                // this section repeats until told to go on
+    std::string chord, nextChord;        // the chord now and the different one after it
+    struct Track { std::string name; int state = 1; };   // 0 rests here, 1 the song plays it, 2 by hand
+    std::vector<Track> tracks;           // the song's first ones, a pad each from pad 4
 };
 
 inline constexpr int kCueNoteLines = 3;
+inline constexpr int kCueTracks = 5;
 inline constexpr std::size_t kCueNoteChars = 44;
 
 /** set_cue payload:
@@ -173,7 +179,9 @@ inline constexpr std::size_t kCueNoteChars = 44;
       [12] section bar   [13] section bars (0 = no section playing)
       [14] next song preloaded, 0-100, 255 = nothing to preload
       then [song][section][next section][next song][picked song][note lines][line]...
-    Strings are [length][ASCII]: names stop at 24 characters, sections at 16, notes at 44. */
+      then [staying][picked section][chord][next chord][tracks] and for each [state][name]
+    Strings are [length][ASCII]: names stop at 24 characters, sections at 16, notes at 44, chords
+    at 10 and tracks at 9. */
 Bytes buildCuePayload (const CueView& view);
 
 // --- CHANGES --------------------------------------------------------------------------------------

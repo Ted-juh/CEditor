@@ -1270,6 +1270,13 @@ export function onInstrumentHostMsegActivity(callback) {
   return () => hostBackend().removeEventListener(token);
 }
 
+/** Once a beat while a song plays: where it is, and its chords. */
+export function onInstrumentHostSongPlace(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSongPlace', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 /** HoSTage in a DAW: the DAW's automation moved a macro or the master level. */
 export function onInstrumentHostDawValues(callback) {
   if (!isHostAvailable()) return () => {};

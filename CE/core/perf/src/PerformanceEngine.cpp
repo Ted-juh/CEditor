@@ -681,7 +681,8 @@ void PerformanceEngine::renderClip (int clipIndex, const CompiledSong& song,
 {
     auto& state = clips[(size_t) clipIndex];
     const auto& clip = song.clips[(size_t) clipIndex];
-    if (clip.role.silent || !isPositiveAndBelow (clip.patternIndex, (int) song.patterns.size())) return;
+    if (clip.role.silent || (clip.role.byHand && clip.role.byHand->load (std::memory_order_relaxed))
+        || !isPositiveAndBelow (clip.patternIndex, (int) song.patterns.size())) return;
     const auto& basePattern = song.patterns[(size_t) clip.patternIndex];
     clipStart = std::max (clipStart, state.startPpq.load());
     if (clipEnd <= clipStart) return;

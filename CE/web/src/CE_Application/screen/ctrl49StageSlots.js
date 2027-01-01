@@ -103,7 +103,8 @@ export function stageSlots({ pageKind, call, payload, labels = [], values = [] }
       const view = readCuePayload(payload);
       const text = view.pickedSong ? `Go to ${view.pickedSong}`
         : view.current >= 0 ? `On stage: ${view.current + 1} / ${view.songs}` : view.songs ? 'Nothing on stage' : 'No setlist';
-      return [{ label: 'Pick a song', text, unused: view.songs === 0 }, unused, unused, unused, unused, unused, unused, unused];
+      return [{ label: 'Pick a song', text, unused: view.songs === 0 },
+        { label: 'Pick a section', text: view.pickedSection ? `Go to ${view.pickedSection}` : view.section || 'Turn to pick one' }, unused, unused, unused, unused, unused, unused];
     }
     if (pageKind === 'discover') {
       const view = readDiscoverPayload(payload);

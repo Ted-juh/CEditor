@@ -16,6 +16,8 @@ import { resizeCurve } from '../screen/graphicEq.js';
  * the same commands to a local state instead of dropping them on the floor.
  */
 import { writable, derived, get } from 'svelte/store';
+import { blockAt, sectionChords } from '../utils/songGrid.js';
+import { chordName } from '../utils/chordNames.js';
 import {
   isHostAvailable,
   sendInstrumentHostCommand,
@@ -50,6 +52,7 @@ import {
   onInstrumentHostMsegActivity,
   onInstrumentHostRandomModulatorActivity,
   onInstrumentHostDawValues,
+  onInstrumentHostSongPlace,
   onInstrumentHostChordLearn,
   onInstrumentHostChordsLive,
   onInstrumentHostModuleActivity,
@@ -510,6 +513,21 @@ function mockDiscover(cursor, library) {
   };
 }
 
+// The song's place on CUE. Without a clock the chord is the section's first.
+function mockCueSong(performance, item, pickedSection) {
+  const { items, playing, currentIndex, staying } = performance?.arrangement ?? { items: [] };
+  const section = playing ? items[currentIndex] : null;
+  const chords = section ? sectionChords(performance, item, section.sceneId) : [];
+  const ascii = (chord) => (chord ? chordName(chord).replaceAll('♯', '#').replaceAll('♭', 'b') : '');
+  return {
+    section: section?.name ?? '', sectionBar: section ? performance.arrangement.bar || 1 : 0, sectionBars: section?.bars ?? 0,
+    nextSection: section ? items[staying ? currentIndex : currentIndex + 1]?.name ?? '' : '', staying,
+    pickedSection: pickedSection !== (section ? currentIndex : -1) ? items[pickedSection]?.name ?? '' : '',
+    chord: ascii(chords[0]), nextChord: ascii(chords[1]),
+    tracks: (item?.tracks ?? []).map((t) => ({ name: t.name, state: t.byHand ? 2 : !section || blockAt(performance, section.sceneId, t.trackId) ? 1 : 0 })),
+  };
+}
+
 // CUE over the demo setlist. The demo keeps no clocks, so the song's time reads 0.
 function mockCueScreen(state, cursor) {
   const setlist = state?.performance?.setlist ?? { items: [], currentIndex: -1 };
@@ -523,6 +541,7 @@ function mockCueScreen(state, cursor) {
     notes: String(item?.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean),
     nextSong: current >= 0 && current + 1 < setlist.items.length ? name(current + 1) : '',
     pickedSong: picked !== current && picked >= 0 ? name(picked) : '',
+    ...mockCueSong(state.performance, item, cursor.pickedSection ?? -1),
   }) };
 }
 
@@ -841,6 +860,9 @@ function mockStageTurn(kind, state, cursor, encoder, delta) {
   }
   if (kind === 'cue') {
     const setlist = state?.performance?.setlist ?? { items: [], currentIndex: -1 };
+    const { items, currentIndex } = state.performance.arrangement;
+    if (encoder === 1 && items.length) mockSurfaceCursor.set({ ...cursor, active: 1,
+      pickedSection: clampStage(((cursor.pickedSection ?? -1) >= 0 ? cursor.pickedSection : currentIndex) + delta, 0, items.length - 1) });
     if (encoder !== 0 || setlist.items.length === 0) return;
     const from = (cursor.picked ?? -1) >= 0 ? cursor.picked : setlist.currentIndex ?? -1;
     const picked = clampStage(from + delta, 0, setlist.items.length - 1);
@@ -961,6 +983,12 @@ function mockSurfaceInput(data) {
     // Pad 1 goes to the song E1 picked, as setlistGo does on the keyboard.
     mockSurfaceCursor.set({ ...cursor, picked: -1 });
     send({ cmd: 'setlistGo', index: cursor.picked });
+  } else if (cc >= 2 && cc <= 8 && value > 0 && stage[cursor.page - controlPages - 1] === 'cue') {
+    const { arrangement, setlist } = state.performance;
+    const track = setlist.items[setlist.currentIndex]?.tracks?.[cc - 4];
+    if (cc === 2 && (cursor.pickedSection ?? -1) >= 0) send({ cmd: 'goToSection', index: cursor.pickedSection });
+    else if (cc === 3 && arrangement.playing) send({ cmd: 'stayInSection', on: !arrangement.staying });
+    else if (track) send({ cmd: 'setTrackByHand', trackId: track.trackId, on: !track.byHand });
   } else if (cc === 58) {
     mockSurfaceShift = value === 127;
   } else if (cc === 65 && value === 127 && mockSurfaceShift) {
@@ -4192,7 +4220,7 @@ export function normalizePerformance(payload) {
         tracks: (Array.isArray(i?.tracks) ? i.tracks : []).map((t) => ({
           trackId: String(t?.trackId ?? ''), name: String(t?.name ?? ''), partId: String(t?.partId ?? ''),
           kind: ['chords', 'drums'].includes(t?.kind) ? t.kind : 'notes',
-          follow: ['nearest', 'root'].includes(t?.follow) ? t.follow : 'off', silent: t?.silent === true,
+          follow: ['nearest', 'root'].includes(t?.follow) ? t.follow : 'off', silent: t?.silent === true, byHand: t?.byHand === true,
         })),
         sectionsLoop: i?.sectionsLoop === true,
       })),
@@ -4223,6 +4251,7 @@ export function normalizePerformance(payload) {
       currentIndex: Number(arrangement.currentIndex ?? -1),
       queuedIndex: Number(arrangement.queuedIndex ?? -1),
       ending: arrangement.ending === true,
+      staying: arrangement.staying === true,
       progress: Math.max(0, Math.min(1, Number(arrangement.progress ?? 0))),
       bar: Math.max(0, Number(arrangement.bar ?? 0)),
     },
@@ -8001,6 +8030,9 @@ function applyMockEdit(state, payload) {
     .find((candidate) => candidate.effectId === id);
 
 
+  // On stage, play plays the song that is up.
+  if (cmd === 'transportPlay' && next.stageLocked && !perf.transport.playing && !perf.arrangement.playing && perf.arrangement.items.length)
+    return applyMockCommand(next, { cmd: 'startArrangement', index: 0 });
   if (cmd === 'transportPlay' || cmd === 'transportStop' || cmd === 'transportContinue') {
     perf.transport.playing = cmd !== 'transportStop';
     if (cmd === 'transportPlay') { perf.transport.positionPpq = 0; perf.transport.bar = 1; perf.transport.beat = 1; }
@@ -8948,7 +8980,24 @@ function applyMockEdit(state, payload) {
     perf.transport.playing = true;
     return applyMockCommand(next, { cmd: 'launchScene', sceneId: item.sceneId });
   }
+  if (cmd === 'goToSection') {
+    const index = Number(payload.index ?? 0);
+    if (!perf.arrangement.playing || perf.arrangement.queuedIndex === index) return applyMockCommand(next, { cmd: 'startArrangement', index });
+    if (perf.arrangement.items[index]) Object.assign(perf.arrangement, { queuedIndex: index, staying: false });
+    return next;
+  }
+  if (cmd === 'stayInSection') {
+    perf.arrangement.staying = perf.arrangement.playing && (payload.on ?? !perf.arrangement.staying) === true;
+    if (perf.arrangement.staying) perf.arrangement.queuedIndex = -1;
+    return next;
+  }
+  if (cmd === 'setTrackByHand') {
+    for (const song of perf.setlist.items) for (const track of song.tracks ?? [])
+      if (track.trackId === payload.trackId) track.byHand = payload.on === true;
+    return next;
+  }
   if (cmd === 'stopArrangement') {
+    perf.arrangement.staying = false;
     perf.arrangement.playing = false;
     perf.arrangement.currentIndex = -1;
     perf.arrangement.queuedIndex = -1;
@@ -9436,6 +9485,13 @@ export function initInstrumentHostBridge() {
       },
     };
   }));
+  onInstrumentHostSongPlace((payload) => {
+    hostSongChords.set({ chord: payload?.chord ?? [], nextChord: payload?.nextChord ?? [] });
+    hostState.update((state) => ({ ...state, performance: { ...state.performance,
+      transport: { ...state.performance.transport, bar: Number(payload?.bar ?? 0), beat: Number(payload?.beat ?? 0) },
+      arrangement: { ...state.performance.arrangement, bar: Number(payload?.sectionBar ?? 0), progress: Number(payload?.progress ?? 0) },
+    } }));
+  });
   onInstrumentHostDawValues((payload) => hostState.update((state) => {
     const values = new Map((Array.isArray(payload?.macros) ? payload.macros : []).map((macro) => [
       String(macro?.macroId ?? ''), Math.max(0, Math.min(1, Number(macro?.value) || 0)),
@@ -11475,6 +11531,12 @@ export const moveArrangementItem = (itemId, index, songId) =>
   send(withSong({ cmd: 'moveArrangementItem', itemId, index }, songId));
 export const setArrangementOptions = (fields, songId) => send(withSong({ cmd: 'setArrangementOptions', ...fields }, songId));
 export const startArrangement = (index = 0) => send({ cmd: 'startArrangement', index });
+/** Goes there when this section ends; asked for twice, at the next bar. */
+export const goToSection = (index) => send({ cmd: 'goToSection', index });
+export const stayInSection = (on) => send({ cmd: 'stayInSection', on });
+export const setTrackByHand = (trackId, on) => send({ cmd: 'setTrackByHand', trackId, on });
+/** The notes of the song's chord now and of the one after it, while it plays. */
+export const hostSongChords = writable({ chord: [], nextChord: [] });
 export const stopArrangement = () => send({ cmd: 'stopArrangement' });
 export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, ...fields });
 export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});

@@ -20,10 +20,11 @@
     changedSurfaceSlot, stageSetlistContext, stageSurfaceModel, surfaceSlotForMidiActivity, stageControllerContext,
   } from '../utils/stageViewModel.js';
   import {
-    arrangementBlocks, formatDuration, pushHistory, stageKeyAction, stageTimers, stageTroubles,
+    formatDuration, pushHistory, stageKeyAction, stageTimers, stageTroubles,
   } from '../utils/stageScreen.js';
   import { readStoredJson, writeStoredJson } from '../utils/localStorageState.js';
   import StageControls from './stage/StageControls.svelte';
+  import StageSong from './stage/StageSong.svelte';
   import StageRig from './stage/StageRig.svelte';
   import StageTrouble from './stage/StageTrouble.svelte';
 
@@ -54,7 +55,6 @@
     .flatMap((t) => t.actions.filter((a) => a.partId).map((a) => a.partId))));
   const chartSection = $derived(performance.arrangement.playing
     ? performance.arrangement.items[performance.arrangement.currentIndex] : null);
-  let blocks = $derived(arrangementBlocks(performance.arrangement));
 
   // The clocks and the CPU line move once a second; nothing else needs a timer.
   let now = $state(Date.now());
@@ -284,7 +284,7 @@
       <strong class="song-name" data-testid="stage-song-name">{setlist.current ? setlist.current.name : setlist.items.length ? 'Ready' : 'No setlist'}</strong>
       <span class="scene-line">
         {#if setlist.current && setlist.loadingIndex === setlist.currentIndex}Loading rig…
-        {:else if sceneLabel}<span class="tag">Scene</span> <b>{sceneLabel}</b>{#if performance.snapshotMorph.active} · morphing {Math.round(performance.snapshotMorph.progress * 100)}%{/if}
+        {:else if sceneLabel && !performance.arrangement.playing}<span class="tag">Scene</span> <b>{sceneLabel}</b>{#if performance.snapshotMorph.active} · morphing {Math.round(performance.snapshotMorph.progress * 100)}%{/if}
         {:else if performance.snapshotMorph.active}Morphing {Math.round(performance.snapshotMorph.progress * 100)}%
         {:else if !setlist.current}{setlist.items.length ? 'Press Next, → or Page Down to begin' : 'Add scenes in Build mode'}{/if}
       </span>
@@ -310,17 +310,8 @@
         <span class="left">{timers.over ? `${formatDuration(-timers.songLeftMs)} over` : `${formatDuration(timers.songLeftMs)} left`}</span>
       </div>
     {/if}
-    {#if blocks.playing && layout !== 'minimal'}
-      <div class="arrangement" data-testid="stage-arrangement">
-        <div class="blocks">
-          {#each blocks.blocks as block (block.itemId)}
-            <span class={`block ${block.state}`} style={`flex:${block.bars}`}>
-              {#if block.state === 'now'}<i style={`width:${block.progress * 100}%`}></i>{/if}<em>{block.name}</em>
-            </span>
-          {/each}
-        </div>
-        <span class="block-meta"><b>{blocks.barsLeft}</b> {blocks.barsLeft === 1 ? 'bar' : 'bars'} to {blocks.nextName}</span>
-      </div>
+    {#if performance.arrangement.items.length > 0}
+      <StageSong {performance} song={setlist.current} showTracks={layout !== 'minimal'} />
     {/if}
   </section>
 
@@ -400,7 +391,7 @@
     --stage-live: #117a3c; --stage-warn: #a36b00; --stage-warn-surface: #fff4d6; --stage-warn-text: #8a5d00; --stage-hw-surface: #fde7cf;
     background: var(--stage-bg);
   }
-  .stage.full { grid-template-columns: 250px minmax(0, 1fr) 360px; grid-template-rows: auto auto minmax(160px, auto) minmax(160px, 1fr) auto auto auto;
+  .stage.full { grid-template-columns: 250px minmax(0, 1fr) 360px; grid-template-rows: auto auto auto minmax(160px, 1fr) auto auto auto;
     grid-template-areas: 'status status status' 'trouble trouble trouble' 'rail hero next' 'rail hero notes' 'rail controls controls' 'rail parts macros' 'help help help'; }
   .stage.minimal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1.4fr) minmax(0, 1fr) auto;
     grid-template-areas: 'status status' 'trouble trouble' 'hero hero' 'next notes' 'help help'; }
@@ -418,12 +409,13 @@
   .stage :global(.controls-panel) { grid-area: controls; }
   .stage :global(.parts-panel) { grid-area: parts; }
   .stage :global(.macros-panel) { grid-area: macros; }
-  /* These rows are sized by what is in them: a panel allowed to shrink to nothing has its knobs
-     spill over the row beneath on a short screen. The rail and the notes scroll instead. */
-  .stage :global(.controls-panel), .stage :global(.parts-panel), .stage :global(.macros-panel) { min-height: auto; }
 
   .stage :global(.stage-panel), .set-rail, .hero, .next-card, .notes-card {
     background: var(--stage-panel); border: 1px solid var(--stage-line-soft); border-radius: 10px; padding: 12px; min-width: 0; min-height: 0; box-sizing: border-box; }
+  /* These rows are sized by what is in them: a panel allowed to shrink to nothing spills over the
+     row beneath on a short screen. The rail and the notes scroll instead. It has to come after the
+     rule above, which is as strong. */
+  .hero, .next-card, .stage :global(.controls-panel), .stage :global(.parts-panel), .stage :global(.macros-panel) { min-height: auto; }
   .eyebrow { font: 700 11px var(--stage-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--stage-dim); }
 
   /* The readings wrap among themselves; the layout buttons, the lock and PANIC never leave the
@@ -487,7 +479,7 @@
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 22px; align-content: center; container-type: inline-size; }
   .hero-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .now-label { color: var(--stage-now); }
-  .song-name { font-size: clamp(44px, 9cqw, 200px); line-height: 1.02; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song-name { font-size: clamp(44px, 9cqw, 200px); line-height: 1.18; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stage.minimal .song-name { font-size: clamp(56px, 11cqw, 240px); }
   .stage.minimal .hero { align-content: center; }
   .scene-line { font-size: 20px; color: var(--stage-soft); }
@@ -513,22 +505,10 @@
   .song-progress .left { font: 700 20px var(--stage-mono); color: var(--stage-soft); white-space: nowrap; }
   .song-progress.over .bar i { background: var(--stage-warn); }
   .song-progress.over .left { color: var(--stage-warn); }
-  .arrangement { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
-  .blocks { display: flex; gap: 3px; height: 30px; }
-  .block { position: relative; overflow: hidden; border-radius: 4px; background: var(--stage-raised); display: flex; align-items: center; padding-left: 8px; min-width: 0; }
-  .block em { position: relative; font: 600 12px var(--stage-font); font-style: normal; color: var(--stage-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .block i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--stage-now-surface); }
-  .block.now { box-shadow: inset 0 0 0 1px var(--stage-now); }
-  .block.now em { color: var(--stage-text); }
-  .block.queued { box-shadow: inset 0 0 0 1px var(--stage-next); }
-  .block.queued em { color: var(--stage-next); }
-  .block.done { opacity: .5; }
-  .block-meta { font: 13px var(--stage-mono); color: var(--stage-dim); }
-  .block-meta b { color: var(--stage-text); }
 
   .next-card { display: flex; flex-direction: column; gap: 6px; }
   .next-label { color: var(--stage-next); }
-  .next-name { font-size: 30px; font-weight: 750; line-height: 1.08; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .next-name { flex-shrink: 0; font-size: 30px; font-weight: 750; line-height: 1.08; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .next-meta { font: 13px var(--stage-mono); color: var(--stage-dim); }
   .next-readiness { align-self: flex-start; font: 600 12px var(--stage-mono); padding: 4px 8px; border-radius: 12px; border: 1px solid var(--stage-line); color: var(--stage-soft); }
   .next-readiness.ready { border-color: var(--stage-live); color: var(--stage-live); }

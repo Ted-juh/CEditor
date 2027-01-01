@@ -459,6 +459,7 @@ struct SongTrack
     // chord note closest to what is written, "root" reads what is written as if the chord were C.
     std::string follow { "off" };       // off | nearest | root
     bool silent = false;                // chords: lead the others without being heard
+    bool byHand = false;                // the song leaves it to whoever plays
 };
 
 struct SetlistItem
