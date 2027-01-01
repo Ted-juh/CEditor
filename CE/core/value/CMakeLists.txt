@@ -20,7 +20,8 @@ endif()
 option (CV_VALUE_TESTS "Build the value type's tests" ${PROJECT_IS_TOP_LEVEL})
 
 add_library (cv_value STATIC src/Value.cpp src/Json.cpp)
-target_include_directories (cv_value PUBLIC include)
+target_include_directories (cv_value PUBLIC include
+                                     PRIVATE ../base/include)   # cb/Number.h, a header of its own
 target_compile_features (cv_value PUBLIC cxx_std_20)
 if (MSVC)
     target_compile_options (cv_value PRIVATE /utf-8 /permissive- /W4 /EHsc)

@@ -1254,8 +1254,8 @@ private:
     struct PartHistoryEdit
     {
         std::string label;
-        bool newPart;
-        bool replacesChain;
+        bool newPart = false;
+        bool replacesChain = false;
     };
     std::string partHistorySnapshot(const std::string& partId, bool newPart, bool includeInserts=false);
     std::string effectHistorySnapshot (const std::string& effectId, bool newSlot);
@@ -1267,7 +1267,7 @@ private:
                             std::function<void (bool, const std::string&)> completion = {},
                             bool failoverAttempt = false,
                             std::optional<std::string> primedState = std::nullopt,
-                            PartHistoryEdit edit = {{},false});
+                            PartHistoryEdit edit = { {}, false, false });
 
     std::vector<fs::path> scanRoots() const;
     void pollPluginFolders();

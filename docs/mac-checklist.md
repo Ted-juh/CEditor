@@ -3,6 +3,9 @@
 Use Terminal in the Mac VM. Keep the same checkout through both Audio Unit checks.
 If one program fails, save the error and continue with the independent checks.
 
+Only want HoSTage installed? After steps 1 and 2, `bash build-hostage-mac.sh` builds it, makes the
+installer and opens it.
+
 ## 1. Tools
 
 Install Xcode Command Line Tools if missing. Wait for the installer to finish.

@@ -6,6 +6,10 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# The VST 3 SDK's headers pack their structures on purpose, and Clang warns at every one of them.
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options (-Wno-pragma-pack)
+endif()
 
 set(SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../thirdparty" CACHE PATH "Directory with clap and vst3sdk")
 set(CLAP_SDK_ROOT "${SDK_DIR}/clap" CACHE PATH "CLAP SDK")

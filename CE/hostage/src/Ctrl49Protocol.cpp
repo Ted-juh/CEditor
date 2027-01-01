@@ -5,7 +5,6 @@ namespace conspire::ctrl49
 
 namespace
 {
-    constexpr std::uint8_t kSysExStart = 0xF0;
     constexpr std::uint8_t kSysExEnd   = 0xF7;
 
     // F0 + M-Audio manufacturer ID + CTRL49 product ID

@@ -89,7 +89,7 @@ struct OscService::Receiver
                 int bad = 0;
                 std::string why;
                 auto messages = decodePacket (buffer.data(), std::size_t (n), bad, why);
-                bool post = false;
+                bool first = false;
                 {
                     std::scoped_lock hold (lock);
                     if (bad > 0) { badPackets += bad; if (firstError.empty()) firstError = why; }
@@ -99,9 +99,9 @@ struct OscService::Receiver
                         m.asObject().set ("from", cv::Value (cv::Object { { "host", host }, { "port", fromPort } }));
                         queue.push_back (std::move (m));
                     }
-                    if (! deliveryPosted && (! queue.empty() || bad > 0)) { deliveryPosted = true; post = true; }
+                    if (! deliveryPosted && (! queue.empty() || bad > 0)) { deliveryPosted = true; first = true; }
                 }
-                if (post && wake) wake();
+                if (first && wake) wake();
             }
         });
     }

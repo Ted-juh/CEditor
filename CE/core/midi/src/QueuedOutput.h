@@ -24,6 +24,7 @@ public:
         }
         ready.notify_one();
         driver->cancelSend();
+        worker.join();
     }
 
     std::string send (std::span<const uint8_t> bytes) override { return enqueue (bytes, nullptr); }
@@ -85,6 +86,6 @@ private:
     std::deque<Job> jobs;
     size_t pending = 0;
     bool closing = false;
-    std::jthread worker;
+    std::thread worker;   // the last member: everything it uses is there before it starts
 };
 }
