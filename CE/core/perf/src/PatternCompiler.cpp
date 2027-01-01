@@ -26,7 +26,7 @@ namespace
         const auto& step = lane.steps[(size_t) (stepIndex)];
         auto duration = (double) step.gate * stepPpq;
 
-        for (int next = stepIndex + 1; next < lane.steps.size(); ++next)
+        for (int next = stepIndex + 1; next < (int) lane.steps.size(); ++next)
         {
             const auto& following = lane.steps[(size_t) (next)];
             if (! following.tie)
@@ -284,7 +284,12 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
                 if (resolves)
                 {
                     compiled.targetIndex = (int) song->parameterTargets.size();
-                    song->parameterTargets.push_back ({ lane.targetId, lane.parameterId, lane.fxRelative, lane.fxReturn, lane.fxRange });
+                    auto& target = song->parameterTargets.emplace_back();
+                    target.targetId = lane.targetId;
+                    target.parameterId = lane.parameterId;
+                    target.relative = lane.fxRelative;
+                    target.restore = lane.fxReturn;
+                    target.range = lane.fxRange;
                 }
             }
             else
@@ -301,7 +306,7 @@ std::unique_ptr<CompiledSong> compileSong (const std::vector<Pattern>& patterns,
                         {donor=&candidate;break;}
             const auto stepPpq = 1.0 / (double) std::max (1, lane.stepsPerBeat);
 
-            for (int i = 0; i < lane.steps.size(); ++i)
+            for (int i = 0; i < (int) lane.steps.size(); ++i)
             {
                 const auto& step = lane.steps[(size_t) (i)];
                 if (pattern.energyEnabled && lane.type == LaneType::drum && !step.active && !step.tie)

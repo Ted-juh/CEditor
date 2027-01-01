@@ -2085,14 +2085,14 @@ InstrumentHostService::changesSaved (const std::string& partId, cr::Processor& i
     std::vector<std::uint8_t> before;
     before = instrument.getState();
     const auto refusal = applyStateBlob (instrument, blob);
-    const auto readings = refusal.empty() ? readParameters (instrument) : std::vector<ParameterReading>();
+    auto readings = refusal.empty() ? readParameters (instrument) : std::vector<ParameterReading>();
     instrument.setState (before.data(), before.size());
     if (! refusal.empty())
         return nullptr;
 
     if (changesSavedReadings.size() > 32)
         changesSavedReadings.clear();
-    return &(changesSavedReadings[key] = readings);
+    return &changesSavedReadings.insert_or_assign (key, std::move (readings)).first->second;
 }
 
 void InstrumentHostService::releaseSoundMark()

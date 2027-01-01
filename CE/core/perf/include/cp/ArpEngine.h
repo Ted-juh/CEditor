@@ -132,12 +132,12 @@ public:
         semitoneRows.store (settings.patternSemitones);
 
         // The lane's other rows: repeats, ties, octave jumps and chance per step.
-        const auto storeRow = [] (const std::vector<int>& from, auto& into, auto& count, int low, int high)
+        const auto storeRow = [] (const std::vector<int>& from, auto& into, auto& length, int low, int high)
         {
             const auto n = std::min (maxPatternSteps, (int) from.size());
             for (int i = 0; i < n; ++i)
                 into[(size_t) i].store (clampTo (low, high, from[i]));
-            count.store (n);
+            length.store (n);
         };
         storeRow(settings.notePattern,notes,noteCount,-1,127);
         storeRow(settings.kindPattern,kinds,kindCount,0,3);

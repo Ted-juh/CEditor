@@ -607,7 +607,7 @@ public:
                     collectUntil = at + collectPpq;
 
                 if (collecting < maxChord)
-                    collected[(size_t) collecting++] = { message, at };
+                    collected[(size_t) collecting++] = { message, at, {}, 0.0, false };
                 else
                     out.addEvent (message, metadata.samplePosition);   // past a sane chord
                 continue;

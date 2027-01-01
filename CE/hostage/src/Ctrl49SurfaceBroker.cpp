@@ -1607,7 +1607,8 @@ void Ctrl49SurfaceBroker::pumpInput (bool fromHardware)
                 {
                     if (graphicPresetCursor < 0) graphicPresetCursor = std::max(0,performance.masterEq.preset);
                     else { if(graphicPresetCursor<5) sendEqField("loadGraphicPreset",graphicPresetCursor);
-                           else sendEqField("bandCount",4<<(graphicPresetCursor-5)); graphicPresetCursor=-1; graphicPickup={}; }
+                           else sendEqField("bandCount",4<<(graphicPresetCursor-5));
+                           graphicPresetCursor=-1; graphicPickup={}; }
                     return;
                 }
                 if (graphicPresetCursor >= 0 && (cc == 34 || ((cc == 32 || cc == 30 || cc == 29) && value == 127)))
@@ -3271,8 +3272,11 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
                     if (i==0) label = "Pattern|" + pattern->name;
                     if (i==1) label = "Variation|" + pattern->variationLabel;
                     if (i==2) label = "Energy|" + txt::of(pattern->energy);
-                    if(i==4)label="Pad 5|Hold fill";if(i==5)label="Pad 6|Euclid";if(i==6)label="Pad 7|Launch";if(i==7)label="Pad 8|Double";
                     if (i==3) label = "Swing|" + txt::of(roundToInt(pattern->swing*100))+"%";
+                    if (i==4) label = "Pad 5|Hold fill";
+                    if (i==5) label = "Pad 6|Euclid";
+                    if (i==6) label = "Pad 7|Launch";
+                    if (i==7) label = "Pad 8|Double";
                 }
                 else if(reducer.page()==layout.kit && (pattern->kitMode=="pitch" || pattern->kitMode=="strength") && safeAt(drums,pattern->kitDrum))
                     label=safeAt(drums,pattern->kitDrum)->name+"|"+(pattern->kitMode=="pitch"?cm::MidiMessage::getMidiNoteName(std::min(127,safeAt(drums,pattern->kitDrum)->drumNote+i),true,true,3):txt::of((i+1)*16-1));
@@ -3460,7 +3464,11 @@ void Ctrl49SurfaceBroker::refreshDisplay (bool toHardware)
         view.bankTotal = bank.total;
         for (const auto& strip : bank.strips)
         {
-            MetersPartView row {strip.name, 0, 0, strip.volume, strip.mute, strip.enabled};
+            MetersPartView row;
+            row.name = strip.name;
+            row.volume = strip.volume;
+            row.muted = strip.mute;
+            row.enabled = strip.enabled;
             row.id = strip.id;
             row.pan = strip.pan;
             row.kind = (int) strip.kind;

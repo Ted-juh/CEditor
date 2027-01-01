@@ -58,8 +58,8 @@ SimulatedSynth::SimulatedSynth (const cv::Object& profile)
             auto revision = pattern (profile, block.find ("revision"));
             if (maker.size() == 1 || maker.size() == 3)
             {
-                family.resize (std::max<std::size_t> (family.size(), 2), 0);
-                model.resize (std::max<std::size_t> (model.size(), 2), 0);
+                if (family.size() < 2) family.resize (2);
+                if (model.size() < 2) model.resize (2);
                 if (revision.empty()) revision.assign (4, 0);
                 identityReply = { 0xf0, 0x7e, std::uint8_t (deviceId), 0x06, 0x02 };
                 for (auto* part : { &maker, &family, &model, &revision })

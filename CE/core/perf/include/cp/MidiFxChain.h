@@ -126,7 +126,7 @@ public:
             index.store (chord);
         };
         for (int pad = 0; pad < MidiFxSettings::maxPads; ++pad)
-            flatten (settings.chordPads && pad < settings.padMap.size() ? settings.padMap[pad] : -1,
+            flatten (settings.chordPads && pad < (int) settings.padMap.size() ? settings.padMap[pad] : -1,
                      padNotes[(size_t) pad], padCount[(size_t) pad], padChord[(size_t) pad]);
         auto steps = 0;
         if (settings.chordProgression)
