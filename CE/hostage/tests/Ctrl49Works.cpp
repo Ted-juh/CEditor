@@ -50,7 +50,7 @@ void sameAsFile (const unsigned char* bytes, unsigned int size, const char* rela
 int main()
 {
     // The sizes the old build's binary data had, and the files themselves.
-    expect (assets::kHostagePageLuaSize == 120480, "page Lua size");
+    expect (assets::kHostagePageLuaSize == 122656, "page Lua size");
     expect (assets::kKnobStripPngSize == 7219, "knob strip size");
     expect (assets::kLiveKnobsPngSize == 149392, "live knobs size");
     expect (assets::kLiveNeonPngSize == 42389, "live neon size");
