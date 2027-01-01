@@ -1658,8 +1658,8 @@ bool InstrumentHostService::goToSetlistItem (int index)
         // which is the only safe failure mode in the middle of a performance.
         if (! item.sceneId.empty() && rack->getPerformance().findScene (item.sceneId) == nullptr)
             return refuse ("The selected scene is missing.");
-        if (! item.pageId.empty() && rack->getPerformance().findPage (item.pageId) == nullptr)
-            return refuse ("The selected control page is missing.");
+        // A page of another rack: the song plays without it, and has it again over that rack.
+        const auto pageId = rack->getPerformance().findPage (item.pageId) != nullptr ? item.pageId : std::string();
 
         finishSoundcheck();
         if (arrangementPlaying) stopArrangementPlayback (false);
@@ -1675,10 +1675,10 @@ bool InstrumentHostService::goToSetlistItem (int index)
             setlist.currentIndex = previous;
             return refuse ("Its scene could not be started.");
         }
-        if (! item.pageId.empty())
+        if (! pageId.empty())
         {
-            currentSurfacePageId = item.pageId;
-            requestedSurfacePageId = item.pageId;
+            currentSurfacePageId = pageId;
+            requestedSurfacePageId = pageId;
         }
     }
 
