@@ -472,7 +472,7 @@ namespace
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",
             "importBackingFile", "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
-            "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock",
+            "openSaved", "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock", "setSongBlocks",
             "addArrangementItem", "removeArrangementItem", "setArrangementItem", "moveArrangementItem", "setArrangementOptions",
             "setPresetAudition", "setPadLayers", "setPadActiveLayer", "setFaderLayers", "setFaderActiveLayer",
             "setPartKey"
@@ -1268,7 +1268,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         handleGigCommand(cmd,payload);
         return;
     }
-    if (cmd == "saveShow" || cmd == "openShow" || cmd == "importShow" || cmd == "exportShow"
+    if (cmd == "newShow" || cmd == "saveShow" || cmd == "openShow" || cmd == "importShow" || cmd == "exportShow"
         || cmd == "revertShow" || cmd == "deleteShow" || cmd == "setShowChanges" || cmd == "refreshShows")
     {
         handleShowCommand (cmd, payload);
@@ -1313,7 +1313,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         && editHistory.expectedModel != beforeModel)
         editHistory.clear();
     std::string group;
-    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip" && cmd != "setSongBlock"
+    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip" && ! txt::startsWith (cmd, "setSongBlock")
         && !boolOf (propOr (payload, "discreteAssignment", false)))
     {
         group = cmd;
@@ -1362,6 +1362,9 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
     if (handleSceneCommands (cmd, payload)) return;
     if (handleRigCommands (cmd, payload)) return;
     if (handleLibraryCommands (cmd, payload)) return;
+    if (handleRackCommands (cmd, payload)) return;
+    if (handleExportCommands (cmd, payload)) return;
+    if (handleSavedCommands (cmd, payload)) return;
     if (handleModuleCommands (cmd, payload)) return;
 
     emitError ("Unknown instrument-host command: " + cmd);

@@ -43,7 +43,7 @@
   }
 </script>
 
-<ModulatorCard name={lfo.name} enabled={lfo.enabled} kind="LFO" identity={JSON.stringify([lfo.lfoId])}
+<ModulatorCard name={lfo.name} enabled={lfo.enabled} kind="LFO" savedKind="lfo" id={lfo.lfoId} identity={JSON.stringify([lfo.lfoId])}
                readout={`${Math.round(lfo.value * 100)}%`} testid="lfo-card"
                onenable={(on) => set({ enabled: on })} onrename={(name) => set({ name })}
                onrestart={() => resetMidiLfo(lfo.lfoId)} onremove={() => removeMidiLfo(lfo.lfoId)}>

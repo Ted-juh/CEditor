@@ -1,13 +1,11 @@
 <script>
-  import Save from 'lucide-svelte/icons/save';
   import Pencil from 'lucide-svelte/icons/pencil';
   import Copy from 'lucide-svelte/icons/copy';
   import Trash from 'lucide-svelte/icons/trash-2';
-  import { saveRackToLibrary, renameSavedRack, duplicateSavedRack, removeLibraryRecord } from '../../stores/instrumentHost.js';
+  import { renameSavedRack, duplicateSavedRack, removeLibraryRecord } from '../../stores/instrumentHost.js';
 
   let { rack = null } = $props();
   const actions = [
-    { id: 'save', label: 'Save current rack as', icon: Save, submit: 'Save' },
     { id: 'rename', label: 'Rename selected rack', icon: Pencil, submit: 'Rename' },
     { id: 'copy', label: 'Duplicate selected rack', icon: Copy, submit: 'Duplicate' },
     { id: 'delete', label: 'Delete selected rack', icon: Trash, submit: 'Delete' },
@@ -30,7 +28,6 @@
   function submit(event) {
     event.preventDefault();
     if (!action || (action.id !== 'delete' && !name.trim())) return;
-    if (action.id === 'save') saveRackToLibrary(name.trim());
     if (action.id === 'rename') renameSavedRack(target.recordId, name.trim());
     if (action.id === 'copy') duplicateSavedRack(target.recordId, name.trim());
     if (action.id === 'delete') removeLibraryRecord(target.recordId);
@@ -42,7 +39,7 @@
 <div class="rack-actions" role="group" aria-label="Saved rack actions">
   {#each actions as item (item.id)}
     <button type="button" class="ghost" aria-label={item.label} title={item.label}
-            disabled={item.id !== 'save' && !rack} onclick={(event) => begin(item, event.currentTarget)}>
+            disabled={!rack} onclick={(event) => begin(item, event.currentTarget)}>
       <item.icon size={15} aria-hidden="true" />
     </button>
   {/each}

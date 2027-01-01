@@ -58,6 +58,7 @@
   import BuildKit from "./performance/BuildKit.svelte";
   import DrumFileImport from './performance/DrumFileImport.svelte';
   import PatternStepRows from './performance/PatternStepRows.svelte';
+  import SavedPiece from './SavedPiece.svelte';
   import NoteEditor from './performance/NoteEditor.svelte';
   import Playhead from './performance/Playhead.svelte';
   import { hostPlayhead } from '../utils/playhead.js';
@@ -200,6 +201,13 @@
   let microtuning = $derived($hostState.rack.microtuning);
   let rackCaptures = $derived($hostRackCaptures);
 
+  // A pattern opened from its file comes last in the list, and is the one on the page.
+  let openedAt = $state(-1);
+  $effect(() => {
+    if (openedAt < 0 || patterns.length <= openedAt) return;
+    selectedPatternId = patterns[patterns.length - 1].patternId;
+    openedAt = -1;
+  });
   let selectedPattern = $derived(
     patterns.find((p) => p.patternId === selectedPatternId) ?? patterns[0] ?? null);
   let editableLanes = $derived(selectedPattern?.lanes.filter((lane) => !lane.lockSourceLaneId) ?? []);
@@ -762,6 +770,9 @@
           <button type="button" onclick={() => addPattern()} data-testid="perf-add-pattern">+ Pattern</button>
           <button type="button" onclick={()=>addPattern("Line")}>+ Line</button>
           <button type="button" onclick={()=>addPattern("Drums","drums")}>+ Drum kit</button>
+          <SavedPiece kind="pattern" label="Pattern" also={{ drums: 'drum grid', notes: 'notes', chords: 'chords' }} showName={false}
+                      id={selectedPattern?.patternId} suggested={selectedPattern?.name} nosave={selectedPattern ? '' : 'Pick a pattern first'}
+                      onopened={() => (openedAt = patterns.length)} />
           <DrumFileImport {parts} {patterns} songs={performance.setlist.items}/>
           <SamplePads {parts}/>
         </div>
@@ -864,10 +875,8 @@
               Apply
             </button>
             <button type="button" data-testid="steal-groove"
-                    disabled={!selectedPattern || grooves.length >= 32}
-                    title={grooves.length >= 32
-                      ? 'Remove a groove before keeping another one'
-                      : "Read this pattern's own feel into a groove you can wear on other patterns. Timing comes back exactly; velocity is kept as a multiplier, so it shapes another pattern's dynamics rather than reproducing these."}
+                    disabled={!selectedPattern}
+                    title="Read this pattern's own feel into a groove you can wear on other patterns. Timing comes back exactly; velocity is kept as a multiplier, so it shapes another pattern's dynamics rather than reproducing these."
                     onclick={() => extractGrooveTemplate(selectedPattern.patternId)}>
               Steal this feel
             </button>
@@ -1417,9 +1426,8 @@
                 Put on lane
               </button>
               {#if shape.source !== 'factory'}
-                <button type="button" class="ghost danger" data-testid="remove-gesture"
-                        title="Remove this gesture"
-                        onclick={() => removeGestureShape(shape.gestureId)}>×</button>
+                <HostConfirmButton identity={shape.gestureId} data-testid="remove-gesture" title={`Remove ${shape.name}`} aria-label={`Remove ${shape.name}`}
+                        onclick={() => removeGestureShape(shape.gestureId)}>×</HostConfirmButton>
               {/if}
             </div>
           {/each}

@@ -70,6 +70,7 @@
 #include "SafeMode.h"
 #include "SessionRecovery.h"
 #include "SetlistSoundcheck.h"
+#include "SongRecorder.h"
 #include "SnapshotStore.h"
 #include "SonicAnalysisJob.h"
 #include "SonicAnalysisWorker.h"

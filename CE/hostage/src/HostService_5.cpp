@@ -1438,7 +1438,7 @@ cv::Value InstrumentHostService::captureStateVar()
 std::string InstrumentHostService::historyModel() const
 {
     auto model = rack->getPerformance().toVar();
-    removeProp (model, "focusedPartId");
+    for (const auto* own : { "focusedPartId", "name", "rackRecordId", "rackBaseline", "rackTouched", "savedAs" }) removeProp (model, own);
     stripHistoryRuntime (model);
     cv::Array unloaded;
     for (const auto& part : rack->getPerformance().parts)
@@ -1619,6 +1619,7 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
     // long jump. Only move the history cursor once every required snapshot has parsed.
     std::string captureError;
     Performance current = rack->captureState(&captureError);
+    const auto savedAs = rack->getPerformance();
     if(! captureError.empty()) { emitError("Unable to capture the current rack for redo: "+captureError); return; }
     std::vector<std::string> unloaded;
     for (const auto& part : current.parts)
@@ -1635,6 +1636,8 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
         auto inverse=current.toVar();
         setProp (inverse, "historyUnloadedParts", unloaded);
         const auto target=textOf (prop (checkpoint, "historyRestoreTarget"));
+        const bool all = boolOf (prop (checkpoint, "historyRestoreAll"));   // another rack was opened
+        if (all) setProp (inverse, "historyRestoreAll", true);
         if(! target.empty()) setProp (inverse, "historyRestoreTarget", target);
         const auto pinClass=textOf (prop (checkpoint, "swapPinClass"));
         if (! pinClass.empty())
@@ -1663,16 +1666,16 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
             if (const auto* live = current.findPart (part.partId); live != nullptr)
             {
                 part.editorOpen = live->editorOpen;
-                if (part.partId!=target && live->pluginCeId == part.pluginCeId && ! txt::contains (unloaded, part.partId))
+                if (! all && part.partId!=target && live->pluginCeId == part.pluginCeId && ! txt::contains (unloaded, part.partId))
                 {
                     part.stateBlobBase64 = live->stateBlobBase64;
                     part.stateBlobHash = SessionRecovery::hashState (part.stateBlobBase64);
                 }
             }
-        auto preserveEffects = [&current,&target] (std::vector<EffectSlot>& slots)
+        auto preserveEffects = [&current,&target,all] (std::vector<EffectSlot>& slots)
         {
             for (auto& slot : slots)
-                if (const auto* live = current.findEffect (slot.effectId); live != nullptr && slot.effectId!=target && live->pluginCeId == slot.pluginCeId)
+                if (const auto* live = current.findEffect (slot.effectId); live != nullptr && ! all && slot.effectId!=target && live->pluginCeId == slot.pluginCeId)
                 {
                     slot.stateBlobBase64 = live->stateBlobBase64;
                     slot.stateBlobHash = SessionRecovery::hashState (slot.stateBlobBase64);
@@ -1711,7 +1714,15 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
     editHistory.trim();
     const ScopedValueSetter<bool> restoring (restoringEditHistory, true);
     historyUnloadedParts=std::move(unloaded);
-    applyPerformance (std::move (current));
+    if (current.rackRecordId == savedAs.rackRecordId)
+    {
+        // Saved since: what is undone is a change to the rack as it is saved now.
+        current.rackTouched = current.rackTouched || current.rackBaseline != savedAs.rackBaseline;
+        current.rackBaseline = savedAs.rackBaseline;
+        current.name = savedAs.name;
+    }
+    if (current.rackRecordId == savedAs.rackRecordId) applyPerformance (std::move (current));
+    else applyOtherRack (std::move (current));
     historyRestorationPending = historyPendingLoads > 0;
     editHistory.expectedModel = historyModel();
     savePerformance();
@@ -2535,6 +2546,7 @@ void InstrumentHostService::writeTargetBaseValue (const std::string& targetId,
                                                    const std::string& parameterId,
                                                    float value, bool wrapGesture)
 {
+    if (! applyingModulation && ! isVirtualParameterId (parameterId)) noteRackTouched();
     if (! applyingModulation && updateModulationBase (targetId, parameterId, value))
     {
         auto* parameter = wrapGesture && ! isVirtualParameterId (parameterId)

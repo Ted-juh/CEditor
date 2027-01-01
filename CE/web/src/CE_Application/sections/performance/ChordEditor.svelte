@@ -14,6 +14,8 @@
   import Playhead from './Playhead.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import NoteEditor from './NoteEditor.svelte';
+  import PickTool from '../../components/controls/PickTool.svelte';
+  import { NotePicks, picking } from '../../utils/notePicks.svelte.js';
   import { CHORD_SHAPES, NOTE_NAMES, buildChord, chordName, chordsOfKey } from '../../utils/chordBuilder.js';
   import { findChord, sameSet } from '../../utils/chordNames.js';
   import { changedSteps, copySteps, coveredBy, notesOf, placeNote, removeNote, roomAt, setLength, starts } from '../../utils/noteGrid.js';
@@ -45,15 +47,41 @@
   });
 
   let settle;
-  function send(next) {
-    const edits = changedSteps(lane.steps, next, true);
-    if (!edits.length) { draft = null; return; }
+  function send(next, from = steps) {
+    const edits = changedSteps(from, next, true);
     draft = next;
-    onedit(edits);
+    if (edits.length) onedit(edits);
     clearTimeout(settle);
-    settle = setTimeout(() => { if (!drag) draft = null; }, 1500);      // refused: show what is there
+    settle = setTimeout(() => { if (!drag && !picks.dragging) draft = null; }, 1500);      // refused: show what is there
   }
-  $effect(() => { lane.steps; if (!drag) draft = null; });
+  $effect(() => { const now = lane.steps; if (draft && !drag && !picks.dragging && !changedSteps(now, draft, true).length) draft = null; });
+
+  // A picked chord is one note, whose pitch is how far it goes up.
+  const picks = new NotePicks({
+    kind: 'chords', id: () => lane.laneId, base: () => steps, show: (next) => (draft = next), send, key: (n) => String(n.index),
+    notes: () => chords.map((c) => ({ index: c.index, pitch: 0, length: c.length, step: c.step })),
+    fits: (n) => n.index >= 0 && n.index < count && n.step.chordNotes.every((p) => p + n.pitch >= 12 && p + n.pitch <= 115),
+    perBeat: () => lane.stepsPerBeat, row: () => 0, x: (n) => [n.index / count, (n.index + n.length) / count],
+    build: (from, remove, put) => {
+      const next = copySteps(from);
+      for (const n of remove) removeNote(next, n.index);
+      for (const n of [...put].sort((a, b) => a.index - b.index)) placeNote(next, n.index, n.step.chordNotes.map((p) => p + n.pitch), n.length, n.step);
+      return next;
+    },
+    hear: (some) => onhear(some[0].step?.chordNotes.map((p) => p + some[0].pitch) ?? []),
+  });
+  $effect(() => picks.register());
+  const laneId = $derived(lane.laneId);      // an id, so an edit keeps what is selected
+  $effect(() => { laneId; picks.clear(); });
+  const keep = () => { picks.keys = picked < 0 ? [] : [String(picked)]; };      // the keys are for the chord that is open
+  const open = () => { picked = picks.keys.length === 1 ? Number(picks.keys[0]) : -1; };      // and the one selected chord is open
+  const at = (event) => { const column = columnAt(event), r = strip.getBoundingClientRect(); return { x: column / count, column, row: (event.clientY - r.top) / r.height, pitch: 0 }; };
+  function pressed(event, chord) {
+    strip.focus({ preventScroll: true });      // the keys are for these chords now
+    if (!picks.down(event, at(event), chord && { index: chord.index, pitch: 0, length: chord.length, step: chord.step })) return false;
+    strip.setPointerCapture?.(event.pointerId);
+    return true;
+  }
   $effect(() => () => clearTimeout(settle));
 
   /** Puts other notes under the picked chord, or a new chord a bar long after the last one. */
@@ -97,12 +125,14 @@
   function down(event, chord, kind) {
     if (event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
+    if (kind === 'move' && pressed(event, chord)) return;
     strip.setPointerCapture?.(event.pointerId);
-    drag = { kind, chord, from: copySteps(lane.steps), column: columnAt(event), moved: false };
+    drag = { kind, chord, from: copySteps(steps), column: columnAt(event), moved: false };
   }
   function press(event) {
     if (event.button !== 0) return;
     event.preventDefault();
+    if (pressed(event, null)) { picked = -1; return; }
     const index = Math.max(0, Math.min(count - 1, Math.floor(columnAt(event))));
     const beat = index - (index % Math.max(1, lane.stepsPerBeat));
     if (coveredBy(steps, beat) >= 0 || starts(steps[beat])) return;
@@ -110,11 +140,12 @@
     const notes = palette[0]?.notes ?? [48, 52, 55];
     placeNote(next, beat, notes, Math.min(bar - (beat % bar), roomAt(steps, beat)));
     picked = beat;
+    keep();
     onhear(notes);
     send(next);
   }
   function move(event) {
-    if (!drag) return;
+    if (picks.move(event, at(event)) || !drag) return;
     const by = Math.round(columnAt(event) - drag.column);
     if (!by && !drag.moved) return;
     drag.moved = true;
@@ -139,18 +170,22 @@
     draft = next;
   }
   function up(event) {
+    // One picked chord is the one to change underneath.
+    if (picks.up(event)) { open(); return; }
     if (!drag) return;
     const done = drag;
     drag = null;
     if (event.type === 'pointercancel') { draft = null; return; }
-    if (!done.moved) { picked = picked === done.chord.index && done.kind !== 'length' ? -1 : done.chord.index; onhear(done.chord.pitches); return; }
+    if (!done.moved) { picked = picked === done.chord.index && done.kind !== 'length' ? -1 : done.chord.index; keep(); onhear(done.chord.pitches); return; }
     picked = done.to ?? done.chord.index;
-    send(draft);
+    keep();
+    send(draft, done.from);
   }
 </script>
 
 <div class="chords" data-testid="chord-editor">
   <div class="row">
+    <PickTool />
     <span class="label">Key</span>
     <select aria-label="Key" value={key.root} onchange={(e) => (key.root = Number(e.currentTarget.value))}>
       {#each NOTE_NAMES as name, i (i)}<option value={i}>{name}</option>{/each}
@@ -169,13 +204,13 @@
     {#each { length: Math.ceil(count / bar) } as _, i (i)}<span style:left={`${(i * bar / count) * 100}%`}>{i + 1}</span>{/each}
     <Playhead at={place} head />
   </div>
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="strip" bind:this={strip} data-testid="chord-strip" onpointerdown={press} onpointermove={move} onpointerup={up} onpointercancel={up}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div class="strip" class:select={picking.tool === 'select'} role="group" aria-label="Chords" tabindex="0" bind:this={strip} data-testid="chord-strip" onkeydown={(e) => { if (picks.key(e)) open(); }} onpointerdown={press} onpointermove={move} onpointerup={up} onpointercancel={up}>
     {#each { length: Math.ceil(count / lane.stepsPerBeat) } as _, i (i)}
       <i class:bar={(i * lane.stepsPerBeat) % bar === 0} style:left={`${(i * lane.stepsPerBeat / count) * 100}%`}></i>
     {/each}
     {#each chords as chord (chord.index)}
-      <div class="box" class:picked={picked === chord.index} class:playing={playing >= chord.index && playing < chord.index + chord.length} data-testid="chord-box"
+      <div class="box" class:picked={picked === chord.index} class:many={picks.count > 1 && picks.has({ index: chord.index })} class:playing={playing >= chord.index && playing < chord.index + chord.length} data-testid="chord-box"
            role="button" tabindex="0" aria-label={chordName(chord.pitches)} aria-pressed={picked === chord.index}
            style:left={`${(chord.index / count) * 100}%`} style:width={`${(Math.max(1, chord.length) / count) * 100}%`}
            onpointerdown={(e) => down(e, chord, 'move')}
@@ -184,6 +219,8 @@
         <span class="edge" role="presentation" onpointerdown={(e) => down(e, chord, 'length')}></span>
       </div>
     {/each}
+    {#if picks.box}<i class="pick-box" style:left={`${picks.box.x0 * 100}%`} style:width={`${(picks.box.x1 - picks.box.x0) * 100}%`}></i>{/if}
+    {#if picks.spot >= 0}<i class="pick-spot" style:left={`${(picks.spot / count) * 100}%`} style:width={`${100 / count}%`}></i>{/if}
     <Playhead at={place} />
     {#if !chords.length}<em>Click a chord above to start, or click here</em>{/if}
   </div>
@@ -205,7 +242,10 @@
       <button type="button" class="nudge" aria-label="An octave higher" onclick={() => octave(1)}>+</button>
       <button type="button" data-testid="chord-remove" onclick={remove}>Remove chord</button>
     {:else}
-      <span class="label">Click a chord to change it · drag it to move it · drag its end to change its length</span>
+      <span class="label">{picking.notice || (picks.count > 1
+        ? `${picks.count} selected · drag or arrow keys move · Ctrl+C, X, V · Ctrl+D repeats · Delete`
+        : picking.tool === 'select' ? 'Drag a box round chords · click an empty place to paste there'
+        : 'Click a chord to change it · drag to move · drag the end for the length · Shift+drag selects')}</span>
     {/if}
     <span class="gap"></span>
     <button type="button" aria-pressed={asNotes} class:on={asNotes} onclick={() => (asNotes = !asNotes)}>Notes</button>
@@ -233,6 +273,11 @@
   .strip { position: relative; height: 72px; margin-bottom: 8px; border: 1px solid var(--skin-grid, #2c353e); border-radius: 5px; background: var(--skin-bg, #10161c); cursor: pointer; touch-action: none; overflow: hidden; }
   .strip i { position: absolute; top: 0; bottom: 0; border-left: 1px solid #28313a; pointer-events: none; }
   .strip i.bar { border-color: #7d8b98; }
+  .strip.select { cursor: default; }
+  .strip:focus-visible { outline: 0; }
+  .strip .pick-box { z-index: 2; border: 2px dashed #79b9ee; background: rgb(121 185 238 / .13); }
+  .strip .pick-spot { border: 1px solid #79b9ee; background: rgb(121 185 238 / .09); }
+  .box.many { box-shadow: inset 0 0 0 3px #fff; }
   .strip em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 13px; color: var(--skin-label, #98a4ae); pointer-events: none; }
   .box { position: absolute; top: 5px; bottom: 5px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; border-radius: 5px; overflow: hidden; cursor: grab;
          background: #4a4327; box-shadow: inset 0 0 0 1px #85743c, inset -1px 0 0 1px #10161c; color: #f4e2a4; }

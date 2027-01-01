@@ -464,12 +464,19 @@ struct PerformanceTake
     bool truncated = false;
 };
 
+/** The file something was opened from or saved in, and what it was then. */
+struct SavedAs { std::string kind, name, digest; };
+
 struct Performance
 {
     static constexpr int currentSchemaVersion = 2;
 
     std::string performanceId;
-    std::string name;
+    std::string name;             // the rack's: what it was saved or opened as
+    std::string rackRecordId;     // the saved rack it is, in the library
+    std::string rackBaseline;     // a digest of it as it was then (HostService_9.cpp, refreshRackMark)
+    bool rackTouched = false;     // and whether a sound in it was turned since
+    std::map<std::string, SavedAs> savedAs;   // by the id of a song and the like (HostService_10.cpp)
     std::string focusedPartId;
     int schemaVersion = currentSchemaVersion;
     std::vector<RackPart> parts;

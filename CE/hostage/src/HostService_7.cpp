@@ -1131,6 +1131,8 @@ void InstrumentHostService::parkSong()
 void InstrumentHostService::stopTransport()
 {
     auto& transport = rack->getEngine().getTransport();
+    // Stopped halfway, a song that was being recorded is no song: the file goes.
+    if (songExportRunning() && songExport.phase != SongExport::Phase::ringing) endSongRecording ({});
     queuedCommands.clear();
     sequenceRamps.clear();
     songToStart.clear();
@@ -1195,6 +1197,21 @@ void InstrumentHostService::moveSong (const std::string& songId, double bars, bo
     }
 }
 
+bool setSectionEnergy (const perf::CompiledSong& song, const Performance& performance, const perf::ArrangementItem& section,
+                       double bars, const std::function<bool (const std::string&)>& byHand)
+{
+    if (! section.useEnergy) return false;
+    const auto fraction = section.riseBars ? clampTo (0.0, 1.0, bars / section.riseBars) : 1.0;
+    const auto* scene = performance.findScene (section.sceneId);
+    if (scene == nullptr) return false;
+    for (const auto& id : scene->clipIds)
+        if (const auto* clip = performance.findClip (id); clip != nullptr && ! (byHand && byHand (clip->patternId)))
+            if (const auto at = song.indexOfPattern (clip->patternId); at >= 0)
+                if (const auto& gain = song.patterns[(std::size_t) at].energy)
+                    gain->store (roundToInt (section.startEnergy + (section.endEnergy - section.startEnergy) * fraction));
+    return true;
+}
+
 void InstrumentHostService::endSectionEnergy()
 {
     if(energySection.empty())return;
@@ -1237,7 +1254,7 @@ int InstrumentHostService::sectionAfterThis() const
         && playingArrangement().items[(size_t) arrangementCurrentIndex].itemId == rehearsalLoopId))
         return arrangementCurrentIndex;
     if (arrangementCurrentIndex + 1 < count) return arrangementCurrentIndex + 1;
-    return playingArrangement().loop && count > 0 ? 0 : -1;
+    return playingArrangement().loop && count > 0 && ! songExportRunning() ? 0 : -1;
 }
 
 bool InstrumentHostService::goToSection (int index, bool now)
@@ -1487,15 +1504,9 @@ void InstrumentHostService::tickArrangement()
     if(current.useEnergy)
     {
         energySection=current.itemId;
-        const auto& rig=rack->getPerformance();const auto* compiled=rack->getEngine().getSong();
-        const auto fraction=current.riseBars?clampTo(0.,1.,(position-arrangementItemStartPpq)/(current.riseBars*transport.barLengthPpq())):1.;
-        if(auto* scene=rig.findScene(current.sceneId);scene && compiled)
-            for(const auto& id:scene->clipIds)if(auto* clip=rig.findClip(id))
-            {
-                auto p=compiled->indexOfPattern(clip->patternId);
-                if(p>=0 && !manualSectionEnergy.count(clip->patternId))
-                    if(auto& gain=compiled->patterns[(size_t)p].energy)gain->store(roundToInt(current.startEnergy+(current.endEnergy-current.startEnergy)*fraction));
-            }
+        if (const auto* compiled = rack->getEngine().getSong())
+            setSectionEnergy (*compiled, rack->getPerformance(), current, (position - arrangementItemStartPpq) / transport.barLengthPpq(),
+                              [this] (const std::string& id) { return manualSectionEnergy.count (id) != 0; });
     }
     const auto endPpq = arrangementItemStartPpq
                         + (double) current.bars * transport.barLengthPpq();
@@ -1525,27 +1536,6 @@ void InstrumentHostService::tickArrangement()
 
     arrangementQueuedIndex = nextIndex;
     pendingArrangementLaunches[token] = { nextIndex, endPpq };
-}
-
-/** Songs belong to the setlist, which outlives a change of rig: what is written in them goes along. */
-static void carrySongs (const Performance& from, Performance& to)
-{
-    std::erase_if (to.scenes, [] (const auto& scene) { return ! scene.songId.empty(); });
-    for (const auto& clip : to.clips)
-        if (! clip.trackId.empty())
-            std::erase_if (to.patterns, [&] (const auto& pattern) { return pattern.patternId == clip.patternId; });
-    std::erase_if (to.clips, [] (const auto& clip) { return ! clip.trackId.empty(); });
-
-    for (const auto& scene : from.scenes)
-        if (! scene.songId.empty()) to.scenes.push_back (scene);
-    for (const auto& clip : from.clips)
-    {
-        if (clip.trackId.empty()) continue;
-        to.clips.push_back (clip);
-        for (const auto& id : { clip.patternId, clip.fillPatternId })
-            if (const auto* pattern = from.findPattern (id); pattern != nullptr && to.findPattern (id) == nullptr)
-                to.patterns.push_back (*pattern);
-    }
 }
 
 bool InstrumentHostService::goToSetlistItem (int index)
@@ -1578,7 +1568,9 @@ bool InstrumentHostService::goToSetlistItem (int index)
         Performance restored;
         if (! Performance::fromVar (fromJson (record->rackManifestJson), restored))
             return refuse ("The saved rack is unreadable.");
-        carrySongs (rack->getPerformance(), restored);
+        restored.name = record->name;
+        restored.rackRecordId = record->recordId;
+        carryShow (rack->getPerformance(), restored);
         if (! item.sceneId.empty() && restored.findScene (item.sceneId) == nullptr)
             return refuse ("The selected scene is missing.");
         if (! item.pageId.empty() && restored.findPage (item.pageId) == nullptr)
@@ -1592,11 +1584,8 @@ bool InstrumentHostService::goToSetlistItem (int index)
         }
 
         // A rack capture supplies the song, while the Setlist itself is the show-level
-        // document and must survive the swap. Whole-performance takes remain reachable too.
-        auto retainedSetlist = currentSetlist;
-        retainedSetlist.currentIndex = index;
-        restored.setlist = std::move (retainedSetlist);
-        restored.performanceTakes = rack->getPerformance().performanceTakes;
+        // document and survived the swap (carryShow).
+        restored.setlist.currentIndex = index;
 
         auto warm = setlistPreloads.find (item.rackRecordId);
         if (warm != setlistPreloads.end() && warm->second.manifestJson != record->rackManifestJson)
@@ -1637,7 +1626,11 @@ bool InstrumentHostService::goToSetlistItem (int index)
         finishSoundcheck();
         if (arrangementPlaying) stopArrangementPlayback (false);
         consumingSetlistPreloadRecordId = item.rackRecordId;
-        applyPerformance (std::move (restored));
+        const auto starts = songToStart;      // Play asked for this song, from here; another rack forgets that
+        const auto startsAt = songCursor;
+        applyOtherRack (std::move (restored));
+        if (! starts.empty()) { songToStart = songCursorId = starts; songCursor = startsAt; }
+        rackSettling = true;
         consumingSetlistPreloadRecordId.clear();
         setlistPreloads.erase (item.rackRecordId);
 
@@ -1679,8 +1672,8 @@ bool InstrumentHostService::goToSetlistItem (int index)
         // which is the only safe failure mode in the middle of a performance.
         if (! item.sceneId.empty() && rack->getPerformance().findScene (item.sceneId) == nullptr)
             return refuse ("The selected scene is missing.");
-        if (! item.pageId.empty() && rack->getPerformance().findPage (item.pageId) == nullptr)
-            return refuse ("The selected control page is missing.");
+        // A page of another rack: the song plays without it, and has it again over that rack.
+        const auto pageId = rack->getPerformance().findPage (item.pageId) != nullptr ? item.pageId : std::string();
 
         finishSoundcheck();
         if (arrangementPlaying) stopArrangementPlayback (false);
@@ -1696,10 +1689,10 @@ bool InstrumentHostService::goToSetlistItem (int index)
             setlist.currentIndex = previous;
             return refuse ("Its scene could not be started.");
         }
-        if (! item.pageId.empty())
+        if (! pageId.empty())
         {
-            currentSurfacePageId = item.pageId;
-            requestedSurfacePageId = item.pageId;
+            currentSurfacePageId = pageId;
+            requestedSurfacePageId = pageId;
         }
     }
 
@@ -3436,6 +3429,7 @@ void InstrumentHostService::drainParameterEvents()
     drainEngineEvents();
     tickSceneMorph();
     tickArrangement();
+    tickSongExport();
     tellSongPlace();
     tellPlayhead();
     tickBeatbox();
@@ -4158,6 +4152,7 @@ cv::Value InstrumentHostService::scanProgressPayload (const std::string& line, b
 
 void InstrumentHostService::emitState()
 {
+    refreshRackMark();
     if (options.emit != nullptr)
         options.emit ("instrumentHostState", buildStatePayload());
 }
@@ -4866,6 +4861,9 @@ cv::Value InstrumentHostService::buildStatePayload()
     cv::Object rackObj;
     rackObj.set ("performanceId", performance.performanceId);
     rackObj.set ("focusedPartId", performance.focusedPartId);
+    rackObj.set ("name", performance.name);
+    rackObj.set ("recordId", performance.rackRecordId);
+    rackObj.set ("changed", rackChanged);
     rackObj.set ("parts", std::move (parts));
     rackObj.set("shortcutBanks",performance.bankState());
     rackObj.set ("controllerNavigation", performance.controllerNavigation);
@@ -4990,6 +4988,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("player", isPlayer());
     root.set ("playerInstalled", options.player);
     root.set ("shows", showsPayload());
+    root.set ("saved", savedPayload());
     root.set ("players", playersPayload());
     root.set ("creator", creatorPayload());
     root.set ("product", productPayload());

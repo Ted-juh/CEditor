@@ -1,4 +1,5 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
+import { SAVED_COMMANDS, savedCommand } from '../utils/savedMock.js';
 import { SONG_COMMANDS, dropUnusedSongScenes, songCommand, songPlayhead } from '../utils/songMock.js';
 import { receivePlayhead } from '../utils/playhead.js';
 import { sectionAt, songPlace } from '../utils/songTransport.js';
@@ -37,6 +38,7 @@ import {
   onInstrumentHostLibraryLoad,
   onInstrumentHostLibrarySaved,
   onInstrumentHostShowSaved,
+  onInstrumentHostSaved,
   onInstrumentHostPlayerCreated,
   onInstrumentHostProductBuilt,
   onInstrumentHostSupportBundle,
@@ -134,6 +136,11 @@ function showProductBuilt(payload) {
   saveNoticeTimer = setTimeout(clearSaveNotice, 8000);
   saveNoticeTimer?.unref?.();
 }
+function showSaved(payload) {
+  clearSaveNotice();
+  hostSaveNotice.set(`Saved “${String(payload?.name ?? '').trim()}”.`);
+  saveNoticeTimer = setTimeout(clearSaveNotice, 5000);
+}
 function showShowSaved(payload) {
   clearSaveNotice();
   const name = String(payload?.name ?? '').trim();
@@ -177,10 +184,14 @@ const parameterRequestsInFlight = new Set();
 const parameterRequestsPending = new Set();
 export const hostLibrary = writable(emptyHostLibrary());
 export const hostRackCaptures = writable([]);
+/** What HostSaveFirst.svelte asks: { kind, name, go(extra) }, or null. */
+export const hostSaveFirst = writable(null);
 export const assignmentSounds = writable({query:'',records:[]});
 export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
 export const finishPluginSwap = (partId,token,matches,dismiss=false) => send({cmd:'finishPluginSwap',partId,token,matches,dismiss});
-export const exportSectionMarkers = (itemId) => send({ cmd: 'exportSectionMarkers', itemId });
+/** `as`: wav | midi | markers. */
+export const exportSong = (itemId, as) => send({ cmd: 'exportSong', itemId, as });
+export const closeSongExport = () => send({ cmd: 'closeSongExport' });
 export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
 export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
@@ -2943,6 +2954,16 @@ export function normalizeShows(payload) {
   };
 }
 
+/** What is kept in files of its own (HostService_10.cpp): the names by kind, and by the id of a song
+ *  and the like which file it is, and whether it changed since. */
+export function normalizeSaved(payload) {
+  const lists = {}, marks = {};
+  for (const [kind, rows] of Object.entries(payload?.lists ?? {}))
+    lists[kind] = (Array.isArray(rows) ? rows : []).map((row) => ({ name: String(row?.name ?? ''), savedAtMs: Number(row?.savedAtMs ?? 0) || 0 })).filter((row) => row.name);
+  for (const [id, as] of Object.entries(payload?.marks ?? {})) marks[id] = { kind: String(as?.kind ?? ''), name: String(as?.name ?? ''), changed: as?.changed === true };
+  return { lists, marks };
+}
+
 /** Making players (PlayerCreator.h): what this HoSTage can copy, whether a copy is running, and
  *  how the last one ended. */
 export function emptyPlayers() {
@@ -4244,6 +4265,11 @@ export function normalizePerformance(payload) {
         error: String(preload?.error ?? ''),
       })),
     },
+    // A song on its way to a file: phase '' | waiting | recording | ringing | saved.
+    songExport: {
+      phase: String(p.songExport?.phase ?? ''), songId: String(p.songExport?.songId ?? ''), name: String(p.songExport?.name ?? ''),
+      file: String(p.songExport?.file ?? ''), dropouts: Number(p.songExport?.dropouts ?? 0),
+    },
     arrangement: {
       // What plays: the current song's sections (songId), or the show-wide list ('').
       rehearsalLoopId:String(arrangement.rehearsalLoopId ?? ''),
@@ -5114,6 +5140,7 @@ export function normalizeHostState(payload) {
     stageLocked: p.stageLocked === true,
     player: p.player === true || p.playerInstalled === true,
     shows: normalizeShows(p.shows),
+    saved: normalizeSaved(p.saved),
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
@@ -5172,6 +5199,10 @@ export function normalizeHostState(payload) {
     licence: normalizeLicence(p.licence),
     rack: {
       performanceId: String(rack.performanceId ?? ''),
+      // What the rack is saved as, and whether it still is that.
+      name: String(rack.name ?? ''),
+      recordId: String(rack.recordId ?? ''),
+      changed: rack.changed === true,
       // Hand-placed canvas boxes. Anything absent is laid out automatically, so a session
       // from before this existed opens exactly as it did.
       canvasPositions: (Array.isArray(rack.canvasPositions) ? rack.canvasPositions : []).map((c) => ({
@@ -6255,7 +6286,7 @@ function mockShowPlaying(perf) {
 const mockShowRigs = new Map();
 const mockGigs = new Map();
 export const MOCK_SHOW_COMMANDS = new Set([
-  'captureGig', 'compareGig', 'exportGig', 'saveShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
+  'captureGig', 'compareGig', 'exportGig', 'saveShow', 'newShow', 'openShow', 'revertShow', 'deleteShow', 'setShowChanges', 'refreshShows', 'importShow', 'exportShow',
 ]);
 const mockShowFile = (name) => {
   const legal = String(name).replace(/["#@,;:<>*^|?\\/]/g, '').trim().replace(/^\.+/, '').trim();
@@ -6263,9 +6294,53 @@ const mockShowFile = (name) => {
 };
 const mockRig = (state) => JSON.parse(JSON.stringify({ rack: state.rack, performance: state.performance }));
 
+// Saved racks, by record: the rack alone, as the host keeps it.
+const mockRackRigs = new Map();
+function noteMockRackChange(before, after) {
+  const { parts: a, name, recordId } = before.rack, { parts: b } = after.rack;
+  if (after.rack.changed || name !== after.rack.name || recordId !== after.rack.recordId) return after;
+  const changed = JSON.stringify(a) !== JSON.stringify(b);
+  return changed ? { ...after, rack: { ...after.rack, changed } } : after;
+}
+function mockSaveRack(name) {
+  const lib = get(hostLibrary);
+  const own = lib.records.find((r) => r.type === 'rack' && !r.factory && r.name.toLowerCase() === name.toLowerCase());
+  const record = own ?? { recordId: nextMockId('lib-user'), type: 'rack', sourceType: 'rackCapture', name, available: true };
+  if (!own) hostLibrary.set(normalizeHostLibrary({ ...lib, records: [...lib.records, record],
+    counts: { ...lib.counts, total: lib.counts.total + 1, racks: Number(lib.counts.racks ?? 0) + 1 } }));
+  mockRackRigs.set(record.recordId, JSON.parse(JSON.stringify(get(hostState).rack)));
+  hostRackCaptures.set(get(hostLibrary).records.filter((r) => r.type === 'rack'));
+  return record;
+}
+function mockRackCommand(payload) {
+  const save = (name) => {
+    const named = String(name ?? '').trim() || get(hostState).rack.name;
+    if (!named) { hostLastError.set('Give the rack a name to save it.'); return false; }
+    const saved = mockSaveRack(named);
+    hostState.update((st) => ({ ...st, rack: { ...st.rack, name: named, recordId: saved.recordId, changed: false } }));
+    showLibrarySaved({ name: named });
+    return true;
+  };
+  if (payload.cmd === 'saveRack') { save(payload.name); return; }
+  if (payload.saveFirst && !save(payload.saveName)) return;
+  const record = payload.cmd === 'openRack' ? get(hostLibrary).records.find((r) => r.recordId === payload.recordId) : null;
+  hostState.update((st) => {
+    const rack = record && mockRackRigs.has(record.recordId) ? JSON.parse(JSON.stringify(mockRackRigs.get(record.recordId)))
+      : normalizeHostState({ rack: { performanceId: st.rack.performanceId, parts: [] } }).rack;
+    return { ...st, rack: { ...rack, name: record?.name ?? '', recordId: record?.recordId ?? '', changed: false } };
+  });
+}
+
 function applyMockShowCommand(next, payload) {
   const cmd = payload.cmd;
   const shows = next.shows;
+  if (payload.saveFirst) next = applyMockShowCommand(next, { cmd: 'saveShow', name: payload.saveName });
+  if (cmd === 'newShow') {
+    next.shows.current = null;
+    next.shows.changed = false;
+    next.performance = { ...next.performance, setlist: { ...next.performance.setlist, items: [], currentIndex: -1 }, scenes: [], clips: [], patterns: [], performanceTakes: [] };
+    return next;
+  }
   if (['captureGig','compareGig','exportGig'].includes(cmd)) {
     if (!shows.current || payload.show!==shows.current.file) return next;
     const entries=mockGigs.get(payload.show) ?? [];
@@ -8375,6 +8450,7 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'setSteps') {
     let all = next;
+    for (const each of payload.lanes ?? []) all = applyMockCommand(all, { cmd, patternId: payload.patternId, ...each });
     for (const step of payload.steps ?? [])
       all = applyMockCommand(all, { cmd: 'setStep', patternId: payload.patternId, laneId: payload.laneId, ...step });
     return all;
@@ -8941,6 +9017,12 @@ function applyMockEdit(state, payload) {
     if (sections.length > 0 && perf.transport.playing) return applyMockCommand(next, { cmd: 'startArrangement', index: 0 });
     const opening = item.sceneId || sections[0]?.sceneId;
     if (opening) return applyMockCommand(next, { cmd: 'launchScene', sceneId: opening });
+    return next;
+  }
+  if (cmd === 'exportSong' || cmd === 'closeSongExport') {
+    const song = perf.setlist.items.find((item) => item.itemId === payload.itemId);
+    perf.songExport = song ? { phase: 'saved', songId: song.itemId, name: song.name, file: `Music/${song.name}.${payload.as === 'wav' ? 'wav' : 'mid'}`, dropouts: 0 }
+      : { phase: '', songId: '', name: '', file: '', dropouts: 0 };
     return next;
   }
   if (SONG_COMMANDS.includes(cmd)) {
@@ -9627,6 +9709,7 @@ export function initInstrumentHostBridge() {
   onInstrumentHostPluginLimit(() => hostProOffer.set(true));
   onInstrumentHostLibrarySaved(showLibrarySaved);
   onInstrumentHostShowSaved(showShowSaved);
+  onInstrumentHostSaved(showSaved);
   onInstrumentHostPlayerCreated(showPlayerCreated);
   onInstrumentHostProductBuilt(showProductBuilt);
   onInstrumentHostLibraryLoad((payload) => hostLibraryLoad.set(normalizeLibraryLoad(payload)));
@@ -9719,7 +9802,7 @@ export function runPerformanceCommand(id, target, value) {
 }
 
 function send(payload) {
-  if (['saveUserPreset', 'saveChainToLibrary', 'saveRackToLibrary'].includes(payload?.cmd)) {
+  if (['saveUserPreset', 'saveChainToLibrary', 'saveRack'].includes(payload?.cmd)) {
     clearSaveNotice();
     hostLastError.set('');
   }
@@ -10547,27 +10630,37 @@ function send(payload) {
       const part = current.rack.parts.find(p=>p.partId===payload.partId);
       const sound = get(assignmentSounds).records.find(r=>r.recordId===payload.recordId);
       if (!song || !part || part.hardware || part.liveInput || !sound || current.stageLocked) return;
-      send({cmd:'saveRackToLibrary',name:song.name+' · '+sound.name});
-      const saved = get(hostLibrary).records.at(-1);
+      const saved = mockSaveRack(song.name+' · '+sound.name);
       if (saved?.type==='rack') {
-        hostRackCaptures.update(rows=>[...rows,saved]);
         send({cmd:'setSetlistItem',itemId:song.itemId,rackRecordId:saved.recordId});
       }
       return;
     }
-    if (payload?.cmd === 'saveUserPreset' || payload?.cmd === 'saveRackToLibrary'
-        || payload?.cmd === 'saveChainToLibrary') {
-      const kind = payload.cmd === 'saveRackToLibrary' ? 'rack'
-                 : payload.cmd === 'saveChainToLibrary' ? 'chain' : 'preset';
+    if (SAVED_COMMANDS.includes(payload?.cmd)) {
+      hostState.update((st) => {
+        const next = { ...st, performance: structuredClone(st.performance), rack: structuredClone(st.rack) };
+        next.saved = savedCommand(next, payload, nextMockId);
+        next.performance = normalizePerformance(next.performance);
+        return next;
+      });
+      if (payload.cmd === 'saveAs') showSaved(get(hostState).saved.marks[payload.id]);
+      return;
+    }
+    if (['saveRack', 'openRack', 'newRack'].includes(payload?.cmd)) {
+      mockRackCommand(payload);
+      return;
+    }
+    if (payload?.cmd === 'saveUserPreset' || payload?.cmd === 'saveChainToLibrary') {
+      const kind = payload.cmd === 'saveChainToLibrary' ? 'chain' : 'preset';
       const part = get(hostState).rack.parts.find((p) => p.partId === payload.partId);
       // A hardware part saves the patch it captured; with nothing captured there is nothing
       // to save, and the native side refuses aloud — so does this.
       const hardwarePatch = kind === 'preset' && part?.hardware === true;
-      if (kind !== 'rack' && !part) {
+      if (!part) {
         hostLastError.set('Unknown rack part.');
         return;
       }
-      if (kind !== 'rack' && !hardwarePatch && !part.hasInstrument) {
+      if (!hardwarePatch && !part.hasInstrument) {
         hostLastError.set('That part has no instrument to capture.');
         return;
       }
@@ -10576,7 +10669,7 @@ function send(payload) {
         return;
       }
       const hardwareName = part?.midiOutputName || 'External hardware';
-      const fallbackName = { rack: 'Rack capture', chain: `${part?.pluginName ?? 'Chain'} chain`,
+      const fallbackName = { chain: `${part?.pluginName ?? 'Chain'} chain`,
                              preset: hardwarePatch
                                ? (part.hardwarePatchName || `${hardwareName} patch`)
                                : `${part?.pluginName ?? 'Instrument'} preset` }[kind];
@@ -10587,7 +10680,7 @@ function send(payload) {
           recordId,
           type: kind,
           sourceType: hardwarePatch ? 'hardwarePatch'
-            : { rack: 'rackCapture', chain: 'chainCapture', preset: 'userState' }[kind],
+            : { chain: 'chainCapture', preset: 'userState' }[kind],
           name: payload.name || fallbackName,
           instrument: hardwarePatch ? hardwareName : (part?.pluginName ?? ''),
           targetCeId: hardwarePatch ? `hw:${hardwareName.trim().toLowerCase()}` : (part?.pluginCeId ?? ''),
@@ -10596,8 +10689,7 @@ function send(payload) {
         counts: {
           ...lib.counts,
           total: lib.counts.total + 1,
-          [kind === 'preset' ? 'presets' : kind === 'chain' ? 'chains' : 'racks']:
-            Number(lib.counts[kind === 'preset' ? 'presets' : kind === 'chain' ? 'chains' : 'racks'] ?? 0) + 1,
+          [kind === 'preset' ? 'presets' : 'chains']: Number(lib.counts[kind === 'preset' ? 'presets' : 'chains'] ?? 0) + 1,
         },
       }));
       if (kind === 'preset' && part)
@@ -10891,7 +10983,7 @@ function send(payload) {
     }
     const before = get(hostState);
     const stageBefore = mockStagePages(before);
-    const after = noteMockShowChange(before, applyMockCommand(before, payload), payload);
+    const after = noteMockRackChange(before, noteMockShowChange(before, applyMockCommand(before, payload), payload));
     if (['loadInstrument','unloadInstrument','removePart'].includes(payload.cmd))
       mockPartMarks.delete(payload.partId);
     if (['openShow','newShow','loadPerformance'].includes(payload.cmd)) mockPartMarks.clear();
@@ -11439,7 +11531,33 @@ export const removeStateFolder = (path) => send({ cmd: 'removeStateFolder', path
 export const saveUserPreset = (partId, name) => send({ cmd: 'saveUserPreset', partId, name });
 export const renameSavedRack = (recordId, name) => send({ cmd: 'renameSavedRack', recordId, name });
 export const duplicateSavedRack = (recordId, name) => send({ cmd: 'duplicateSavedRack', recordId, name });
-export const saveRackToLibrary = (name) => send({ cmd: 'saveRackToLibrary', name });
+
+// The rack and the show are opened and saved apart (HostService_9.cpp): another rack keeps the songs,
+// another show brings its own. Each asks first when changes would be lost.
+function askFirst(kind, name, unsaved, command) {
+  if (!unsaved) send(command);
+  else hostSaveFirst.set({ kind, name, go: (extra) => send({ ...command, ...extra }) });
+}
+const askRack = (command) => {
+  const { rack } = get(hostState);
+  askFirst('rack', rack.name, rack.changed, command);
+};
+export const saveRack = (name) => send({ cmd: 'saveRack', name });
+export const openRack = (recordId) => askRack({ cmd: 'openRack', recordId });
+export const newRack = () => askRack({ cmd: 'newRack' });
+/** Whether the show on screen would be lost: changes kept apart from it, or songs in no show at all. */
+export const showUnsaved = (state) => (state.shows.current ? state.shows.changed && state.shows.changes === 'keep'
+  : state.performance.setlist.items.length > 0);
+const askShow = (command) => {
+  const state = get(hostState);
+  askFirst('show', state.shows.current?.name ?? '', showUnsaved(state), command);
+};
+/** A file of its own for a song or a piece of one. Opening gives a copy; `place` says where it goes. */
+export const saveAs = (kind, id, name) => send({ cmd: 'saveAs', kind, id, name });
+export const openSaved = (kind, name, place = {}) => send({ cmd: 'openSaved', kind, name, ...place });
+export const deleteSaved = (kind, name) => send({ cmd: 'deleteSaved', kind, name });
+export const refreshSaved = () => send({ cmd: 'refreshSaved' });
+export const newShow = () => askShow({ cmd: 'newShow' });
 export const requestSurfaceLayout = (profileId) =>
   send(profileId ? { cmd: 'getSurfaceLayout', profileId } : { cmd: 'getSurfaceLayout' });
 /** Describe the controller on your desk — three numbers and a name. Any controller already
@@ -11495,6 +11613,8 @@ export const setStep = (patternId, laneId, index, fields) =>
 export const laneNotes = (patternId, laneId, notes) => send({ cmd: 'laneNotes', patternId, laneId, notes });
 /** Several steps in one edit, each { index, ...fields }: a moved note is one thing to undo. */
 export const setSteps = (patternId, laneId, steps) => send({ cmd: 'setSteps', patternId, laneId, steps });
+/** Steps of several lanes as one edit: lanes is [{ laneId, steps }]. */
+export const setLaneSteps = (patternId, lanes) => send({ cmd: 'setSteps', patternId, lanes });
 export const toggleStep = (patternId, laneId, index) =>
   send({ cmd: 'toggleStep', patternId, laneId, index });
 export const setStepParameterLock = (patternId, laneId, index, targetId, parameterId, value) =>
@@ -11555,9 +11675,17 @@ export const setSongTrack = (songId, trackId, fields) => send({ cmd: 'setSongTra
 export const removeSongTrack = (songId, trackId) => send({ cmd: 'removeSongTrack', songId, trackId });
 export const moveSongTrack = (songId, trackId, index) => send({ cmd: 'moveSongTrack', songId, trackId, index });
 export const addSongSection = (songId, name, bars) => send({ cmd: 'addSongSection', songId, name, bars });
-/** One block, where a track crosses a section. action: new | put | move | own | length | remove. */
+/** A section with everything in it, made again with blocks of its own: of `fromItemId`, or of the one that was copied. */
+export const copyOfSongSection = (songId, name, index, fromItemId) =>
+  send({ cmd: 'addSongSection', songId, name, index, ...(fromItemId ? { fromItemId } : { copied: true }) });
+export const copySongSection = (songId, itemId) => send({ cmd: 'copySongSection', songId, itemId });
+/** One block, where a track crosses a section. action: new | put | own | length | remove. */
 export const setSongBlock = (songId, trackId, sceneId, action, fields = {}) =>
   send({ cmd: 'setSongBlock', songId, trackId, sceneId, action, ...fields });
+/** Several blocks as one edit. blocks: [{ trackId, sceneId, clipId | copied, same? }], a copy of a
+    block there or of the nth one copied, or with `same` the block itself; remove: [{ trackId, sceneId }]. */
+export const setSongBlocks = (songId, { blocks = [], remove = [] }) => send({ cmd: 'setSongBlocks', songId, blocks, remove });
+export const copySongBlocks = (songId, blocks) => send({ cmd: 'copySongBlocks', songId, blocks });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
 export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });
@@ -11609,7 +11737,7 @@ export const clearActiveHostingIncidents = () => send({ cmd: 'clearActiveHosting
 // Shows (HostShow.h): save the rig with every sound its songs use, open and switch between them,
 // bring one in from another computer or write one out for it.
 export const saveShow = (name) => send(name ? { cmd: 'saveShow', name } : { cmd: 'saveShow' });
-export const openShow = (file, builtIn = false) => send({ cmd: 'openShow', file, builtIn: builtIn === true });
+export const openShow = (file, builtIn = false) => askShow({ cmd: 'openShow', file, builtIn: builtIn === true });
 export const revertShow = () => send({ cmd: 'revertShow' });
 export const deleteShow = (file) => send({ cmd: 'deleteShow', file });
 export const importShow = () => send({ cmd: 'importShow' });

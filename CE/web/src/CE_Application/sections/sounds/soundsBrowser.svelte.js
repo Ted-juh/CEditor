@@ -10,7 +10,7 @@
 import { fromStore } from 'svelte/store';
 import {
   hostLibrary, requestLibraryPage, normalizeLibraryQuery, emptyLibraryQuery, LIBRARY_SORTS,
-  similarSounds, recordFamily, loadLibraryRecord, auditionLibraryRecord,
+  similarSounds, recordFamily, loadLibraryRecord, openRack, auditionLibraryRecord,
 } from '../../stores/instrumentHost.js';
 import { matchesPresetKind } from '../../utils/soundBrowserLayout.js';
 import { readStoredJson, writeStoredJson } from '../../utils/localStorageState.js';
@@ -127,7 +127,7 @@ class SoundsBrowser {
   /** Load a record into a part (or add it), and remember it in the history. */
   load(record, action, { focusedPart = null, auditionOn = false } = {}) {
     if (!record?.available) return false;
-    if (record.type === 'rack') { loadLibraryRecord(record.recordId); this.remember(record.recordId); return true; }
+    if (record.type === 'rack') { openRack(record.recordId); this.remember(record.recordId); return true; }
     if ((!focusedPart && action !== 'add') || (record.isEffect && !focusedPart)) return false;
     const partId = action === 'focused' || record.isEffect ? focusedPart?.partId : undefined;
     // With audition on, loading IS the phrase: the host commits the preset and then plays, one

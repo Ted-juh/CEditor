@@ -40,43 +40,6 @@ void moveItem (std::vector<T>& items, int from, int to)
     else           std::rotate (first + to, first + from, first + from + 1);
 }
 
-/** ported: the section-marker export wrote its file through the old framework's MIDI file
-    writer. This is a format-0 Standard MIDI File of one track, written from the SMF 1.0
-    specification: the header chunk, then the track chunk with each event's delta time as a
-    variable-length quantity. `events` are (tick, message) in the order they were added; a stable
-    sort puts them in time order. */
-std::vector<std::uint8_t> singleTrackMidiFile (std::vector<std::pair<double, cm::MidiMessage>> events, int ticksPerQuarter)
-{
-    std::stable_sort (events.begin(), events.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
-    std::vector<std::uint8_t> track;
-    const auto varLength = [&track] (std::uint32_t value)
-    {
-        std::uint8_t groups[5] {};
-        int count = 0;
-        do { groups[count++] = static_cast<std::uint8_t> (value & 0x7f); value >>= 7; } while (value != 0 && count < 5);
-        while (count > 1) track.push_back (static_cast<std::uint8_t> (groups[--count] | 0x80));
-        track.push_back (groups[0]);
-    };
-    std::int64_t previous = 0;
-    for (const auto& [tick, message] : events)
-    {
-        const auto at = std::max<std::int64_t> (previous, std::llround (tick));
-        varLength (static_cast<std::uint32_t> (at - previous));
-        previous = at;
-        const auto* data = message.getRawData();
-        track.insert (track.end(), data, data + message.getRawDataSize());
-    }
-    std::vector<std::uint8_t> file { 'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1,
-                                     static_cast<std::uint8_t> ((ticksPerQuarter >> 8) & 0x7f),
-                                     static_cast<std::uint8_t> (ticksPerQuarter & 0xff),
-                                     'M', 'T', 'r', 'k' };
-    const auto size = static_cast<std::uint32_t> (track.size());
-    for (int shift = 24; shift >= 0; shift -= 8)
-        file.push_back (static_cast<std::uint8_t> (size >> shift));
-    file.insert (file.end(), track.begin(), track.end());
-    return file;
-}
-
 /** ported: a main-thread MIDI buffer as the rack's event list, which sendPartMidi and
     sendHardwareMidi take now (they took the old framework's buffer). */
 cr::MidiEvents rackEvents (const cm::MidiBuffer& buffer)
@@ -136,6 +99,46 @@ perf::Pattern blockPattern (const perf::SongTrack& track, const std::string& nam
 }
 }
 
+/** The same pattern with ids of its own. */
+static perf::Pattern ownPattern (perf::Pattern pattern, const std::string& name)
+{
+    pattern.patternId = cb::uuid();
+    pattern.name = name;
+    for (auto& lane : pattern.lanes)
+    {
+        const auto was = lane.laneId;
+        lane.laneId = cb::uuid();
+        for (auto& other : pattern.lanes)
+            if (other.lockSourceLaneId == was) other.lockSourceLaneId = lane.laneId;
+    }
+    return pattern;
+}
+
+std::optional<InstrumentHostService::CopiedBlock> InstrumentHostService::copyOfBlock (const Performance& performance, const std::string& clipId) const
+{
+    const auto* clip = performance.findClip (clipId);
+    const auto* pattern = clip != nullptr ? performance.findPattern (clip->patternId) : nullptr;
+    if (pattern == nullptr) return {};
+    for (const auto& song : performance.setlist.items)
+        for (const auto& track : song.tracks)
+            if (track.trackId == clip->trackId) return CopiedBlock { track, *clip, *pattern };
+    return {};
+}
+
+std::optional<InstrumentHostService::CopiedSection> InstrumentHostService::copyOfSection (const Performance& performance, const perf::ArrangementItem& item) const
+{
+    const auto* scene = performance.findScene (item.sceneId);
+    if (scene == nullptr) return {};
+    CopiedSection copy { item, *scene, {} };
+    copy.scene.clipIds.clear();
+    for (const auto& clipId : scene->clipIds)
+    {
+        if (auto block = copyOfBlock (performance, clipId)) copy.blocks.push_back (std::move (*block));
+        else copy.scene.clipIds.push_back (clipId);   // a Launcher clip: the copy starts it too
+    }
+    return copy;
+}
+
 /** Sections made for a song live as long as it uses them, and their blocks as long as a section does. */
 void InstrumentHostService::dropUnusedSongScenes (Performance& performance)
 {
@@ -169,7 +172,8 @@ void InstrumentHostService::dropUnusedSongScenes (Performance& performance)
 bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv::Value& payload)
 {
     if (cmd != "addSongTrack" && cmd != "setSongTrack" && cmd != "removeSongTrack" && cmd != "moveSongTrack"
-        && cmd != "addSongSection" && cmd != "setSongBlock")
+        && cmd != "addSongSection" && cmd != "setSongBlock"
+        && cmd != "setSongBlocks" && cmd != "copySongBlocks" && cmd != "copySongSection")
         return false;
     if (! requireFeature (cl::Feature::scenesAndSetlists)) return true;
 
@@ -186,6 +190,100 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
         return true;
     };
 
+    const auto roomForClips = [&] (size_t more)
+    {
+        if (performance.clips.size() + more <= (size_t) perf::PerformanceEngine::maxClips) return true;
+        emitError ("There is no room for more blocks. Remove some you no longer use.");
+        return false;
+    };
+    // A copied block as one of `track`'s own, in `scene`. A name that was typed stays.
+    const auto addCopy = [&] (const CopiedBlock& block, const perf::SongTrack& track, perf::Scene& scene)
+    {
+        const auto given = track.name + " " + scene.name;
+        auto pattern = ownPattern (block.pattern, given);
+        for (auto& lane : pattern.lanes)
+            if (lane.type != perf::LaneType::parameter) lane.targetPartId = track.partId;
+        auto clip = block.clip;
+        clip.clipId = cb::uuid();
+        clip.trackId = track.trackId;
+        clip.patternId = pattern.patternId;
+        if (clip.name == block.pattern.name) clip.name = given;
+        scene.clipIds.push_back (clip.clipId);
+        performance.patterns.push_back (std::move (pattern));
+        performance.clips.push_back (std::move (clip));
+    };
+    const auto trackOf = [&] (const std::string& id)
+    {
+        return std::find_if (song->tracks.begin(), song->tracks.end(), [&] (const auto& candidate) { return candidate.trackId == id; });
+    };
+    const auto sectionOf = [&] (const std::string& id)
+    {
+        return std::find_if (song->sections.items.begin(), song->sections.items.end(), [&] (const auto& item) { return item.itemId == id; });
+    };
+
+    if (cmd == "copySongBlocks")
+    {
+        std::vector<CopiedBlock> copies;
+        if (const auto* asked = arrayOf (prop (payload, "blocks")))
+            for (const auto& place : *asked)
+            {
+                const auto* scene = performance.findScene (textOf (prop (place, "sceneId")));
+                const auto* clip = scene != nullptr ? blockOf (performance, *scene, textOf (prop (place, "trackId"))) : nullptr;
+                auto copy = clip != nullptr ? copyOfBlock (performance, clip->clipId) : std::nullopt;
+                if (! copy) { emitError ("Unknown block."); return true; }
+                copies.push_back (std::move (*copy));
+            }
+        copiedBlocks = std::move (copies);
+        return true;
+    }
+    if (cmd == "copySongSection")
+    {
+        const auto item = sectionOf (textOf (prop (payload, "itemId")));
+        if (item != song->sections.items.end()) copiedSection = copyOfSection (performance, *item);
+        return true;
+    }
+
+    if (cmd == "setSongBlocks")
+    {
+        struct Put { perf::SongTrack track; std::string sceneId; CopiedBlock block; bool same; };
+        std::vector<Put> puts;
+        if (const auto* asked = arrayOf (prop (payload, "blocks")))
+            for (const auto& place : *asked)
+            {
+                const auto track = trackOf (textOf (prop (place, "trackId")));
+                const auto sceneId = textOf (prop (place, "sceneId"));
+                const auto clipId = textOf (prop (place, "clipId"));
+                const auto copied = intOf (propOr (place, "copied", -1));
+                const auto block = ! clipId.empty() ? copyOfBlock (performance, clipId)
+                                 : isPositiveAndBelow (copied, copiedBlocks.size()) ? std::optional (copiedBlocks[(size_t) copied]) : std::nullopt;
+                if (track == song->tracks.end() || performance.findScene (sceneId) == nullptr || ! block) { emitError ("Unknown block."); return true; }
+                if (block->track.kind != track->kind) { emitError ("That block does not fit on " + track->name + "."); return true; }
+                // The block itself, as long as it is still there and stays on its own track.
+                const bool same = boolOf (propOr (place, "same", false)) && block->clip.trackId == track->trackId
+                                  && performance.findClip (block->clip.clipId) != nullptr;
+                puts.push_back ({ *track, sceneId, *block, same });
+            }
+        if (! roomForClips ((size_t) std::count_if (puts.begin(), puts.end(), [] (const auto& put) { return ! put.same; }))) return true;
+
+        const auto empty = [&] (const std::string& sceneId, const std::string& trackId)
+        {
+            auto* scene = performance.findScene (sceneId);
+            const auto* clip = scene != nullptr ? blockOf (performance, *scene, trackId) : nullptr;
+            if (clip != nullptr) txt::removeString (scene->clipIds, std::string (clip->clipId));
+        };
+        if (const auto* asked = arrayOf (prop (payload, "remove")))
+            for (const auto& place : *asked) empty (textOf (prop (place, "sceneId")), textOf (prop (place, "trackId")));
+        for (const auto& put : puts) empty (put.sceneId, put.track.trackId);
+        for (const auto& put : puts)
+        {
+            auto& scene = *performance.findScene (put.sceneId);
+            if (put.same) txt::addIfNotAlreadyThere (scene.clipIds, put.block.clip.clipId);
+            else addCopy (put.block, put.track, scene);
+        }
+        dropUnusedSongScenes (performance);
+        return done();
+    }
+
     if (cmd == "addSongSection")
     {
         if (arrangementPlaying && &song->sections == &playingArrangement())
@@ -199,15 +297,44 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
         scene.name = txt::trim (textOf (prop (payload, "name")));
         if (scene.name.empty()) scene.name = "Section " + std::to_string (song->sections.items.size() + 1);
         // It says what plays, and leaves the mixer and the sounds as they are.
-        if (const auto* from = performance.findScene (textOf (prop (payload, "fromSceneId"))))
-            scene.clipIds = from->clipIds;
         perf::ArrangementItem item;
+        item.bars = 8;
+        std::vector<std::pair<CopiedBlock, perf::SongTrack>> blocks;
+        bool leftOut = false;
+        const auto from = sectionOf (textOf (prop (payload, "fromItemId")));
+        const auto source = from != song->sections.items.end() ? copyOfSection (performance, *from)
+                          : boolOf (propOr (payload, "copied", false)) ? copiedSection : std::nullopt;
+        if (source)
+        {
+            // All it had, with blocks of its own. In another song they go to the tracks with the same names.
+            const auto name = scene.name;
+            const auto sceneId = scene.sceneId;
+            scene = source->scene;
+            scene.sceneId = sceneId;
+            scene.songId = songId;
+            scene.name = name;
+            std::erase_if (scene.clipIds, [&] (const auto& clipId) { return performance.findClip (clipId) == nullptr; });
+            item = source->item;
+            for (const auto& block : source->blocks)
+            {
+                auto track = trackOf (block.track.trackId);
+                if (track == song->tracks.end())
+                    track = std::find_if (song->tracks.begin(), song->tracks.end(), [&] (const auto& candidate)
+                                          { return candidate.kind == block.track.kind && candidate.name == block.track.name; });
+                if (track == song->tracks.end()) leftOut = true;
+                else blocks.emplace_back (block, *track);
+            }
+            if (! roomForClips (blocks.size())) return true;
+        }
         item.itemId = cb::uuid();
         item.sceneId = scene.sceneId;
         item.name = scene.name;
-        item.bars = clampTo (1, 128, intOf (propOr (payload, "bars", 8)));
+        item.bars = clampTo (1, 128, intOf (propOr (payload, "bars", item.bars)));
+        for (const auto& [block, track] : blocks) addCopy (block, track, scene);
         performance.scenes.push_back (std::move (scene));
-        song->sections.items.push_back (std::move (item));
+        auto& items = song->sections.items;
+        items.insert (items.begin() + clampTo (0, (int) items.size(), intOf (propOr (payload, "index", (int) items.size()))), std::move (item));
+        if (leftOut) emitError ("Some blocks were left out: this song has no track with their name.");
         return done();
     }
 
@@ -226,8 +353,7 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
     }
 
     const auto trackId = textOf (prop (payload, "trackId"));
-    const auto track = std::find_if (song->tracks.begin(), song->tracks.end(),
-                                     [&] (const auto& candidate) { return candidate.trackId == trackId; });
+    const auto track = trackOf (trackId);
     if (track == song->tracks.end()) { emitError ("Unknown track."); return true; }
 
     if (cmd == "setSongTrack")
@@ -261,7 +387,7 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
         return done();
     }
 
-    // setSongBlock: action new | put | move | own | length | remove, on this track in this section.
+    // setSongBlock: action new | put | own | length | remove, on this track in this section.
     const auto action = textOf (prop (payload, "action"));
     auto* scene = performance.findScene (textOf (prop (payload, "sceneId")));
     if (scene == nullptr) { emitError ("Unknown section."); return true; }
@@ -276,11 +402,7 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
     };
     const auto addBlock = [&] (perf::Pattern pattern)
     {
-        if (performance.clips.size() >= (size_t) perf::PerformanceEngine::maxClips)
-        {
-            emitError ("There is no room for more blocks. Remove some you no longer use.");
-            return;
-        }
+        if (! roomForClips (1)) return;
         perf::Clip clip;
         clip.clipId = cb::uuid();
         clip.trackId = trackId;
@@ -297,19 +419,7 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
     else if (action == "own" && present != nullptr)
     {
         if (const auto* source = performance.findPattern (present->patternId))
-        {
-            auto own = *source;
-            own.patternId = cb::uuid();
-            own.name = track->name + " " + scene->name;
-            for (auto& lane : own.lanes)
-            {
-                const auto was = lane.laneId;
-                lane.laneId = cb::uuid();
-                for (auto& other : own.lanes)
-                    if (other.lockSourceLaneId == was) other.lockSourceLaneId = lane.laneId;
-            }
-            addBlock (std::move (own));
-        }
+            addBlock (ownPattern (*source, track->name + " " + scene->name));
     }
     else if (action == "length" && present != nullptr)
     {
@@ -333,20 +443,12 @@ bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv
                     for (size_t i = old.size(); i < lane.steps.size(); ++i) lane.steps[i] = old[i % old.size()];
             }
     }
-    else if (action == "put" || action == "move")
+    else if (action == "put")
     {
-        std::string clipId = textOf (prop (payload, "clipId"));
-        auto* from = performance.findScene (textOf (prop (payload, "fromSceneId")));
-        if (from != nullptr)
-            if (const auto* moved = blockOf (performance, *from, trackId)) clipId = moved->clipId;
+        const auto clipId = textOf (prop (payload, "clipId"));
         const auto* clip = performance.findClip (clipId);
         if (clip == nullptr || clip->trackId != trackId) { emitError ("Unknown block."); return true; }
-        if (from != scene)
-        {
-            // Onto another block they trade places, so nothing is lost by dropping.
-            if (action == "move" && from != nullptr) replace (*from, clipId, presentId);
-            replace (*scene, presentId, clipId);
-        }
+        replace (*scene, presentId, clipId);
     }
     else if (action == "remove")
         replace (*scene, presentId, {});
@@ -439,12 +541,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             return true;
 
         auto& performance = const_cast<Performance&> (rack->getPerformance());
-        if (performance.grooves.size() >= 32)
-        {
-            emitError ("Remove a groove before keeping another one.");
-            return true;
-        }
-
         const auto* pattern = performance.findPattern (
             textOf (prop (payload, "patternId")));
         if (pattern == nullptr)
@@ -465,7 +561,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         }
 
         groove.grooveId = cb::uuid();
-        performance.grooves.push_back (std::move (groove));
+        keepGroove (std::move (groove));
         savePerformance();
         emitState();
         return true;
@@ -480,12 +576,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         if (cmd == "importGrooveTemplate")
         {
-            if (performance.grooves.size() >= 32)
-            {
-                emitError ("Remove a groove before importing another one.");
-                return true;
-            }
-
             perf::GrooveTemplate groove;
             groove.grooveId = cb::uuid();
             groove.name = firstCharacters (txt::trim (textOf (propOr (payload, "name", "Imported groove"))), 80);
@@ -515,19 +605,14 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                     groove.velocityMultipliers.push_back (clampTo (0.25f, 2.0f,
                                                                     (float) doubleOf (value)));
                 }
-            performance.grooves.push_back (std::move (groove));
+            keepGroove (std::move (groove));
         }
         else
         {
             const auto grooveId = textOf (prop (payload, "grooveId"));
-            int grooveIndex = -1;
-            for (int i = 0; i < performance.grooves.size(); ++i)
-                if (performance.grooves[i].grooveId == grooveId)
-                {
-                    grooveIndex = i;
-                    break;
-                }
-            if (grooveIndex < 0)
+            const auto grooves = allGrooves();
+            const auto groove = std::find_if (grooves.begin(), grooves.end(), [&] (const auto& one) { return one.grooveId == grooveId; });
+            if (groove == grooves.end())
             {
                 emitError ("Unknown groove template.");
                 return true;
@@ -535,12 +620,12 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
             if (cmd == "removeGrooveTemplate")
             {
-                if (performance.grooves[grooveIndex].source == "factory")
+                if (groove->source == "factory")
                 {
                     emitError ("Factory grooves cannot be removed.");
                     return true;
                 }
-                performance.grooves.erase (performance.grooves.begin() + (grooveIndex));
+                dropKept (grooveId);
             }
             else
             {
@@ -551,7 +636,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                     emitError ("Unknown pattern.");
                     return true;
                 }
-                perf::applyGrooveTemplate (*pattern, performance.grooves[grooveIndex],
+                perf::applyGrooveTemplate (*pattern, *groove,
                     clampTo (0.0f, 1.0f,
                         (float) doubleOf (propOr (payload, "amount", 1.0))),
                     boolOf (propOr (payload, "applyVelocity", true)));
@@ -570,12 +655,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             return true;
 
         auto& performance = const_cast<Performance&> (rack->getPerformance());
-        if (performance.gestureShapes.size() >= 32)
-        {
-            emitError ("Remove a gesture before keeping another one.");
-            return true;
-        }
-
         const auto* pattern = performance.findPattern (
             textOf (prop (payload, "patternId")));
         if (pattern == nullptr)
@@ -597,7 +676,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         }
 
         shape.gestureId = cb::uuid();
-        performance.gestureShapes.push_back (std::move (shape));
+        keepShape (std::move (shape));
         savePerformance();
         emitState();
         return true;
@@ -612,12 +691,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         if (cmd == "importGestureShape")
         {
-            if (performance.gestureShapes.size() >= 32)
-            {
-                emitError ("Remove a gesture before importing another one.");
-                return true;
-            }
-
             perf::GestureShape shape;
             shape.gestureId = cb::uuid();
             shape.name = firstCharacters (txt::trim (textOf (propOr (payload, "name", "Imported gesture"))), 80);
@@ -637,19 +710,14 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                            "not a movement.");
                 return true;
             }
-            performance.gestureShapes.push_back (std::move (shape));
+            keepShape (std::move (shape));
         }
         else
         {
             const auto gestureId = textOf (prop (payload, "gestureId"));
-            int gestureIndex = -1;
-            for (int i = 0; i < performance.gestureShapes.size(); ++i)
-                if (performance.gestureShapes[i].gestureId == gestureId)
-                {
-                    gestureIndex = i;
-                    break;
-                }
-            if (gestureIndex < 0)
+            const auto shapes = allShapes();
+            const auto shape = std::find_if (shapes.begin(), shapes.end(), [&] (const auto& one) { return one.gestureId == gestureId; });
+            if (shape == shapes.end())
             {
                 emitError ("Unknown gesture shape.");
                 return true;
@@ -657,12 +725,12 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
 
             if (cmd == "removeGestureShape")
             {
-                if (performance.gestureShapes[gestureIndex].source == "factory")
+                if (shape->source == "factory")
                 {
                     emitError ("Factory gestures cannot be removed.");
                     return true;
                 }
-                performance.gestureShapes.erase (performance.gestureShapes.begin() + (gestureIndex));
+                dropKept (gestureId);
             }
             else
             {
@@ -676,7 +744,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 // A gesture goes on ONE named lane, unlike a groove, which is the timing of a
                 // whole pattern. A filter sweep is a movement of one thing.
                 if (! perf::applyGestureShape (*pattern,
-                                               performance.gestureShapes[gestureIndex],
+                                               *shape,
                                                textOf (prop (payload, "laneId")),
                                                clampTo (0.0f, 1.0f,
                                                    (float) doubleOf (propOr (payload, "amount", 1.0)))))
@@ -940,7 +1008,6 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         const auto id=textOf (prop (payload, "patternId"));
         const auto* pattern=rig.findPattern(id);
         if (!pattern || !transport.isPlaying()) { emitError("Play along with the running transport before taking the groove."); return true; }
-        if(rig.grooves.size()>=32){emitError("Remove a groove before keeping another one.");return true;}
         const int bars=clampTo(1,16,intOf (propOr (payload, "bars", 4)));
         int size=clampTo(1,64,roundToInt(transport.barLengthPpq()*4));
         const double end=transport.getPositionPpq(), start=end-bars*transport.barLengthPpq();
@@ -979,7 +1046,7 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
             groove.timingOffsets.push_back (n<2?0.0f:(float)(timing[(size_t)i]/n));
             groove.velocityMultipliers.push_back (n<2||!dynamics?1.0f:clampTo(.25f,2.0f,(float)(strength[(size_t)i]/n)));
         }
-        rig.grooves.push_back (std::move(groove));savePerformance();emitState();return true;
+        keepGroove (std::move(groove));savePerformance();emitState();return true;
     }
     if (cmd == "kitRelease") { releaseBuildPad (textOf (prop (payload, "key"))); return true; }
     if (cmd == "kitEraseSteps")
@@ -1754,6 +1821,20 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
     // than one step, and is one thing to undo.
     if (cmd == "setStep" || cmd == "toggleStep" || cmd == "setSteps")
     {
+        // Several lanes of one pattern: one edit, so one step to undo.
+        if (const auto* lanes = arrayOf (prop (payload, "lanes")))
+        {
+            for (const auto& each : *lanes)
+            {
+                cv::Object one;
+                one.set ("patternId", prop (payload, "patternId"));
+                one.set ("laneId", prop (each, "laneId"));
+                one.set ("steps", prop (each, "steps"));
+                handlePatternCommands (cmd, cv::Value (std::move (one)));
+            }
+            return true;
+        }
+
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         auto* pattern = performance.findPattern (textOf (prop (payload, "patternId")));
         auto* lane = pattern != nullptr
@@ -2579,74 +2660,6 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
         savePerformance();
         refreshSetlistPreloads();
         emitState();
-        return true;
-    }
-
-    if (cmd == "exportSectionMarkers")
-    {
-        if (! requireFeature (cl::Feature::scenesAndSetlists)) return true;
-        const auto& performance = rack->getPerformance();
-        const auto& songs = performance.setlist.items;
-        const auto id = textOf (prop (payload, "itemId"));
-        const auto song = std::find_if (songs.begin(), songs.end(), [&] (const auto& item) { return item.itemId == id; });
-        if (song == songs.end() || song->sections.items.empty())
-        {
-            emitError ("Choose a song with sections to export.");
-            return true;
-        }
-        if (! options.pickDocumentFile) { emitError ("Saving MIDI files is unavailable."); return true; }
-
-        Performance stored;
-        const Performance* source = &performance;
-        if (! song->rackRecordId.empty())
-        {
-            ensureLibrary();
-            const auto* record = library->find (song->rackRecordId);
-            if (! record || record->type != "rack"
-                || ! Performance::fromVar (fromJson (record->rackManifestJson), stored))
-            {
-                emitError ("Cannot export markers because the song's saved rack is missing or unreadable.");
-                return true;
-            }
-            source = &stored;
-        }
-        const auto& transport = rack->getEngine().getTransport();
-        const int numerator = source == &stored ? stored.transport.timeSignatureNumerator : transport.getTimeSignatureNumerator();
-        const int denominator = source == &stored ? stored.transport.timeSignatureDenominator : transport.getTimeSignatureDenominator();
-        auto tempo = song->tempo > 0 ? song->tempo : (source == &stored ? stored.transport.tempo : transport.getTempo());
-        if (const auto* scene = source->findScene (song->sceneId); scene && scene->tempo > 0) tempo = scene->tempo;
-        constexpr int ticksPerQuarter = 480;
-        // ported: the track was the old framework's timed sequence; (tick, message) pairs now.
-        std::vector<std::pair<double, cm::MidiMessage>> track;
-        track.emplace_back (0.0, cm::MidiMessage::timeSignatureMetaEvent (numerator, denominator));
-        track.emplace_back (0.0, cm::MidiMessage::textMetaEvent (3, song->name));
-        double tick = 0;
-        for (const auto& section : song->sections.items)
-        {
-            auto name = section.name;
-            const auto* scene = source->findScene (section.sceneId);
-            if (scene && name.empty()) name = scene->name;
-            const double nextTempo = scene && scene->tempo > 0 ? scene->tempo : tempo;
-            if (tick == 0 || nextTempo != tempo)
-                track.emplace_back (tick, cm::MidiMessage::tempoMetaEvent (
-                    roundToInt (60000000.0 / clampTo (20.0, 300.0, nextTempo))));
-            tempo = nextTempo;
-            track.emplace_back (tick, cm::MidiMessage::textMetaEvent (6, name.empty() ? "Section" : name));
-            tick += ticksPerQuarter * (4.0 * numerator / denominator) * std::max (1, section.bars);
-        }
-        track.emplace_back (tick, cm::MidiMessage::endOfTrack());
-        auto bytes = singleTrackMidiFile (std::move (track), ticksPerQuarter);
-        if (bytes.empty()) { emitError ("Could not encode section markers."); return true; }
-        const auto slug = txt::trim (legalFileName (song->name));
-        options.pickDocumentFile (true, "Export song sections as MIDI markers", "*.mid",
-            (slug.empty() ? std::string ("Song") : slug) + " markers.mid",
-            [this, aliveToken = alive, bytes = std::move (bytes)] (const std::string& path)
-            {
-                if (! aliveToken->load() || path.empty()) return;
-                const fs::path target = cb::pathFromUtf8 (path);
-                if (! writeTextAtomically (target, std::string_view (reinterpret_cast<const char*> (bytes.data()), bytes.size())))
-                    emitError ("Could not write section markers to " + path);
-            });
         return true;
     }
 

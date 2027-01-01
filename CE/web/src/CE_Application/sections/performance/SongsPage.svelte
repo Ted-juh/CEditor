@@ -7,9 +7,9 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, exportSong, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
-    removeArrangementItem, setArrangementItem,
+    copyOfSongSection, removeArrangementItem, setArrangementItem,
   } from '../../stores/instrumentHost.js';
   import { dropIndex, songSummary, totalBars } from '../../utils/songSections.js';
   import { parseSongLength } from '../../utils/stageScreen.js';
@@ -17,6 +17,8 @@
   import { hostPlayhead } from '../../utils/playhead.js';
   import { sectionAt, songOnPage, songPlace } from '../../utils/songTransport.js';
   import TransportButtons from '../TransportButtons.svelte';
+  import SavedPiece from '../SavedPiece.svelte';
+  import SongExport from './SongExport.svelte';
   import SongGrid from './SongGrid.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import TrackChords from './TrackChords.svelte';
@@ -57,6 +59,14 @@
     addNewSong(freshName(`Song ${songs.length + 1}`, songs.map((s) => s.name)));
   }
 
+  // A song opened from its file comes at the end of the set, and is the one on the page.
+  let openedAt = $state(-1);
+  $effect(() => {
+    if (openedAt < 0 || songs.length <= openedAt) return;
+    pickedSongId = songs[songs.length - 1].itemId;
+    openedAt = -1;
+  });
+
   // The transport, here and in the header, works on the song that is open.
   const playable = $derived(song?.sections.length ? song.itemId : '');
   $effect(() => { songOnPage.set(playable); return () => songOnPage.set(''); });
@@ -72,6 +82,8 @@
     return { index: at.index, progress: beats / (section.bars * barLength), name: section.name, bars: section.bars,
       bar: bar + 1, beat: Math.floor((beats - bar * barLength) / beatLength) + 1 };
   });
+
+  const exporting = $derived(['waiting', 'recording', 'ringing'].includes(performance.songExport.phase));
 
   let assignment = $state(null);
   let hover = $state('');
@@ -165,6 +177,9 @@
         <span class="label">The set · {songs.length} {songs.length === 1 ? 'song' : 'songs'}{plannedTotal ? ` · ${clock(plannedTotal)}` : ''}</span>
         <button type="button" class="primary" data-testid="setlist-add-song" title="Add a song to the end of the set" onclick={addSong}>+ Song</button>
       </div>
+      <div class="set-saved"><span class="label">Saved songs</span>
+        <SavedPiece kind="song" label="Song" id={song?.itemId} suggested={song?.name} showName={false} nosave={song ? '' : 'Pick a song first'}
+          onopened={() => (openedAt = songs.length)} /></div>
       {#if songs.length === 0}
         <div class="empty-hint">No songs yet. <strong>+ Song</strong> starts one, with a track for every instrument in your rack.</div>
       {/if}
@@ -245,13 +260,20 @@
           <div class="timeline-head">
             <span class="label">Sections{song.sections.length ? ` · ${totalBars(song.sections)} bars` : ''}</span>
             {#if song.sections.length}
-              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a section or a block to move it · Ctrl+drag a block to use it in both · click to open it'}</span>
+              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Click to open · drag to move · Ctrl+drag a block to copy · Ctrl+click for more blocks · right-click for the menu'}</span>
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
-              <button type="button" onclick={() => exportSectionMarkers(song.itemId)}>Export MIDI markers…</button>
+              <span class="label">Export</span>
+              <button type="button" data-testid="song-export-wav" disabled={exporting} title="Plays the song once and saves what you hear as a WAV file"
+                      onclick={() => exportSong(song.itemId, 'wav')}>WAV…</button>
+              <button type="button" data-testid="song-export-midi" title="Every track's notes, the tempo and the section names, to open in another program"
+                      onclick={() => exportSong(song.itemId, 'midi')}>MIDI…</button>
+              <button type="button" title="Only the tempo and the section names, as a MIDI file"
+                      onclick={() => exportSong(song.itemId, 'markers')}>Markers…</button>
             {/if}
           </div>
+          <SongExport file={performance.songExport} at={exporting && performance.songExport.songId === song.itemId && place ? { bar: totalBars(song.sections.slice(0, place.index)) + place.bar, bars: totalBars(song.sections) } : null} />
           {#if place}
             <div class="song-transport">
               <TransportButtons />
@@ -322,6 +344,8 @@
                             onchange={(bars) => setArrangementItem(section.itemId, { bars }, song.itemId)} />
               </div>
               <span class="spacer"></span>
+              <button type="button" data-testid="song-section-copy" title="The same section again with blocks of its own, to change into a second one"
+                      onclick={() => copyOfSongSection(song.itemId, freshName(section.name, song.sections.map((s) => s.name)), song.sections.indexOf(section) + 1, section.itemId)}>Duplicate section</button>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
                       onclick={() => { removeArrangementItem(section.itemId, song.itemId); picked = null; }}>Remove section</button>
               {#key section.itemId}<CommandSequenceEditor owner={{ownerKind:"section",ownerId:section.itemId,songId:song.itemId}} steps={section.commandSteps}/>{/key}
@@ -408,7 +432,9 @@
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }
   .before-show { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
   .set-head, .song-head, .timeline-head, .song-foot, .add-row, .section-editor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .set-head { justify-content: space-between; margin-bottom: 6px; }
+  .set-head { flex-wrap: nowrap; } .set-head button { flex: none; white-space: nowrap; }
+  .set-head .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-head, .set-saved { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .label { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--host-text-dim, #6c7783); }
   .hint { font-size: 11px; color: var(--host-text-dim, #6c7783); }
   .spacer { flex: 1; }

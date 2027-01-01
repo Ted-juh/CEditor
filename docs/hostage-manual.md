@@ -101,8 +101,19 @@ them (…)".
 **Removing things.** Removing a part, a plugin, a pattern and most other things asks for a second
 click within five seconds before it happens; many buttons say **Confirm** while they wait.
 
-**Saving.** There is no Save command. HoSTage saves the rack, its pages, scenes and songs by itself
-after every change. To keep a copy, use **Save rack** (see [Saving and presets](#saving-and-presets)).
+**Saving.** HoSTage keeps everything as it is after every change, so closing it loses nothing. Two things
+can be saved under a name and opened again, each with **New**, **Open**, **Save** and **Save as**:
+
+- a **rack**, on the **Rack** page: the instruments and effects, the mixer, zones, control pages, macros,
+  modulation and tuning;
+- a **show**, in the row at the top: your songs, the Launcher and your recordings, with the rack they play on.
+
+An orange dot means: changed since it was saved. Opening another rack or show asks first when there is
+something to save.
+
+Opening another **rack** keeps your songs. Each track looks for an instrument with the same name in the
+new rack; a track that finds none says **choose an instrument**. **Undo** brings the old rack back.
+**New show** empties the songs, the Launcher and the recordings, and keeps the rack.
 
 ## 3. Plugins
 
@@ -302,9 +313,10 @@ its audio comes back on).
 
 ### Saving and presets
 
-The rack saves itself after every change. To keep things in the library, use **Save preset** (or
-**Save patch** for a hardware part), **Save chain** (the part with its MIDI and audio effects) and
-**Save rack** (everything). They then appear in [Sounds](#5-sounds).
+To keep a sound in the library, use **Save preset** (or **Save patch** for a hardware part) or **Save
+chain** (the part with its MIDI and audio effects). The whole rack is saved with the buttons after its
+name, above the parts. Saving under a name that is taken replaces that rack. All of them then appear in
+[Sounds](#5-sounds), where a saved rack can be renamed, duplicated or deleted.
 
 ### When a plugin crashes
 
@@ -417,7 +429,8 @@ The pattern itself has a name, **Swing**, a **Seed** for its random parts (**NEW
 **Variations**: **Create B/C/D** makes three variations, **Subtle**, **Balanced** or **Bold**. The
 **groove** bar puts the feel of a groove on the pattern — choose one, its **Strength** and whether it
 shapes the **Velocity accents** too, and press **Apply**. **Steal this feel** keeps this pattern's own
-feel as a groove for other patterns; **Import JSON…** loads one.
+feel as a groove for other patterns; **Import JSON…** loads one. Grooves you keep this way
+are there in every rack and every show, and so are the movements you keep under **Gestures**.
 
 ### Launcher
 
@@ -458,6 +471,10 @@ any of your LFOs, envelopes, MSEGs, random sources and macros — then the desti
 which you route in the Matrix. A MIDI LFO can also go straight to a hardware synth, as a CC, NRPN or
 SysEx message: **+ Output** on the LFO (there must be a hardware part).
 
+Each of them has **Open**, **Save** and **Save as**, next to its name. Open shows only its own kind, MSEGs on
+an MSEG, and puts the saved one in this card. The card keeps its routes, whether it is on, and an LFO its
+hardware outputs. **Undo** brings back what was there.
+
 ### Tuning
 
 The **Microtuning Manager** retunes the instruments: **Import Scala .scl** for a scale, the root note
@@ -474,6 +491,19 @@ retuned; the MTS device ID and program are set here.
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
 - its **sections** and **tracks** (below).
 
+**Saving a song on its own.** **Saved songs**, over the list, has **Open**, **Save** and **Save as**. Save
+keeps the song in a file of its own: its sections, tracks and blocks, its tempo, notes and cues, and which
+rack it has. Open puts a copy at the end of the set, in any rack and any show; its tracks look for
+instruments with the same names. Changing that copy does not change the saved song until you press **Save**.
+The same three buttons are in the block you have open: a **drum grid**, **notes** or **chords** saved there can
+be opened in a block of another song. Open shows only what fits: a drum grid on a **Drums** track, chords on
+a **Chords** track. It replaces what is in the block, and **Undo** brings that back. The drum grid is the
+rhythm; the sounds are the instrument's. Under **Patterns** the buttons save a whole pattern with all its
+lanes, and Open adds one to the list.
+
+An orange dot on **Save** means: changed since it was saved. Backing files are not copied into it: the song
+remembers which ones it plays.
+
 **Playing a song.** The buttons over the sections are the same ones as in the header:
 
 - **Play** starts where the white line is. The line runs over the song, and over the block you have open.
@@ -483,20 +513,46 @@ retuned; the MTS device ID and program are set here.
 - Click a **bar number** over the sections to put the line there, also halfway through a section. While the
   song plays, it jumps there.
 
+**A song as a file.** Over the sections, after **Export**:
+
+- **WAV…** plays the song once from the top and saves what leaves the main output, in 24 bits. It takes as long
+  as the song. Hardware synths, live inputs and whatever you play along are in it; a track set to
+  **You play** is silent unless you play it. It goes on until the last
+  reverb is gone. **Stop** or **Cancel** throws it away. Parts with an output of their own are added; a
+  headphone mix is not.
+- **MIDI…** saves every track's notes with the tempo and the section names, to open in another program. It has
+  what the instruments receive, so what an arpeggiator makes of a chord is in it, and so are the **You play** tracks. It is
+  ready at once.
+- **Markers…** saves only the tempo and the section names.
+
+In a DAW, record or export HoSTage's track there.
+
 **Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
 each other. Where they cross is a block: what that track plays in that section.
 
 - **+ Section** adds a new one, or plays one again. A section that plays twice is one section: change
   it once and it changes everywhere. Drag a section to move it, drag its right edge to change its
-  length, click it for its name, lyrics and chords, or to remove it.
+  length, click it for its name, lyrics and chords, or to remove it. **Duplicate section** makes it
+  again with blocks of its own, to change into a second verse.
 - A new song has a track for every instrument in the rack. Click a track to name it (Bass, Lead) or to
   give it another instrument; **+ Track** adds one that plays **Notes**, **Chords** or **Drums**. Two
   tracks may play the same instrument.
 - Click an empty place and **+ New block** to write there, in the piano roll or on the drum grid
   underneath. **Bars** is how long the block is before it repeats. Or pick a block the track has
   already.
-- Drag a block to another section to move it, and hold Ctrl to use it in both. A block that plays in
-  more places changes in all of them; **Make this one different** gives the section its own copy.
+- Drag a block to another section or track to move it, and hold Ctrl to copy it. Notes go to notes,
+  drums to drums and chords to chords. A copy is a block of its own: change one and the other stays.
+- Ctrl+click selects more blocks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste them, Ctrl+D copies
+  them to the next section and Delete removes them. A right click shows the same in a menu. The keys
+  work on a whole section too, after you click its name.
+- To play the same block in more places, copy it and choose **Paste as the same block** on its own
+  track. It then changes everywhere at once, until **Make this one different** gives a section its
+  own copy.
+- **Selecting notes.** Choose **Select** above the notes and drag a box round them, or hold Shift and
+  drag while you draw. Drag them to move them, or use the arrow keys; Shift with ↑ or ↓ moves them an
+  octave. Ctrl+C, Ctrl+X, Ctrl+V and Delete work as they do on blocks, also from one block to another.
+  Ctrl+D repeats them right after themselves and Ctrl+A selects everything. With **Select**, click an
+  empty place first to paste there. Drum steps and chords work the same way.
 - **Chords.** A block on a **Chords** track shows its chords as boxes. Choose the **Key** and click a
   chord to add it, a bar long. Drag a box to move it and its end to change its length. Click one to
   make it another chord: from the key, or with its own root, kind, lowest note and octave.
@@ -915,14 +971,14 @@ A **show** is a whole evening in one file. It holds:
 - captured hardware patches;
 - the controller description, and which CTRL49 stage pages are on;
 - every sound from the library that a song, a morph or a page points at. A song that loads its own
-  rack ("Save rack") takes that rack with it.
+  saved rack takes that rack with it.
 
 Plug-ins are never in a show. It names the ones it needs.
 
 - **Save as new show** keeps the rig as a show under the name you type. **Save show** saves the open
   show again.
 - The list shows every show this HoSTage knows. **Open** switches to one. If the open show has
-  changes that are not saved, **Open** asks for a second click, because those changes are lost.
+  changes that are not saved, HoSTage asks whether to save them first.
 - **Delete** removes a show, after a second click. Shows that came with the program are marked
   **built in** and cannot be deleted. Saving one keeps your own copy in its place.
 - After you open a show whose plug-ins are not installed here, HoSTage says so: "This show needs
@@ -1157,8 +1213,8 @@ DAW lists it as the instrument **HoSTage**, by Modus Operandi. Put it on an inst
 the whole rack plays from that one track: layers, splits, effects and songs.
 
 - **The rack is saved in your DAW's project.** Each HoSTage in a project has a rack of its own, and
-  starts empty. To use a rack you already have, save it in the HoSTage program with **Save rack** and
-  load it here from **Sounds**.
+  starts empty. To use a rack you already have, save it in the HoSTage program and open it here, on
+  the **Rack** page.
 - **Tempo, play and stop come from the DAW.** Press play there to run a song or a pattern.
 - **Outputs**: the main pair and three more (3-4, 5-6, 7-8), which your DAW may want switched on first.
   There is also a stereo **Live input**.

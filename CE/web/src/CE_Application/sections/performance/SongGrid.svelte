@@ -1,16 +1,19 @@
 <script>
   /**
    * The song: sections across, tracks down. Drag a section to another place, or its right edge for
-   * its length; drag a block to another section, with Ctrl to use it in both. A click opens what
-   * you clicked underneath.
+   * its length; drag a block to another section or track, with Ctrl to copy it. Ctrl+click selects
+   * more blocks, and a right click shows what can be done with them. A click opens what you
+   * clicked underneath.
    */
   import { barsFromDrag, dropIndex, sceneColour } from '../../utils/songSections.js';
-  import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, leadTrack, patternBeats, patternOf } from '../../utils/songGrid.js';
+  import { SECTION_NAMES, blockAt, blockPicture, distinctSections, freshName, leadTrack, moveEdit, patternBeats, patternOf, shiftCells } from '../../utils/songGrid.js';
+  import { pasteNotes, picking } from '../../utils/notePicks.svelte.js';
   import Playhead from './Playhead.svelte';
+  import SongMenu from './SongMenu.svelte';
   import { notesOf } from '../../utils/noteGrid.js';
   import { chordName } from '../../utils/chordBuilder.js';
   import { hostPartTitle } from '../../utils/hostTargetContext.js';
-  import { addArrangementItem, addSongSection, moveArrangementItem, moveSong, moveSongTrack, setArrangementItem, setSongBlock } from '../../stores/instrumentHost.js';
+  import { addArrangementItem, addSongSection, copyOfSongSection, copySongBlocks, copySongSection, moveArrangementItem, moveSong, moveSongTrack, removeArrangementItem, setArrangementItem, setSongBlocks } from '../../stores/instrumentHost.js';
 
   let { performance, song, parts, playing = false, place = null, picked = null, onpick = () => {}, onaddtrack = () => {} } = $props();
   // picked: { kind: 'section', itemId } | { kind: 'track', trackId } | { kind: 'block', trackId, itemId }
@@ -46,6 +49,7 @@
   }
   function sectionDown(event, section, index) {
     if (event.button !== 0) return;
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture?.(event.pointerId);
     moving = { itemId: section.itemId, from: index, to: index, startX: event.clientX, moved: false };
   }
@@ -58,11 +62,11 @@
   function sectionUp() {
     if (!moving) return;
     if (moving.moved && moving.to !== moving.from) moveArrangementItem(moving.itemId, moving.to, song.itemId);
-    else if (!moving.moved) onpick({ kind: 'section', itemId: moving.itemId });
+    else if (!moving.moved) openSection(moving.itemId);
     moving = null;
   }
   function sectionKey(event, section, index) {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onpick({ kind: 'section', itemId: section.itemId }); return; }
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openSection(section.itemId); return; }
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!event.altKey || !by || playing) return;
     event.preventDefault();
@@ -104,24 +108,152 @@
   const pointMove = (event) => { if (!playing && event.buttons === 1 && pointedAt >= 0) point(event); };
 
   // ---- blocks -------------------------------------------------------------------------------
-  let carry = $state(null);     // { trackId, from, over, x, y, moved, copy }
-  function blockDown(event, track, section, clip) {
+  // A cell is { trackId, sceneId }: a section that comes back is one place.
+  const same = (a, b) => a.trackId === b.trackId && a.sceneId === b.sceneId;
+  const holds = (cells, trackId, sceneId) => cells.some((c) => c.trackId === trackId && c.sceneId === sceneId);
+  const clipAt = (cell) => blockAt(performance, cell.sceneId, cell.trackId);
+  const rowAt = (cell) => song.tracks.findIndex((t) => t.trackId === cell.trackId);
+  const columnAt = (cell) => distinct.findIndex((s) => s.sceneId === cell.sceneId);
+  let chosen = $state([]);      // the cells that are selected
+  let carry = $state(null);     // { cell, itemId, cells, x, y, ctrl, moved, copy, down, on, to }
+  let menu = $state(null);
+  let notice = $state('');
+  const filled = $derived(chosen.filter((cell) => blockAt(performance, cell.sceneId, cell.trackId)));
+  const songId = $derived(song.itemId);      // an id, so an edit keeps what is selected
+  $effect(() => { songId; chosen = []; notice = ''; });
+
+  function choose(cells, itemId) {
+    chosen = cells;
+    notice = '';
+    if (cells.length === 1) onpick({ kind: 'block', trackId: cells[0].trackId, itemId: itemId ?? song.sections.find((s) => s.sceneId === cells[0].sceneId).itemId });
+  }
+  function openSection(itemId) { chosen = []; notice = ''; onpick({ kind: 'section', itemId }); }
+
+  function blockDown(event, track, section) {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    carry = { trackId: track.trackId, itemId: section.itemId, from: clip ? section.sceneId : '', over: '', x: event.clientX, y: event.clientY, moved: false, copy: false };
+    event.currentTarget.focus({ preventScroll: true });
+    const cell = { trackId: track.trackId, sceneId: section.sceneId };
+    carry = { cell, itemId: section.itemId, cells: !clipAt(cell) ? [] : holds(filled, cell.trackId, cell.sceneId) ? [...filled] : [cell],
+      x: event.clientX, y: event.clientY, ctrl: event.ctrlKey || event.metaKey, moved: false, copy: false, down: 0, on: 0, to: null };
   }
   function blockMove(event) {
-    if (!carry || !carry.from || (!carry.moved && Math.hypot(event.clientX - carry.x, event.clientY - carry.y) < 6)) return;
-    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]');
-    carry = { ...carry, moved: true, copy: event.ctrlKey || event.metaKey,
-      over: cell?.dataset.track === carry.trackId ? cell.dataset.cell : '' };
+    if (!carry?.cells.length || (!carry.moved && Math.hypot(event.clientX - carry.x, event.clientY - carry.y) < 6)) return;
+    const at = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-cell]')?.dataset;
+    const over = at && { trackId: at.track, sceneId: at.cell };
+    const down = over ? rowAt(over) - rowAt(carry.cell) : 0, on = over ? columnAt(over) - columnAt(carry.cell) : 0;
+    carry = { ...carry, moved: true, copy: event.ctrlKey || event.metaKey, down, on, to: down || on ? shiftCells(song, carry.cells, down, on) : null };
   }
-  function blockUp() {
+  function blockUp(event) {
     if (!carry) return;
-    const { trackId, itemId, from, over, moved, copy } = carry;
+    const { cell, itemId, cells, ctrl, moved, down, on, to } = carry;
     carry = null;
-    if (!moved) onpick({ kind: 'block', trackId, itemId });
-    else if (over && over !== from) setSongBlock(song.itemId, trackId, over, copy ? 'put' : 'move', { fromSceneId: from });
+    if (!moved && ctrl) {
+      if (cells.length) chosen = holds(chosen, cell.trackId, cell.sceneId) ? chosen.filter((c) => !same(c, cell)) : [...filled, cell];
+    } else if (!moved) choose([cell], itemId);
+    else if (to) {
+      setSongBlocks(song.itemId, event.ctrlKey || event.metaKey
+        ? { blocks: cells.map((from, i) => ({ ...to[i], clipId: clipAt(from).clipId })) } : moveEdit(performance, song, cells, down, on));
+      choose(to);
+    }
+  }
+
+  // ---- copy and paste: picking.clip holds what was copied last, here or in an editor below -----
+  const topLeft = (cells) => [Math.min(...cells.map(rowAt)), Math.min(...cells.map(columnAt))];
+  function copyBlocks() {
+    if (!filled.length) return false;
+    const [top, left] = topLeft(filled);
+    copySongBlocks(song.itemId, filled);
+    picking.clip = { kind: 'blocks', from: filled.map((cell) => ({ ...cell })),
+      cells: filled.map((cell) => ({ trackId: cell.trackId, kind: song.tracks[rowAt(cell)].kind, down: rowAt(cell) - top, on: columnAt(cell) - left })) };
+    return true;
+  }
+  const removeBlocks = () => { if (filled.length) setSongBlocks(song.itemId, { remove: filled }); };
+  /** Where what was copied would go: from the selected place on, or null where it does not fit. */
+  function places() {
+    if (picking.clip?.kind !== 'blocks' || !chosen.length) return null;
+    let [top, left] = topLeft(chosen);
+    const { from, cells } = picking.clip;
+    // Right after copying the originals are still selected: then it goes in the sections after them.
+    if (from.length === chosen.length && from.every((cell) => holds(filled, cell.trackId, cell.sceneId))) left += Math.max(...cells.map((c) => c.on)) + 1;
+    const to = cells.map((c) => ({ track: song.tracks[top + c.down], section: distinct[left + c.on], c }));
+    return to.every(({ track, section, c }) => track?.kind === c.kind && section)
+      ? to.map(({ track, section }) => ({ trackId: track.trackId, sceneId: section.sceneId })) : null;
+  }
+  const canBeSame = () => !!places()?.every((cell, i) => cell.trackId === picking.clip.cells[i].trackId);
+  function paste(asSame = false) {
+    const { clip } = picking;
+    notice = '';
+    if (!clip) return;
+    if (clip.kind === 'section') { if (!playing) pasteSection(); return; }
+    if (clip.kind !== 'blocks') { if (!pasteNotes()) notice = 'Click a block of the same kind first, then paste.'; return; }
+    const to = places();
+    if (!to) { notice = chosen.length ? 'It does not fit there. Notes go to notes, drums to drums, chords to chords.' : 'Click the place to paste it first.'; return; }
+    setSongBlocks(song.itemId, { blocks: to.map((cell, copied) => ({ ...cell, copied, same: asSame })) });
+    choose(to);
+  }
+  function duplicate() {
+    if (!filled.length) return;
+    const columns = filled.map(columnAt);
+    const to = shiftCells(song, filled, 0, Math.max(...columns) - Math.min(...columns) + 1);
+    if (!to) { notice = 'There is no section after it. Add one with + Section.'; return; }
+    setSongBlocks(song.itemId, { blocks: to.map((cell, i) => ({ ...cell, clipId: clipAt(filled[i]).clipId })) });
+    choose(to);
+  }
+
+  const openedSection = $derived(picked?.kind === 'section' ? song.sections.find((s) => s.itemId === picked.itemId) ?? null : null);
+  const nameFor = (name) => freshName(name, song.sections.map((s) => s.name));
+  function copySection() { copySongSection(song.itemId, openedSection.itemId); picking.clip = { kind: 'section', name: openedSection.name }; }
+  function removeSection() { removeArrangementItem(openedSection.itemId, song.itemId); onpick(null); }
+  function pasteSection() {
+    const at = openedSection ? song.sections.indexOf(openedSection) : chosen.length ? song.sections.findLastIndex((s) => s.sceneId === chosen[0].sceneId) : song.sections.length - 1;
+    copyOfSongSection(song.itemId, nameFor(picking.clip.name), at + 1);
+  }
+  const duplicateSection = () => copyOfSongSection(song.itemId, nameFor(openedSection.name), song.sections.indexOf(openedSection) + 1, openedSection.itemId);
+
+  function gridKey(event) {
+    if (event.altKey || event.target.closest('select')) return;
+    const key = event.key.toLowerCase();
+    const does = event.ctrlKey || event.metaKey
+      ? (openedSection ? !playing && { c: copySection, x: () => { copySection(); removeSection(); }, v: () => paste(), d: duplicateSection }[key]
+        : { c: copyBlocks, x: () => { if (copyBlocks()) removeBlocks(); }, v: () => paste(), d: duplicate,
+            a: () => (chosen = song.tracks.flatMap((t) => distinct.map((s) => ({ trackId: t.trackId, sceneId: s.sceneId }))).filter(clipAt)) }[key])
+      : key === 'delete' || key === 'backspace' ? (openedSection ? !playing && removeSection : removeBlocks)
+      : key === 'escape' && chosen.length > 1 ? () => (chosen = []) : null;
+    if (!does) return;
+    event.preventDefault();
+    event.stopPropagation();
+    notice = '';
+    does();
+  }
+  function blockMenu(event, track, section) {
+    event.preventDefault();
+    carry = null;
+    if (!holds(chosen, track.trackId, section.sceneId)) choose([{ trackId: track.trackId, sceneId: section.sceneId }], section.itemId);
+    const none = !filled.length;
+    menu = { x: event.clientX, y: event.clientY, items: [
+      { label: 'Cut', keys: 'Ctrl+X', disabled: none, run: () => { if (copyBlocks()) removeBlocks(); } },
+      { label: 'Copy', keys: 'Ctrl+C', disabled: none, run: copyBlocks },
+      { label: 'Paste', keys: 'Ctrl+V', disabled: !picking.clip || (picking.clip.kind === 'section' && playing), run: () => paste() },
+      { label: 'Paste as the same block', disabled: !canBeSame(), run: () => paste(true) },
+      null,
+      { label: 'Duplicate to the next section', keys: 'Ctrl+D', disabled: none, run: duplicate },
+      { label: 'Delete', keys: 'Del', disabled: none, run: removeBlocks },
+    ] };
+  }
+  function sectionMenu(event, section) {
+    event.preventDefault();
+    if (playing) return;
+    moving = null;
+    openSection(section.itemId);
+    menu = { x: event.clientX, y: event.clientY, items: [
+      { label: 'Cut', keys: 'Ctrl+X', run: () => { copySection(); removeSection(); } },
+      { label: 'Copy', keys: 'Ctrl+C', run: copySection },
+      { label: 'Paste after this section', keys: 'Ctrl+V', disabled: picking.clip?.kind !== 'section', run: pasteSection },
+      null,
+      { label: 'Duplicate', keys: 'Ctrl+D', run: duplicateSection },
+      { label: 'Delete', keys: 'Del', run: removeSection },
+    ] };
   }
   const trackKey = (event, index) => {
     const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -135,7 +267,8 @@
   };
 </script>
 
-<div class="wrap" data-testid="song-grid">
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="wrap" role="group" aria-label="Sections and tracks" data-testid="song-grid" onkeydown={gridKey}>
   <div class="grid" style:grid-template-columns={columns}>
     {#if song.sections.length}
       <div class="row ruler">
@@ -163,7 +296,7 @@
              style:--c={colour(section)} data-section data-testid="song-section" role="button" tabindex="0"
              aria-label={`${section.name}, ${bars(section)} bars`} title={playing ? '' : 'Drag to move it · click for its settings'}
              onpointerdown={(e) => sectionDown(e, section, index)} onpointermove={sectionMove} onpointerup={sectionUp}
-             onpointercancel={() => (moving = null)} onkeydown={(e) => sectionKey(e, section, index)}>
+             onpointercancel={() => (moving = null)} onkeydown={(e) => sectionKey(e, section, index)} oncontextmenu={(e) => sectionMenu(e, section)}>
           <b>{section.name}</b>
           <small>{bars(section)} {bars(section) === 1 ? 'bar' : 'bars'}</small>
           {#if !playing}
@@ -190,7 +323,7 @@
     {#each song.tracks as track, row (track.trackId)}
       <div class="row">
         <button type="button" class="track" class:leads={track.trackId === lead?.trackId} class:follows={lead && track.follow !== 'off'} class:picked={isPicked('track', track.trackId)} data-testid="song-track" title={`${track.follow !== 'off' && lead ? 'Follows the chords · ' : ''}Name and instrument · Alt+↑/↓ moves it`}
-                onclick={() => onpick({ kind: 'track', trackId: track.trackId })} onkeydown={(e) => trackKey(e, row)}>
+                onclick={() => { chosen = []; onpick({ kind: 'track', trackId: track.trackId }); }} onkeydown={(e) => trackKey(e, row)}>
           <b>{track.name}</b><small>{track.byHand ? 'You play · ' : ''}{sourceOf(track)}</small>
         </button>
         {#each song.sections as section, index (section.itemId)}
@@ -200,12 +333,13 @@
           {@const across = bars(section) * beatsPerBar}
           {@const chords = track.kind === 'chords' ? chordsIn(pattern) : ''}
           <button type="button" class="cell" class:filled={!!clip} class:chord={track.kind === 'chords'} data-cell={section.sceneId} data-track={track.trackId} data-testid="song-block"
-                  class:picked={isPicked('block', track.trackId, section.itemId)} class:over={carry?.moved && carry.over === section.sceneId && carry.trackId === track.trackId}
-                  class:carried={carry?.moved && carry.from === section.sceneId && carry.trackId === track.trackId}
+                  class:picked={isPicked('block', track.trackId, section.itemId)} class:chosen={filled.length > 1 && holds(filled, track.trackId, section.sceneId)}
+                  class:over={carry?.to && holds(carry.to, track.trackId, section.sceneId)} class:carried={carry?.moved && !carry.copy && holds(carry.cells, track.trackId, section.sceneId)}
                   class:now={playing && performance.arrangement.currentIndex === index && clip}
                   aria-label={`${track.name} in ${section.name}: ${clip ? clip.name : 'empty'}`}
-                  onpointerdown={(e) => blockDown(e, track, section, clip)} onpointermove={blockMove} onpointerup={blockUp} onpointercancel={() => (carry = null)}
-                  onclick={(e) => { if (e.detail === 0) onpick({ kind: 'block', trackId: track.trackId, itemId: section.itemId }); }}>
+                  oncontextmenu={(e) => blockMenu(e, track, section)}
+                  onpointerdown={(e) => blockDown(e, track, section)} onpointermove={blockMove} onpointerup={blockUp} onpointercancel={() => (carry = null)}
+                  onclick={(e) => { if (e.detail === 0) choose([{ trackId: track.trackId, sceneId: section.sceneId }], section.itemId); }}>
             {#if clip}
               {#if chords}<b class="chords">{chords}</b>
               {:else}
@@ -227,8 +361,11 @@
   </div>
   <button type="button" class="add-track" data-testid="song-add-track" onclick={onaddtrack}>+ Track</button>
   {#if song.sections.length === 0}<span class="hint">Start with <b>+ Section</b>: an Intro or a Verse. Then click where it crosses a track to write in it.</span>{/if}
-  {#if carry?.moved}<span class="hint">{carry.copy ? 'Use it in both sections' : 'Move it · hold Ctrl to use it in both'}</span>{/if}
+  {#if carry?.moved}<span class="hint">{carry.copy ? 'Copy' : 'Move · hold Ctrl to copy'}{carry.cells.length > 1 ? ` · ${carry.cells.length} blocks` : ''}</span>
+  {:else if notice}<span class="hint notice" role="status">{notice}</span>
+  {:else if filled.length > 1}<span class="hint">{filled.length} blocks selected</span>{/if}
 </div>
+<SongMenu bind:menu />
 
 <style>
   .wrap { overflow-x: auto; }
@@ -264,6 +401,7 @@
   :global(.host-workspace.host-workspace) .cell.filled.chord { background: #2b2a1f; border-color: #5b5130; }
   :global(.host-workspace.host-workspace) .cell.filled.now { background: #28403a; }
   :global(.host-workspace.host-workspace) .cell.over { border: 1px solid #fff; background: #2d3a46; }
+  :global(.host-workspace.host-workspace) .cell.chosen { box-shadow: 0 0 0 2px #fff; }
   .cell.carried { opacity: .5; }
   .cell span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cell svg { width: 100%; height: 18px; } .cell rect { fill: #9fb3c4; }
@@ -271,5 +409,6 @@
   .cell em { font-style: normal; font-size: 18px; text-align: center; color: #4c5966; }
   .cell:hover em { color: #cfe0ee; }
   .add-track { height: 34px; margin-top: 6px; padding: 0 14px; font-size: 13px; }
+  .hint.notice { color: #f0c98a; }
   .hint { margin-left: 12px; font-size: 13px; color: var(--skin-label, #98a4ae); }
 </style>

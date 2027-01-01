@@ -116,6 +116,8 @@ namespace
         return hash;
     }
 
+}
+
     /** Makes a folder and its parents; true when it is there afterwards (was createDirectory). */
     bool makeFolder (const fs::path& folder)
     {
@@ -151,6 +153,8 @@ namespace
         return std::chrono::duration_cast<std::chrono::milliseconds> (system.time_since_epoch()).count();
     }
 
+namespace
+{
     /** Whether `item` is somewhere inside `folder` (was isAChildOf). */
     bool isInsideFolder (const fs::path& item, const fs::path& folder)
     {
@@ -2393,6 +2397,8 @@ void InstrumentHostService::loadShowState()
         if (showChanged && showChangesSaved) showSaveDueMs = cb::nowMs() + 1500;
     }
     refreshShowList();
+    refreshSavedList();
+    refreshKept();
 }
 
 void InstrumentHostService::saveShowState() const
@@ -2694,8 +2700,14 @@ void InstrumentHostService::handleShowCommand (const std::string& cmd, const cv:
             emitState();
             return;
         }
-        openShow (file, fileName, builtIn);
+        if (savedFirst (payload, true)) openShow (file, fileName, builtIn);
         emitState();
+        return;
+    }
+
+    if (cmd == "newShow")
+    {
+        if (savedFirst (payload, true)) newShow();
         return;
     }
 
@@ -3443,11 +3455,11 @@ cv::Value InstrumentHostService::performancePayload() const
     }
 
     std::vector<cv::Value> grooves;
-    for (const auto& groove : performance.grooves)
+    for (const auto& groove : allGrooves())
         grooves.push_back (perf::grooveTemplateToVar (groove));
 
     std::vector<cv::Value> gestureShapes;
-    for (const auto& gesture : performance.gestureShapes)
+    for (const auto& gesture : allShapes())
         gestureShapes.push_back (perf::gestureShapeToVar (gesture));
 
     std::vector<cv::Value> clips;
@@ -3661,6 +3673,8 @@ cv::Value InstrumentHostService::performancePayload() const
     arrangementObj.set ("progress", arrangementProgress);
     arrangementObj.set ("bar",      arrangementBar);
 
+    const auto songFile = songExportPayload();
+
     cv::Object capture;
     capture.set ("armed",  engine.isCapturing());
     capture.set ("clipId", captureClipId);
@@ -3779,6 +3793,7 @@ cv::Value InstrumentHostService::performancePayload() const
                                            ? currentSceneId : std::string());
     root.set ("queuedSceneId", pendingScenes.empty() ? std::string()
                                                               : pendingScenes.rbegin()->second);
+    root.set ("songExport", songFile);
     root.set ("arrangement", cv::Value (std::move (arrangementObj)));
     root.set ("capture",   cv::Value (std::move (capture)));
     root.set ("looper",    cv::Value (std::move (looper)));
@@ -3840,6 +3855,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 {
     if (markShowChanged) noteShowChanged();
     ++rackEdits;
+    rackMarkDirty = true;
     ++performanceSaveGeneration;
     if (! options.persistSession)
     {
@@ -3858,6 +3874,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 void InstrumentHostService::schedulePerformanceSave()
 {
     ++rackEdits;
+    rackMarkDirty = true;
     if (! options.persistSession)
         return;
 
@@ -3875,6 +3892,7 @@ void InstrumentHostService::schedulePerformanceSave()
 void InstrumentHostService::savePerformanceModel()
 {
     ++rackEdits;
+    rackMarkDirty = true;
     if (! options.persistSession)
         return;
 

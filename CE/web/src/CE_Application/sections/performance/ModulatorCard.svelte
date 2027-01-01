@@ -1,12 +1,13 @@
 <script>
   /**
    * The frame every modulator card shares: a power switch, the name you type over, a live
-   * readout, restart and remove. What the modulator is (its picture and settings) is the body.
+   * readout, Open / Save / Save as, restart and remove. What the modulator is (its picture and settings) is the body.
    */
   import HostConfirmButton from '../HostConfirmButton.svelte';
+  import SavedPiece from '../SavedPiece.svelte';
 
   let {
-    name = '', enabled = true, kind = 'modulator', readout = '', identity = '', testid = undefined,
+    name = '', enabled = true, kind = 'modulator', readout = '', identity = '', testid = undefined, savedKind, id,
     onenable = () => {}, onrename = () => {}, onrestart = null, restartLabel = 'Restart', onremove = () => {},
     children,
   } = $props();
@@ -19,6 +20,7 @@
             onclick={() => onenable(!enabled)}>{enabled ? '●' : '○'}</button>
     <input class="name" value={name} aria-label={`${kind} name`}
            onchange={(e) => onrename(e.currentTarget.value)} />
+    <SavedPiece kind={savedKind} label={kind} {id} suggested={name} showName={false} />
     {#if readout}<span class="readout">{readout}</span>{/if}
     <span class="spacer"></span>
     {#if onrestart}<button type="button" class="ghost" onclick={onrestart}>{restartLabel}</button>{/if}

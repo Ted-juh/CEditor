@@ -1,7 +1,7 @@
 # The service (its eight parts) as one library, and the HoSTage program: its window (hostage_shell)
 # on that library. Named range_zz_ so the glob includes it after every range_<n>.cmake.
 set (HOSTAGE_SERVICE_OBJECTS)
-foreach (n RANGE 1 8)
+foreach (n RANGE 1 9)
     if (TARGET hostage_range_${n})
         list (APPEND HOSTAGE_SERVICE_OBJECTS $<TARGET_OBJECTS:hostage_range_${n}>)
     endif()

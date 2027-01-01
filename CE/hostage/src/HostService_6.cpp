@@ -365,8 +365,17 @@ bool InstrumentHostService::saveCatalog()
     return false;
 }
 
-std::string InstrumentHostService::saveRackCapture(const Performance& captured,const std::string& name)
+/** A saved rack is the rack: the songs stay where they are, in the show. */
+LibraryRecord InstrumentHostService::rackRecordOf (const Performance& played, const std::string& name) const
 {
+    auto captured = played;
+    stripShow (captured);
+    captured.name = name;
+    captured.rackRecordId.clear();
+    captured.rackBaseline.clear();
+    captured.rackTouched = false;
+    captured.savedAs.clear();
+
     LibraryRecord record;
     record.type = "rack";
     record.sourceType = "rackCapture";
@@ -393,8 +402,12 @@ std::string InstrumentHostService::saveRackCapture(const Performance& captured,c
         }
         record.parts.push_back (std::move (description));
     }
+    return record;
+}
 
-    return saveCapturedLibraryRecord(std::move(record));
+std::string InstrumentHostService::saveRackCapture(const Performance& captured,const std::string& name)
+{
+    return saveCapturedLibraryRecord (rackRecordOf (captured, name));
 }
 
 void InstrumentHostService::makeSongRigFromSound(const std::string& itemId,const std::string& partId,
@@ -1898,10 +1911,9 @@ void InstrumentHostService::loadRackRecord (const LibraryRecord& record)
     if (const auto reason = recordUnavailableReason (record); ! reason.empty())
         emitError ("Degraded restore of " + record.name + " — " + reason);
 
-
-    applyPerformance (std::move (restored));
-    savePerformance();
-    emitState();
+    restored.name = record.name;
+    restored.rackRecordId = record.recordId;
+    replaceRack (std::move (restored), "Open rack · " + record.name);
 }
 
 std::string InstrumentHostService::soundcheckCurrentItem() const
@@ -4001,6 +4013,41 @@ void InstrumentHostService::buildPressure(int pad,int pressure)
     if(!padPressureSeen){padPressureSeen=true;emitState();}
 }
 
+perf::SongRole songRoleOf (const Performance& performance, const std::string& trackId)
+{
+    perf::SongRole role;
+    for (size_t i = 0; i < performance.setlist.items.size(); ++i)
+    {
+        bool led = false;
+        for (const auto& track : performance.setlist.items[i].tracks)
+        {
+            const bool leads = ! led && track.kind == "chords";
+            led = led || leads;
+            if (track.trackId != trackId) continue;
+            role.song = (int) i;
+            role.leads = leads;
+            role.silent = track.kind == "chords" && track.silent;
+            role.byHand = std::make_shared<std::atomic<bool>> (track.byHand);
+            if (track.kind == "notes")
+                role.follow = track.follow == "nearest" ? perf::SongRole::Follow::nearest
+                            : track.follow == "root" ? perf::SongRole::Follow::root : perf::SongRole::Follow::off;
+            return role;
+        }
+    }
+    return role;
+}
+
+void followPartKeys (perf::CompiledSong& song, const Performance& performance)
+{
+    for(auto& compiled:song.patterns)if(auto* source=performance.findPattern(compiled.patternId))
+        for(int i=0;i<source->lanes.size();++i)
+        {
+            const auto& row=source->lanes[i];auto& lane=compiled.lanes[(size_t)i];
+            if(lane.follow || lane.duckNotes)if(auto* part=performance.findPart(row.lineSource.empty()?row.targetPartId:row.lineSource))
+            {lane.scaleRoot=part->keyRoot;lane.minorScale=txt::containsIgnoreCase (part->keyScale, "minor");lane.sourceLow=part->midi.keyLow;lane.sourceHigh=part->midi.keyHigh;lane.sourceChannel=part->midi.channel;}
+        }
+}
+
 void InstrumentHostService::recompilePerformance()
 {
     releaseStepFx(-1);
@@ -4025,38 +4072,10 @@ void InstrumentHostService::recompilePerformance()
     };
 
     // A song's first chords track leads; its notes tracks follow as they were told to.
-    context.songRoleFor = [&performance] (const std::string& trackId)
-    {
-        perf::SongRole role;
-        for (size_t i = 0; i < performance.setlist.items.size(); ++i)
-        {
-            bool led = false;
-            for (const auto& track : performance.setlist.items[i].tracks)
-            {
-                const bool leads = ! led && track.kind == "chords";
-                led = led || leads;
-                if (track.trackId != trackId) continue;
-                role.song = (int) i;
-                role.leads = leads;
-                role.silent = track.kind == "chords" && track.silent;
-                role.byHand = std::make_shared<std::atomic<bool>> (track.byHand);
-                if (track.kind == "notes")
-                    role.follow = track.follow == "nearest" ? perf::SongRole::Follow::nearest
-                                : track.follow == "root" ? perf::SongRole::Follow::root : perf::SongRole::Follow::off;
-                return role;
-            }
-        }
-        return role;
-    };
+    context.songRoleFor = [&performance] (const std::string& trackId) { return songRoleOf (performance, trackId); };
 
     auto song=perf::compileSong(performance.patterns,performance.clips,context);
-    for(auto& compiled:song->patterns)if(auto* source=performance.findPattern(compiled.patternId))
-        for(int i=0;i<source->lanes.size();++i)
-        {
-            const auto& row=source->lanes[i];auto& lane=compiled.lanes[(size_t)i];
-            if(lane.follow || lane.duckNotes)if(auto* part=performance.findPart(row.lineSource.empty()?row.targetPartId:row.lineSource))
-            {lane.scaleRoot=part->keyRoot;lane.minorScale=txt::containsIgnoreCase (part->keyScale, "minor");lane.sourceLow=part->midi.keyLow;lane.sourceHigh=part->midi.keyHigh;lane.sourceChannel=part->midi.channel;}
-        }
+    followPartKeys (*song, performance);
     const auto measured=measuredRoundTrips.find(audioTimingKey());
     if(measured!=measuredRoundTrips.end())
         for(auto& pattern:song->patterns)for(auto& lane:pattern.lanes)

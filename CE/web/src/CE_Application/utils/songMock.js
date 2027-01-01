@@ -1,7 +1,7 @@
 /** The browser preview's answer to the song commands; the host's own is handleSongCommands. */
 import { blockAt, patternBeats } from './songGrid.js';
 
-export const SONG_COMMANDS = ['addSongTrack', 'setSongTrack', 'removeSongTrack', 'moveSongTrack', 'addSongSection', 'setSongBlock'];
+export const SONG_COMMANDS = ['addSongTrack', 'setSongTrack', 'removeSongTrack', 'moveSongTrack', 'addSongSection', 'setSongBlock', 'setSongBlocks', 'copySongBlocks', 'copySongSection'];
 
 export function dropUnusedSongScenes(perf) {
   const used = new Set(perf.setlist.items.flatMap((song) => [song.sceneId, ...(song.sections ?? []).map((s) => s.sceneId)]));
@@ -31,6 +31,9 @@ export function songPlayhead(perf, elapsed) {
   }), ...(item ? { section: { index: arrangement.currentIndex, beats: gone % length, length } } : {}) };
 }
 
+/** What was copied: whole, as the host keeps it. */
+let copiedBlocks = [], copiedSection = null;
+
 /** Edits `perf` in place. `normalize` is normalizePerformance, `mint` makes ids. */
 export function songCommand(perf, payload, normalize, mint) {
   const { cmd } = payload;
@@ -38,14 +41,52 @@ export function songCommand(perf, payload, normalize, mint) {
   if (!song) return;
   song.tracks ??= [];
   song.sections ??= [];
+  const sceneBy = (sceneId) => perf.scenes.find((s) => s.sceneId === sceneId);
+  const copyOf = (clip) => {
+    const track = clip && perf.setlist.items.flatMap((item) => item.tracks ?? []).find((t) => t.trackId === clip.trackId);
+    return track ? structuredClone({ track, clip, pattern: perf.patterns.find((p) => p.patternId === clip.patternId) }) : null;
+  };
+  const copyOfSection = (item) => structuredClone({ item, blocks: sceneBy(item.sceneId).clipIds.map((id) => copyOf(perf.clips.find((c) => c.clipId === id))).filter(Boolean) });
+  const addCopy = (block, track, scene) => {
+    const given = `${track.name} ${scene.name}`, pattern = structuredClone(block.pattern);
+    Object.assign(pattern, { patternId: mint('mock-pattern'), name: given });
+    for (const lane of pattern.lanes) Object.assign(lane, { laneId: mint('mock-lane'), targetPartId: track.partId });
+    const clip = { ...structuredClone(block.clip), clipId: mint('mock-clip'), trackId: track.trackId, patternId: pattern.patternId,
+      name: block.clip.name === block.pattern.name ? given : block.clip.name };
+    perf.patterns.push(pattern);
+    perf.clips.push(clip);
+    scene.clipIds.push(clip.clipId);
+  };
+  if (cmd === 'copySongBlocks') { copiedBlocks = payload.blocks.map((b) => copyOf(blockAt(perf, b.sceneId, b.trackId))); return; }
+  if (cmd === 'copySongSection') { copiedSection = copyOfSection(song.sections.find((s) => s.itemId === payload.itemId)); return; }
+  if (cmd === 'setSongBlocks') {
+    const puts = (payload.blocks ?? []).map((b) => {
+      const block = b.clipId ? copyOf(perf.clips.find((c) => c.clipId === b.clipId)) : copiedBlocks[b.copied];
+      const track = song.tracks.find((t) => t.trackId === b.trackId);
+      return { block, track, scene: sceneBy(b.sceneId), same: !!b.same && block?.track.trackId === track?.trackId && perf.clips.some((c) => c.clipId === block.clip.clipId) };
+    });
+    if (puts.some((p) => !p.block || !p.track || !p.scene || p.block.track.kind !== p.track.kind)) return;
+    for (const place of [...(payload.remove ?? []), ...payload.blocks ?? []]) {
+      const scene = sceneBy(place.sceneId), there = blockAt(perf, place.sceneId, place.trackId);
+      if (there) scene.clipIds = scene.clipIds.filter((id) => id !== there.clipId);
+    }
+    for (const { block, track, scene, same } of puts) if (same) scene.clipIds.push(block.clip.clipId); else addCopy(block, track, scene);
+    dropUnusedSongScenes(perf);
+    return;
+  }
   if (cmd === 'addSongSection') {
     if (perf.arrangement.playing && perf.arrangement.songId === song.itemId) return;
-    const from = perf.scenes.find((s) => s.sceneId === payload.fromSceneId);
+    const from = song.sections.find((s) => s.itemId === payload.fromItemId);
+    const source = from ? copyOfSection(from) : payload.copied ? copiedSection : null;
     const scene = normalize({ scenes: [{ sceneId: mint('mock-scene'), songId: song.itemId,
-      name: payload.name || `Section ${song.sections.length + 1}`, clipIds: [...(from?.clipIds ?? [])] }] }).scenes[0];
+      name: payload.name || `Section ${song.sections.length + 1}`, clipIds: [] }] }).scenes[0];
     perf.scenes.push(scene);
-    song.sections.push({ itemId: mint('mock-arrangement'), name: scene.name, sceneId: scene.sceneId, sceneName: scene.name,
-      missing: false, bars: Number(payload.bars ?? 8), chart: '', commandSteps: [] });
+    for (const block of source?.blocks ?? []) {
+      const track = song.tracks.find((t) => t.trackId === block.track.trackId) ?? song.tracks.find((t) => t.kind === block.track.kind && t.name === block.track.name);
+      if (track) addCopy(block, track, scene);
+    }
+    song.sections.splice(payload.index ?? song.sections.length, 0, { chart: '', commandSteps: [], ...structuredClone(source?.item ?? {}),
+      itemId: mint('mock-arrangement'), name: scene.name, sceneId: scene.sceneId, sceneName: scene.name, missing: false, bars: Number(payload.bars ?? source?.item.bars ?? 8) });
     return;
   }
   if (cmd === 'addSongTrack') {
@@ -114,13 +155,8 @@ export function songCommand(perf, payload, normalize, mint) {
         lane.stepCount = Math.min(64, beats * lane.stepsPerBeat);
         lane.steps = Array.from({ length: lane.stepCount }, (_, i) => structuredClone(old[i % old.length]));
       }
-    } else if (payload.action === 'put' || payload.action === 'move') {
-      const from = perf.scenes.find((s) => s.sceneId === payload.fromSceneId);
-      const clipId = from ? blockAt(perf, from.sceneId, track.trackId)?.clipId : payload.clipId;
-      if (clipId && from !== scene) {
-        if (payload.action === 'move' && from) replace(from, clipId, present?.clipId);
-        replace(scene, present?.clipId, clipId);
-      }
+    } else if (payload.action === 'put') {
+      if (perf.clips.some((c) => c.clipId === payload.clipId)) replace(scene, present?.clipId, payload.clipId);
     } else if (payload.action === 'remove') replace(scene, present?.clipId, '');
   }
   dropUnusedSongScenes(perf);

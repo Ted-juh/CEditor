@@ -108,7 +108,8 @@
 //   generateControlPages {partId}   (the automatic first pass over the part's registry;
 //     replaces only that part's previously generated pages, never a user-authored one)
 //   getLibrary {query?,type?} | scanLibrary | addLibraryPath {path} | removeLibraryPath {path}
-//   browseLibraryPath | saveUserPreset {partId,name?,category?} | saveRackToLibrary {name?}
+//   browseLibraryPath | saveUserPreset {partId,name?,category?} | saveRack {name?} | newRack |
+//   openRack {recordId} | newShow (the last three: saveFirst?, saveName?)
 //   setPresetAudition {enabled?,phrase?,rootNote?,velocity?,noteLengthMs?,gapMs?}
 //   auditionLibraryRecord {recordId,action,partId?}
 //   startSoundComparison {partId?,recordIds?} | stepSoundComparison {delta}
@@ -273,8 +274,11 @@
 //   addArrangementItem {sceneId,name?} | removeArrangementItem {itemId}
 //   setArrangementItem {itemId,name?,sceneId?,bars?} | moveArrangementItem {itemId,index}
 //   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?,follow?: off|nearest|root,silent?}
-//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,fromSceneId?}
-//   setSongBlock {songId,trackId,sceneId,action: new|put|move|own|length|remove,bars?,clipId?,fromSceneId?}
+//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,index?,fromItemId?|copied?}
+//   setSongBlock {songId,trackId,sceneId,action: new|put|own|length|remove,bars?,clipId?}
+//   setSongBlocks {songId, blocks:[{trackId,sceneId,clipId|copied,same?}], remove:[{trackId,sceneId}]}
+//     (several at once: a copy of a block, or with same the block itself; copied counts in copySongBlocks)
+//   copySongBlocks {songId, blocks:[{trackId,sceneId}]} | copySongSection {songId,itemId}
 //   setArrangementOptions {loop?} | startArrangement {index?} | stopArrangement
 //     (an ordered, bar-counted scene chain: enough to make a song repeatable without a DAW
 //      timeline or a second clock. Scene changes still land in the native quantized engine.)
@@ -1382,7 +1386,65 @@ private:
                       int offset = 0, int limit = 0);
     std::uint64_t songRigSerial = 0;
     std::map<std::string,std::uint64_t> pendingSongRigs;
+    LibraryRecord rackRecordOf (const Performance&, const std::string& name) const;
     std::string saveRackCapture(const Performance&,const std::string& name);
+    // HostService_9.cpp: the rack is opened and saved on its own, and the songs stay (carryShow).
+    bool handleRackCommands (const std::string& cmd, const cv::Value& payload);
+    bool saveRack (std::string name);
+    void emitRacks();
+    void replaceRack (Performance&& next, const std::string& label);
+    bool savedFirst (const cv::Value& payload, bool show);
+    void newShow();
+    void refreshRackMark();
+    void noteRackTouched();
+    bool rackMarkDirty = true, rackSettling = false, rackChanged = false;
+    // HostService_11.cpp: a song as a WAV or a MIDI file.
+    struct SongExport
+    {
+        enum class Phase { none, quieting, starting, recording, ringing, saved };
+        Phase phase = Phase::none;
+        std::string songId, name;
+        fs::path file;
+        double sinceMs = 0.0;
+        int dropouts = 0;
+    };
+    SongExport songExport;
+    bool handleExportCommands (const std::string& cmd, const cv::Value& payload);
+    void exportSong (const std::string& songId, const std::string& what);
+    void beginSongRecording (const std::string& songId, const std::string& name, const fs::path& target);
+    void endSongRecording (const std::string& problem);
+    void tickSongExport();
+    bool songExportRunning() const;
+    cv::Value songExportPayload() const;
+    // HostService_10.cpp: what is kept in files of its own.
+    struct SavedEntry { std::string kind, name; std::int64_t savedAtMs = 0; };
+    static constexpr std::array<const char*, 9> savedKinds { "song", "pattern", "notes", "drums", "chords", "lfo", "envelope", "mseg", "random" };
+    std::vector<SavedEntry> savedList;
+    std::set<std::string> savedChanged;
+    fs::path savedFolder (const std::string& kind) const;
+    void refreshSavedList();
+    std::optional<cv::Value> savedContent (const std::string& kind, const std::string& id) const;
+    std::string savedDigest (const std::string& kind, const std::string& id) const;
+    void refreshSavedMarks (bool settle);
+    void applyOtherRack (Performance next);
+    bool savedHold = false;
+    void noteSavedAs (const std::string& kind, const std::string& id, const std::string& name);
+    void callSaved (const std::string& kind, const std::string& id, const std::string& name);
+    cv::Value savedPayload() const;
+    bool openSavedSong (const cv::Value& content, const std::string& name);
+    bool openSavedPattern (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place);
+    bool openSavedModulator (const std::string& kind, const cv::Value& content, const std::string& name, const std::string& id);
+    std::vector<std::pair<perf::GrooveTemplate, fs::path>> keptGrooves;
+    std::vector<std::pair<perf::GestureShape, fs::path>> keptShapes;
+    void refreshKept();
+    bool keepInFile (const char* kind, const std::string& wanted, const std::function<cv::Value (const std::string&)>& content);
+    void keepGroove (perf::GrooveTemplate groove);
+    void keepShape (perf::GestureShape shape);
+    std::vector<perf::GrooveTemplate> allGrooves() const;
+    std::vector<perf::GestureShape> allShapes() const;
+    void dropKept (const std::string& id);
+    bool openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& payload);
+    bool handleSavedCommands (const std::string& cmd, const cv::Value& payload);
     void makeSongRigFromSound(const std::string& itemId,const std::string& partId,const std::string& recordId);
     std::string saveCapturedLibraryRecord (LibraryRecord record);
     void scanVstPresets();
@@ -2527,6 +2589,25 @@ private:
     bool handleRoutingCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSongCommands (const std::string& cmd, const cv::Value& payload);
     void dropUnusedSongScenes (Performance& performance);
+
+    // What was copied from a song, kept here whole: it can still be pasted after the original
+    // was changed or cut, and in another song.
+    struct CopiedBlock
+    {
+        perf::SongTrack track;           // where it stood: what it plays, and the name to find it by
+        perf::Clip clip;
+        perf::Pattern pattern;
+    };
+    struct CopiedSection
+    {
+        perf::ArrangementItem item;
+        perf::Scene scene;
+        std::vector<CopiedBlock> blocks;
+    };
+    std::vector<CopiedBlock> copiedBlocks;
+    std::optional<CopiedSection> copiedSection;
+    std::optional<CopiedBlock> copyOfBlock (const Performance& performance, const std::string& clipId) const;
+    std::optional<CopiedSection> copyOfSection (const Performance& performance, const perf::ArrangementItem& item) const;
     bool handlePatternCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSceneCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRigCommands (const std::string& cmd, const cv::Value& payload);

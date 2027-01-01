@@ -20,8 +20,6 @@
 
   let shows = $derived($hostState.shows);
   let current = $derived(shows.current);
-  // Opening another show throws away changes that were kept apart; it asks first.
-  let unsaved = $derived(shows.changed && shows.changes === 'keep');
   let newName = $state('');
   let gigName = $state('');
 
@@ -133,10 +131,6 @@
               <span class="row-date">{savedOn(row.savedAtMs)}</span>
               {#if isCurrent(row)}
                 <span class="open-now">open</span>
-              {:else if unsaved}
-                <HostConfirmButton identity={`open:${row.file}`} class="open" data-testid="show-open"
-                                   title={`Open ${row.name}. The changes to ${current.name} are not saved and will be lost.`}
-                                   onclick={() => openShow(row.file, row.builtIn)}>Open</HostConfirmButton>
               {:else}
                 <button type="button" class="ghost open" data-testid="show-open"
                         onclick={() => openShow(row.file, row.builtIn)}>Open</button>

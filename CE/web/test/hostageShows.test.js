@@ -17,7 +17,7 @@ import { stageCommandAllowed } from '../src/CE_Application/utils/stageLock.js';
 import { editorOnlyCommand } from '../src/CE_Application/utils/hostageRole.js';
 
 const source = (file) => readFileSync(new URL(`../src/CE_Application/${file}`, import.meta.url), 'utf8');
-const SHOW_COMMANDS = ['captureGig','compareGig','exportGig','saveShow', 'openShow', 'revertShow', 'deleteShow', 'importShow', 'exportShow', 'setShowChanges', 'refreshShows'];
+const SHOW_COMMANDS = ['captureGig','compareGig','exportGig','saveShow', 'newShow', 'openShow', 'revertShow', 'deleteShow', 'importShow', 'exportShow', 'setShowChanges', 'refreshShows'];
 
 test('the state says which show is open, whether the rig moved on, and what is missing', () => {
   assert.deepEqual(normalizeShows(undefined),
@@ -74,9 +74,9 @@ test('in the preview, shows are saved, changed, gone back to and switched as the
 
 test('the Shows utility asks before changes are thrown away, and says what is missing', () => {
   const panel = source('sections/HostShowsPanel.svelte');
-  assert.match(panel, /let unsaved = \$derived\(shows\.changed && shows\.changes === 'keep'\)/);
-  assert.match(panel, /\{:else if unsaved\}\s*<HostConfirmButton[^>]*data-testid="show-open"/,
-    'opening another show over changes kept apart asks for a second click');
+  const store = source('stores/instrumentHost.js');
+  assert.match(store, /export const openShow = [^\n]*askShow\(/, 'opening another show over unsaved changes asks first');
+  assert.match(store, /export const openRack = [^\n]*askRack\(/, 'and so does another rack');
   assert.match(panel, /\{#if shows\.changes === 'keep'\}\s*<HostConfirmButton[^>]*data-testid="show-revert"/,
     'Back to the show is there when changes are kept apart, and asks too');
   assert.match(panel, /data-testid="show-missing"/);

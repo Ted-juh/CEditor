@@ -546,7 +546,7 @@ try {
   await openRehearsal.click();
   assert.match(await page.getByTestId('show-current-name').innerText(), /Friday/,
     'opening another show over unsaved changes asks first');
-  await openRehearsal.click();
+  await page.getByTestId('save-first-no').click();
   assert.equal(await page.getByTestId('show-current-name').innerText(), 'Rehearsal');
   await page.getByTestId('show-changes-save').check();
   await addPartFromStore();

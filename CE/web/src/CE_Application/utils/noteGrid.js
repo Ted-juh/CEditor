@@ -4,7 +4,7 @@
  * so moving a note, which touches several, goes out as one edit.
  */
 const MAX_GATE = 4;                 // the longest a step's own gate can be; past it, ties
-const FIELDS = ['active', 'note', 'velocity', 'gate', 'microtiming', 'probability', 'ratchets',
+export const FIELDS = ['active', 'note', 'velocity', 'gate', 'microtiming', 'probability', 'ratchets',
   'accent', 'slide', 'tie', 'every', 'offset'];
 
 export const starts = (step) => !!step?.active && !step.tie;
@@ -69,13 +69,33 @@ export function placeNote(steps, index, pitches, length, from = null) {
   setLength(steps, index, length);
 }
 
+/** The steps without the notes in `remove` and with those in `put`, each { index, pitch, length, step }. */
+export function withNotes(steps, chord, remove, put) {
+  const next = copySteps(steps);
+  for (const index of new Set(remove.map((n) => n.index))) {
+    const gone = remove.filter((n) => n.index === index).map((n) => n.pitch);
+    const left = chord ? pitchesOf(steps[index], true).filter((p) => !gone.includes(p)) : [];
+    if (left.length) Object.assign(next[index], { note: left[0], chordNotes: left });
+    else removeNote(next, index);
+  }
+  for (const index of [...new Set(put.map((n) => n.index))].sort((a, b) => a - b)) {
+    const notes = put.filter((n) => n.index === index);
+    const there = chord && starts(next[index]) ? pitchesOf(next[index], true) : [];
+    placeNote(next, index, chord ? [...new Set([...there, ...notes.map((n) => n.pitch)])].slice(0, 16) : [notes[0].pitch],
+      Math.max(...notes.map((n) => n.length)), notes[0].step);
+  }
+  return next;
+}
+
+const differs = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) > 1e-4 : a !== b);
+
 /** The steps `after` has changed from `before`, as setSteps wants them. */
 export function changedSteps(before, after, chord) {
   const edits = [];
   after.forEach((step, index) => {
     const edit = {};
     for (const field of FIELDS)
-      if (step[field] !== undefined && step[field] !== before[index]?.[field]) edit[field] = step[field];
+      if (step[field] !== undefined && differs(step[field], before[index]?.[field])) edit[field] = step[field];
     if (chord && String(step.chordNotes) !== String(before[index]?.chordNotes ?? [])) edit.chord = step.chordNotes;
     if (Object.keys(edit).length) edits.push({ index, ...edit });
   });

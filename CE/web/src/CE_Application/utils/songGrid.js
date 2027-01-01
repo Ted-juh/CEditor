@@ -32,12 +32,44 @@ export function trackBlocks(performance, song, trackId) {
 export const usesOf = (performance, song, clip) => (song?.sections ?? [])
   .filter((s) => sceneOf(performance, s)?.clipIds.includes(clip.clipId)).length;
 
+/** `cells` ([{ trackId, sceneId }]) so many tracks down and sections on; null when one would stand
+    nowhere or on a track of another kind. */
+export function shiftCells(song, cells, down, on) {
+  const sections = distinctSections(song);
+  const moved = cells.map((cell) => {
+    const row = song.tracks.findIndex((t) => t.trackId === cell.trackId), track = song.tracks[row + down];
+    const section = sections[sections.findIndex((s) => s.sceneId === cell.sceneId) + on];
+    return track && section && track.kind === song.tracks[row].kind ? { trackId: track.trackId, sceneId: section.sceneId } : null;
+  });
+  return moved.every(Boolean) ? moved : null;
+}
+
+const sameCell = (a, b) => a.trackId === b.trackId && a.sceneId === b.sceneId;
+
+/** The edit that moves blocks there, for setSongBlocks. What stood there goes where they came from,
+    so nothing is lost by dropping. */
+export function moveEdit(performance, song, cells, down, on) {
+  const to = shiftCells(song, cells, down, on);
+  if (!to) return null;
+  const clipAt = (cell) => blockAt(performance, cell.sceneId, cell.trackId)?.clipId;
+  const put = (clipId, from, cell) => ({ ...cell, clipId, same: from.trackId === cell.trackId });
+  const blocks = cells.map((cell, i) => put(clipAt(cell), cell, to[i]));
+  to.forEach((cell) => {
+    if (!clipAt(cell) || cells.some((c) => sameCell(c, cell))) return;
+    let back = cell;
+    for (let i = to.findIndex((c) => sameCell(c, back)); i >= 0; i = to.findIndex((c) => sameCell(c, back))) back = cells[i];
+    blocks.push(put(clipAt(cell), cell, back));
+  });
+  return { blocks, remove: cells.filter((cell) => !blocks.some((b) => sameCell(b, cell))) };
+}
+
 /** A name nobody in the song has yet: Verse, Verse 2, Verse 3. */
 export function freshName(name, taken) {
   if (!taken.includes(name)) return name;
+  const base = name.replace(/ \d+$/, '');
   let n = 2;
-  while (taken.includes(`${name} ${n}`)) n += 1;
-  return `${name} ${n}`;
+  while (taken.includes(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
 }
 
 export const patternBeats = (pattern) => Math.max(0.25, ...(pattern?.lanes ?? []).map((lane) => lane.stepCount / Math.max(1, lane.stepsPerBeat)));
