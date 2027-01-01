@@ -1400,7 +1400,7 @@ private:
     bool rackMarkDirty = true, rackSettling = false, rackChanged = false;
     // HostService_10.cpp: what is kept in files of its own.
     struct SavedEntry { std::string kind, name; std::int64_t savedAtMs = 0; };
-    static constexpr std::array<const char*, 1> savedKinds { "song" };
+    static constexpr std::array<const char*, 5> savedKinds { "song", "pattern", "notes", "drums", "chords" };
     std::vector<SavedEntry> savedList;
     std::set<std::string> savedChanged;
     fs::path savedFolder (const std::string& kind) const;
@@ -1414,6 +1414,7 @@ private:
     void callSaved (const std::string& kind, const std::string& id, const std::string& name);
     cv::Value savedPayload() const;
     bool openSavedSong (const cv::Value& content, const std::string& name);
+    bool openSavedPattern (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place);
     bool openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& payload);
     bool handleSavedCommands (const std::string& cmd, const cv::Value& payload);
     void makeSongRigFromSound(const std::string& itemId,const std::string& partId,const std::string& recordId);

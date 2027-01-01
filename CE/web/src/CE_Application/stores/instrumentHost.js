@@ -2958,7 +2958,7 @@ export function normalizeSaved(payload) {
   const lists = {}, marks = {};
   for (const [kind, rows] of Object.entries(payload?.lists ?? {}))
     lists[kind] = (Array.isArray(rows) ? rows : []).map((row) => ({ name: String(row?.name ?? ''), savedAtMs: Number(row?.savedAtMs ?? 0) || 0 })).filter((row) => row.name);
-  for (const [id, as] of Object.entries(payload?.marks ?? {})) marks[id] = { name: String(as?.name ?? ''), changed: as?.changed === true };
+  for (const [id, as] of Object.entries(payload?.marks ?? {})) marks[id] = { kind: String(as?.kind ?? ''), name: String(as?.name ?? ''), changed: as?.changed === true };
   return { lists, marks };
 }
 
@@ -10630,7 +10630,7 @@ function send(payload) {
         next.performance = normalizePerformance(next.performance);
         return next;
       });
-      if (payload.cmd === 'saveAs') showSaved({ name: payload.name || get(hostState).saved.marks[payload.id]?.name });
+      if (payload.cmd === 'saveAs') showSaved(get(hostState).saved.marks[payload.id]);
       return;
     }
     if (['saveRack', 'openRack', 'newRack'].includes(payload?.cmd)) {

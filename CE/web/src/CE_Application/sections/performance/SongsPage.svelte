@@ -422,7 +422,7 @@
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }
   .before-show { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
   .set-head, .song-head, .timeline-head, .song-foot, .add-row, .section-editor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .set-head { flex-wrap: nowrap; }
+  .set-head { flex-wrap: nowrap; } .set-head button { flex: none; white-space: nowrap; }
   .set-head .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .set-head, .set-saved { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .label { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--host-text-dim, #6c7783); }

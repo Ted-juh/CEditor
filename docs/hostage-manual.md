@@ -490,6 +490,12 @@ retuned; the MTS device ID and program are set here.
 keeps the song in a file of its own: its sections, tracks and blocks, its tempo, notes and cues, and which
 rack it has. Open puts a copy at the end of the set, in any rack and any show; its tracks look for
 instruments with the same names. Changing that copy does not change the saved song until you press **Save**.
+The same three buttons are in the block you have open: a **drum grid**, **notes** or **chords** saved there can
+be opened in a block of another song. Open shows only what fits: a drum grid on a **Drums** track, chords on
+a **Chords** track. It replaces what is in the block, and **Undo** brings that back. The drum grid is the
+rhythm; the sounds are the instrument's. Under **Patterns** the buttons save a whole pattern with all its
+lanes, and Open adds one to the list.
+
 An orange dot on **Save** means: changed since it was saved. Backing files are not copied into it: the song
 remembers which ones it plays.
 

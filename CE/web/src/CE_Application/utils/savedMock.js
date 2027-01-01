@@ -1,4 +1,4 @@
-/** The browser preview's answer to saving a song on its own; the host's is HostService_10.cpp. */
+/** The browser preview's answer to saving a song or a pattern on its own; the host's is HostService_10.cpp. */
 export const SAVED_COMMANDS = ['saveAs', 'openSaved', 'deleteSaved', 'refreshSaved'];
 
 const files = new Map();   // "kind/name" -> what was saved
@@ -14,6 +14,9 @@ const find = {
     return { song, scenes, clips, patterns: perf.patterns.filter((p) => clips.some((c) => c.patternId === p.patternId)) };
   },
 };
+const pattern = (state, id) => state.performance.patterns.find((p) => p.patternId === id);
+const BLOCKS = ['notes', 'drums', 'chords'];
+for (const kind of ['pattern', ...BLOCKS]) find[kind] = pattern;
 const call = {
   song: (state, id, name) => { for (const item of state.performance.setlist.items) if (item.itemId === id) item.name = name; },
 };
@@ -32,6 +35,26 @@ const open = {
   },
 };
 
+const callPattern = (state, id, name) => {
+  pattern(state, id).name = name;
+  for (const clip of state.performance.clips) if (clip.patternId === id && clip.trackId) clip.name = name;
+};
+const openPattern = (state, saved, mint, { id, trackId, sceneId }) => {
+  const perf = state.performance, there = trackId && pattern(state, id);
+  const track = perf.setlist.items.flatMap((song) => song.tracks ?? []).find((t) => t.trackId === trackId);
+  for (const lane of saved.lanes) Object.assign(lane, { laneId: mint('mock-lane') }, track ? { targetPartId: track.partId } : {});
+  saved.patternId = there ? id : mint('mock-pattern');
+  if (there) { Object.assign(there, saved); return id; }
+  perf.patterns.push(saved);
+  if (track) {
+    const clipId = mint('mock-clip');
+    perf.clips.push({ clipId, trackId, patternId: saved.patternId, name: saved.name, loop: true });
+    perf.scenes.find((s) => s.sceneId === sceneId).clipIds.push(clipId);
+  }
+  return saved.patternId;
+};
+for (const kind of ['pattern', ...BLOCKS]) { call[kind] = callPattern; open[kind] = openPattern; }
+
 /** Edits `state` in place and returns its new `saved`. */
 export function savedCommand(state, payload, mint) {
   const { cmd, kind } = payload;
@@ -41,16 +64,15 @@ export function savedCommand(state, payload, mint) {
   if (cmd === 'saveAs' && name) {
     if (payload.name) call[kind](state, payload.id, name);
     const made = find[kind]?.(state, payload.id);
-    if (made) { files.set(key, copy(made)); marks[payload.id] = { name, changed: false }; }
+    if (made) { files.set(key, copy(made)); marks[payload.id] = { kind, name, changed: false }; }
   } else if (cmd === 'deleteSaved') {
     files.delete(key);
     for (const [id, as] of Object.entries(marks)) if (as.kind === kind && as.name === name) delete marks[id];
   } else if (cmd === 'openSaved' && files.has(key)) {
     const id = open[kind](state, copy(files.get(key)), mint, payload);
-    if (id) { marks[id] = { name, changed: false }; call[kind](state, id, name); }
+    if (id) { marks[id] = { kind, name, changed: false }; call[kind](state, id, name); }
   }
   for (const [id, as] of Object.entries(marks)) {
-    as.kind ??= kind;
     const now = find[as.kind]?.(state, id);
     if (!now) delete marks[id];
   }

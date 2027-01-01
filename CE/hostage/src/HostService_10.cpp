@@ -1,4 +1,5 @@
-// HostService_10.cpp — what is kept on its own, to be opened in any rack and any show: single songs.
+// HostService_10.cpp — what is kept on its own, to be opened in any rack and any show: single songs,
+// patterns, and what stands in a block (notes, a drum grid, chords).
 // Not ported (Michael, 2027-01-01: "inside those it should be able to save certain stuff").
 //
 // Each is a file: Saved/<kind>/<name>.json in the data folder. Opening one gives a copy with ids of its
@@ -28,6 +29,21 @@ std::string savedName (const std::string& typed)
     const bool device = upper == "con" || upper == "prn" || upper == "aux" || upper == "nul"
         || (upper.size() == 4 && (txt::startsWith (upper, "com") || txt::startsWith (upper, "lpt")) && upper[3] >= '0' && upper[3] <= '9');
     return device ? name + " -" : name;   // Windows opens a device of that name, not a file
+}
+
+/** What is in a pattern, whoever holds it: a block's notes, drum grid or chords, or a pattern of the page. */
+bool holdsPattern (const std::string& kind) { return kind == "pattern" || kind == "notes" || kind == "drums" || kind == "chords"; }
+
+/** One pattern, in a rack that is only names. */
+std::optional<Performance> patternAlone (const Performance& from, const std::string& patternId)
+{
+    const auto* pattern = from.findPattern (patternId);
+    if (pattern == nullptr) return {};
+    auto only = from;
+    stripShow (only);
+    only.savedAs.clear();
+    only.patterns.push_back (*pattern);
+    return only;
 }
 
 /** The song alone: its sections, blocks and what they play, in a rack that is only names. */
@@ -82,9 +98,9 @@ void InstrumentHostService::refreshSavedList()
 std::optional<cv::Value> InstrumentHostService::savedContent (const std::string& kind, const std::string& id) const
 {
     const auto& performance = rack->getPerformance();
-    if (kind == "song")
+    if (kind == "song" || holdsPattern (kind))
     {
-        auto only = songAlone (performance, id);
+        auto only = kind == "song" ? songAlone (performance, id) : patternAlone (performance, id);
         if (! only) return {};
         auto value = only->toVar();
         stripHistoryRuntime (value);
@@ -105,6 +121,10 @@ std::string InstrumentHostService::savedDigest (const std::string& kind, const s
         for (const auto& scene : only->scenes) text += toJson (perf::sceneToVar (scene));
         for (const auto& clip : only->clips) text += toJson (perf::clipToVar (clip));
         for (const auto& pattern : only->patterns) text += toJson (perf::patternToVar (pattern));
+    }
+    else if (holdsPattern (kind))
+    {
+        if (const auto* pattern = rack->getPerformance().findPattern (id)) text = toJson (perf::patternToVar (*pattern));
     }
     else if (const auto content = savedContent (kind, id)) text = toJson (*content);
     return text.empty() ? text : cl::sha256Hex (text);
@@ -150,6 +170,13 @@ void InstrumentHostService::callSaved (const std::string& kind, const std::strin
     if (kind == "song")
         for (auto& item : performance.setlist.items)
             if (item.itemId == id) item.name = name;
+    if (holdsPattern (kind))
+        if (auto* pattern = performance.findPattern (id))
+        {
+            for (auto& clip : performance.clips)
+                if (clip.patternId == id && (clip.name == pattern->name || ! clip.trackId.empty())) clip.name = name;
+            pattern->name = name;
+        }
 }
 
 cv::Value InstrumentHostService::savedPayload() const
@@ -163,7 +190,7 @@ cv::Value InstrumentHostService::savedPayload() const
         lists.set (kind, std::move (rows));
     }
     for (const auto& [id, as] : rack->getPerformance().savedAs)
-        marks.set (id, cv::Object { { "name", as.name }, { "changed", savedChanged.count (id) != 0 } });
+        marks.set (id, cv::Object { { "kind", as.kind }, { "name", as.name }, { "changed", savedChanged.count (id) != 0 } });
     return cv::Object { { "lists", std::move (lists) }, { "marks", std::move (marks) } };
 }
 
@@ -233,6 +260,64 @@ bool InstrumentHostService::openSavedSong (const cv::Value& content, const std::
     return true;
 }
 
+/** On the Patterns page a pattern more; in a block, what the block plays from now on. */
+bool InstrumentHostService::openSavedPattern (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place)
+{
+    Performance saved;
+    if (! Performance::fromVar (content, saved) || saved.patterns.size() != 1) return false;
+    auto& performance = const_cast<Performance&> (rack->getPerformance());
+    auto& source = saved.patterns.front();
+    const auto text = toJson (perf::patternToVar (source));
+    auto ids = matchRacks (saved, performance, text);
+    for (const auto& lane : source.lanes) ids[lane.laneId] = cb::uuid();
+    perf::Pattern pattern;
+    if (! perf::patternFromVar (fromJson (withIds (text, ids)), pattern)) return false;
+    pattern.patternId = cb::uuid();
+    pattern.name = name;
+    pattern.variationGroupId.clear();   // B of a family that stayed behind is a pattern like any other
+    pattern.variationLabel.clear();
+    pattern.variationSourcePatternId.clear();
+
+    auto id = pattern.patternId;
+    if (textOf (prop (place, "trackId")).empty()) performance.patterns.push_back (std::move (pattern));
+    else
+    {
+        const auto trackId = textOf (prop (place, "trackId"));
+        const perf::SongTrack* track = nullptr;
+        for (const auto& song : performance.setlist.items)
+            for (const auto& candidate : song.tracks) if (candidate.trackId == trackId) track = &candidate;
+        auto* scene = performance.findScene (textOf (prop (place, "sceneId")));
+        if (track == nullptr || scene == nullptr || track->kind != kind) { emitError ("That does not fit on this track."); return true; }
+        for (auto& lane : pattern.lanes)
+            if (lane.type != perf::LaneType::parameter) lane.targetPartId = track->partId;
+        if (auto* there = performance.findPattern (textOf (prop (place, "id"))))
+        {
+            id = pattern.patternId = there->patternId;
+            *there = std::move (pattern);
+        }
+        else
+        {
+            if (performance.clips.size() >= (size_t) perf::PerformanceEngine::maxClips)
+            {
+                emitError ("There is no room for more blocks. Remove some you no longer use.");
+                return true;
+            }
+            perf::Clip clip;
+            clip.clipId = cb::uuid();
+            clip.trackId = trackId;
+            clip.patternId = id;
+            clip.name = name;
+            scene->clipIds.push_back (clip.clipId);
+            performance.clips.push_back (std::move (clip));
+            performance.patterns.push_back (std::move (pattern));
+        }
+    }
+    callSaved (kind, id, name);
+    recompilePerformance();
+    noteSavedAs (kind, id, name);
+    return true;
+}
+
 bool InstrumentHostService::handleSavedCommands (const std::string& cmd, const cv::Value& payload)
 {
     if (cmd != "saveAs" && cmd != "openSaved" && cmd != "deleteSaved" && cmd != "refreshSaved") return false;
@@ -250,7 +335,7 @@ bool InstrumentHostService::handleSavedCommands (const std::string& cmd, const c
     const auto& savedAs = rack->getPerformance().savedAs;
     auto name = savedName (textOf (prop (payload, "name")));
     if (name.empty() && cmd == "saveAs")
-        if (const auto it = savedAs.find (id); it != savedAs.end()) name = it->second.name;
+        if (const auto it = savedAs.find (id); it != savedAs.end() && it->second.kind == kind) name = it->second.name;
     if (name.empty()) { emitError ("Give it a name to save it."); return true; }
     const auto file = savedFolder (kind) / cb::pathFromUtf8 (name + ".json");
 
@@ -300,9 +385,10 @@ bool InstrumentHostService::handleSavedCommands (const std::string& cmd, const c
     return true;
 }
 
-bool InstrumentHostService::openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value&)
+bool InstrumentHostService::openSaved (const std::string& kind, const cv::Value& content, const std::string& name, const cv::Value& place)
 {
     if (kind == "song") return ! requireFeature (cl::Feature::scenesAndSetlists) || openSavedSong (content, name);
+    if (holdsPattern (kind)) return ! requireFeature (cl::Feature::patternEngine) || openSavedPattern (kind, content, name, place);
     return false;
 }
 

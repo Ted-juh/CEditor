@@ -24,7 +24,7 @@
   let popup = $state(null);
   const lower = $derived(kind.toLowerCase());
   const shown = $derived(items.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase())));
-  const taken = $derived(items.find((item) => !item.fixed && item.name.toLowerCase() === typed.trim().toLowerCase()));
+  const taken = $derived(items.find((item) => !item.fixed && (!item.kind || !item.note) && item.name.toLowerCase() === typed.trim().toLowerCase()));
 
   function show(what) {
     if (open === what) { open = ''; return; }
