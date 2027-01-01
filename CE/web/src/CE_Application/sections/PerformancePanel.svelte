@@ -59,6 +59,9 @@
   import DrumFileImport from './performance/DrumFileImport.svelte';
   import PatternStepRows from './performance/PatternStepRows.svelte';
   import NoteEditor from './performance/NoteEditor.svelte';
+  import Playhead from './performance/Playhead.svelte';
+  import { hostPlayhead } from '../utils/playhead.js';
+  import { playingAt, playingStep } from '../utils/songGrid.js';
   import { notesOf } from '../utils/noteGrid.js';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import { parseSongLength as parseLength } from '../utils/stageScreen.js';
@@ -503,16 +506,8 @@
 
   const barUp = () => (barDrag = null);
 
-  // The playhead column, coarse on purpose: the clip's engine-reported phase mapped onto
-  // this lane's own loop (lanes are polymetric, so each maps separately).
-  function playingColumn(lane) {
-    const clip = clipForSelectedPattern;
-    if (!clip?.active || !selectedPattern || !(selectedPattern.lengthPpq > 0)) return -1;
-    const laneBeats = lane.stepCount / Math.max(1, lane.stepsPerBeat);
-    if (!(laneBeats > 0)) return -1;
-    const beatsIn = (clip.phase * selectedPattern.lengthPpq) % laneBeats;
-    return Math.floor((beatsIn / laneBeats) * lane.stepCount) % lane.stepCount;
-  }
+  // Each lane has a length of its own, so each has its own place in the block.
+  const placeIn = (lane) => playingAt(clipForSelectedPattern, lane, $hostPlayhead);
 
   function laneLabel(lane) {
     if (lane.type === 'parameter')
@@ -912,7 +907,7 @@
 
               {#if lane.type === 'note' || lane.type === 'chord'}
                 {#if selectedLane?.laneId === lane.laneId}
-                  <NoteEditor {lane} playing={playingColumn(lane)} selected={selectedStepIndex} locked={(index) => stepHasLocks(lane, index)}
+                  <NoteEditor {lane} at={placeIn(lane)} selected={selectedStepIndex} locked={(index) => stepHasLocks(lane, index)}
                               bind:scrollbar={rollScrollbar}
                               onedit={(steps) => setSteps(selectedPattern.patternId, lane.laneId, steps)}
                               onselect={(index) => { selectedStepIndex = index; }}
@@ -942,13 +937,13 @@
                   {#each lane.steps as step, index (index)}
                     <div class="bar-col" class:idle={!step.active}
                          class:beat={index % lane.stepsPerBeat === 0}
-                         class:locked={stepHasLocks(lane, index)}
-                         class:playing={playingColumn(lane) === index}>
+                         class:locked={stepHasLocks(lane, index)}>
                       {#if step.active}
                         <div class="bar-fill value" style={`height: ${Math.max(step.value * 100, 3)}%`}></div>
                       {/if}
                     </div>
                   {/each}
+                  <Playhead at={placeIn(lane)} />
                 </div>
               {:else}
                 <div class="step-grid" style={`--steps: ${lane.stepCount}`}>
@@ -969,11 +964,12 @@
                       {#if step.active}<span class="step-mark">{step.ratchets > 1 ? step.ratchets : ''}</span>{/if}
                     </button>
                   {/each}
+                  <Playhead at={placeIn(lane)} />
                 </div>
               {/if}
               {#if selectedLane?.laneId === lane.laneId}
                 <!-- The step values as rows under the lane: drag along one to draw it. -->
-                <PatternStepRows {lane} playing={playingColumn(lane)} selected={selectedStepIndex}
+                <PatternStepRows {lane} playing={playingStep(clipForSelectedPattern, lane, $hostPlayhead)} selected={selectedStepIndex}
                                  gutterLeft={lane.type === 'note' || lane.type === 'chord' ? 65 : 0}
                                  gutterRight={lane.type === 'note' || lane.type === 'chord' ? rollScrollbar + 1 : 0}
                                  onset={(index, fields) => setStep(selectedPattern.patternId, lane.laneId, index, fields)}
@@ -2604,18 +2600,18 @@
   .note-picture:hover { border-color: var(--skin-primary, #67abe3); }
   .note-picture svg { display: block; width: 100%; height: 100%; }
   .note-picture rect { fill: var(--skin-primary, #67abe3); }
-  .bar-lane { display: flex; gap: 1px; height: 34px; margin-top: 3px; background: var(--skin-bg, #10161c);
+  .bar-lane { position: relative; display: flex; gap: 1px; height: 34px; margin-top: 3px; background: var(--skin-bg, #10161c);
               border: 1px solid var(--skin-grid, #232c36); border-radius: 4px; padding: 2px;
               cursor: crosshair; touch-action: none; }
   .bar-lane.tall { height: 72px; }
   .bar-col { flex: 1; display: flex; align-items: flex-end; background: var(--skin-card, #161e27);
              border-radius: 1px; min-width: 4px; }
   .bar-col.idle { opacity: 0.35; }
-  .bar-col.playing { background: var(--skin-raised, #24384c); }
   .bar-col.locked { box-shadow: inset 0 2px var(--skin-bar, #d7863b); }
   .bar-fill { width: 100%; background: var(--skin-bar, #4aa88c); border-radius: 1px 1px 0 0; }
   .bar-fill.value { background: var(--skin-loud, #b4854a); }
   .step-grid {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
     gap: 2px;

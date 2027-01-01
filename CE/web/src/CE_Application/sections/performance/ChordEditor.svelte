@@ -11,13 +11,15 @@
    * underneath; drag a box to move it and its end to change its length. The one that is picked can
    * be made any other chord.
    */
+  import Playhead from './Playhead.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
   import NoteEditor from './NoteEditor.svelte';
   import { CHORD_SHAPES, NOTE_NAMES, buildChord, chordName, chordsOfKey } from '../../utils/chordBuilder.js';
   import { findChord, sameSet } from '../../utils/chordNames.js';
   import { changedSteps, copySteps, coveredBy, notesOf, placeNote, removeNote, roomAt, setLength, starts } from '../../utils/noteGrid.js';
 
-  let { lane, playing = -1, beatsPerBar = 4, onedit = () => {}, onhear = () => {} } = $props();
+  let { lane, at: place = null, beatsPerBar = 4, onedit = () => {}, onhear = () => {} } = $props();
+  const playing = $derived(place === null ? -1 : Math.min(lane.stepCount - 1, Math.floor(place * lane.stepCount)));
 
   let draft = $state(null);         // the steps while a drag lasts, and until the change is back
   let picked = $state(-1);
@@ -165,6 +167,7 @@
 
   <div class="marks">
     {#each { length: Math.ceil(count / bar) } as _, i (i)}<span style:left={`${(i * bar / count) * 100}%`}>{i + 1}</span>{/each}
+    <Playhead at={place} head />
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="strip" bind:this={strip} data-testid="chord-strip" onpointerdown={press} onpointermove={move} onpointerup={up} onpointercancel={up}>
@@ -181,6 +184,7 @@
         <span class="edge" role="presentation" onpointerdown={(e) => down(e, chord, 'length')}></span>
       </div>
     {/each}
+    <Playhead at={place} />
     {#if !chords.length}<em>Click a chord above to start, or click here</em>{/if}
   </div>
 
@@ -208,7 +212,7 @@
   </div>
 </div>
 {#if asNotes}
-  <NoteEditor {lane} {playing} selected={picked} onselect={(i) => (picked = i)} {onedit} {onhear} />
+  <NoteEditor {lane} at={place} selected={picked} onselect={(i) => (picked = i)} {onedit} {onhear} />
 {/if}
 
 <style>

@@ -401,7 +401,7 @@ In the piano roll, click an empty place to put a note there, and keep dragging t
 a note to remove it, drag it to move it, or drag its end to change its length. You hear each note on the
 lane's own part. In a chord lane, notes above or below a chord join it, and its name stands over it.
 **Major** or **Minor**, with a **Key**, shows only the notes of that key. The other note lanes show as
-small pictures: click one to open it. For
+small pictures: click one to open it. While the pattern plays, a white line shows where it is. For
 each lane you set the number of **Steps** (1–64), **Steps per beat**, the **Part** it plays, its **Note**
 or **CC**, **Glide**, a **Euclid** rhythm, and **Clear**; **Mute** silences it. Once the pattern has a
 clip (**+ Clip**), **● Capture** records into a lane from your keyboard.
@@ -472,7 +472,8 @@ retuned; the MTS device ID and program are set here.
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
 - its **sections** and **tracks** (below), and **Loop**, which starts the song again from its first
   section when it reaches the end;
-- **▶ Play from the top**.
+- **▶ Play from the top**. A white line runs over the song, and over the block you have open, to show where
+  it is playing.
 
 **Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
 each other. Where they cross is a block: what that track plays in that section.

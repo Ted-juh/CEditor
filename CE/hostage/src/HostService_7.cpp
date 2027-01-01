@@ -1172,6 +1172,51 @@ void InstrumentHostService::tellSongPlace()
         { "progress", cv::Value (place.progress) }, { "chord", notes (place.chord) }, { "nextChord", notes (place.nextChord) } }));
 }
 
+void InstrumentHostService::tellPlayhead()
+{
+    if (! options.emit) return;
+    const auto& engine = rack->getEngine();
+    const auto& transport = engine.getTransport();
+    const auto& performance = rack->getPerformance();
+
+    cv::Array clips;
+    std::vector<std::string> playing;
+    if (transport.isPlaying())
+        for (int i = 0; i < (int) performance.clips.size(); ++i)
+        {
+            const auto& clip = performance.clips[(size_t) i];
+            if (! engine.isClipActive (i)) continue;
+            const auto* pattern = performance.findPattern (clip.patternId);
+            if (pattern == nullptr) continue;
+            const auto length = pattern->lengthPpq();
+            playing.push_back (clip.clipId);
+            clips.push_back (cv::Value (cv::Object { { "clipId", cv::Value (clip.clipId) },
+                { "beats", cv::Value ((double) engine.clipPhase (i) * length) }, { "length", cv::Value (length) } }));
+        }
+
+    const auto& items = playingArrangement().items;
+    const bool inSong = transport.isPlaying() && arrangementPlaying && isPositiveAndBelow (arrangementCurrentIndex, items.size());
+    const bool anything = transport.isPlaying();
+    if (! anything && ! toldPlayhead) return;
+    // Every third turn of the 30 Hz pump, and at once when a block starts or stops. The page draws
+    // the movement in between from the tempo.
+    if (anything && ++playheadTicks < 3 && playing == toldPlayingClips) return;
+    playheadTicks = 0;
+    toldPlayhead = anything;
+    toldPlayingClips = std::move (playing);
+
+    int bar = 0, beat = 0;
+    double fraction = 0.0;
+    transport.positionInBarsBeats (bar, beat, fraction);
+    cv::Object packet { { "bpm", cv::Value (transport.getTempo()) }, { "bar", cv::Value (bar) }, { "beat", cv::Value (beat) },
+                        { "clips", cv::Value (std::move (clips)) } };
+    if (inSong)
+        packet.set ("section", cv::Value (cv::Object { { "index", cv::Value (arrangementCurrentIndex) },
+            { "beats", cv::Value (std::max (0.0, transport.getPositionPpq() - arrangementItemStartPpq)) },
+            { "length", cv::Value (items[(size_t) arrangementCurrentIndex].bars * transport.barLengthPpq()) } }));
+    options.emit ("instrumentHostPlayhead", cv::Value (std::move (packet)));
+}
+
 void InstrumentHostService::tickArrangement()
 {
     if (! arrangementPlaying)
@@ -3158,6 +3203,7 @@ void InstrumentHostService::drainParameterEvents()
     tickSceneMorph();
     tickArrangement();
     tellSongPlace();
+    tellPlayhead();
     tickBeatbox();
     tickBuildPads();
     const auto drumNow = cb::counterMs();
