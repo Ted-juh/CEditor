@@ -10,6 +10,13 @@
 # ported and who ports which part; the .cpp files join hostage_core as they land.
 
 cmake_minimum_required (VERSION 3.22)
+# The oldest macOS the programs run on, the one CE/cmake/MacInfo.plist.in states. Without it the
+# compiler takes the SDK's own version. 26.0 because CE/core/value/src/Json.cpp reads numbers
+# with std::from_chars for double, which Apple's libc++ has from macOS 26.0 on; an older target
+# does not compile until that is replaced.
+if (CMAKE_HOST_APPLE)
+    set (CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "Oldest macOS the programs run on")
+endif()
 project (HoSTage VERSION 0.1.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 20)
