@@ -9,11 +9,14 @@
    * The notes of one lane, big enough to hit: a row per pitch, a column per step. A press on an
    * empty place puts a note there, dragging on makes it longer; a press on a note takes it away,
    * dragging it moves it, dragging its end changes its length. A right click picks its step.
+   * Select (or Shift) draws a box instead; notePicks.svelte.js does the rest with what is in it.
    */
   import Playhead from './Playhead.svelte';
   import Segmented from '../../components/controls/Segmented.svelte';
+  import PickTool from '../../components/controls/PickTool.svelte';
+  import { NotePicks, picking } from '../../utils/notePicks.svelte.js';
   import { HOST_SCALES, NOTE_NAMES, noteLabel, chordName } from '../../utils/chordBuilder.js';
-  import { notesOf, copySteps, changedSteps, placeNote, removeNote, setLength, lengthOf, coveredBy, pitchesOf, starts } from '../../utils/noteGrid.js';
+  import { notesOf, copySteps, changedSteps, placeNote, removeNote, setLength, lengthOf, coveredBy, pitchesOf, starts, withNotes } from '../../utils/noteGrid.js';
 
   let { lane, at: place = null, selected = -1, locked = () => false, scrollbar = $bindable(0), degrees = false,
         onedit = () => {}, onselect = () => {}, onhear = () => {} } = $props();
@@ -60,10 +63,20 @@
     heard = String(pitches);
     onhear(pitches);
   }
+  const picks = new NotePicks({
+    kind: 'notes', id: () => lane.laneId, base: () => steps, show: (next) => (draft = next), send,
+    notes: () => notes.flatMap((n) => n.pitches.map((pitch) => ({ index: n.index, pitch, length: n.length, step: n.step }))),
+    fits: (n) => n.index >= 0 && n.index < count && n.pitch >= LOWEST && n.pitch <= HIGHEST,
+    perBeat: () => lane.stepsPerBeat, row: (pitch) => rowOf.get(pitch) ?? -9, x: (n) => [n.index / count, (n.index + n.length) / count],
+    build: (from, remove, put) => withNotes(from, chord, remove, put), hear: (some) => onhear(some.map((n) => n.pitch)),
+  });
+  $effect(() => picks.register());
+  const laneId = $derived(lane.laneId);      // an id, so an edit keeps what is selected
+  $effect(() => { laneId; picks.clear(); });
   function at(event) {
     const r = event.currentTarget.getBoundingClientRect();
     const column = ((event.clientX - r.left) / r.width) * count;
-    return { column, index: Math.max(0, Math.min(count - 1, Math.floor(column))), width: r.width / count,
+    return { column, x: column / count, row: (event.clientY - r.top) / ROW, index: Math.max(0, Math.min(count - 1, Math.floor(column))), width: r.width / count,
       pitch: rows[Math.max(0, Math.min(rows.length - 1, Math.floor((event.clientY - r.top) / ROW)))] };
   }
   function noteAt({ column, pitch, width }) {
@@ -78,9 +91,11 @@
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.currentTarget.focus({ preventScroll: true });      // the keys are for these notes now
     const p = at(event);
     const hit = noteAt(p);
-    const from = copySteps(lane.steps);
+    if (picks.down(event, p, hit && { ...hit, pitch: p.pitch })) { onselect(-1); return; }
+    const from = copySteps(steps);
     if (hit) {
       drag = { kind: hit.edge ? 'length' : 'move', from, note: hit, pitch: p.pitch, column: p.column, moved: false };
       onselect(hit.index);
@@ -96,7 +111,8 @@
 
   function move(event) {
     const p = at(event);
-    if (!drag) { const hit = noteAt(p); cursor = hit?.edge ? 'ew-resize' : hit ? 'grab' : 'crosshair'; return; }
+    if (picks.move(event, p)) return;
+    if (!drag) { const hit = noteAt(p); cursor = hit?.edge ? 'ew-resize' : hit ? 'grab' : picking.tool === 'select' ? 'default' : 'crosshair'; return; }
     const next = copySteps(drag.from);
     if (drag.kind === 'new') {
       const length = p.index > drag.index ? p.index - drag.index + 1 : drag.moved ? 1 : lastLength;
@@ -128,7 +144,16 @@
   }
 
   let settle;
+  /** What is shown is what the program has or is about to have, so an edit is measured from it. */
+  function send(next, from = steps) {
+    const edits = changedSteps(from, next, chord);
+    draft = next;
+    if (edits.length) onedit(edits);
+    clearTimeout(settle);
+    settle = setTimeout(() => { if (!drag && !picks.dragging) draft = null; }, 1500);      // refused: show what is there
+  }
   function up(event) {
+    if (picks.up(event)) return;
     if (!drag) return;
     heard = '';
     const done = drag;
@@ -141,23 +166,20 @@
       if (left.length) Object.assign(next[done.note.index], { chordNotes: left, note: left[0] });
       else removeNote(next, done.note.index);
     }
-    const edits = next ? changedSteps(done.from, next, chord) : [];
-    if (!edits.length) { draft = null; return; }
+    if (!next || !changedSteps(done.from, next, chord).length) { draft = null; return; }
     if (done.kind === 'new' || done.kind === 'length') lastLength = Math.max(1, Math.round(lengthOf(next, done.index ?? done.note.index)));
-    draft = next;
     onselect(done.kind === 'move' && !starts(next[done.to ?? done.note.index]) ? -1 : done.to ?? done.index ?? done.note.index);
-    onedit(edits);
-    clearTimeout(settle);
-    settle = setTimeout(() => { if (!drag) draft = null; }, 1500);      // refused: show what is there
+    send(next, done.from);
   }
   // The change is back from the program: its steps are the ones to show.
-  $effect(() => { lane.steps; if (!drag) draft = null; });
+  $effect(() => { const now = lane.steps; if (draft && !drag && !picks.dragging && !changedSteps(now, draft, chord).length) draft = null; });
   $effect(() => () => clearTimeout(settle));
   let beats = $derived(Array.from({ length: Math.ceil(count / lane.stepsPerBeat) }, (_, i) => i));
 </script>
 
 <div class="notes" data-testid={`note-editor-${lane.laneId}`}>
   <div class="tools">
+    <PickTool />
     <span class="label">Key</span>
     <Segmented options={[{ value: '', label: 'All notes' }, { value: 'major', label: 'Major' }, { value: 'minor', label: 'Minor' }]}
                value={writing.scale} label="Notes to show" testid="note-editor-scale" onchange={(v) => (writing.scale = v)} />
@@ -166,7 +188,10 @@
         {#each NOTE_NAMES as name, i (i)}<option value={i}>{name}</option>{/each}
       </select>
     {/if}
-    <span class="help">Click to add or remove · drag a note to move it · drag its end to change its length · right-click for its settings</span>
+    <span class="help">{picking.notice || (picks.count
+      ? `${picks.count} selected · drag or arrow keys move · Ctrl+C, X, V · Ctrl+D repeats · Delete`
+      : picking.tool === 'select' ? 'Drag a box round notes · click an empty place to paste there'
+      : 'Click to add or remove · drag to move · drag the end for the length · Shift+drag selects')}</span>
     <button type="button" title="Up an octave" aria-label="Up an octave" onclick={() => octave(true)}>▲</button>
     <button type="button" title="Down an octave" aria-label="Down an octave" onclick={() => octave(false)}>▼</button>
   </div>
@@ -197,7 +222,8 @@
         {/each}
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="grid" data-testid={`piano-roll-${lane.laneId}`} style:cursor={cursor}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="grid" data-testid={`piano-roll-${lane.laneId}`} style:cursor={cursor} tabindex="0" onkeydown={(e) => picks.key(e)}
            onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
            oncontextmenu={(e) => { e.preventDefault(); const p = at(e); onselect(noteAt(p)?.index ?? p.index); }}>
         {#each rows as pitch, i (pitch)}
@@ -206,16 +232,17 @@
         {/each}
         {#each { length: count } as _, i (i)}
           <i class="step-line" class:beat={i % lane.stepsPerBeat === 0} class:bar={i % (lane.stepsPerBeat * 4) === 0}
-             class:playing={playing === i} class:selected={selected === i} class:locked={locked(i)}
+             class:playing={playing === i} class:selected={selected === i || picks.spot === i} class:locked={locked(i)}
              style:left={`${(i / count) * 100}%`} style:width={`${100 / count}%`}></i>
         {/each}
         {#each notes as note (note.index)}
           {#each note.pitches as pitch (pitch)}
-            <span class="note" class:playing={playing >= note.index && playing < note.index + note.length} class:selected={selected === note.index}
+            <span class="note" class:playing={playing >= note.index && playing < note.index + note.length} class:selected={selected === note.index} class:picked={picks.has({ index: note.index, pitch })}
                   data-testid="note" style:left={`${(note.index / count) * 100}%`} style:width={`${(note.length / count) * 100}%`}
                   style:top={`${rowOf.get(pitch) * ROW + 2}px`} style:height={`${ROW - 4}px`} style:--loud={0.5 + note.step.velocity / 254}><b>{label(pitch)}</b></span>
           {/each}
         {/each}
+        {#if picks.box}<i class="pick-box" style:left={`${picks.box.x0 * 100}%`} style:width={`${(picks.box.x1 - picks.box.x0) * 100}%`} style:top={`${picks.box.y0 * ROW}px`} style:height={`${(picks.box.y1 - picks.box.y0) * ROW}px`}></i>{/if}
         <Playhead at={place} />
       </div>
     </div>
@@ -225,7 +252,7 @@
 <style>
   .notes { user-select: none; }
   .tools { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 13px; }
-  .tools button { width: 32px; height: 32px; padding: 0; }
+  .tools > button { width: 32px; height: 32px; padding: 0; }
   .tools select { height: 32px; font-size: 13px; }
   .label, .help { color: var(--skin-label, #98a4ae); }
   .help { flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -259,5 +286,8 @@
   .note b { display: flex; align-items: center; height: 100%; padding: 0 6px; overflow: hidden; white-space: nowrap; border-radius: 4px; font-size: 12px; font-weight: 600; color: #0d1a26;
             background: color-mix(in srgb, var(--skin-primary, #67abe3) calc(var(--loud) * 100%), #1b2a38); box-shadow: inset -4px 0 rgb(255 255 255 / .28); }
   .note.selected b { outline: 2px solid #e9f4ff; outline-offset: -1px; }
-  .note.playing b { background: #b9e0ff; }
+  .note.picked b { background: #fff; outline: 2px solid #79b9ee; outline-offset: -1px; }
+  .pick-box { position: absolute; z-index: 2; box-sizing: border-box; border: 2px dashed #79b9ee; background: rgb(121 185 238 / .13); pointer-events: none; }
+  .grid:focus-visible { outline: 0; }
+  .note.playing:not(.picked) b { background: #b9e0ff; }
 </style>

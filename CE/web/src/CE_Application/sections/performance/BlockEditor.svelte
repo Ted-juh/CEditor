@@ -8,7 +8,7 @@
   import { blockAt, patternBeats, followedNote, patternOf, playingAt, sectionChords, trackBlocks, usesOf } from '../../utils/songGrid.js';
   import { hostPlayhead } from '../../utils/playhead.js';
   import { chordName } from '../../utils/chordNames.js';
-  import { laneNotes, setClipOptions, setSongBlock, setSteps } from '../../stores/instrumentHost.js';
+  import { laneNotes, setClipOptions, setLaneSteps, setSongBlock, setSteps } from '../../stores/instrumentHost.js';
 
   let { performance, song, track, section, onOpenPattern = () => {} } = $props();
   const clip = $derived(blockAt(performance, section.sceneId, track.trackId));
@@ -56,7 +56,7 @@
       <span class="help">Leave it empty to play it yourself.</span>
     </div>
   {:else if track.kind === 'drums'}
-    <DrumGrid {pattern} {clip} onedit={(drum, steps) => setSteps(pattern.patternId, drum.laneId, steps)}
+    <DrumGrid {pattern} {clip} onedit={(lanes) => setLaneSteps(pattern.patternId, lanes)}
               onhear={(drum) => laneNotes(pattern.patternId, drum.laneId, [drum.drumNote])} />
   {:else if track.kind === 'chords' && lane?.type === 'chord'}
     <ChordEditor {lane} {beatsPerBar} at={playingAt(clip, lane, $hostPlayhead)}

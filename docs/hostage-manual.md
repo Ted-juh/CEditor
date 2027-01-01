@@ -488,15 +488,27 @@ each other. Where they cross is a block: what that track plays in that section.
 
 - **+ Section** adds a new one, or plays one again. A section that plays twice is one section: change
   it once and it changes everywhere. Drag a section to move it, drag its right edge to change its
-  length, click it for its name, lyrics and chords, or to remove it.
+  length, click it for its name, lyrics and chords, or to remove it. **Duplicate section** makes it
+  again with blocks of its own, to change into a second verse.
 - A new song has a track for every instrument in the rack. Click a track to name it (Bass, Lead) or to
   give it another instrument; **+ Track** adds one that plays **Notes**, **Chords** or **Drums**. Two
   tracks may play the same instrument.
 - Click an empty place and **+ New block** to write there, in the piano roll or on the drum grid
   underneath. **Bars** is how long the block is before it repeats. Or pick a block the track has
   already.
-- Drag a block to another section to move it, and hold Ctrl to use it in both. A block that plays in
-  more places changes in all of them; **Make this one different** gives the section its own copy.
+- Drag a block to another section or track to move it, and hold Ctrl to copy it. Notes go to notes,
+  drums to drums and chords to chords. A copy is a block of its own: change one and the other stays.
+- Ctrl+click selects more blocks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste them, Ctrl+D copies
+  them to the next section and Delete removes them. A right click shows the same in a menu. The keys
+  work on a whole section too, after you click its name.
+- To play the same block in more places, copy it and choose **Paste as the same block** on its own
+  track. It then changes everywhere at once, until **Make this one different** gives a section its
+  own copy.
+- **Selecting notes.** Choose **Select** above the notes and drag a box round them, or hold Shift and
+  drag while you draw. Drag them to move them, or use the arrow keys; Shift with ↑ or ↓ moves them an
+  octave. Ctrl+C, Ctrl+X, Ctrl+V and Delete work as they do on blocks, also from one block to another.
+  Ctrl+D repeats them right after themselves and Ctrl+A selects everything. With **Select**, click an
+  empty place first to paste there. Drum steps and chords work the same way.
 - **Chords.** A block on a **Chords** track shows its chords as boxes. Choose the **Key** and click a
   chord to add it, a bar long. Drag a box to move it and its end to change its length. Click one to
   make it another chord: from the key, or with its own root, kind, lowest note and octave.

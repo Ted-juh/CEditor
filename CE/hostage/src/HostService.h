@@ -273,8 +273,11 @@
 //   addArrangementItem {sceneId,name?} | removeArrangementItem {itemId}
 //   setArrangementItem {itemId,name?,sceneId?,bars?} | moveArrangementItem {itemId,index}
 //   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?,follow?: off|nearest|root,silent?}
-//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,fromSceneId?}
-//   setSongBlock {songId,trackId,sceneId,action: new|put|move|own|length|remove,bars?,clipId?,fromSceneId?}
+//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,index?,fromItemId?|copied?}
+//   setSongBlock {songId,trackId,sceneId,action: new|put|own|length|remove,bars?,clipId?}
+//   setSongBlocks {songId, blocks:[{trackId,sceneId,clipId|copied,same?}], remove:[{trackId,sceneId}]}
+//     (several at once: a copy of a block, or with same the block itself; copied counts in copySongBlocks)
+//   copySongBlocks {songId, blocks:[{trackId,sceneId}]} | copySongSection {songId,itemId}
 //   setArrangementOptions {loop?} | startArrangement {index?} | stopArrangement
 //     (an ordered, bar-counted scene chain: enough to make a song repeatable without a DAW
 //      timeline or a second clock. Scene changes still land in the native quantized engine.)
@@ -2527,6 +2530,25 @@ private:
     bool handleRoutingCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSongCommands (const std::string& cmd, const cv::Value& payload);
     void dropUnusedSongScenes (Performance& performance);
+
+    // What was copied from a song, kept here whole: it can still be pasted after the original
+    // was changed or cut, and in another song.
+    struct CopiedBlock
+    {
+        perf::SongTrack track;           // where it stood: what it plays, and the name to find it by
+        perf::Clip clip;
+        perf::Pattern pattern;
+    };
+    struct CopiedSection
+    {
+        perf::ArrangementItem item;
+        perf::Scene scene;
+        std::vector<CopiedBlock> blocks;
+    };
+    std::vector<CopiedBlock> copiedBlocks;
+    std::optional<CopiedSection> copiedSection;
+    std::optional<CopiedBlock> copyOfBlock (const Performance& performance, const std::string& clipId) const;
+    std::optional<CopiedSection> copyOfSection (const Performance& performance, const perf::ArrangementItem& item) const;
     bool handlePatternCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSceneCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRigCommands (const std::string& cmd, const cv::Value& payload);

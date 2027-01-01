@@ -472,7 +472,7 @@ namespace
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",
             "importBackingFile", "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
-            "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock",
+            "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock", "setSongBlocks",
             "addArrangementItem", "removeArrangementItem", "setArrangementItem", "moveArrangementItem", "setArrangementOptions",
             "setPresetAudition", "setPadLayers", "setPadActiveLayer", "setFaderLayers", "setFaderActiveLayer",
             "setPartKey"
@@ -1313,7 +1313,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         && editHistory.expectedModel != beforeModel)
         editHistory.clear();
     std::string group;
-    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip" && cmd != "setSongBlock"
+    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip" && ! txt::startsWith (cmd, "setSongBlock")
         && !boolOf (propOr (payload, "discreteAssignment", false)))
     {
         group = cmd;

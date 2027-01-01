@@ -8375,6 +8375,7 @@ function applyMockEdit(state, payload) {
   }
   if (cmd === 'setSteps') {
     let all = next;
+    for (const each of payload.lanes ?? []) all = applyMockCommand(all, { cmd, patternId: payload.patternId, ...each });
     for (const step of payload.steps ?? [])
       all = applyMockCommand(all, { cmd: 'setStep', patternId: payload.patternId, laneId: payload.laneId, ...step });
     return all;
@@ -11495,6 +11496,8 @@ export const setStep = (patternId, laneId, index, fields) =>
 export const laneNotes = (patternId, laneId, notes) => send({ cmd: 'laneNotes', patternId, laneId, notes });
 /** Several steps in one edit, each { index, ...fields }: a moved note is one thing to undo. */
 export const setSteps = (patternId, laneId, steps) => send({ cmd: 'setSteps', patternId, laneId, steps });
+/** Steps of several lanes as one edit: lanes is [{ laneId, steps }]. */
+export const setLaneSteps = (patternId, lanes) => send({ cmd: 'setSteps', patternId, lanes });
 export const toggleStep = (patternId, laneId, index) =>
   send({ cmd: 'toggleStep', patternId, laneId, index });
 export const setStepParameterLock = (patternId, laneId, index, targetId, parameterId, value) =>
@@ -11555,9 +11558,17 @@ export const setSongTrack = (songId, trackId, fields) => send({ cmd: 'setSongTra
 export const removeSongTrack = (songId, trackId) => send({ cmd: 'removeSongTrack', songId, trackId });
 export const moveSongTrack = (songId, trackId, index) => send({ cmd: 'moveSongTrack', songId, trackId, index });
 export const addSongSection = (songId, name, bars) => send({ cmd: 'addSongSection', songId, name, bars });
-/** One block, where a track crosses a section. action: new | put | move | own | length | remove. */
+/** A section with everything in it, made again with blocks of its own: of `fromItemId`, or of the one that was copied. */
+export const copyOfSongSection = (songId, name, index, fromItemId) =>
+  send({ cmd: 'addSongSection', songId, name, index, ...(fromItemId ? { fromItemId } : { copied: true }) });
+export const copySongSection = (songId, itemId) => send({ cmd: 'copySongSection', songId, itemId });
+/** One block, where a track crosses a section. action: new | put | own | length | remove. */
 export const setSongBlock = (songId, trackId, sceneId, action, fields = {}) =>
   send({ cmd: 'setSongBlock', songId, trackId, sceneId, action, ...fields });
+/** Several blocks as one edit. blocks: [{ trackId, sceneId, clipId | copied, same? }], a copy of a
+    block there or of the nth one copied, or with `same` the block itself; remove: [{ trackId, sceneId }]. */
+export const setSongBlocks = (songId, { blocks = [], remove = [] }) => send({ cmd: 'setSongBlocks', songId, blocks, remove });
+export const copySongBlocks = (songId, blocks) => send({ cmd: 'copySongBlocks', songId, blocks });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
 export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });

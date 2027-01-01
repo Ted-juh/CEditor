@@ -9,7 +9,7 @@
   import {
     hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
-    removeArrangementItem, setArrangementItem,
+    copyOfSongSection, removeArrangementItem, setArrangementItem,
   } from '../../stores/instrumentHost.js';
   import { dropIndex, songSummary, totalBars } from '../../utils/songSections.js';
   import { parseSongLength } from '../../utils/stageScreen.js';
@@ -245,7 +245,7 @@
           <div class="timeline-head">
             <span class="label">Sections{song.sections.length ? ` · ${totalBars(song.sections)} bars` : ''}</span>
             {#if song.sections.length}
-              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Drag a section or a block to move it · Ctrl+drag a block to use it in both · click to open it'}</span>
+              <span class="hint">{playingThis ? 'Playing: stop to change the sections' : 'Click to open · drag to move · Ctrl+drag a block to copy · Ctrl+click for more blocks · right-click for the menu'}</span>
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
@@ -322,6 +322,8 @@
                             onchange={(bars) => setArrangementItem(section.itemId, { bars }, song.itemId)} />
               </div>
               <span class="spacer"></span>
+              <button type="button" data-testid="song-section-copy" title="The same section again with blocks of its own, to change into a second one"
+                      onclick={() => copyOfSongSection(song.itemId, freshName(section.name, song.sections.map((s) => s.name)), song.sections.indexOf(section) + 1, section.itemId)}>Duplicate section</button>
               <button type="button" class="ghost danger" data-testid="song-section-remove"
                       onclick={() => { removeArrangementItem(section.itemId, song.itemId); picked = null; }}>Remove section</button>
               {#key section.itemId}<CommandSequenceEditor owner={{ownerKind:"section",ownerId:section.itemId,songId:song.itemId}} steps={section.commandSteps}/>{/key}
