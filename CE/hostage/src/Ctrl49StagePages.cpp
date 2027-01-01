@@ -210,6 +210,18 @@ Bytes buildCuePayload (const CueView& view)
     out.push_back (byte (lines));
     for (int i = 0; i < lines; ++i)
         appendString (out, view.notes[(std::size_t) i], kCueNoteChars, true);
+    out.push_back (view.staying ? 1 : 0);
+    appendString (out, view.pickedSection, 16);
+    appendString (out, view.chord, 10);
+    appendString (out, view.nextChord, 10);
+    const auto tracks = std::min ((int) view.tracks.size(), kCueTracks);
+    out.push_back (byte (tracks));
+    for (int i = 0; i < tracks; ++i)
+    {
+        const auto& track = view.tracks[(std::size_t) i];
+        out.push_back (byte (track.state, 0, 2));
+        appendString (out, track.name, 9);
+    }
     return out;
 }
 

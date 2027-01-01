@@ -396,7 +396,12 @@ first, decide afterwards.
 **+ Pattern** adds a pattern; **+ Clip** on its row makes a clip from it, for the launcher.
 
 A pattern is made of **lanes**. **+ Add lane…** adds a note, chord, drum, CC or parameter lane. Note
-and chord lanes are a piano roll, drum lanes a step grid, CC and parameter lanes a row of bars. For
+and chord lanes are a piano roll, drum lanes a step grid, CC and parameter lanes a row of bars.
+In the piano roll, click an empty place to put a note there, and keep dragging to make it longer; click
+a note to remove it, drag it to move it, or drag its end to change its length. You hear each note on the
+lane's own part. In a chord lane, notes above or below a chord join it, and its name stands over it.
+**Major** or **Minor**, with a **Key**, shows only the notes of that key. The other note lanes show as
+small pictures: click one to open it. For
 each lane you set the number of **Steps** (1–64), **Steps per beat**, the **Part** it plays, its **Note**
 or **CC**, **Glide**, a **Euclid** rhythm, and **Clear**; **Mute** silences it. Once the pattern has a
 clip (**+ Clip**), **● Capture** records into a lane from your keyboard.
@@ -465,10 +470,36 @@ retuned; the MTS device ID and program are set here.
 - its **tempo**, planned length and notes for the stage (words in CAPITALS are shown as cues);
 - its **Rig**: the rack as it is now, or a saved rack to load;
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
-- its **sections** on a timeline — drag a block to move it, drag its edge to change its length,
-  **+ Section from a scene…** adds one, and **Loop** starts the song again from its first section
-  when it reaches the end;
+- its **sections** and **tracks** (below), and **Loop**, which starts the song again from its first
+  section when it reaches the end;
 - **▶ Play from the top**.
+
+**Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
+each other. Where they cross is a block: what that track plays in that section.
+
+- **+ Section** adds a new one, or plays one again. A section that plays twice is one section: change
+  it once and it changes everywhere. Drag a section to move it, drag its right edge to change its
+  length, click it for its name, lyrics and chords, or to remove it.
+- A new song has a track for every instrument in the rack. Click a track to name it (Bass, Lead) or to
+  give it another instrument; **+ Track** adds one that plays **Notes**, **Chords** or **Drums**. Two
+  tracks may play the same instrument.
+- Click an empty place and **+ New block** to write there, in the piano roll or on the drum grid
+  underneath. **Bars** is how long the block is before it repeats. Or pick a block the track has
+  already.
+- Drag a block to another section to move it, and hold Ctrl to use it in both. A block that plays in
+  more places changes in all of them; **Make this one different** gives the section its own copy.
+- **Chords.** A block on a **Chords** track shows its chords as boxes. Choose the **Key** and click a
+  chord to add it, a bar long. Drag a box to move it and its end to change its length. Click one to
+  make it another chord: from the key, or with its own root, kind, lowest note and octave.
+  **Notes** shows them in the piano roll.
+- **Follow the chords.** The song's first **Chords** track leads: change a chord there and every track
+  that follows changes with it. On a **Notes** track, **Nearest** plays the closest note of the chord.
+  **Root** is for a bass or a riff: write it as if the chord were C, and C plays the chord's root, E
+  its third and G its fifth. In a section without chords the track plays what is written. Turn the
+  Chords track's **Sound** off to have it lead without being heard.
+- Leave a place empty to play it yourself. Or click a track and set **Played by** to **You**: the
+  song leaves the whole track to you and keeps what is written. **All settings** opens the block under **Patterns**, with
+  swing, energy and every setting of a step.
 
 **Before the show** prepares the set:
 
@@ -772,7 +803,7 @@ eight **Pads**, and the arrow keys change page. It is how you check your pages w
 
 | Page | What it shows | What the encoders and pads do |
 |---|---|---|
-| **Cue** | The setlist. | Encoder 1 picks a song; pad 1 goes to it. |
+| **Cue** | The setlist. | Encoder 1 picks a song; pad 1 goes to it. Encoder 2 picks a section of the song; pad 2 goes there when this one ends, and at the next bar when you press it again. Pad 3 stays in this section. Pads 4 to 8 are the song's first five tracks: the song plays it, or you do. |
 | **Live** | The keys as you play them, every part's zone, and the focused part's arpeggiator. | Encoder 1 picks a step; 2–5 set its velocity, octave, ratchets and chance; 6–8 the gate, rate and mode. Pad N turns a step on or off. |
 | **Layers** | Every part's zone over the keys, and the notes you hold. | Encoder 1 picks the part; 2–6 set its lowest and highest key, transpose and velocity range. |
 | **Meters** | Every part's level and fader, and the master's. | Encoders 1–5 are the faders of the parts shown, 6 the master; 7 shows more parts. |
@@ -819,12 +850,18 @@ Switch the header to **Stage**. HoSTage shows the stage screen and turns on **St
   screen; **STAGE LOCKED**; and **PANIC**, which acts at once and shows "ALL OFF".
 - **The songs.** Tap a song once to choose it, and again within four seconds to go to it.
 - **Now**: the song, the scene, the tempo and clock source (**INTERNAL**, **EXT CLOCK** or **NO CLOCK**),
-  the time left, and the sections ahead ("4 bars to Chorus").
+  and the time left.
+- **The song's sections** under it. Tap one to go there when this section ends, and tap it again to go
+  at the next bar. When nothing plays, a tap starts the song there; **▶** starts it from the top.
+  - **Stay here** repeats this section until you tap it again or go to another one.
+  - The chord now and the one after it, in a song with a **Chords** track.
+  - The song's tracks. **Song** plays it, **Rests** has nothing in this section. Tap one to play it
+    yourself (**You**), and again to give it back. A Chords track you take still leads the others.
 - **Next**: the next song, whether its rig is "Rig preloaded", "Loads on selection" or "Needs
   attention"; **◀ PREV** and **START** / **NEXT ▶**.
 - **Notes** in large type, with **A−** / **A+** for the size; words in CAPITALS are highlighted as cues.
 - **Controls**: the knobs of the current control page (they move when you turn the hardware), the
-  scene buttons, the parts and the macros.
+  scenes that are not sections of this song, the parts and the macros.
 - When something goes wrong while you play — a plugin that stopped or is restarting, a stuck note, a
   MIDI input that disappeared — the row under the status says what, with a button to fix it where
   there is one, and **Hide** to put it away until it changes. The row is there all the time and says
@@ -848,7 +885,7 @@ Switch the header to **Stage**. HoSTage shows the stage screen and turns on **St
 
 Stage Lock stops accidental changes to the rig while you play. HoSTage itself refuses anything that
 would change the set-up ("Stage Lock blocked '…'. Hold Build for one second before changing the
-rig."). What you need to play still works: the transport and tempo, songs and scenes, clips, part
+rig."). What you need to play still works: the transport and tempo, songs, sections and scenes, clips, part
 levels, mute and solo, macros and parameters, stepping through presets, bypassing effects, send and
 return levels, the looper and recording, and panic. Plugin windows in the pane are hidden; windows you
 popped out stay open.
@@ -1103,6 +1140,30 @@ go, and the others leave it alone.
 - **Not yet tested on real hardware**: the MIDI and the CTRL49 stage pages have been checked in
   software.
 
+
+## HoSTage in your DAW
+
+The installer also puts HoSTage where your DAW looks for plug-ins, as a **VST3**, a **CLAP** and an **LV2**. Your
+DAW lists it as the instrument **HoSTage**, by Modus Operandi. Put it on an instrument track, and
+the whole rack plays from that one track: layers, splits, effects and songs.
+
+- **The rack is saved in your DAW's project.** Each HoSTage in a project has a rack of its own, and
+  starts empty. To use a rack you already have, save it in the HoSTage program with **Save rack** and
+  load it here from **Sounds**.
+- **Tempo, play and stop come from the DAW.** Press play there to run a song or a pattern.
+- **Outputs**: the main pair and three more (3-4, 5-6, 7-8), which your DAW may want switched on first.
+  There is also a stereo **Live input**.
+- **Automation**: Macro 1 to 16, Scene and Master Level. Turning a macro in HoSTage moves it in the DAW
+  too. (The LV2 can only do that while HoSTage's window is open.)
+- **The editors of the plug-ins in the rack** open in the side pane or in windows of their own, as in
+  the program.
+- **Your licence** is the one you installed in the HoSTage program.
+
+Each one runs as its own program behind the DAW. When a plug-in in the rack crashes, the DAW plays on.
+If HoSTage itself stops, it is started again with the rack as the project last saved it.
+
+The CTRL49 and the **Audio & MIDI** page belong to the program and are not there in a DAW. The installed
+HoSTage program has to stay on the computer: the plug-in starts it. Not on macOS yet.
 
 ## Live audio inputs
 

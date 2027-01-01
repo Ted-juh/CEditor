@@ -100,7 +100,15 @@ Plugin::Plugin (const clap_plugin_descriptor_t& d) : desc (d)
 {
     host = { CLAP_VERSION, this, "CONspire VST3", "Modus Operandi", "https://github.com/Ted-juh/CEditor", "1",
              hostExtension,
-             [] (const clap_host_t* h) { from (h).restart (Vst::kReloadComponent); },
+             [] (const clap_host_t* h)
+             {
+                 // CLAP restarts a plug-in to take a new latency; VST3 has a word of its own for
+                 // that, and its "reload" has the host unload the whole plug-in.
+                 auto& self = from (h);
+                 const bool retimed = self.active && self.latency && self.mainLoop && self.mainLoop->isMain()
+                                   && self.latency->get (self.plugin) != self.reportedLatency.load();
+                 self.restart (retimed ? Vst::kLatencyChanged : Vst::kReloadComponent);
+             },
              [] (const clap_host_t* h)
              {
                  // Kept until a block or a flush on the main thread serves it: the host may stop
@@ -630,6 +638,8 @@ tresult PLUGIN_API Plugin::getBusInfo (Vst::MediaType type, Vst::BusDirection di
         auto& b = (dir == Vst::kInput ? audioIn : audioOut)[size_t (index)];
         bus.channelCount = int32 (b.channels);
         bus.busType = b.main ? Vst::kMain : Vst::kAux;
+        // An extra input or output is there for who wants it; a plain track gets the main one only.
+        if (!b.main) bus.flags = 0;
         copy (bus.name, b.name);
     }
     else
@@ -767,7 +777,9 @@ tresult PLUGIN_API Plugin::getBusArrangement (Vst::BusDirection dir, int32 index
 uint32 PLUGIN_API Plugin::getLatencySamples()
 {
     Guard guard (lock);
-    return plugin && latency && active ? latency->get (plugin) : 0;
+    const auto samples = plugin && latency && active ? latency->get (plugin) : 0;
+    reportedLatency.store (samples);
+    return samples;
 }
 
 uint32 PLUGIN_API Plugin::getTailSamples()
@@ -785,6 +797,10 @@ tresult PLUGIN_API Plugin::setupProcessing (Vst::ProcessSetup& setup)
     Guard guard (lock);
     sampleRate = setup.sampleRate;
     maxBlock = setup.maxSamplesPerBlock;
+    // A plug-in that plays in another process has to wait for it when the host bounces.
+    if (plugin)
+        if (auto* render = static_cast<const clap_plugin_render_t*> (plugin->get_extension (plugin, CLAP_EXT_RENDER)))
+            render->set (plugin, setup.processMode == Vst::kOffline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME);
     return kResultOk;
 }
 

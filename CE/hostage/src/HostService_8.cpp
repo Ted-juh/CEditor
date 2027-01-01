@@ -1196,6 +1196,17 @@ void InstrumentHostService::setMasterLevel (float level)
     }
 }
 
+void InstrumentHostService::emitDawValues()
+{
+    if (! options.emit)
+        return;
+    cv::Array macros;
+    for (const auto& macro : rack->getPerformance().macros)
+        macros.push_back (cv::Value (cv::Object { { "macroId", cv::Value (macro.macroId) }, { "value", cv::Value ((double) macro.value) } }));
+    options.emit ("instrumentHostDawValues", cv::Value (cv::Object { { "macros", cv::Value (std::move (macros)) },
+                                                                    { "masterLevel", cv::Value ((double) masterLevel()) } }));
+}
+
 int InstrumentHostService::reportedLatencySamples() const
 {
     // The DAW compensates one number for the whole instance, and the graph is the only thing
@@ -1252,6 +1263,27 @@ void InstrumentHostService::setOfflineRender (bool offline)
         else
             openHardwareMidi (part.partId);
     }
+
+    // And every plug-in is waited for, however long it takes over a block.
+    const auto& performance = rack->getPerformance();
+    const auto tell = [offline] (cr::Processor* processor)
+    {
+        if (auto* proxy = dynamic_cast<IsolatedPluginProxy*> (processor))
+            proxy->setNonRealtime (offline);
+    };
+    const auto tellAll = [this, &tell] (const std::vector<EffectSlot>& effects)
+    {
+        for (const auto& slot : effects)
+            tell (rack->getEffect (slot.effectId));
+    };
+    for (const auto& part : performance.parts)
+    {
+        tell (rack->getInstrument (part.partId));
+        tellAll (part.effects);
+    }
+    for (const auto& bus : performance.buses) tellAll (bus.effects);
+    for (const auto& back : performance.returns) tellAll (back.effects);
+    tellAll (performance.masterEffects);
 }
 
 cv::Value InstrumentHostService::productPayload() const
@@ -3443,6 +3475,7 @@ cv::Value InstrumentHostService::performancePayload() const
         c.set ("fillQuantize",     perf::quantizeName (clip.fillQuantize));
         c.set ("fillCc",           clip.fillCc);
         c.set ("fillChannel",      clip.fillChannel);
+        c.set ("trackId",          clip.trackId);
         c.set ("fillActive",       engine.isClipFillActive (i));
         c.set ("fillPending",      engine.isClipFillPending (i));
         c.set ("active",           engine.isClipActive (i));
@@ -3474,6 +3507,7 @@ cv::Value InstrumentHostService::performancePayload() const
         s.set ("numSlots",       (int) scene.slots.size());
         s.set ("numMacros",      (int) scene.macros.size());
         s.set ("numParameters",  (int) scene.parameters.size());
+        s.set ("songId",         scene.songId);
         scenes.push_back (cv::Value (std::move (s)));
     }
 
@@ -3510,6 +3544,20 @@ cv::Value InstrumentHostService::performancePayload() const
         i.set ("midiCues", perf::midiCuesToVar (item.midiCues));
         i.set ("backing", perf::backingStemsToVar (item.backing));
         i.set ("oscCues", perf::oscCuesToVar (item.oscCues));
+        std::vector<cv::Value> tracks;
+        for (const auto& track : item.tracks)
+        {
+            cv::Object t;
+            t.set ("trackId", track.trackId);
+            t.set ("name",    track.name);
+            t.set ("partId",  track.partId);
+            t.set ("kind",    track.kind);
+            t.set ("follow",  track.follow);
+            t.set ("silent",  track.silent);
+            t.set ("byHand",  track.byHand);
+            tracks.push_back (cv::Value (std::move (t)));
+        }
+        i.set ("tracks", tracks);
         std::vector<cv::Value> sections;
         for (const auto& section : item.sections.items)
         {
@@ -3588,7 +3636,8 @@ cv::Value InstrumentHostService::performancePayload() const
     arrangementObj.set ("playing",      arrangementPlaying);
     arrangementObj.set ("currentIndex", arrangementCurrentIndex);
     arrangementObj.set ("rehearsalLoopId",rehearsalLoopId);
-    arrangementObj.set ("queuedIndex",  arrangementQueuedIndex);
+    arrangementObj.set ("queuedIndex",  arrangementQueuedIndex >= 0 ? arrangementQueuedIndex : chosenSection);
+    arrangementObj.set ("staying",      sectionStays);
     arrangementObj.set ("ending",       arrangementStopAtPpq >= 0.0);
     auto arrangementProgress = 0.0;
     auto arrangementBar = 0;
@@ -3787,6 +3836,7 @@ void InstrumentHostService::savePerformance()
 void InstrumentHostService::savePerformance (bool markShowChanged)
 {
     if (markShowChanged) noteShowChanged();
+    ++rackEdits;
     ++performanceSaveGeneration;
     if (! options.persistSession)
     {
@@ -3804,6 +3854,7 @@ void InstrumentHostService::savePerformance (bool markShowChanged)
 
 void InstrumentHostService::schedulePerformanceSave()
 {
+    ++rackEdits;
     if (! options.persistSession)
         return;
 
@@ -3820,6 +3871,7 @@ void InstrumentHostService::schedulePerformanceSave()
 
 void InstrumentHostService::savePerformanceModel()
 {
+    ++rackEdits;
     if (! options.persistSession)
         return;
 

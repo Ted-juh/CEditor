@@ -91,6 +91,269 @@ cr::MidiEvents rackEvents (const cm::MidiBuffer& buffer)
 }
 } // namespace
 
+// -- a song: its tracks are rows, its sections columns, and a block is the clip where they cross ----
+
+namespace
+{
+perf::Clip* blockOf (Performance& performance, const perf::Scene& scene, const std::string& trackId)
+{
+    for (const auto& id : scene.clipIds)
+        if (auto* clip = performance.findClip (id); clip != nullptr && clip->trackId == trackId)
+            return clip;
+    return nullptr;
+}
+
+/** A block's pattern: `bars` long, as fine a grid as 64 steps allow (chords: a step a beat). */
+perf::Pattern blockPattern (const perf::SongTrack& track, const std::string& name, int bars, double beatsPerBar)
+{
+    auto pattern = perf::Pattern::create (name);
+    if (track.kind == "drums")
+        for (const auto& [pitch, drum] : std::initializer_list<std::pair<int, const char*>> { { 36, "Kick" }, { 38, "Snare" },
+                 { 42, "Closed hat" }, { 46, "Open hat" }, { 39, "Clap" }, { 45, "Tom" }, { 49, "Crash" }, { 51, "Ride" } })
+        {
+            pattern.lanes.push_back (perf::drumLane (pitch, track.partId, 10));
+            pattern.lanes.back().name = drum;
+        }
+    else
+    {
+        perf::Lane lane;
+        lane.laneId = cb::uuid();
+        lane.type = track.kind == "chords" ? perf::LaneType::chord : perf::LaneType::note;
+        lane.name = track.name;
+        lane.targetPartId = track.partId;
+        pattern.lanes.push_back (std::move (lane));
+    }
+    const double beats = bars * beatsPerBar;
+    int rate = track.kind == "chords" ? 1 : 4;
+    while (rate > 1 && beats * rate > 64) rate /= 2;
+    for (auto& lane : pattern.lanes)
+    {
+        lane.stepsPerBeat = rate;
+        lane.stepCount = clampTo (1, 64, roundToInt (beats * rate));
+        lane.resizeSteps();
+    }
+    return pattern;
+}
+}
+
+/** Sections made for a song live as long as it uses them, and their blocks as long as a section does. */
+void InstrumentHostService::dropUnusedSongScenes (Performance& performance)
+{
+    std::vector<std::string> tracks;
+    for (const auto& song : performance.setlist.items)
+        for (const auto& track : song.tracks) tracks.push_back (track.trackId);
+
+    std::erase_if (performance.scenes, [&] (const perf::Scene& scene)
+    {
+        if (scene.songId.empty()) return false;
+        const auto uses = [&] (const auto& item) { return item.sceneId == scene.sceneId; };
+        if (std::any_of (performance.arrangement.items.begin(), performance.arrangement.items.end(), uses)) return false;
+        for (const auto& song : performance.setlist.items)
+            if (song.sceneId == scene.sceneId
+                || std::any_of (song.sections.items.begin(), song.sections.items.end(), uses)) return false;
+        return true;
+    });
+    for (int i = (int) performance.clips.size(); --i >= 0;)
+    {
+        const auto clip = performance.clips[(size_t) i];
+        if (clip.trackId.empty()) continue;
+        const bool used = txt::contains (tracks, clip.trackId)
+            && std::any_of (performance.scenes.begin(), performance.scenes.end(),
+                            [&] (const auto& scene) { return txt::contains (scene.clipIds, clip.clipId); });
+        if (used) continue;
+        erasePerformanceClip (performance, i);
+        removeUnusedClipPattern (performance, clip.patternId);
+    }
+}
+
+bool InstrumentHostService::handleSongCommands (const std::string& cmd, const cv::Value& payload)
+{
+    if (cmd != "addSongTrack" && cmd != "setSongTrack" && cmd != "removeSongTrack" && cmd != "moveSongTrack"
+        && cmd != "addSongSection" && cmd != "setSongBlock")
+        return false;
+    if (! requireFeature (cl::Feature::scenesAndSetlists)) return true;
+
+    auto& performance = const_cast<Performance&> (rack->getPerformance());
+    const auto songId = textOf (prop (payload, "songId"));
+    const auto song = std::find_if (performance.setlist.items.begin(), performance.setlist.items.end(),
+                                    [&] (const auto& item) { return item.itemId == songId; });
+    if (song == performance.setlist.items.end()) { emitError ("Unknown song."); return true; }
+    const auto done = [this]
+    {
+        recompilePerformance();
+        savePerformance();
+        emitState();
+        return true;
+    };
+
+    if (cmd == "addSongSection")
+    {
+        if (arrangementPlaying && &song->sections == &playingArrangement())
+        {
+            emitError ("Stop the song's sections before editing them.");
+            return true;
+        }
+        perf::Scene scene;
+        scene.sceneId = cb::uuid();
+        scene.songId = songId;
+        scene.name = txt::trim (textOf (prop (payload, "name")));
+        if (scene.name.empty()) scene.name = "Section " + std::to_string (song->sections.items.size() + 1);
+        // It says what plays, and leaves the mixer and the sounds as they are.
+        if (const auto* from = performance.findScene (textOf (prop (payload, "fromSceneId"))))
+            scene.clipIds = from->clipIds;
+        perf::ArrangementItem item;
+        item.itemId = cb::uuid();
+        item.sceneId = scene.sceneId;
+        item.name = scene.name;
+        item.bars = clampTo (1, 128, intOf (propOr (payload, "bars", 8)));
+        performance.scenes.push_back (std::move (scene));
+        song->sections.items.push_back (std::move (item));
+        return done();
+    }
+
+    if (cmd == "addSongTrack")
+    {
+        perf::SongTrack track;
+        track.trackId = cb::uuid();
+        track.partId = textOf (prop (payload, "partId"));
+        if (track.partId.empty()) track.partId = performance.focusedMidiPart();
+        track.name = txt::trim (textOf (prop (payload, "name")));
+        if (track.name.empty()) track.name = "Track " + std::to_string (song->tracks.size() + 1);
+        const auto kind = textOf (prop (payload, "kind"));
+        if (kind == "chords" || kind == "drums") track.kind = kind;
+        song->tracks.push_back (std::move (track));
+        return done();
+    }
+
+    const auto trackId = textOf (prop (payload, "trackId"));
+    const auto track = std::find_if (song->tracks.begin(), song->tracks.end(),
+                                     [&] (const auto& candidate) { return candidate.trackId == trackId; });
+    if (track == song->tracks.end()) { emitError ("Unknown track."); return true; }
+
+    if (cmd == "setSongTrack")
+    {
+        if (const auto name = txt::trim (textOf (prop (payload, "name"))); ! name.empty()) track->name = name;
+        if (const auto follow = textOf (prop (payload, "follow")); follow == "off" || follow == "nearest" || follow == "root")
+            track->follow = follow;
+        track->silent = boolOf (propOr (payload, "silent", track->silent));
+        track->byHand = boolOf (propOr (payload, "byHand", track->byHand));
+        if (const auto partId = textOf (prop (payload, "partId")); ! partId.empty() && partId != track->partId)
+        {
+            track->partId = partId;
+            for (const auto& clip : performance.clips)
+                if (clip.trackId == trackId)
+                    if (auto* pattern = performance.findPattern (clip.patternId))
+                        for (auto& lane : pattern->lanes)
+                            if (lane.type != perf::LaneType::parameter) lane.targetPartId = partId;
+        }
+        return done();
+    }
+    if (cmd == "removeSongTrack")
+    {
+        song->tracks.erase (track);
+        dropUnusedSongScenes (performance);
+        return done();
+    }
+    if (cmd == "moveSongTrack")
+    {
+        moveItem (song->tracks, (int) (track - song->tracks.begin()),
+                  clampTo (0, (int) song->tracks.size() - 1, intOf (prop (payload, "index"))));
+        return done();
+    }
+
+    // setSongBlock: action new | put | move | own | length | remove, on this track in this section.
+    const auto action = textOf (prop (payload, "action"));
+    auto* scene = performance.findScene (textOf (prop (payload, "sceneId")));
+    if (scene == nullptr) { emitError ("Unknown section."); return true; }
+    const auto* present = blockOf (performance, *scene, trackId);
+    const auto presentId = present != nullptr ? present->clipId : std::string();
+    const auto beatsPerBar = performance.transport.timeSignatureNumerator * 4.0
+                             / std::max (1, performance.transport.timeSignatureDenominator);
+    const auto replace = [&] (perf::Scene& where, const std::string& old, const std::string& with)
+    {
+        if (! old.empty()) txt::removeString (where.clipIds, old);
+        if (! with.empty()) txt::addIfNotAlreadyThere (where.clipIds, with);
+    };
+    const auto addBlock = [&] (perf::Pattern pattern)
+    {
+        if (performance.clips.size() >= (size_t) perf::PerformanceEngine::maxClips)
+        {
+            emitError ("There is no room for more blocks. Remove some you no longer use.");
+            return;
+        }
+        perf::Clip clip;
+        clip.clipId = cb::uuid();
+        clip.trackId = trackId;
+        clip.name = pattern.name;
+        clip.patternId = pattern.patternId;
+        performance.patterns.push_back (std::move (pattern));
+        replace (*scene, presentId, clip.clipId);
+        performance.clips.push_back (std::move (clip));
+    };
+
+    if (action == "new")
+        addBlock (blockPattern (*track, track->name + " " + scene->name,
+                                clampTo (1, 16, intOf (propOr (payload, "bars", 1))), beatsPerBar));
+    else if (action == "own" && present != nullptr)
+    {
+        if (const auto* source = performance.findPattern (present->patternId))
+        {
+            auto own = *source;
+            own.patternId = cb::uuid();
+            own.name = track->name + " " + scene->name;
+            for (auto& lane : own.lanes)
+            {
+                const auto was = lane.laneId;
+                lane.laneId = cb::uuid();
+                for (auto& other : own.lanes)
+                    if (other.lockSourceLaneId == was) other.lockSourceLaneId = lane.laneId;
+            }
+            addBlock (std::move (own));
+        }
+    }
+    else if (action == "length" && present != nullptr)
+    {
+        // Longer repeats what is there; shorter keeps the start.
+        const auto beats = clampTo (1, 16, intOf (prop (payload, "bars"))) * beatsPerBar;
+        if (auto* pattern = performance.findPattern (present->patternId))
+            for (auto& lane : pattern->lanes)
+            {
+                auto old = lane.steps;
+                // Past 64 steps the grid gets coarser: every second step goes.
+                while (lane.stepsPerBeat % 2 == 0 && beats * lane.stepsPerBeat > 64)
+                {
+                    lane.stepsPerBeat /= 2;
+                    for (size_t i = 0; i * 2 < old.size(); ++i) old[i] = old[i * 2];
+                    old.resize ((old.size() + 1) / 2);
+                }
+                lane.steps = old;
+                lane.stepCount = clampTo (1, 64, roundToInt (beats * lane.stepsPerBeat));
+                lane.resizeSteps();
+                if (! old.empty())
+                    for (size_t i = old.size(); i < lane.steps.size(); ++i) lane.steps[i] = old[i % old.size()];
+            }
+    }
+    else if (action == "put" || action == "move")
+    {
+        std::string clipId = textOf (prop (payload, "clipId"));
+        auto* from = performance.findScene (textOf (prop (payload, "fromSceneId")));
+        if (from != nullptr)
+            if (const auto* moved = blockOf (performance, *from, trackId)) clipId = moved->clipId;
+        const auto* clip = performance.findClip (clipId);
+        if (clip == nullptr || clip->trackId != trackId) { emitError ("Unknown block."); return true; }
+        if (from != scene)
+        {
+            // Onto another block they trade places, so nothing is lost by dropping.
+            if (action == "move" && from != nullptr) replace (*from, clipId, presentId);
+            replace (*scene, presentId, clipId);
+        }
+    }
+    else if (action == "remove")
+        replace (*scene, presentId, {});
+    dropUnusedSongScenes (performance);
+    return done();
+}
+
 bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const cv::Value& payload)
 {
 
@@ -99,7 +362,10 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
     if (cmd == "transportPlay" || cmd == "transportStop" || cmd == "transportContinue")
     {
         auto& transport = rack->getEngine().getTransport();
-        if (cmd == "transportPlay")          transport.start();
+        // On stage, play plays the song that is up.
+        if (cmd == "transportPlay" && stageLocked && ! arrangementPlaying && ! transport.isPlaying()
+            && entitlements().allows (cl::Feature::scenesAndSetlists) && startArrangementPlayback (0)) {}
+        else if (cmd == "transportPlay")     transport.start();
         else if (cmd == "transportStop") { transport.stop(); queuedCommands.clear(); sequenceRamps.clear(); }
         else                                 transport.continuePlayback();
         emitState();
@@ -709,6 +975,36 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
                 if (auto* step=lane->findStep(intOf (index))) step->active=false;
         recompilePerformance(); savePerformance(); emitState(); return true;
     }
+    // Notes heard while they are written: on the lane's own part, whatever the keyboard plays. They
+    // end by themselves, as a pad's do, so none can hang.
+    if (cmd == "laneNotes")
+    {
+        if (! entitlements().allows (cl::Feature::patternEngine)) return true;
+        const auto* pattern = rack->getPerformance().findPattern (textOf (prop (payload, "patternId")));
+        const auto* lane = pattern != nullptr ? pattern->findLane (textOf (prop (payload, "laneId"))) : nullptr;
+        const auto* notes = arrayOf (prop (payload, "notes"));
+        if (lane == nullptr || notes == nullptr || lane->targetPartId.empty()) return true;
+        cm::MidiBuffer midi;
+        std::vector<int> pitches;
+        for (const auto& note : *notes)
+            if (const auto pitch = clampTo (0, 127, intOf (note)); pitches.size() < 16 && std::find (pitches.begin(), pitches.end(), pitch) == pitches.end())
+                pitches.push_back (pitch);
+        for (auto it = drumReleases.begin(); it != drumReleases.end();)
+            if (it->part == lane->targetPartId && it->channel == lane->channel && std::find (pitches.begin(), pitches.end(), it->note) != pitches.end())
+            {
+                midi.addEvent (cm::MidiMessage::noteOff (it->channel, it->note), 0);
+                it = drumReleases.erase (it);
+            }
+            else ++it;
+        const auto velocity = (std::uint8_t) clampTo (1, 127, intOf (propOr (payload, "velocity", 100)));
+        for (const auto pitch : pitches)
+            midi.addEvent (cm::MidiMessage::noteOn (lane->channel, pitch, velocity), 0);
+        if (rack->sendPartMidi (lane->targetPartId, rackEvents (midi)))
+            for (const auto pitch : pitches)
+                drumReleases.push_back ({ lane->targetPartId, lane->channel, pitch, cb::counterMs() + 350, pattern->patternId, 0 });
+        return true;
+    }
+
     if (cmd == "kitPad")
     {
         if (!requireFeature (cl::Feature::patternEngine)) return true;
@@ -1437,66 +1733,80 @@ bool InstrumentHostService::handlePatternCommands (const std::string& cmd, const
         return true;
     }
 
-    if (cmd == "setStep" || cmd == "toggleStep")
+    // setSteps is several setSteps' worth in one edit: a note moved, or drawn longer, touches more
+    // than one step, and is one thing to undo.
+    if (cmd == "setStep" || cmd == "toggleStep" || cmd == "setSteps")
     {
         auto& performance = const_cast<Performance&> (rack->getPerformance());
         auto* pattern = performance.findPattern (textOf (prop (payload, "patternId")));
         auto* lane = pattern != nullptr
                        ? pattern->findLane (textOf (prop (payload, "laneId")))
                        : nullptr;
-        auto* step = lane != nullptr ? lane->findStep (intOf (propOr (payload, "index", -1)))
-                                     : nullptr;
-        if (step == nullptr)
+
+        std::vector<cv::Value> edits;
+        if (cmd != "setSteps")
+            edits.push_back (payload);
+        else if (const auto* several = arrayOf (prop (payload, "steps")))
+            edits.assign (several->begin(), several->end());
+
+        bool known = lane != nullptr && ! edits.empty();
+        for (const auto& edit : edits)
+            known = known && lane->findStep (intOf (propOr (edit, "index", -1))) != nullptr;
+        if (! known)
         {
             emitError ("Unknown step.");
             return true;
         }
 
-        if (cmd == "toggleStep")
+        for (const auto& edit : edits)
         {
-            step->active = ! step->active;
-            if (step->active && lane->type == perf::LaneType::note && step->note == 0)
-                step->note = 60;
-        }
-        else if (const auto* fields = objectOf (payload))
-        {
-            if (hasProp (fields, "active"))      step->active = boolOf (prop (payload, "active"));
-            if (hasProp (fields, "note"))        step->note = clampTo (0, 127, intOf (prop (payload, "note")));
-            if (hasProp (fields, "velocity"))    step->velocity = clampTo (1, 127, intOf (prop (payload, "velocity")));
-            if (hasProp (fields, "value"))       step->value = clampTo (0.0f, 1.0f, (float) doubleOf (prop (payload, "value")));
-            if (hasProp (fields, "gate"))        step->gate = clampTo (0.05f, 4.0f, (float) doubleOf (prop (payload, "gate")));
-            if (hasProp (fields, "microtiming")) step->microtiming = clampTo (-0.5f, 0.5f, (float) doubleOf (prop (payload, "microtiming")));
-            if (hasProp (fields, "probability")) step->probability = clampTo (0, 100, intOf (prop (payload, "probability")));
-            if (hasProp (fields, "ratchets"))    step->ratchets = clampTo (1, 8, intOf (prop (payload, "ratchets")));
-            if(hasProp (fields, "accent"))step->accent=boolOf (prop (payload, "accent"));
-            if(hasProp (fields, "slide"))step->slide=boolOf (prop (payload, "slide"));
-            if (hasProp (fields, "tie"))         step->tie = boolOf (prop (payload, "tie"));
-            if (hasProp (fields, "every"))       step->conditionEvery = clampTo (1, 16, intOf (prop (payload, "every")));
-            if (hasProp (fields, "offset"))      step->conditionOffset = clampTo (0, 15, intOf (prop (payload, "offset")));
-            if (hasProp (fields, "chord"))
+            auto* step = lane->findStep (intOf (prop (edit, "index")));
+            if (cmd == "toggleStep")
             {
-                step->chordNotes.clear();
-                if (const auto* notes = arrayOf (prop (payload, "chord")))
-                    for (const auto& note : *notes)
-                    {
-                        if (step->chordNotes.size() >= 16) break;   // a chord, not a list without end
-                        step->chordNotes.push_back (clampTo (0, 127, intOf (note)));
-                    }
+                step->active = ! step->active;
+                if (step->active && lane->type == perf::LaneType::note && step->note == 0)
+                    step->note = 60;
             }
-        }
-
-        // Probability, conditions and timing belong to the trig. A lock on that trig must
-        // make the same decision at the same instant, not fire when its note did not.
-        for (auto& lockLane : pattern->lanes)
-            if (lockLane.lockSourceLaneId == lane->laneId)
-                if (auto* lockStep = lockLane.findStep (intOf (propOr (payload, "index", -1)));
-                    lockStep != nullptr && lockStep->active)
+            else if (const auto* fields = objectOf (edit))
+            {
+                if (hasProp (fields, "active"))      step->active = boolOf (prop (edit, "active"));
+                if (hasProp (fields, "note"))        step->note = clampTo (0, 127, intOf (prop (edit, "note")));
+                if (hasProp (fields, "velocity"))    step->velocity = clampTo (1, 127, intOf (prop (edit, "velocity")));
+                if (hasProp (fields, "value"))       step->value = clampTo (0.0f, 1.0f, (float) doubleOf (prop (edit, "value")));
+                if (hasProp (fields, "gate"))        step->gate = clampTo (0.05f, 4.0f, (float) doubleOf (prop (edit, "gate")));
+                if (hasProp (fields, "microtiming")) step->microtiming = clampTo (-0.5f, 0.5f, (float) doubleOf (prop (edit, "microtiming")));
+                if (hasProp (fields, "probability")) step->probability = clampTo (0, 100, intOf (prop (edit, "probability")));
+                if (hasProp (fields, "ratchets"))    step->ratchets = clampTo (1, 8, intOf (prop (edit, "ratchets")));
+                if(hasProp (fields, "accent"))step->accent=boolOf (prop (edit, "accent"));
+                if(hasProp (fields, "slide"))step->slide=boolOf (prop (edit, "slide"));
+                if (hasProp (fields, "tie"))         step->tie = boolOf (prop (edit, "tie"));
+                if (hasProp (fields, "every"))       step->conditionEvery = clampTo (1, 16, intOf (prop (edit, "every")));
+                if (hasProp (fields, "offset"))      step->conditionOffset = clampTo (0, 15, intOf (prop (edit, "offset")));
+                if (hasProp (fields, "chord"))
                 {
-                    lockStep->microtiming = step->microtiming;
-                    lockStep->probability = step->probability;
-                    lockStep->conditionEvery = step->conditionEvery;
-                    lockStep->conditionOffset = step->conditionOffset;
+                    step->chordNotes.clear();
+                    if (const auto* notes = arrayOf (prop (edit, "chord")))
+                        for (const auto& note : *notes)
+                        {
+                            if (step->chordNotes.size() >= 16) break;   // a chord, not a list without end
+                            step->chordNotes.push_back (clampTo (0, 127, intOf (note)));
+                        }
                 }
+            }
+
+            // Probability, conditions and timing belong to the trig. A lock on that trig must
+            // make the same decision at the same instant, not fire when its note did not.
+            for (auto& lockLane : pattern->lanes)
+                if (lockLane.lockSourceLaneId == lane->laneId)
+                    if (auto* lockStep = lockLane.findStep (intOf (propOr (edit, "index", -1)));
+                        lockStep != nullptr && lockStep->active)
+                    {
+                        lockStep->microtiming = step->microtiming;
+                        lockStep->probability = step->probability;
+                        lockStep->conditionEvery = step->conditionEvery;
+                        lockStep->conditionOffset = step->conditionOffset;
+                    }
+        }
 
         recompilePerformance();
         savePerformance();
@@ -2243,6 +2553,11 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             item.name = scene != nullptr ? scene->name
                                          : "Item " + std::to_string (performance.setlist.items.size() + 1);
         }
+        // A new song starts with a track for every instrument, to be named and written.
+        if (boolOf (prop (payload, "tracks")))
+            for (const auto& part : performance.parts)
+                if (! part.liveInput && ! part.pluginCeId.empty())
+                    item.tracks.push_back ({ cb::uuid(), part.pluginName, part.partId, "notes" });
         performance.setlist.items.push_back (std::move (item));
         savePerformance();
         refreshSetlistPreloads();
@@ -2378,6 +2693,8 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             if (currentId == itemId) selectSongBacking ({});
             setlist.items.erase (setlist.items.begin() + (index));
             followCurrent();
+            dropUnusedSongScenes (const_cast<Performance&> (rack->getPerformance()));
+            recompilePerformance();
         }
         else if (cmd == "moveSetlistItem")
         {
@@ -2515,6 +2832,8 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
         if (cmd == "removeArrangementItem")
         {
             arrangement.items.erase (arrangement.items.begin() + (index));
+            dropUnusedSongScenes (performance);
+            recompilePerformance();
         }
         else if (cmd == "moveArrangementItem")
         {
@@ -2532,7 +2851,16 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
                 if(auto* scene=performance.findScene(item.sceneId))for(auto& id:scene->clipIds)
                     if(auto* clip=performance.findClip(id))if(auto* p=performance.findPattern(clip->patternId))p->energyEnabled=true;
             if (hasProp (fields, "name"))
+            {
                 item.name = txt::trim (textOf (prop (payload, "name")));
+                // A song's own section has one name, wherever in the song it plays.
+                if (auto* scene = performance.findScene (item.sceneId); scene != nullptr && ! scene->songId.empty())
+                {
+                    scene->name = item.name;
+                    for (auto& other : arrangement.items)
+                        if (other.sceneId == item.sceneId) other.name = item.name;
+                }
+            }
             if (hasProp (fields, "sceneId"))
             {
                 const auto sceneId = textOf (prop (payload, "sceneId"));
@@ -2610,6 +2938,33 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
             return true;
         if (! startArrangementPlayback (intOf (propOr (payload, "index", 0))))
             emitError ("That arrangement item cannot be played.");
+        emitState();
+        return true;
+    }
+
+    if (cmd == "goToSection")
+    {
+        if (! requireFeature (cl::Feature::scenesAndSetlists))
+            return true;
+        if (! goToSection (intOf (propOr (payload, "index", 0)), boolOf (propOr (payload, "now", false))))
+            emitError ("That section cannot be played.");
+        emitState();
+        return true;
+    }
+
+    if (cmd == "stayInSection")
+    {
+        sectionStays = arrangementPlaying && boolOf (propOr (payload, "on", ! sectionStays));
+        if (sectionStays) chosenSection = -1;
+        emitState();
+        return true;
+    }
+
+    if (cmd == "setTrackByHand")
+    {
+        if (! setTrackByHand (textOf (prop (payload, "trackId")), boolOf (propOr (payload, "on", true))))
+            emitError ("That track is no longer in the song.");
+        else savePerformance();
         emitState();
         return true;
     }

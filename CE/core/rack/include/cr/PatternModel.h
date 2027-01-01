@@ -294,6 +294,7 @@ struct Clip
     int fillCc = -1;                // -1 = no pedal/controller assigned
     int fillChannel = 0;            // 0 = any channel, otherwise 1..16
     std::string variationSourceClipId;
+    std::string trackId;            // a block of a song: the SongTrack it stands on; empty = an ordinary clip
 };
 
 /** One part's state inside a scene — the same fields the mixer already owns, recalled
@@ -371,6 +372,7 @@ struct Scene
     std::string variationSourceSceneId;
     float variationAmount = 0.0f;
     cv::Value commandSteps;
+    std::string songId;                 // made as a section of this song; gone with its last use there
 };
 
 /** Whether a scene parameter's value has a midpoint at all — the question `morphPolicyFor` in
@@ -447,6 +449,19 @@ struct BackingStem
 cv::Value backingStemsToVar (const std::vector<BackingStem>&);
 bool readBackingStems (const cv::Value&, std::vector<BackingStem>&);
 
+/** A row of a song: a name of its own ("Bass") for what one part plays in it. Its blocks are the
+    clips that carry its trackId, at most one in each section's scene. */
+struct SongTrack
+{
+    std::string trackId, name, partId;
+    std::string kind { "notes" };       // notes | chords | drums
+    // The song's first chords track leads. A notes track can go along with it: "nearest" plays the
+    // chord note closest to what is written, "root" reads what is written as if the chord were C.
+    std::string follow { "off" };       // off | nearest | root
+    bool silent = false;                // chords: lead the others without being heard
+    bool byHand = false;                // the song leaves it to whoever plays
+};
+
 struct SetlistItem
 {
     std::string itemId;
@@ -460,6 +475,7 @@ struct SetlistItem
     // The song's own structure: its sections, each a scene held for a number of bars. Played
     // on bar boundaries while this song is the current one; empty = the song stays on sceneId.
     Arrangement sections;
+    std::vector<SongTrack> tracks;
     std::vector<BackingStem> backing;
     std::vector<ShowMidiCue> midiCues;
     std::vector<ShowOscCue> oscCues;
@@ -650,6 +666,8 @@ struct MidiFxSettings
         we know. ASCII (b and #), because the CTRL49 screen is. chordBuilder.js is the
         browser's copy and names the same notes the same way. */
     static std::string chordNameOf (const std::vector<int>& notes);
+    /** The root of that chord, 0 (C) to 11; the lowest note's when it is no chord we know. */
+    static int chordRootOf (const std::vector<int>& notes);
     /** The set chord's own label, else the name of its notes. */
     std::string setChordName (int index) const;
 

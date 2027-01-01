@@ -18,7 +18,7 @@ elseif (NOT APPLE)
 endif()
 
 include ("${HOSTAGE_CONSPIRE_SRC}/../cmake/MacDialogs.cmake")
-add_library (hostage_shell OBJECT src/Main.cpp src/EditorWindows.cpp src/EditorDock.cpp "${HOSTAGE_CONSPIRE_SRC}/Bridge.cpp" "${HOSTAGE_CONSPIRE_SRC}/Platform.cpp")
+add_library (hostage_shell OBJECT src/Main.cpp src/DawLink.cpp src/EditorWindows.cpp src/EditorDock.cpp "${HOSTAGE_CONSPIRE_SRC}/Bridge.cpp" "${HOSTAGE_CONSPIRE_SRC}/Platform.cpp")
 conspire_mac_dialogs (hostage_shell)
 target_include_directories (hostage_shell PRIVATE "${HOSTAGE_CONSPIRE_SRC}")
 target_link_libraries (hostage_shell PRIVATE hostage_core hostage_window)

@@ -10,6 +10,7 @@
 #include "HostRuntime.h"
 #include "Ctrl49EmbeddedAssets.h"
 #include "Ctrl49Endpoints.h"
+#include "DawLink.h"
 #include "EditorWindows.h"
 #include "EditorDock.h"
 #include "IsolatedPluginProxy.h"
@@ -255,12 +256,29 @@ std::vector<conspire::FileFilter> filtersFrom (const std::string& pattern)
 class App
 {
 public:
-    App()
+    /** `dawToServe`: this is HoSTage as a plug-in in a DAW (DawLink.h). The DAW has the sound card,
+        the project and the clock, and the window goes inside the DAW's when it asks for one. */
+    explicit App (const DawArguments* dawToServe)
         : bridge ([this] (const std::string& script) { if (webview) webview->evaluateJavascript (script); },
                   [] (std::function<void()> work) { cw::post (std::move (work)); })
     {
         bridge.log = log;
         bridge.traceEvents = cb::environment ("HOSTAGE_TRACE_EVENTS").has_value();
+        if (dawToServe != nullptr)
+        {
+            daw = std::make_unique<DawLink> (*dawToServe, DawLink::Window {
+                [this] (std::int64_t parent, int width, int height) { return showInDaw (parent, width, height); },
+                [this] { hideFromDaw(); },
+                [this] (int width, int height) { if (window) window->resizeEmbedded (width, height); },
+                [] { cw::stop(); } });
+            std::string error;
+            if (! daw->open (error))
+            {
+                log ("no DAW to serve: " + error);
+                failedToStart = true;
+                return;
+            }
+        }
         webRoot = findWebRoot();
         log ("page from " + (webRoot.empty() ? std::string ("nowhere: no web/dist with host.html found") : cb::utf8FromPath (webRoot)));
 
@@ -274,7 +292,8 @@ public:
        #if defined (HOSTAGE_PIPEWIRE_LISTEN)
         options.listenDevice = makePipeWireListen();
        #endif
-        options.joinLink = conspire::perf::joinTempoSync;
+        if (daw == nullptr)
+            options.joinLink = conspire::perf::joinTempoSync;   // in a DAW, the DAW's clock is the clock
         if (isCreator (manifest, false))
         {
             // HoSTage itself, the one that is sold (docs/selling.md). Neither line ever changes:
@@ -283,7 +302,7 @@ public:
             options.licenceProductId = "64894485-CA3B-4F0A-9A4B-7325FACD83C6";
             options.licencePublicKey = "ED1.TMRG9Z1Thoz44lCoJGCgJ6m7yetLA1M8knragtFlKmI";
         }
-        options.confirmRackChangesOnClose = true;
+        options.confirmRackChangesOnClose = daw == nullptr;
 
         options.askCueNetwork = [this] (const std::string& question, std::function<void (bool)> answer)
         {
@@ -376,7 +395,10 @@ public:
             auto* isolated = dynamic_cast<IsolatedPluginProxy*> (&processor);
             return isolated != nullptr && isolated->applyVstPreset (presetFile);
         };
-        options.enableAudio = true;   // this program is the Performance Runtime: it owns the device
+        // This program is the Performance Runtime: it owns the sound device and the rack it was left
+        // with. In a DAW both are the DAW's: the rack is saved in the project.
+        options.enableAudio = daw == nullptr;
+        options.persistSession = daw == nullptr;
 
         // A plug-in's own editor, in a window of ours with the worker's editor inside it, or
         // docked in the main window (EditorDock, below; a window of its own where there is no
@@ -388,7 +410,9 @@ public:
             bridge.emit ("instrumentHostError", cv::Value (std::move (error)));
         };
         options.editorWindows = floatingEditors.windowHooks();
-        options.editorPane = dockedEditors.paneHooks();
+        // In a DAW there is no pane until its window is open (showInDaw).
+        if (daw == nullptr)
+            options.editorPane = dockedEditors.paneHooks();
 
         surface::Ctrl49SurfaceBroker::Options frontPanel;
         frontPanel.emit = options.emit;
@@ -406,7 +430,11 @@ public:
             { 0x0210, surface::Bytes (kHostageLogoPng, kHostageLogoPng + kHostageLogoPngSize) }
         };
         service = std::make_unique<InstrumentHostService> (std::move (options));
-        surfaceBroker = std::make_unique<surface::Ctrl49SurfaceBroker> (*service, std::move (frontPanel));
+        // The CTRL49 belongs to the HoSTage that is played by itself, not to a track in a DAW.
+        if (daw == nullptr)
+            surfaceBroker = std::make_unique<surface::Ctrl49SurfaceBroker> (*service, std::move (frontPanel));
+        else
+            service->getEngine().getTransport().setHostSyncEnabled (true);
 
         bridge.on ("instrumentHost", [this] (const cv::Value& payload) { if (service) service->handleCommand (payload); });
         bridge.on ("hostDockMetrics", [this] (const cv::Value& metrics)
@@ -438,20 +466,34 @@ public:
                 return false;
             }
             if (service) service->drainParameterEvents();
+            if (daw) daw->tick();
             // The broker also draws the on-screen controls without a keyboard.
             // Wait for the page to listen before sending the first unchanged screen.
             if (pageSpoke && surfaceBroker) surfaceBroker->tick();
             return true;
         });
 
-        window = std::make_unique<cw::AppWindow> (boundsFrom (cb::readFile (windowStateFile), { 80, 80, 1100, 700 }));
-        window->setTitle (productName);
-        window->setResizable (true);
-        window->setMinimumSize (800, 500);
-        window->onCloseRequested = [this] { requestClose(); };
-        // Windows ends the program right after this, so the save cannot wait for the next tick.
-        window->onSessionEnding = [this] { saveBeforeQuit ("the Windows session is ending"); };
-        darkTitleBar (window->nativeHandle());
+        if (daw != nullptr)
+            daw->start (*service);   // the window is made when the DAW first opens it
+        else
+            makeWindow();
+    }
+
+    void makeWindow()
+    {
+        if (daw != nullptr)
+            window = std::make_unique<cw::AppWindow> (cw::Bounds { 0, 0, daw::defaultWidth, daw::defaultHeight }, cw::AppWindow::ForAnotherWindow {});
+        else
+        {
+            window = std::make_unique<cw::AppWindow> (boundsFrom (cb::readFile (windowStateFile), { 80, 80, 1100, 700 }));
+            window->setTitle (productName);
+            window->setResizable (true);
+            window->setMinimumSize (800, 500);
+            window->onCloseRequested = [this] { requestClose(); };
+            // Windows ends the program right after this, so the save cannot wait for the next tick.
+            window->onSessionEnding = [this] { saveBeforeQuit ("the Windows session is ending"); };
+            darkTitleBar (window->nativeHandle());
+        }
 
         cw::WebView::Options webOptions;
         webOptions.developerTools = cb::environment ("HOSTAGE_DEBUG").has_value();
@@ -469,14 +511,16 @@ public:
         // On Windows the browser makes itself on the message loop and can still fail there:
         // say so then too, and stop, rather than leave an empty window. Posted: this is called
         // from inside the browser's own callback.
-        webOptions.onFailed = [] { cw::post ([] { cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME); cw::stop(); }); };
+        webOptions.onFailed = [this] { noPage(); };
 
         webview = std::make_unique<cw::WebView> (webOptions);
         if (! webview->loadedOK() || ! cw::WebView::runtimeAvailable())
         {
-            // A window with nothing in it would say nothing, so say why, and stop.
-            cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME);
             failedToStart = true;
+            if (daw != nullptr)
+                noPage();
+            else
+                cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME);   // main ends next: nothing posted would run
             return;
         }
         // The web view fills the window; the dock for plug-in editors sits over it.
@@ -506,12 +550,53 @@ public:
             return {};
         });
         webview->navigate (devUrl && ! devUrl->empty() ? *devUrl + "/host.html" : std::string());
-        window->setVisible (true);
+        if (daw == nullptr)
+            window->setVisible (true);
+    }
+
+    /** The browser did not start. A window with nothing in it would say nothing, so say why, and
+        stop. In a DAW the rack plays on without its window, and the message waits until the DAW has
+        its answer: it is waiting for one. */
+    void noPage()
+    {
+        const bool playsOn = daw != nullptr;
+        cw::post ([playsOn]
+        {
+            cw::WebView::reportStartFailure (HOSTAGE_PRODUCT_NAME);
+            if (! playsOn)
+                cw::stop();
+        });
+    }
+
+    // The DAW opens HoSTage's window. It is kept from one time to the next, so only the first one
+    // waits for the page.
+    bool showInDaw (std::int64_t parent, int width, int height)
+    {
+        if (window == nullptr)
+            makeWindow();
+        if (failedToStart || ! window->embedIn (parent, width, height))
+            return false;
+        service->setEditorPaneHooks (dockedEditors.paneHooks());
+        service->reassertEditorPane();   // the plug-ins whose editors were open in the pane
+        return true;
+    }
+
+    void hideFromDaw()
+    {
+        if (window == nullptr)
+            return;
+        // The rack remembers which editors were open; only their windows go.
+        service->setEditorPaneHooks ({});
+        dockedEditors.closeAll();
+        window->leaveParent();
     }
 
     ~App()
     {
-        saveWindowBounds();
+        if (daw != nullptr)
+            daw->stop();
+        else
+            saveWindowBounds();
         bridge.pageGone();
         // The editors go while their plug-ins are still there (the service closes only the
         // floating ones on its way out).
@@ -534,6 +619,7 @@ private:
     EditorWindows floatingEditors { [this] (const std::string& id) { command ("closeEditorWindow", id); }, log };
     EditorWindows dockedEditors { [this] (const std::string& id) { command ("closeEditor", id); }, log };
     std::unique_ptr<InstrumentHostService> service;
+    std::unique_ptr<DawLink> daw;   // after the service: it reads the rack
     std::unique_ptr<surface::Ctrl49SurfaceBroker> surfaceBroker;
     cw::Timer tick;
     std::unique_ptr<cw::AppWindow> window;
@@ -642,14 +728,23 @@ private:
         cv::Object data { { "platform", platform }, { "program", "HoSTage" }, { "hostKeyboardView", keyboardView } };
         if (dock != nullptr && dock->available())
             data.set ("hostDockLayout", EditorDock::initialisationEntry());
+        if (daw != nullptr)
+            data.set ("insideDaw", cv::Value (true));
         return cv::Value (std::move (data));
     }
 };
 
 } // namespace
 
-int main()
+int main (int argc, char** argv)
 {
+    DawArguments daw;
+    const bool forDaw = DawArguments::parse (argc, argv, daw);
+   #if defined (__linux__)
+    // WebKitGTK draws the lists that drop down from a select with GTK's own colours.
+    if (forDaw)
+        setenv ("GTK_THEME", "Adwaita:dark", 0);   // the program's launcher sets it otherwise
+   #endif
     catchQuitSignals();
     EditorWindows::preferPluginWindowSystem();
     if (! cw::initialise())
@@ -658,7 +753,7 @@ int main()
         return 1;
     }
     {
-        App app;
+        App app (forDaw ? &daw : nullptr);
         if (app.failedToStart)
             return 1;
         cw::run();

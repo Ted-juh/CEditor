@@ -78,7 +78,7 @@ has an obvious next step that would fail it. Written down so nobody takes the st
 | Already there | The step that would cross the line | Keep it as |
 |---|---|---|
 | Patterns (piano roll, up to 64 steps) | Long MIDI parts; controller curves drawn across a song | A loop you perform |
-| Song sections | Clips placed inside sections: an arrangement | Blocks that start scenes and cues |
+| Songs: sections, with one block per track in each (Michael, 2026-12-31: songs are made here, to play live without a DAW) | Clips placed freely along a timeline | A block fills its section and repeats |
 | Recorder and Instant Replay | Multitrack recording that is then edited | Play back, export, never cut |
 | Gestures (recorded knob movements) | Automation lanes across a whole song | Short movements on a pattern or a cue |
 | Capture last, Looper | Takes kept, compared and arranged | One capture is one clip; record, overdub, undo, clear |

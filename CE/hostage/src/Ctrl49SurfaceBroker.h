@@ -199,6 +199,7 @@ private:
                      const Bytes& stage) const;
     bool onMainDesk() const;
     void paintPads();
+    int cuePadLight (int pad) const;
     /** The switches above the pads, on a control page: lit for where a short press goes
         (InstrumentHostService::switchLight). Left alone while Time Division is held, when the
         keyboard shows the division on them, and painted afresh once it is let go. */
@@ -320,6 +321,8 @@ private:
     // DISCOVER's cursor and the kind it keeps to, and what it last read from the library. A read
     // walks the whole library, so it is kept for two seconds, or until a turn changes what it
     // should hold; the pads and E4 act on the sounds the screen is showing, which are these.
+    host::InstrumentHostService::SurfaceCue cueRead;   // CUE: as its pads were last lit
+    int cueSection = -1;                     // CUE: the section E2 has picked; -1 = none
     int cuePicked = -1;                      // CUE: the song E1 has picked; -1 = the one on stage
     // CHANGES: the change picked, the save compared against (0 = the latest), where E1 has the
     // part playing between that save and now, and the changes put back here, newest last, with

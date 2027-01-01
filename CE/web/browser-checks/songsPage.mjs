@@ -185,8 +185,7 @@ try {
   assert.ok(Math.abs(widths[0] - widths[2]) <= 2, 'equal bars, equal widths');
 
   // Drag the first block's edge right by about four bars' worth.
-  const strip = await page.locator('.strip').boundingBox();
-  const pxPerBar = strip.width / 24;
+  const pxPerBar = (await blocks.first().boundingBox()).width / 8;
   const edge = await blocks.first().getByTestId('song-section-edge').boundingBox();
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
   await page.mouse.down();
@@ -224,7 +223,7 @@ try {
   assert.equal(p.setlist.currentIndex, 0);
   assert.equal(p.arrangement.playing, true);
   assert.equal(p.arrangement.songId, songId, 'what plays is this song\'s sections');
-  assert.equal(await blocks.first().evaluate((el) => el.classList.contains('playing')), true);
+  assert.equal(await blocks.first().evaluate((el) => el.classList.contains('now')), true);
   assert.equal(await page.getByTestId('song-add-section').count(), 0, 'a song playing its sections is not edited mid-way');
   await page.getByTestId('song-stop').click();
   assert.equal((await perf()).arrangement.playing, false);

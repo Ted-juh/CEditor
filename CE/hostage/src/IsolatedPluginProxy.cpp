@@ -1137,12 +1137,30 @@ void IsolatedPluginProxy::deliverPendingChanges()
         }
 }
 
+// A bounce runs faster than the plug-in may play: the block it still has is waited for, or it
+// would be missing from the file. A worker that hangs costs this once; then it is given up on.
+bool IsolatedPluginProxy::waitForBlockOut() noexcept
+{
+    const auto* shared = connection->mapping->dataPlane().getHeader();
+    const auto sent = shared->latestInputSequence.load (std::memory_order_acquire);
+    bool came = false;
+    for (int waited = 0; waited < 5000; waited += 20)
+    {
+        came = connection->mapping->waitForOutput (20) == WaitResult::signalled || came;
+        if (shared->latestOutputSequence.load (std::memory_order_acquire) == sent)
+            return came || sent != 0;
+        if (processFailed())
+            break;
+    }
+    return came;
+}
+
 void IsolatedPluginProxy::process (cr::AudioBlock& audio, cr::MidiEvents& midi)
 {
     ++blocksSent;
     const auto result = blockBridge->process (
         audio, midi, collectParameterEvents(), captureTransport(),
-        [this] { return connection->mapping->waitForOutput (0) == WaitResult::signalled; },
+        [this] { return nonRealtimeMode.load (std::memory_order_relaxed) ? waitForBlockOut() : connection->mapping->waitForOutput (0) == WaitResult::signalled; },
         [this] { return connection->mapping->signalInputReady(); },
         [this] (const PluginWorkerBlockBridge::Result& late) { applyWorkerParameterEvents (late); });
     applyWorkerParameterEvents (result);

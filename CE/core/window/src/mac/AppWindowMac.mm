@@ -85,6 +85,12 @@ AppWindow::~AppWindow()
     impl->window = nil;
 }
 
+// macOS lets no process show a window inside another's.
+AppWindow::AppWindow (Bounds bounds, ForAnotherWindow) : AppWindow (bounds) {}
+bool AppWindow::embedIn (std::int64_t, int, int) { return false; }
+void AppWindow::resizeEmbedded (int, int) {}
+void AppWindow::leaveParent() { setVisible (false); }
+
 void AppWindow::setTitle (const std::string& title)
 {
     impl->window.title = [NSString stringWithUTF8String: title.c_str()] ?: @"";

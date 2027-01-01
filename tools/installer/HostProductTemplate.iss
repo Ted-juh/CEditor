@@ -44,6 +44,9 @@
 #ifndef IncludeVst3
   #define IncludeVst3 "1"
 #endif
+#ifndef IncludeDawPlugins
+  #define IncludeDawPlugins "0"
+#endif
 #ifndef WindowsPrerequisitesDir
   #define WindowsPrerequisitesDir ""
 #endif
@@ -101,6 +104,17 @@ Source: "{#MySourceDir}\Standalone\*"; DestDir: "{app}"; Flags: ignoreversion re
 ; The VST3 bundle is a directory; both workers were staged inside it next to the module,
 ; which is "beside the binary" from the plug-in's point of view.
 Source: "{#MySourceDir}\VST3\{#MyVst3BundleName}\*"; DestDir: "{commoncf64}\VST3\{#MyVst3BundleName}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+
+#if IncludeDawPlugins == "1"
+; HoSTage in a DAW: small plug-ins where every DAW looks, which start the program in {app}.
+Source: "{#MySourceDir}\DawPlugins\HoSTage.vst3\*"; DestDir: "{commoncf64}\VST3\HoSTage.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MySourceDir}\DawPlugins\HoSTage.clap"; DestDir: "{commoncf64}\CLAP"; Flags: ignoreversion
+Source: "{#MySourceDir}\DawPlugins\HoSTage.lv2\*"; DestDir: "{commoncf64}\LV2\HoSTage.lv2"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Registry]
+; Where those plug-ins find it (CE/hostage/plugin/HostageProcess.cpp).
+Root: HKLM64; Subkey: "Software\Modus Operandi\HoSTage"; ValueType: string; ValueName: "Program"; ValueData: "{app}\{#MyAppExeName}"; Flags: uninsdeletekey
 #endif
 
 #if IncludeStandalone == "1"

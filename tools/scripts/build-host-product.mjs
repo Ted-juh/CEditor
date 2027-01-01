@@ -60,6 +60,8 @@ export function normalizeProject(raw, { officialHostage = false } = {}) {
     // product is compiled from beside the program, where HostRuntimeShared.h looks for it. Only
     // HoSTage's own packaging (--official-hostage) may: a product someone builds is never a creator.
     includeCreatorTools: officialHostage && raw?.includeCreatorTools === true,
+    // HoSTage in a DAW (CE/hostage/plugin): a VST3, a CLAP and an LV2 that start the installed program.
+    includeDawPlugins: officialHostage && raw?.includeDawPlugins === true,
   };
 
   const errors = [];
@@ -330,6 +332,17 @@ export function stagePlan({ project, artifacts, stageDir, performanceJson = null
     }
   }
 
+  if (project.includeDawPlugins) {
+    if (!artifacts.dawPlugins) missing.push('HoSTage.vst3, HoSTage.clap and HoSTage.lv2 (no plugins/HoSTage in the build folder)');
+    else {
+      for (const name of ['HoSTage.vst3', 'HoSTage.clap', 'HoSTage.lv2'])
+        ops.push({ kind: 'copyDir', from: path.join(artifacts.dawPlugins, name), to: path.join(stageDir, 'DawPlugins', name) });
+      if (artifacts.notices)
+        ops.push({ kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'DawPlugins', 'HoSTage.vst3', 'Contents', 'Resources', 'THIRD-PARTY-NOTICES.txt') },
+          { kind: 'copyFile', from: artifacts.notices, to: path.join(stageDir, 'DawPlugins', 'HoSTage.lv2', 'THIRD-PARTY-NOTICES.txt') });
+    }
+  }
+
   // The scanner is how the product finds instruments; a product without it would install and
   // then scan nothing, which is worse than refusing here.
   if ((project.includeStandalone || project.includeVst3) && !artifacts.scannerExe)
@@ -400,6 +413,7 @@ export function isccArgs({ project, stageDir, outDir, artifacts, templatePath, p
     `/DIncludeStandalone=${project.includeStandalone ? '1' : '0'}`,
     `/DIncludeVst3=${project.includeVst3 ? '1' : '0'}`,
   ];
+  if (project.includeDawPlugins) args.push('/DIncludeDawPlugins=1');
   if (artifacts.standaloneExe) args.push(`/DMyAppExeName=${path.basename(artifacts.standaloneExe)}`);
   if (artifacts.vst3Bundle) args.push(`/DMyVst3BundleName=${path.basename(artifacts.vst3Bundle)}`);
   if (prerequisitesDir) args.push(`/DWindowsPrerequisitesDir=${path.resolve(prerequisitesDir)}`);
@@ -411,7 +425,7 @@ export function isccArgs({ project, stageDir, outDir, artifacts, templatePath, p
     #ifndef guard in the template, or a hand compile and a pipeline compile diverge. */
 export const TEMPLATE_DEFINES = [
   'MyAppName', 'MyAppVersion', 'MyAppPublisher', 'MyAppId', 'MySetupBase',
-  'MySourceDir', 'MyOutputDir', 'IncludeStandalone', 'IncludeVst3',
+  'MySourceDir', 'MyOutputDir', 'IncludeStandalone', 'IncludeVst3', 'IncludeDawPlugins',
   'MyAppExeName', 'MyVst3BundleName', 'WindowsPrerequisitesDir',
 ];
 
@@ -476,6 +490,8 @@ async function main() {
   const artifacts = resolveArtifacts({ candidateDirs, listDir: realListDir });
   const webDist = path.join(REPO, 'CE', 'web', 'dist');
   artifacts.webDist = existsSync(path.join(webDist, 'host.html')) ? webDist : null;
+  const dawPlugins = path.join(args.buildDir, 'plugins', 'HoSTage');
+  artifacts.dawPlugins = ['HoSTage.vst3', 'HoSTage.clap', 'HoSTage.lv2'].every((name) => existsSync(path.join(dawPlugins, name))) ? dawPlugins : null;
   for (const [kind, found] of Object.entries(artifacts))
     console.log(`  ${kind}: ${found ?? '(not found)'}`);
 
@@ -558,7 +574,7 @@ async function main() {
   const allMissing = [...missing, ...symbolPlan.missing];
   if (allMissing.length > 0) {
     for (const m of allMissing) console.error(`MISSING: ${m}`);
-    console.error('Build the C++ targets first (cmake --build build/native --target HoSTage HoSTagePluginScanner HoSTagePluginWorker).');
+    console.error('Build the C++ targets first (cmake --build build/native --target HoSTage HoSTagePluginScanner HoSTagePluginWorker HoSTage_vst3 HoSTage_clap HoSTage_lv2).');
     process.exit(3);
   }
 

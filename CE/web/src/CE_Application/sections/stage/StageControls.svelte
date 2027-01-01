@@ -2,7 +2,7 @@
   /**
    * The controller page on stage: its eight controls as knobs you can also turn here, lit while
    * the hardware moves them, and the scenes as big buttons, with a morph filling underneath the
-   * one it is moving towards.
+   * one it is moving towards. The scenes that are the song's own sections stand with the song.
    */
   import Knob from '../../components/controls/Knob.svelte';
   import HostPickupIndicator from '../HostPickupIndicator.svelte';
@@ -11,7 +11,9 @@
   let { surface, controller, movingSlot = -1, pageId = '', performance } = $props();
 
   const percent = (value) => `${Math.round(Math.max(0, Math.min(1, Number(value) || 0)) * 100)}%`;
-  const scenes = $derived((performance?.scenes ?? []).slice(0, 8));
+  const sections = $derived(new Set((performance?.arrangement?.items ?? []).map((item) => item.sceneId)));
+  const scenes = $derived((performance?.scenes ?? []).slice(0, 8).map((scene, index) => ({ scene, index }))
+    .filter(({ scene }) => !sections.has(scene.sceneId)));
   const morph = $derived(performance?.snapshotMorph ?? {});
 </script>
 
@@ -46,7 +48,7 @@
   </div>
   {#if scenes.length > 0}
     <div class="scenes" role="group" aria-label="Scenes">
-      {#each scenes as scene, index (scene.sceneId)}
+      {#each scenes as { scene, index } (scene.sceneId)}
         <button type="button" class="ctl scene" class:now={performance.currentSceneId === scene.sceneId}
                 class:queued={performance.queuedSceneId === scene.sceneId} data-testid="stage-scene"
                 title={index < 8 ? `Scene: press Shift+${index + 1} on the keyboard` : 'Scene'}

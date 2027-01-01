@@ -244,6 +244,7 @@ private:
     const clap_plugin_timer_support_t* timers = nullptr;
     const clap_plugin_posix_fd_support_t* descriptors = nullptr;
     int initialised = 0;
+    std::atomic<uint32_t> reportedLatency { 0 };
 
     FUnknown* context = nullptr;
     Vst::IComponentHandler* handler = nullptr;

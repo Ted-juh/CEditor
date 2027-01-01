@@ -219,16 +219,19 @@ test('cue: the golden the C++ test pins', () => {
     songs: 6, current: 1, picked: 2, song: 'Night Bus', tempo: 124, songSeconds: 252, setSeconds: 2282,
     plannedSeconds: 300, notes: ['Capo 2. Long intro.', 'Watch the drummer'], section: 'Bridge', sectionBar: 1,
     sectionBars: 4, nextSection: 'Chorus', nextSong: 'Glass Harbour', nextReady: 30, pickedSong: 'Glass Harbour',
+    staying: true, pickedSection: 'Intro', chord: 'F#m7', nextChord: 'E/G#',
+    tracks: [{ name: 'Bass', state: 2 }, { name: 'Drums' }, { name: 'Lead', state: 0 }],
   };
   assert.deepEqual(cuePayload(view), [
     6, 2, 3, 0, 252, 0, 234, 8, 44, 1, 216, 4, 1, 4, 30,
     ...str('Night Bus'), ...str('Bridge'), ...str('Chorus'), ...str('Glass Harbour'), ...str('Glass Harbour'),
     2, ...str('Capo 2. Long intro.'), ...str('Watch the drummer'),
+    1, ...str('Intro'), ...str('F#m7'), ...str('E/G#'), 3, 2, ...str('Bass'), 1, ...str('Drums'), 0, ...str('Lead'),
   ]);
   const back = readCuePayload(cuePayload(view));
   assert.deepEqual([back.current, back.picked, back.tempo, back.setSeconds, back.nextReady], [1, 2, 124, 2282, 30]);
   assert.deepEqual(back.notes, view.notes);
-  assert.equal(cuePayload({}).length, 21, 'no setlist is still a payload');
+  assert.equal(cuePayload({}).length, 26, 'no setlist is still a payload');
   assert.equal(readCuePayload(cuePayload({ ...view, picked: 1 })).pickedSong, '', 'picking the song on stage is no pick');
 });
 

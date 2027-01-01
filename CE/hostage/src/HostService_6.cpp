@@ -8,6 +8,7 @@
 
 #include "HostCount.h"
 #include "HostServiceAll.h"
+#include "ChordText.h"
 #include "HeldGesture.h"
 
 #include <cstring>
@@ -2317,11 +2318,26 @@ InstrumentHostService::SurfaceCue InstrumentHostService::surfaceCue()
         const auto elapsed = std::max (0.0, transport.getPositionPpq() - arrangementItemStartPpq);
         out.sectionBar = clampTo (1, std::max (1, section.bars),
                                        1 + (int) std::floor (elapsed / transport.barLengthPpq()));
-        const auto next = arrangementQueuedIndex >= 0 ? arrangementQueuedIndex
-                        : arrangementCurrentIndex + 1 < sections.items.size() ? arrangementCurrentIndex + 1
-                        : sections.loop ? 0 : -1;
-        if (isPositiveAndBelow (next, sections.items.size()))
+        if (const auto next = sectionAfterThis(); isPositiveAndBelow (next, sections.items.size()))
             out.nextSection = sections.items[next].name;
+        const auto place = songPlace();
+        out.chord = chordText (place.chord);
+        out.nextChord = chordText (place.nextChord);
+    }
+    for (const auto& section : sections.items)
+        out.sections.push_back (section.name);
+    out.playingSection = arrangementPlaying ? arrangementCurrentIndex : -1;
+    out.staying = sectionStays;
+    const auto* scene = isPositiveAndBelow (out.playingSection, sections.items.size())
+                          ? rack->getPerformance().findScene (sections.items[out.playingSection].sceneId) : nullptr;
+    for (const auto& track : item.tracks)
+    {
+        const bool plays = scene == nullptr || std::any_of (scene->clipIds.begin(), scene->clipIds.end(), [&] (const auto& clipId)
+        {
+            const auto* clip = rack->getPerformance().findClip (clipId);
+            return clip != nullptr && clip->trackId == track.trackId;
+        });
+        out.tracks.push_back ({ track.trackId, track.name, track.byHand, plays });
     }
 
     // The next song, and how much of its rig is warm when it has one to warm.
@@ -4006,6 +4022,31 @@ void InstrumentHostService::recompilePerformance()
         if (isVirtualParameterId (parameterId) || expectedCeId.empty())
             return true;
         return targetClassCeId (targetId) == expectedCeId;
+    };
+
+    // A song's first chords track leads; its notes tracks follow as they were told to.
+    context.songRoleFor = [&performance] (const std::string& trackId)
+    {
+        perf::SongRole role;
+        for (size_t i = 0; i < performance.setlist.items.size(); ++i)
+        {
+            bool led = false;
+            for (const auto& track : performance.setlist.items[i].tracks)
+            {
+                const bool leads = ! led && track.kind == "chords";
+                led = led || leads;
+                if (track.trackId != trackId) continue;
+                role.song = (int) i;
+                role.leads = leads;
+                role.silent = track.kind == "chords" && track.silent;
+                role.byHand = std::make_shared<std::atomic<bool>> (track.byHand);
+                if (track.kind == "notes")
+                    role.follow = track.follow == "nearest" ? perf::SongRole::Follow::nearest
+                                : track.follow == "root" ? perf::SongRole::Follow::root : perf::SongRole::Follow::off;
+                return role;
+            }
+        }
+        return role;
     };
 
     auto song=perf::compileSong(performance.patterns,performance.clips,context);

@@ -467,11 +467,12 @@ namespace
             "addMidiSlot", "splitLegacyShaping", "removeMidiSlot", "moveMidiSlot", "setMidiSlotBypassed", "setMidiSlotOptions",
             "setPartArp", "setPartMidiFx", "addPattern", "removePattern", "renamePattern",
             "setPatternOptions", "splitKitOutputs", "recallSampleKit", "enableLineGlide", "evenKitLevels", "configureSamplePad", "loadSamplePad", "keepBeatboxTake", "keepPatternEnergy", "kitEraseSteps", "setPatternEnergy", "doubleBuildPattern", "importDrumBars", "createPatternVariations", "addLane", "removeLane", "setLaneOptions",
-            "clearLane", "euclidFill", "setStep", "toggleStep", "setStepParameterLock",
+            "clearLane", "euclidFill", "setStep", "setSteps", "toggleStep", "setStepParameterLock",
             "setStepCcLock", "removeStepLock", "clearStepLocks", "addClip", "removeClip",
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",
             "importBackingFile", "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
+            "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock",
             "addArrangementItem", "removeArrangementItem", "setArrangementItem", "moveArrangementItem", "setArrangementOptions",
             "setPresetAudition", "setPadLayers", "setPadActiveLayer", "setFaderLayers", "setFaderActiveLayer",
             "setPartKey"
@@ -1312,7 +1313,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
         && editHistory.expectedModel != beforeModel)
         editHistory.clear();
     std::string group;
-    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip"
+    if (! label.empty() && txt::startsWith (cmd, "set") && ! txt::startsWith (cmd, "setStep") && cmd != "setSceneClip" && cmd != "setSongBlock"
         && !boolOf (propOr (payload, "discreteAssignment", false)))
     {
         group = cmd;
@@ -1356,6 +1357,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
     if (handleParameterCommands (cmd, payload)) return;
     if (handleModulationCommands (cmd, payload)) return;
     if (handleRoutingCommands (cmd, payload)) return;
+    if (handleSongCommands (cmd, payload)) return;
     if (handlePatternCommands (cmd, payload)) return;
     if (handleSceneCommands (cmd, payload)) return;
     if (handleRigCommands (cmd, payload)) return;

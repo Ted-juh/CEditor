@@ -61,13 +61,16 @@ enum class MessageType : std::uint16_t
     getPrograms,
     getDrumNames,
     editorInput,
-    editorSnapshot
+    editorSnapshot,
+    // HoSTage as a plug-in in a DAW (DawLink.h), HoSTage to the plug-in: the
+    // rack was edited, or its latency or tail changed.
+    rackChanged
 };
 
 inline bool isKnownType (std::uint16_t raw) noexcept
 {
     return raw >= static_cast<std::uint16_t> (MessageType::hello)
-        && raw <= static_cast<std::uint16_t> (MessageType::editorSnapshot);
+        && raw <= static_cast<std::uint16_t> (MessageType::rackChanged);
 }
 
 using Bytes = std::vector<std::uint8_t>;

@@ -37,6 +37,18 @@ class AppWindow
 {
 public:
     explicit AppWindow (Bounds bounds);
+
+    // A window to put inside another program's (embedIn): a plug-in's, whose program is a process
+    // of its own behind a DAW. Until then it is out of sight. Windows and Linux (X11).
+    struct ForAnotherWindow {};
+    AppWindow (Bounds bounds, ForAnotherWindow);
+
+    // Shows it inside `parent`, another process's HWND or X11 window id, at the parent's top left
+    // corner, `width` by `height` of the screen's own pixels. False when that window is not there.
+    bool embedIn (std::int64_t parent, int width, int height);
+    void resizeEmbedded (int width, int height);
+    // Takes it out again and out of sight, with everything in it kept for the next embedIn.
+    void leaveParent();
     ~AppWindow();
 
     AppWindow (const AppWindow&) = delete;

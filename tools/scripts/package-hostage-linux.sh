@@ -22,8 +22,14 @@ web="$repo/CE/web/dist"
 test -f "$web/host.html" || { echo "No $web/host.html: run npm run build in CE/web first." >&2; exit 1; }
 mkdir -p "$app/web"
 cp -R "$web" "$app/web/dist"
+# HoSTage in a DAW: small plug-ins where hosts look, which start the program in $app.
+plugins="$build/plugins/HoSTage"
+mkdir -p "$root/usr/lib/vst3" "$root/usr/lib/clap" "$root/usr/lib/lv2"
+cp -R "$plugins/HoSTage.vst3" "$root/usr/lib/vst3/"
+install -m755 "$plugins/HoSTage.clap" "$root/usr/lib/clap/"
+cp -R "$plugins/HoSTage.lv2" "$root/usr/lib/lv2/"
 # Copied pages and instrument data may have been built under umask 077.
-chmod -R u=rwX,go=rX "$app"
+chmod -R u=rwX,go=rX "$app" "$root/usr/lib/vst3" "$root/usr/lib/clap" "$root/usr/lib/lv2"
 python3 - "$repo/tools/installer/hostage-windows.json" "$app/hostage.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as src, open(sys.argv[2], 'w') as dest:
@@ -56,7 +62,8 @@ Categories=AudioVideo;Audio;
 DESKTOP
 cd "$stage"
 printf 'Source: hostage\n\nPackage: hostage\nArchitecture: any\n' > debian/control
-dependencies=$(dpkg-shlibdeps -O "$app/HoSTage" "$app/HoSTagePluginScanner" "$app/HoSTagePluginWorker")
+dependencies=$(dpkg-shlibdeps -O "$app/HoSTage" "$app/HoSTagePluginScanner" "$app/HoSTagePluginWorker" \
+    "$root/usr/lib/clap/HoSTage.clap" "$root/usr/lib/lv2/HoSTage.lv2/HoSTage.so")
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: hostage
 Version: $version

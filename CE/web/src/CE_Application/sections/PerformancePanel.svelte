@@ -25,7 +25,7 @@
     importGrooveTemplate, removeGrooveTemplate, applyGrooveTemplate, extractGrooveTemplate,
     removeGestureShape, applyGestureShape, extractGestureShape, importGestureShape,
     addLane, removeLane, setLaneOptions, clearLane, euclidFill,
-    setStep, toggleStep, setStepParameterLock, setStepCcLock,
+    setStep, setSteps, laneNotes, toggleStep, setStepParameterLock, setStepCcLock,
     removeStepLock, clearStepLocks,
     addClip, removeClip, setClipOptions, launchClip, stopClip, stopAllClips, setPerformanceFill,
     armCapture, disarmCapture, captureRecentMidi, freezeMidiClip,
@@ -58,6 +58,8 @@
   import BuildKit from "./performance/BuildKit.svelte";
   import DrumFileImport from './performance/DrumFileImport.svelte';
   import PatternStepRows from './performance/PatternStepRows.svelte';
+  import NoteEditor from './performance/NoteEditor.svelte';
+  import { notesOf } from '../utils/noteGrid.js';
   import ScrubValue from '../components/controls/ScrubValue.svelte';
   import { parseSongLength as parseLength } from '../utils/stageScreen.js';
   import Segmented from '../components/controls/Segmented.svelte';
@@ -458,92 +460,20 @@
   const preloadFor = (item) => performance.setlist.preloads.find(
     (preload) => preload.recordId === item.rackRecordId) ?? null;
 
-  // --- the piano roll (note and chord lanes) -------------------------------------------
-  // Pitch was a number you typed per step; now it is a row you click. Two octaves are
-  // visible per lane, shifted with the octave buttons; the window opens where the lane's
-  // notes already live. Note lanes are monophonic — clicking another row MOVES the step's
-  // note; clicking the lit cell rests the step; dragging paints. Chord lanes stack: each
-  // click toggles that pitch in the step's chord.
-  let rollScale=$state('chromatic');
-  function rollPitches(lane){
-    const intervals=rollScale==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
-    return Array.from({length:ROLL_ROWS},(_,i)=>rollBaseFor(lane)+ROLL_ROWS-1-i)
-        .filter(p=>rollScale==='chromatic'||intervals.includes((p-(lane.lineRoot??60)+132)%12));
+  // --- the notes of note and chord lanes: NoteEditor for the lane that is open, a small picture
+  // of them for the others -------------------------------------------------------------------
+  let rollScrollbar = $state(0);
+  function notePicture(lane) {
+    const notes = notesOf(lane.steps, lane.type === 'chord');
+    const all = notes.flatMap((note) => note.pitches);
+    const low = Math.min(...all), span = Math.max(1, Math.max(...all) - low);
+    return notes.flatMap((note) => note.pitches.map((pitch) => ({
+      x: note.index, w: Math.max(0.3, note.length - 0.12), y: 26 - ((pitch - low) / span) * 22 })));
   }
-  const ROLL_ROWS = 25;
-  const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
-  let rollBase = $state({});
-  let rollDrag = $state(null);   // { laneId, painting, lastIndex }
-
-  function stepPitches(lane, step) {
-    if (!step.active) return [];
-    return lane.type === 'chord' && step.chordNotes.length > 0 ? step.chordNotes : [step.note];
-  }
-
-  function rollBaseFor(lane) {
-    if (rollBase[lane.laneId] !== undefined) return rollBase[lane.laneId];
-    const notes = lane.steps.flatMap((step) => stepPitches(lane, step));
-    const low = notes.length > 0 ? Math.min(...notes) : 48;   // an empty lane opens at C2
-    return Math.max(0, Math.min(127 - ROLL_ROWS + 1, Math.floor(low / 12) * 12));
-  }
-
-  function shiftRoll(lane, octaves) {
-    rollBase[lane.laneId] = Math.max(0, Math.min(127 - ROLL_ROWS + 1,
-      rollBaseFor(lane) + octaves * 12));
-  }
-
-  function rollCellFromEvent(lane, event) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const index = Math.max(0, Math.min(lane.stepCount - 1,
-      Math.floor(((event.clientX - rect.left) / rect.width) * lane.stepCount)));
-    const pitches=rollPitches(lane);
-    const row=Math.max(0,Math.min(pitches.length-1,Math.floor((event.clientY-rect.top)*pitches.length/rect.height)));
-    return {index,note:pitches[row]};
-  }
-
-  function rollDown(lane, event) {
-    if (event.button === 2) return;   // right-click keeps its meaning: select the step
-    event.preventDefault();
-    selectedLaneId = lane.laneId;
-    const { index, note } = rollCellFromEvent(lane, event);
-    selectedStepIndex = index;
-    const step = lane.steps[index];
-
-    if (lane.type === 'chord') {
-      const chord = stepPitches(lane, step);
-      const nextChord = chord.includes(note)
-        ? chord.filter((n) => n !== note)
-        : [...chord, note].sort((a, b) => a - b);
-      setStep(selectedPattern.patternId, lane.laneId, index,
-              { active: nextChord.length > 0, chord: nextChord });
-      return;   // chords are click-built, not painted
-    }
-
-    if (step.active && step.note === note) {
-      setStep(selectedPattern.patternId, lane.laneId, index, { active: false });
-      rollDrag = { laneId: lane.laneId, painting: false, lastIndex: index };
-    } else {
-      setStep(selectedPattern.patternId, lane.laneId, index, { active: true, note });
-      rollDrag = { laneId: lane.laneId, painting: true, lastIndex: index };
-    }
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
-
-  function rollMove(lane, event) {
-    if (!rollDrag?.painting || rollDrag.laneId !== lane.laneId) return;
-    const { index, note } = rollCellFromEvent(lane, event);
-    if (index === rollDrag.lastIndex && lane.steps[index]?.active
-        && lane.steps[index]?.note === note) return;
-    rollDrag = { ...rollDrag, lastIndex: index };
-    setStep(selectedPattern.patternId, lane.laneId, index, { active: true, note });
-  }
-
-  const rollUp = () => (rollDrag = null);
 
   // Value bars for cc/parameter lanes: the same bar-per-step gesture the arp grid uses. The
   // other per-step values are PatternStepRows under the selected lane.
   let barDrag = $state(null);   // { laneId, field, lastIndex }
-  let rollSideWidth = $state(0);
 
   function barFromEvent(lane, event) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -981,48 +911,20 @@
               </div>
 
               {#if lane.type === 'note' || lane.type === 'chord'}
-                <!-- The roll: rows are pitches, click places the note there, the lit cell
-                     clicked again rests the step, dragging paints. Chord lanes stack
-                     pitches per column instead of moving one. -->
-                <div class="roll-wrap">
-                  <div class="roll-ruler">
-                    {#each rollPitches(lane) as rowNote (rowNote)}
-                      <span class="ruler-cell" class:black={BLACK_KEYS.has(rowNote % 12)}>
-                        {rowNote % 12 === 0 ? noteName(rowNote) : ''}</span>
-                    {/each}
-                  </div>
-                  <!-- svelte-ignore a11y_no_static_element_interactions -->
-                  <div class="piano-roll" data-testid={`piano-roll-${lane.laneId}`}
-                       onpointerdown={(e) => rollDown(lane, e)}
-                       onpointermove={(e) => rollMove(lane, e)}
-                       onpointerup={rollUp} onpointercancel={rollUp}
-                       oncontextmenu={(e) => {
-                         e.preventDefault();
-                         selectedLaneId = lane.laneId;
-                         selectedStepIndex = rollCellFromEvent(lane, e).index;
-                       }}>
-                    {#each lane.steps as step, index (index)}
-                      <div class="roll-col" class:beat={index % lane.stepsPerBeat === 0}
-                           class:playing={playingColumn(lane) === index}
-                           class:locked={stepHasLocks(lane, index)}
-                           class:selected={selectedLane?.laneId === lane.laneId && selectedStepIndex === index}>
-                        {#each rollPitches(lane) as rowNote (rowNote)}
-                          <div class="roll-cell"
-                               class:black={BLACK_KEYS.has(rowNote % 12)}
-                               class:on={stepPitches(lane, step).includes(rowNote)}
-                               class:tie={step.tie && stepPitches(lane, step).includes(rowNote)}></div>
-                        {/each}
-                      </div>
-                    {/each}
-                  </div>
-                  <div class="roll-side" bind:clientWidth={rollSideWidth}>
-                    <select aria-label="Scale from line root" bind:value={rollScale}><option value="chromatic">Chromatic</option><option value="major">Major</option><option value="minor">Minor</option></select>
-                    <button type="button" class="ghost" title="One octave up"
-                            onclick={() => shiftRoll(lane, 1)}>▲</button>
-                    <button type="button" class="ghost" title="One octave down"
-                            onclick={() => shiftRoll(lane, -1)}>▼</button>
-                  </div>
-                </div>
+                {#if selectedLane?.laneId === lane.laneId}
+                  <NoteEditor {lane} playing={playingColumn(lane)} selected={selectedStepIndex} locked={(index) => stepHasLocks(lane, index)}
+                              bind:scrollbar={rollScrollbar}
+                              onedit={(steps) => setSteps(selectedPattern.patternId, lane.laneId, steps)}
+                              onselect={(index) => { selectedStepIndex = index; }}
+                              onhear={(notes) => laneNotes(selectedPattern.patternId, lane.laneId, notes)} />
+                {:else}
+                  <button type="button" class="ctl note-picture" title="Open these notes" aria-label={`Open the notes of ${laneLabel(lane)}`}
+                          onclick={() => { selectedLaneId = lane.laneId; selectedStepIndex = -1; }}>
+                    <svg viewBox={`0 0 ${lane.stepCount} 32`} preserveAspectRatio="none" aria-hidden="true">
+                      {#each notePicture(lane) as note, i (i)}<rect x={note.x} y={note.y} width={note.w} height="4" />{/each}
+                    </svg>
+                  </button>
+                {/if}
               {:else if lane.type === 'cc' || lane.type === 'parameter'}
                 <!-- A value curve is bars, not a slider hidden behind each step. Dragging a
                      column writes and activates it; the step options still deactivate. -->
@@ -1072,8 +974,8 @@
               {#if selectedLane?.laneId === lane.laneId}
                 <!-- The step values as rows under the lane: drag along one to draw it. -->
                 <PatternStepRows {lane} playing={playingColumn(lane)} selected={selectedStepIndex}
-                                 gutterLeft={lane.type === 'note' || lane.type === 'chord' ? 29 : 0}
-                                 gutterRight={lane.type === 'note' || lane.type === 'chord' ? rollSideWidth + 3 : 0}
+                                 gutterLeft={lane.type === 'note' || lane.type === 'chord' ? 65 : 0}
+                                 gutterRight={lane.type === 'note' || lane.type === 'chord' ? rollScrollbar + 1 : 0}
                                  onset={(index, fields) => setStep(selectedPattern.patternId, lane.laneId, index, fields)}
                                  onselect={(index) => { selectedStepIndex = index; }} />
               {/if}
@@ -2273,7 +2175,8 @@
   {/if}
 
   {#if tab === 'setlist'}
-    <SongsPage {performance} {rackCaptures} {preloadFor} onShowMixer={showMixer} />
+    <SongsPage {performance} {rackCaptures} {preloadFor} onShowMixer={showMixer}
+               onOpenPattern={(id) => { selectedPatternId = id; selectedLaneId = ''; selectedStepIndex = -1; selectTool('patterns'); }} />
   {/if}
   </div>
   </div>
@@ -2696,25 +2599,11 @@
   .lane-target { flex: 1; color: var(--skin-label, #98a4ae); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lane.unresolved .lane-target { color: var(--host-danger, #d6a3a3); }
 
-  .roll-wrap { display: flex; gap: 3px; align-items: stretch; }
-  .roll-ruler { display: flex; flex-direction: column; width: 26px; flex: 0 0 auto; }
-  .ruler-cell { flex: 1; font-size: 7px; color: var(--skin-foot, #66707b); line-height: 1;
-                display: flex; align-items: center; }
-  .ruler-cell.black { background: var(--skin-bg, #12171d); }
-  .piano-roll { flex: 1; display: flex; gap: 1px; height: 150px; background: var(--skin-bg, #10161c);
-                border: 1px solid var(--skin-grid, #232c36); border-radius: 4px; padding: 2px;
-                cursor: crosshair; touch-action: none; }
-  .roll-col { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 4px; }
-  .roll-col.beat { border-left: 1px solid var(--skin-grid, #232c36); }
-  .roll-col.playing { background: var(--skin-raised, #24384c); border-radius: 1px; }
-  .roll-col.locked { box-shadow: inset 0 2px var(--skin-bar, #d7863b); }
-  .roll-col.selected { outline: 2px solid var(--skin-primary, #67abe3); outline-offset: -2px; }
-  .roll-cell { flex: 1; background: var(--skin-card, #161e27); border-radius: 1px; }
-  .roll-cell.black { background: var(--skin-bg, #131a22); }
-  .roll-cell.on { background: var(--skin-primary, #3d81c4); }
-  .roll-cell.on.tie { background: var(--skin-bar, #7fb4e0); }
-  .roll-col.playing .roll-cell.on { background: var(--skin-on, #9cd0f7); }
-  .roll-side { display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+  .note-picture { display: block; width: 100%; height: 48px; padding: 6px 0; border: 1px solid var(--skin-grid, #232c36); border-radius: 4px;
+                  background: var(--skin-bg, #10161c); cursor: pointer; }
+  .note-picture:hover { border-color: var(--skin-primary, #67abe3); }
+  .note-picture svg { display: block; width: 100%; height: 100%; }
+  .note-picture rect { fill: var(--skin-primary, #67abe3); }
   .bar-lane { display: flex; gap: 1px; height: 34px; margin-top: 3px; background: var(--skin-bg, #10161c);
               border: 1px solid var(--skin-grid, #232c36); border-radius: 4px; padding: 2px;
               cursor: crosshair; touch-action: none; }

@@ -1,4 +1,5 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
+import { SONG_COMMANDS, dropUnusedSongScenes, songCommand } from '../utils/songMock.js';
 import { applyRackPlacement } from '../utils/rackPlacement.js';
 import {controllerPages} from '../screen/controllerPages.js';
 import { resizeCurve } from '../screen/graphicEq.js';
@@ -15,6 +16,8 @@ import { resizeCurve } from '../screen/graphicEq.js';
  * the same commands to a local state instead of dropping them on the floor.
  */
 import { writable, derived, get } from 'svelte/store';
+import { blockAt, sectionChords } from '../utils/songGrid.js';
+import { chordName } from '../utils/chordNames.js';
 import {
   isHostAvailable,
   sendInstrumentHostCommand,
@@ -48,6 +51,8 @@ import {
   onInstrumentHostEnvelopeActivity,
   onInstrumentHostMsegActivity,
   onInstrumentHostRandomModulatorActivity,
+  onInstrumentHostDawValues,
+  onInstrumentHostSongPlace,
   onInstrumentHostChordLearn,
   onInstrumentHostChordsLive,
   onInstrumentHostModuleActivity,
@@ -508,6 +513,21 @@ function mockDiscover(cursor, library) {
   };
 }
 
+// The song's place on CUE. Without a clock the chord is the section's first.
+function mockCueSong(performance, item, pickedSection) {
+  const { items, playing, currentIndex, staying } = performance?.arrangement ?? { items: [] };
+  const section = playing ? items[currentIndex] : null;
+  const chords = section ? sectionChords(performance, item, section.sceneId) : [];
+  const ascii = (chord) => (chord ? chordName(chord).replaceAll('♯', '#').replaceAll('♭', 'b') : '');
+  return {
+    section: section?.name ?? '', sectionBar: section ? performance.arrangement.bar || 1 : 0, sectionBars: section?.bars ?? 0,
+    nextSection: section ? items[staying ? currentIndex : currentIndex + 1]?.name ?? '' : '', staying,
+    pickedSection: pickedSection !== (section ? currentIndex : -1) ? items[pickedSection]?.name ?? '' : '',
+    chord: ascii(chords[0]), nextChord: ascii(chords[1]),
+    tracks: (item?.tracks ?? []).map((t) => ({ name: t.name, state: t.byHand ? 2 : !section || blockAt(performance, section.sceneId, t.trackId) ? 1 : 0 })),
+  };
+}
+
 // CUE over the demo setlist. The demo keeps no clocks, so the song's time reads 0.
 function mockCueScreen(state, cursor) {
   const setlist = state?.performance?.setlist ?? { items: [], currentIndex: -1 };
@@ -521,6 +541,7 @@ function mockCueScreen(state, cursor) {
     notes: String(item?.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean),
     nextSong: current >= 0 && current + 1 < setlist.items.length ? name(current + 1) : '',
     pickedSong: picked !== current && picked >= 0 ? name(picked) : '',
+    ...mockCueSong(state.performance, item, cursor.pickedSection ?? -1),
   }) };
 }
 
@@ -839,6 +860,9 @@ function mockStageTurn(kind, state, cursor, encoder, delta) {
   }
   if (kind === 'cue') {
     const setlist = state?.performance?.setlist ?? { items: [], currentIndex: -1 };
+    const { items, currentIndex } = state.performance.arrangement;
+    if (encoder === 1 && items.length) mockSurfaceCursor.set({ ...cursor, active: 1,
+      pickedSection: clampStage(((cursor.pickedSection ?? -1) >= 0 ? cursor.pickedSection : currentIndex) + delta, 0, items.length - 1) });
     if (encoder !== 0 || setlist.items.length === 0) return;
     const from = (cursor.picked ?? -1) >= 0 ? cursor.picked : setlist.currentIndex ?? -1;
     const picked = clampStage(from + delta, 0, setlist.items.length - 1);
@@ -959,6 +983,12 @@ function mockSurfaceInput(data) {
     // Pad 1 goes to the song E1 picked, as setlistGo does on the keyboard.
     mockSurfaceCursor.set({ ...cursor, picked: -1 });
     send({ cmd: 'setlistGo', index: cursor.picked });
+  } else if (cc >= 2 && cc <= 8 && value > 0 && stage[cursor.page - controlPages - 1] === 'cue') {
+    const { arrangement, setlist } = state.performance;
+    const track = setlist.items[setlist.currentIndex]?.tracks?.[cc - 4];
+    if (cc === 2 && (cursor.pickedSection ?? -1) >= 0) send({ cmd: 'goToSection', index: cursor.pickedSection });
+    else if (cc === 3 && arrangement.playing) send({ cmd: 'stayInSection', on: !arrangement.staying });
+    else if (track) send({ cmd: 'setTrackByHand', trackId: track.trackId, on: !track.byHand });
   } else if (cc === 58) {
     mockSurfaceShift = value === 127;
   } else if (cc === 65 && value === 127 && mockSurfaceShift) {
@@ -4105,6 +4135,7 @@ export function normalizePerformance(payload) {
       fillChannel: Math.max(0, Math.min(16, Number(c?.fillChannel ?? 0))),
       fillActive: c?.fillActive === true,
       fillPending: c?.fillPending === true,
+      trackId: String(c?.trackId ?? ''),       // a song's block: the track it stands on
       active: c?.active === true,
       pending: c?.pending === true,
       phase: Number(c?.phase ?? 0),
@@ -4151,6 +4182,7 @@ export function normalizePerformance(payload) {
       variationLabel: ['A', 'B', 'C', 'D'].includes(String(s?.variationLabel ?? '').toUpperCase())
         ? String(s.variationLabel).toUpperCase() : '',
       variationSourceSceneId: String(s?.variationSourceSceneId ?? ''),
+      songId: String(s?.songId ?? ''),         // made as a section of this song
       variationAmount: Math.max(0, Math.min(1, Number(s?.variationAmount ?? 0))),
     })),
     // The scene whose state was applied last (the scene the stage is in), and one waiting for
@@ -4185,6 +4217,11 @@ export function normalizePerformance(payload) {
         plannedSeconds: Math.max(0, Math.min(3600, Math.round(Number(i?.plannedSeconds ?? 0)) || 0)),
         // The song's own structure: sections, each a scene held for a number of bars.
         sections: (Array.isArray(i?.sections) ? i.sections : []).map(normalizeSection),
+        tracks: (Array.isArray(i?.tracks) ? i.tracks : []).map((t) => ({
+          trackId: String(t?.trackId ?? ''), name: String(t?.name ?? ''), partId: String(t?.partId ?? ''),
+          kind: ['chords', 'drums'].includes(t?.kind) ? t.kind : 'notes',
+          follow: ['nearest', 'root'].includes(t?.follow) ? t.follow : 'off', silent: t?.silent === true, byHand: t?.byHand === true,
+        })),
         sectionsLoop: i?.sectionsLoop === true,
       })),
       currentIndex: Number(setlist.currentIndex ?? -1),
@@ -4214,6 +4251,7 @@ export function normalizePerformance(payload) {
       currentIndex: Number(arrangement.currentIndex ?? -1),
       queuedIndex: Number(arrangement.queuedIndex ?? -1),
       ending: arrangement.ending === true,
+      staying: arrangement.staying === true,
       progress: Math.max(0, Math.min(1, Number(arrangement.progress ?? 0))),
       bar: Math.max(0, Number(arrangement.bar ?? 0)),
     },
@@ -7992,6 +8030,9 @@ function applyMockEdit(state, payload) {
     .find((candidate) => candidate.effectId === id);
 
 
+  // On stage, play plays the song that is up.
+  if (cmd === 'transportPlay' && next.stageLocked && !perf.transport.playing && !perf.arrangement.playing && perf.arrangement.items.length)
+    return applyMockCommand(next, { cmd: 'startArrangement', index: 0 });
   if (cmd === 'transportPlay' || cmd === 'transportStop' || cmd === 'transportContinue') {
     perf.transport.playing = cmd !== 'transportStop';
     if (cmd === 'transportPlay') { perf.transport.positionPpq = 0; perf.transport.bar = 1; perf.transport.beat = 1; }
@@ -8292,6 +8333,12 @@ function applyMockEdit(state, payload) {
       note: step.note || 60,
     }));
     return next;
+  }
+  if (cmd === 'setSteps') {
+    let all = next;
+    for (const step of payload.steps ?? [])
+      all = applyMockCommand(all, { cmd: 'setStep', patternId: payload.patternId, laneId: payload.laneId, ...step });
+    return all;
   }
   if (cmd === 'setStep' || cmd === 'toggleStep') {
     const target = lane(payload.patternId, payload.laneId);
@@ -8786,6 +8833,8 @@ function applyMockEdit(state, payload) {
       tempo: 0,
       plannedSeconds: 0,
       sections: [],
+      tracks: payload.tracks ? next.rack.parts.filter((p) => !p.liveInput && p.pluginName)
+        .map((p) => ({ trackId: nextMockId('mock-track'), name: p.pluginName, partId: p.partId, kind: 'notes' })) : [],
       sectionsLoop: false,
     });
     return next;
@@ -8855,6 +8904,11 @@ function applyMockEdit(state, payload) {
     if (opening) return applyMockCommand(next, { cmd: 'launchScene', sceneId: opening });
     return next;
   }
+  if (SONG_COMMANDS.includes(cmd)) {
+    songCommand(perf, payload, normalizePerformance, nextMockId);
+    mockShowPlaying(perf);
+    return next;
+  }
   if (cmd === 'addArrangementItem') {
     const scene = perf.scenes.find((s) => s.sceneId === payload.sceneId);
     const target = mockSectionsFor(perf, payload.songId);
@@ -8878,6 +8932,7 @@ function applyMockEdit(state, payload) {
     if (index < 0) return next;
     if (cmd === 'removeArrangementItem') {
       target.items.splice(index, 1);
+      dropUnusedSongScenes(perf);
     } else if (cmd === 'moveArrangementItem') {
       const [item] = target.items.splice(index, 1);
       target.items.splice(Math.min(target.items.length,
@@ -8885,7 +8940,14 @@ function applyMockEdit(state, payload) {
     } else {
       const item = target.items[index];
       if (payload.chart !== undefined) item.chart = String(payload.chart);
-      if (payload.name !== undefined) item.name = String(payload.name);
+      if (payload.name !== undefined) {
+        item.name = String(payload.name);
+        const own = perf.scenes.find((s) => s.sceneId === item.sceneId && s.songId);
+        if (own) {
+          own.name = item.name;
+          for (const other of target.items) if (other.sceneId === own.sceneId) other.name = item.name;
+        }
+      }
       if (payload.bars !== undefined)
         item.bars = Math.max(1, Math.min(128, Number(payload.bars)));
       if (payload.sceneId !== undefined) {
@@ -8918,7 +8980,24 @@ function applyMockEdit(state, payload) {
     perf.transport.playing = true;
     return applyMockCommand(next, { cmd: 'launchScene', sceneId: item.sceneId });
   }
+  if (cmd === 'goToSection') {
+    const index = Number(payload.index ?? 0);
+    if (!perf.arrangement.playing || perf.arrangement.queuedIndex === index) return applyMockCommand(next, { cmd: 'startArrangement', index });
+    if (perf.arrangement.items[index]) Object.assign(perf.arrangement, { queuedIndex: index, staying: false });
+    return next;
+  }
+  if (cmd === 'stayInSection') {
+    perf.arrangement.staying = perf.arrangement.playing && (payload.on ?? !perf.arrangement.staying) === true;
+    if (perf.arrangement.staying) perf.arrangement.queuedIndex = -1;
+    return next;
+  }
+  if (cmd === 'setTrackByHand') {
+    for (const song of perf.setlist.items) for (const track of song.tracks ?? [])
+      if (track.trackId === payload.trackId) track.byHand = payload.on === true;
+    return next;
+  }
   if (cmd === 'stopArrangement') {
+    perf.arrangement.staying = false;
     perf.arrangement.playing = false;
     perf.arrangement.currentIndex = -1;
     perf.arrangement.queuedIndex = -1;
@@ -9404,6 +9483,28 @@ export function initInstrumentHostBridge() {
           ? { ...route, sourceValue: values.get(route.sourceId).value }
           : route),
       },
+    };
+  }));
+  onInstrumentHostSongPlace((payload) => {
+    hostSongChords.set({ chord: payload?.chord ?? [], nextChord: payload?.nextChord ?? [] });
+    hostState.update((state) => ({ ...state, performance: { ...state.performance,
+      transport: { ...state.performance.transport, bar: Number(payload?.bar ?? 0), beat: Number(payload?.beat ?? 0) },
+      arrangement: { ...state.performance.arrangement, bar: Number(payload?.sectionBar ?? 0), progress: Number(payload?.progress ?? 0) },
+    } }));
+  });
+  onInstrumentHostDawValues((payload) => hostState.update((state) => {
+    const values = new Map((Array.isArray(payload?.macros) ? payload.macros : []).map((macro) => [
+      String(macro?.macroId ?? ''), Math.max(0, Math.min(1, Number(macro?.value) || 0)),
+    ]));
+    const masterLevel = Math.min(2, Math.max(0, Number(payload?.masterLevel ?? 1)));
+    return {
+      ...state,
+      rack: {
+        ...state.rack,
+        macros: state.rack.macros.map((macro) => (values.has(macro.macroId)
+          ? { ...macro, value: values.get(macro.macroId) } : macro)),
+      },
+      product: { ...state.product, daw: { ...state.product.daw, masterLevel } },
     };
   }));
   onInstrumentHostModuleActivity((payload) => hostModuleActivity.update((all) => ({
@@ -11342,6 +11443,10 @@ export const euclidFill = (patternId, laneId, pulses, rotation = 0) =>
   send({ cmd: 'euclidFill', patternId, laneId, pulses, rotation });
 export const setStep = (patternId, laneId, index, fields) =>
   send({ cmd: 'setStep', patternId, laneId, index, ...fields });
+/** Hear notes on a lane's own part, briefly: what writing them sounds like. */
+export const laneNotes = (patternId, laneId, notes) => send({ cmd: 'laneNotes', patternId, laneId, notes });
+/** Several steps in one edit, each { index, ...fields }: a moved note is one thing to undo. */
+export const setSteps = (patternId, laneId, steps) => send({ cmd: 'setSteps', patternId, laneId, steps });
 export const toggleStep = (patternId, laneId, index) =>
   send({ cmd: 'toggleStep', patternId, laneId, index });
 export const setStepParameterLock = (patternId, laneId, index, targetId, parameterId, value) =>
@@ -11395,6 +11500,16 @@ export const setSceneClip = (sceneId, clipId, included) =>
   send({ cmd: 'setSceneClip', sceneId, clipId, included });
 export const launchScene = (sceneId) => send({ cmd: 'launchScene', sceneId });
 export const addSetlistItem = (sceneId, name) => send({ cmd: 'addSetlistItem', sceneId, name });
+/** A song to write: no scene, and a track for every instrument in the rack. */
+export const addSong = (name) => send({ cmd: 'addSetlistItem', sceneId: '', name, tracks: true });
+export const addSongTrack = (songId, fields) => send({ cmd: 'addSongTrack', songId, ...fields });
+export const setSongTrack = (songId, trackId, fields) => send({ cmd: 'setSongTrack', songId, trackId, ...fields });
+export const removeSongTrack = (songId, trackId) => send({ cmd: 'removeSongTrack', songId, trackId });
+export const moveSongTrack = (songId, trackId, index) => send({ cmd: 'moveSongTrack', songId, trackId, index });
+export const addSongSection = (songId, name, bars) => send({ cmd: 'addSongSection', songId, name, bars });
+/** One block, where a track crosses a section. action: new | put | move | own | length | remove. */
+export const setSongBlock = (songId, trackId, sceneId, action, fields = {}) =>
+  send({ cmd: 'setSongBlock', songId, trackId, sceneId, action, ...fields });
 export const removeSetlistItem = (itemId) => send({ cmd: 'removeSetlistItem', itemId });
 export const importBackingFile = itemId => send({cmd:'importBackingFile', itemId});
 export const setSetlistItem = (itemId, fields) => send({ cmd: 'setSetlistItem', itemId, ...fields });
@@ -11416,6 +11531,12 @@ export const moveArrangementItem = (itemId, index, songId) =>
   send(withSong({ cmd: 'moveArrangementItem', itemId, index }, songId));
 export const setArrangementOptions = (fields, songId) => send(withSong({ cmd: 'setArrangementOptions', ...fields }, songId));
 export const startArrangement = (index = 0) => send({ cmd: 'startArrangement', index });
+/** Goes there when this section ends; asked for twice, at the next bar. */
+export const goToSection = (index) => send({ cmd: 'goToSection', index });
+export const stayInSection = (on) => send({ cmd: 'stayInSection', on });
+export const setTrackByHand = (trackId, on) => send({ cmd: 'setTrackByHand', trackId, on });
+/** The notes of the song's chord now and of the one after it, while it plays. */
+export const hostSongChords = writable({ chord: [], nextChord: [] });
 export const stopArrangement = () => send({ cmd: 'stopArrangement' });
 export const setPartArp = (partId, fields) => send({ cmd: 'setPartArp', partId, ...fields });
 export const inputPerformanceTool=(partId,action)=>send({cmd:"inputPerformanceTool",partId,action});

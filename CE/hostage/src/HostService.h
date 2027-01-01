@@ -272,6 +272,9 @@
 //      from its last saved identity/state. Effects pass dry audio; instruments fall silent.)
 //   addArrangementItem {sceneId,name?} | removeArrangementItem {itemId}
 //   setArrangementItem {itemId,name?,sceneId?,bars?} | moveArrangementItem {itemId,index}
+//   addSongTrack {songId,name?,partId?,kind: notes|chords|drums} | setSongTrack {songId,trackId,name?,partId?,follow?: off|nearest|root,silent?}
+//   removeSongTrack {songId,trackId} | moveSongTrack {songId,trackId,index} | addSongSection {songId,name?,bars?,fromSceneId?}
+//   setSongBlock {songId,trackId,sceneId,action: new|put|move|own|length|remove,bars?,clipId?,fromSceneId?}
 //   setArrangementOptions {loop?} | startArrangement {index?} | stopArrangement
 //     (an ordered, bar-counted scene chain: enough to make a song repeatable without a DAW
 //      timeline or a second clock. Scene changes still land in the native quantized engine.)
@@ -593,6 +596,8 @@ public:
         the catalogue first if it has not loaded yet, so part ceIds can resolve; a var that
         does not parse keeps the current rack rather than tearing it down. */
     void restoreFromVar (const cv::Value& state);
+    /** Goes up with every change to the rack, for a DAW that has to know its project changed. */
+    int rackEditCount() const noexcept { return rackEdits.load(); }
 
     /** Swaps the editor-pane hooks. The plug-in's editor component owns the real pane and
         comes and goes at the DAW's pleasure: it attaches on construction and detaches (empty
@@ -893,6 +898,8 @@ public:
 
     float masterLevel() const;
     void setMasterLevel (float level);
+    /** The macros and the master level to the page, after the DAW moved one. */
+    void emitDawValues();
 
     /** What the DAW should be told about this instance: what the render sequence actually
         costs, and the longest tail anything loaded claims.
@@ -1000,6 +1007,12 @@ public:
         std::string nextSong;
         int nextReady = -1;               // the next song's rig preloaded, 0-100; -1 = nothing to preload
         std::vector<std::string> names;          // every song's name, for E1's pick
+        std::vector<std::string> sections;       // the song's, for E2's pick
+        int playingSection = -1;
+        bool staying = false;                    // the section repeats until told to go on
+        std::string chord, nextChord;            // "Am7"; empty when the section has none
+        struct Track { std::string trackId, name; bool byHand = false, plays = true; };
+        std::vector<Track> tracks;
     };
     SurfaceCue surfaceCue();
 
@@ -1763,6 +1776,15 @@ private:
         changing how the same scene behaves when launched manually. */
     int queueSceneLaunch (const std::string& sceneId, perf::Quantize quantize);
     bool startArrangementPlayback (int index);
+    /** Goes to a section of the song while it plays: when this one ends, or with `now` (or asked
+        for twice) at the next bar. Starts the song there when it is not playing. */
+    bool goToSection (int index, bool now);
+    int sectionAfterThis() const;            // -1: the song ends
+    bool setTrackByHand (const std::string& trackId, bool byHand);
+    /** Where the song is, for the stage: its chord and the different one after it. */
+    struct SongPlace { int bar = 0; double progress = 0.0; std::vector<int> chord, nextChord; };
+    SongPlace songPlace() const;
+    void tellSongPlace();
     void stopArrangementPlayback (bool stopClips);
     // What plays: the current song's sections, or the show-wide arrangement when no song is
     // current. `arrangementFor` finds a song's sections by its setlist item id ("" = show-wide).
@@ -2025,6 +2047,7 @@ private:
         changes such as focus and MIDI zones that must never call into every VST. */
     void savePerformanceModel();
     /** Atomically writes one session document and reports a run of failures once. */
+    std::atomic<int> rackEdits { 0 };
     bool writePerformanceDocument (const cv::Value& document);
     /** Keeps previous manifest revisions beside the session file: before an overwrite, the
         current file is copied into the revisions directory when the newest copy there is
@@ -2344,6 +2367,9 @@ private:
     int arrangementCurrentIndex = -1;
     int arrangementQueuedIndex = -1;
     std::string rehearsalLoopId;
+    int chosenSection = -1;                  // to go to when this one ends; -1 the next in line
+    bool sectionStays = false;
+    std::string toldSongPlace;
     double arrangementItemStartPpq = 0.0;
     double arrangementStopAtPpq = -1.0;
     std::string captureClipId, captureLaneId;
@@ -2474,6 +2500,8 @@ private:
     bool handleParameterCommands (const std::string& cmd, const cv::Value& payload);
     bool handleModulationCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRoutingCommands (const std::string& cmd, const cv::Value& payload);
+    bool handleSongCommands (const std::string& cmd, const cv::Value& payload);
+    void dropUnusedSongScenes (Performance& performance);
     bool handlePatternCommands (const std::string& cmd, const cv::Value& payload);
     bool handleSceneCommands (const std::string& cmd, const cv::Value& payload);
     bool handleRigCommands (const std::string& cmd, const cv::Value& payload);

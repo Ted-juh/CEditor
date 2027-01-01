@@ -278,6 +278,10 @@ StringList PluginScannerCoordinator::enumerateVst3Candidates (const std::vector<
             std::error_code entryError;
             const bool isDirectory = fs::is_directory (f, entryError);
 
+            // HoSTage's own plug-in, for DAWs (../plugin): not an instrument for its own rack.
+            if (f.stem() == "HoSTage" && (hasExtension (f, "vst3") || hasExtension (f, "clap") || hasExtension (f, "lv2")))
+                continue;
+
             if (hasExtension (f, "vst3")
                 || (isDirectory && hasExtension (f, "lv2"))
                 // A .clap is one file on Linux and Windows, a bundle folder on macOS.

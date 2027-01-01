@@ -1,8 +1,8 @@
 # Vendored: the LV2 headers
 
-The C headers of the [LV2 specification](https://lv2plug.in). Two users: HoSTage's plug-in worker
+The C headers of the [LV2 specification](https://lv2plug.in). Three users: HoSTage's plug-in worker
 (`CE/hostage/worker/Lv2Host.cpp`) hosts LV2 plug-ins on them, and the exported player is built as
-an LV2 plug-in on them (`PanelLV2` in `CE/plugin-probe`), using the C ABI directly. Headers only: the structs, function
+an LV2 plug-in on them (`PanelLV2` in `CE/plugin-probe`), using the C ABI directly; HoSTage's own LV2 (`CE/hostage/plugin/Lv2.cpp`) is the third. Headers only: the structs, function
 pointer types and URI constants the specification defines. No library of the LV2 project is
 compiled in (not lilv, serd, sord, sratom or suil); reading a bundle's Turtle, the host features
 and the hosting are our own code (`CE/hostage/worker/Turtle.cpp`, `Lv2World.cpp`, `Lv2Host.cpp`).
