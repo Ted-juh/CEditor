@@ -126,10 +126,11 @@ std::vector<Item> reread (const std::vector<Item>& items, cv::Value (*write) (co
 
 void carryShow (const Performance& from, Performance& to)
 {
-    // A song with a rig of its own was written for that rig, and keeps pointing at it.
+    // A song that brings a rack of its own was written for that one, and keeps pointing at it, also when
+    // that is the rack being left: it will be there again when the song is.
     std::set<std::string> ownRig, kept;
     for (const auto& item : from.setlist.items)
-        if (! item.rackRecordId.empty() && item.rackRecordId != from.rackRecordId) ownRig.insert (item.itemId);
+        if (! item.rackRecordId.empty() && item.rackRecordId != to.rackRecordId) ownRig.insert (item.itemId);
     for (const auto& scene : from.scenes)
         if (ownRig.count (scene.songId) != 0) kept.insert (scene.sceneId);
     for (const auto& scene : from.scenes)
@@ -300,6 +301,10 @@ void InstrumentHostService::replaceRack (Performance&& next, const std::string& 
 
     if (arrangementPlaying) stopArrangementPlayback (true);
     carryShow (rack->getPerformance(), next);
+    // The song that was on brings a rack of its own, and this is another: Play fetches it again.
+    if (auto& set = next.setlist; isPositiveAndBelow (set.currentIndex, set.items.size()))
+        if (const auto& own = set.items[(size_t) set.currentIndex].rackRecordId; ! own.empty() && own != next.rackRecordId)
+            set.currentIndex = -1;
     applyOtherRack (std::move (next));
     rackSettling = true;
 

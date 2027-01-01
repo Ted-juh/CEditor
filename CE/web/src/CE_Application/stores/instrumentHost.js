@@ -189,7 +189,9 @@ export const hostSaveFirst = writable(null);
 export const assignmentSounds = writable({query:'',records:[]});
 export const requestAssignmentSounds = query => send({cmd:'getLibrary',type:'preset',consumer:'assignments',query,limit:80});
 export const finishPluginSwap = (partId,token,matches,dismiss=false) => send({cmd:'finishPluginSwap',partId,token,matches,dismiss});
-export const exportSectionMarkers = (itemId) => send({ cmd: 'exportSectionMarkers', itemId });
+/** `as`: wav | midi | markers. */
+export const exportSong = (itemId, as) => send({ cmd: 'exportSong', itemId, as });
+export const closeSongExport = () => send({ cmd: 'closeSongExport' });
 export const makeSongRigFromSound = (itemId,partId,recordId) => send({cmd:'makeSongRigFromSound',itemId,partId,recordId});
 export const hostPaletteSounds = writable({ query: null, records: [] });
 export const hostLibraryLoad = writable(normalizeLibraryLoad());
@@ -4262,6 +4264,11 @@ export function normalizePerformance(payload) {
         failed: Math.max(0, Number(preload?.failed ?? 0)),
         error: String(preload?.error ?? ''),
       })),
+    },
+    // A song on its way to a file: phase '' | waiting | recording | ringing | saved.
+    songExport: {
+      phase: String(p.songExport?.phase ?? ''), songId: String(p.songExport?.songId ?? ''), name: String(p.songExport?.name ?? ''),
+      file: String(p.songExport?.file ?? ''), dropouts: Number(p.songExport?.dropouts ?? 0),
     },
     arrangement: {
       // What plays: the current song's sections (songId), or the show-wide list ('').
@@ -9010,6 +9017,12 @@ function applyMockEdit(state, payload) {
     if (sections.length > 0 && perf.transport.playing) return applyMockCommand(next, { cmd: 'startArrangement', index: 0 });
     const opening = item.sceneId || sections[0]?.sceneId;
     if (opening) return applyMockCommand(next, { cmd: 'launchScene', sceneId: opening });
+    return next;
+  }
+  if (cmd === 'exportSong' || cmd === 'closeSongExport') {
+    const song = perf.setlist.items.find((item) => item.itemId === payload.itemId);
+    perf.songExport = song ? { phase: 'saved', songId: song.itemId, name: song.name, file: `Music/${song.name}.${payload.as === 'wav' ? 'wav' : 'mid'}`, dropouts: 0 }
+      : { phase: '', songId: '', name: '', file: '', dropouts: 0 };
     return next;
   }
   if (SONG_COMMANDS.includes(cmd)) {

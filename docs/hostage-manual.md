@@ -513,6 +513,20 @@ remembers which ones it plays.
 - Click a **bar number** over the sections to put the line there, also halfway through a section. While the
   song plays, it jumps there.
 
+**A song as a file.** Over the sections, after **Export**:
+
+- **WAV…** plays the song once from the top and saves what leaves the main output, in 24 bits. It takes as long
+  as the song. Hardware synths, live inputs and whatever you play along are in it; a track set to
+  **You play** is silent unless you play it. It goes on until the last
+  reverb is gone. **Stop** or **Cancel** throws it away. Parts with an output of their own are added; a
+  headphone mix is not.
+- **MIDI…** saves every track's notes with the tempo and the section names, to open in another program. It has
+  what the instruments receive, so what an arpeggiator makes of a chord is in it, and so are the **You play** tracks. It is
+  ready at once.
+- **Markers…** saves only the tempo and the section names.
+
+In a DAW, record or export HoSTage's track there.
+
 **Writing a song.** The sections stand across the page (Intro, Verse, Chorus) and the tracks under
 each other. Where they cross is a block: what that track plays in that section.
 

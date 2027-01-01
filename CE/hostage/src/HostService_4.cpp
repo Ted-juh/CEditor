@@ -3398,6 +3398,7 @@ public:
         messageCollector.reset (info.sampleRate);
         sampleRate = info.sampleRate > 0 ? info.sampleRate : 48000.0;
         smoothedLoad.store (0.0, std::memory_order_relaxed);
+        recorder.prepare (info.sampleRate);
         if (auto* g = graph.load())
             g->prepareToPlay (info.sampleRate, info.bufferSize, (int) info.activeInputs.size());
     }
@@ -3413,6 +3414,8 @@ public:
             for (int ch = 0; ch < numOut; ++ch)
                 if (out[ch] != nullptr) std::fill (out[ch], out[ch] + numFrames, 0.0f);
 
+        recorder.process (out, numOut, numFrames);
+
         // The DSP load: time spent on this block against the time the block lasts, smoothed so
         // the readout does not jump with every block (about a fifth of a second to settle).
         if (numFrames > 0)
@@ -3425,6 +3428,8 @@ public:
             smoothedLoad.store (previous + (now - previous) * weight, std::memory_order_relaxed);
         }
     }
+
+    SongRecorder recorder;
 
     double load() const noexcept { return smoothedLoad.load (std::memory_order_relaxed); }
 
@@ -3497,6 +3502,11 @@ MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player)
         return rackPlayer->collector();
     static MidiMessageCollector nowhere;   // a player that is not ours collects nothing
     return nowhere;
+}
+
+SongRecorder& playerRecorder (ca::AudioCallback& player)
+{
+    return dynamic_cast<RackPlayer&> (player).recorder;
 }
 
 void InstrumentHostService::addAudioCallback (ca::AudioCallback* callback)

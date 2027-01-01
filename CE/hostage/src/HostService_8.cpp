@@ -3673,6 +3673,8 @@ cv::Value InstrumentHostService::performancePayload() const
     arrangementObj.set ("progress", arrangementProgress);
     arrangementObj.set ("bar",      arrangementBar);
 
+    const auto songFile = songExportPayload();
+
     cv::Object capture;
     capture.set ("armed",  engine.isCapturing());
     capture.set ("clipId", captureClipId);
@@ -3791,6 +3793,7 @@ cv::Value InstrumentHostService::performancePayload() const
                                            ? currentSceneId : std::string());
     root.set ("queuedSceneId", pendingScenes.empty() ? std::string()
                                                               : pendingScenes.rbegin()->second);
+    root.set ("songExport", songFile);
     root.set ("arrangement", cv::Value (std::move (arrangementObj)));
     root.set ("capture",   cv::Value (std::move (capture)));
     root.set ("looper",    cv::Value (std::move (looper)));

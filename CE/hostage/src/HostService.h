@@ -1398,6 +1398,24 @@ private:
     void refreshRackMark();
     void noteRackTouched();
     bool rackMarkDirty = true, rackSettling = false, rackChanged = false;
+    // HostService_11.cpp: a song as a WAV or a MIDI file.
+    struct SongExport
+    {
+        enum class Phase { none, quieting, starting, recording, ringing, saved };
+        Phase phase = Phase::none;
+        std::string songId, name;
+        fs::path file;
+        double sinceMs = 0.0;
+        int dropouts = 0;
+    };
+    SongExport songExport;
+    bool handleExportCommands (const std::string& cmd, const cv::Value& payload);
+    void exportSong (const std::string& songId, const std::string& what);
+    void beginSongRecording (const std::string& songId, const std::string& name, const fs::path& target);
+    void endSongRecording (const std::string& problem);
+    void tickSongExport();
+    bool songExportRunning() const;
+    cv::Value songExportPayload() const;
     // HostService_10.cpp: what is kept in files of its own.
     struct SavedEntry { std::string kind, name; std::int64_t savedAtMs = 0; };
     static constexpr std::array<const char*, 9> savedKinds { "song", "pattern", "notes", "drums", "chords", "lfo", "envelope", "mseg", "random" };

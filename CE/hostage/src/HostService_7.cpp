@@ -1131,6 +1131,8 @@ void InstrumentHostService::parkSong()
 void InstrumentHostService::stopTransport()
 {
     auto& transport = rack->getEngine().getTransport();
+    // Stopped halfway, a song that was being recorded is no song: the file goes.
+    if (songExportRunning() && songExport.phase != SongExport::Phase::ringing) endSongRecording ({});
     queuedCommands.clear();
     sequenceRamps.clear();
     songToStart.clear();
@@ -1195,6 +1197,21 @@ void InstrumentHostService::moveSong (const std::string& songId, double bars, bo
     }
 }
 
+bool setSectionEnergy (const perf::CompiledSong& song, const Performance& performance, const perf::ArrangementItem& section,
+                       double bars, const std::function<bool (const std::string&)>& byHand)
+{
+    if (! section.useEnergy) return false;
+    const auto fraction = section.riseBars ? clampTo (0.0, 1.0, bars / section.riseBars) : 1.0;
+    const auto* scene = performance.findScene (section.sceneId);
+    if (scene == nullptr) return false;
+    for (const auto& id : scene->clipIds)
+        if (const auto* clip = performance.findClip (id); clip != nullptr && ! (byHand && byHand (clip->patternId)))
+            if (const auto at = song.indexOfPattern (clip->patternId); at >= 0)
+                if (const auto& gain = song.patterns[(std::size_t) at].energy)
+                    gain->store (roundToInt (section.startEnergy + (section.endEnergy - section.startEnergy) * fraction));
+    return true;
+}
+
 void InstrumentHostService::endSectionEnergy()
 {
     if(energySection.empty())return;
@@ -1237,7 +1254,7 @@ int InstrumentHostService::sectionAfterThis() const
         && playingArrangement().items[(size_t) arrangementCurrentIndex].itemId == rehearsalLoopId))
         return arrangementCurrentIndex;
     if (arrangementCurrentIndex + 1 < count) return arrangementCurrentIndex + 1;
-    return playingArrangement().loop && count > 0 ? 0 : -1;
+    return playingArrangement().loop && count > 0 && ! songExportRunning() ? 0 : -1;
 }
 
 bool InstrumentHostService::goToSection (int index, bool now)
@@ -1487,15 +1504,9 @@ void InstrumentHostService::tickArrangement()
     if(current.useEnergy)
     {
         energySection=current.itemId;
-        const auto& rig=rack->getPerformance();const auto* compiled=rack->getEngine().getSong();
-        const auto fraction=current.riseBars?clampTo(0.,1.,(position-arrangementItemStartPpq)/(current.riseBars*transport.barLengthPpq())):1.;
-        if(auto* scene=rig.findScene(current.sceneId);scene && compiled)
-            for(const auto& id:scene->clipIds)if(auto* clip=rig.findClip(id))
-            {
-                auto p=compiled->indexOfPattern(clip->patternId);
-                if(p>=0 && !manualSectionEnergy.count(clip->patternId))
-                    if(auto& gain=compiled->patterns[(size_t)p].energy)gain->store(roundToInt(current.startEnergy+(current.endEnergy-current.startEnergy)*fraction));
-            }
+        if (const auto* compiled = rack->getEngine().getSong())
+            setSectionEnergy (*compiled, rack->getPerformance(), current, (position - arrangementItemStartPpq) / transport.barLengthPpq(),
+                              [this] (const std::string& id) { return manualSectionEnergy.count (id) != 0; });
     }
     const auto endPpq = arrangementItemStartPpq
                         + (double) current.bars * transport.barLengthPpq();
@@ -1615,7 +1626,10 @@ bool InstrumentHostService::goToSetlistItem (int index)
         finishSoundcheck();
         if (arrangementPlaying) stopArrangementPlayback (false);
         consumingSetlistPreloadRecordId = item.rackRecordId;
+        const auto starts = songToStart;      // Play asked for this song, from here; another rack forgets that
+        const auto startsAt = songCursor;
         applyOtherRack (std::move (restored));
+        if (! starts.empty()) { songToStart = songCursorId = starts; songCursor = startsAt; }
         rackSettling = true;
         consumingSetlistPreloadRecordId.clear();
         setlistPreloads.erase (item.rackRecordId);
@@ -3415,6 +3429,7 @@ void InstrumentHostService::drainParameterEvents()
     drainEngineEvents();
     tickSceneMorph();
     tickArrangement();
+    tickSongExport();
     tellSongPlace();
     tellPlayhead();
     tickBeatbox();

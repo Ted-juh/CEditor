@@ -9,7 +9,9 @@
 #include "HostService.h"
 
 #include <cb/ProcessLock.h>
+#include <cp/CompiledPattern.h>
 
+#include <functional>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -94,15 +96,23 @@ void setPlayerGraph (ca::AudioCallback& player, cr::Graph* graph);
 MidiMessageCollector& playerMidiCollector (ca::AudioCallback& player);
 /** The player's DSP load: time spent on a block against its length, smoothed (0 for another player). */
 double playerLoad (const ca::AudioCallback& player);
+/** Writes down what the player plays, when asked (SongRecorder.h). */
+class SongRecorder;
+SongRecorder& playerRecorder (ca::AudioCallback& player);
 
 // -- range 5 additions --
 // (none yet: range 5)
 
 // -- range 6 additions --
-// (none yet: range 6)
+/** What a song's track is to its song: whether it leads, follows, is silent or played by hand. */
+perf::SongRole songRoleOf (const Performance& performance, const std::string& trackId);
+/** Lanes that follow a part take its key and its zone. */
+void followPartKeys (perf::CompiledSong& song, const Performance& performance);
 
 // -- range 7 additions --
-// (none yet: range 7)
+/** A section that rises: how loud its patterns are, this many bars in. False when it has no such thing. */
+bool setSectionEnergy (const perf::CompiledSong& song, const Performance& performance, const perf::ArrangementItem& section,
+                       double bars, const std::function<bool (const std::string& patternId)>& byHand = {});
 
 // -- range 8 additions --
 // (none yet: range 8)

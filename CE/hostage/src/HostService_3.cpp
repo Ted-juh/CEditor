@@ -40,43 +40,6 @@ void moveItem (std::vector<T>& items, int from, int to)
     else           std::rotate (first + to, first + from, first + from + 1);
 }
 
-/** ported: the section-marker export wrote its file through the old framework's MIDI file
-    writer. This is a format-0 Standard MIDI File of one track, written from the SMF 1.0
-    specification: the header chunk, then the track chunk with each event's delta time as a
-    variable-length quantity. `events` are (tick, message) in the order they were added; a stable
-    sort puts them in time order. */
-std::vector<std::uint8_t> singleTrackMidiFile (std::vector<std::pair<double, cm::MidiMessage>> events, int ticksPerQuarter)
-{
-    std::stable_sort (events.begin(), events.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
-    std::vector<std::uint8_t> track;
-    const auto varLength = [&track] (std::uint32_t value)
-    {
-        std::uint8_t groups[5] {};
-        int count = 0;
-        do { groups[count++] = static_cast<std::uint8_t> (value & 0x7f); value >>= 7; } while (value != 0 && count < 5);
-        while (count > 1) track.push_back (static_cast<std::uint8_t> (groups[--count] | 0x80));
-        track.push_back (groups[0]);
-    };
-    std::int64_t previous = 0;
-    for (const auto& [tick, message] : events)
-    {
-        const auto at = std::max<std::int64_t> (previous, std::llround (tick));
-        varLength (static_cast<std::uint32_t> (at - previous));
-        previous = at;
-        const auto* data = message.getRawData();
-        track.insert (track.end(), data, data + message.getRawDataSize());
-    }
-    std::vector<std::uint8_t> file { 'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1,
-                                     static_cast<std::uint8_t> ((ticksPerQuarter >> 8) & 0x7f),
-                                     static_cast<std::uint8_t> (ticksPerQuarter & 0xff),
-                                     'M', 'T', 'r', 'k' };
-    const auto size = static_cast<std::uint32_t> (track.size());
-    for (int shift = 24; shift >= 0; shift -= 8)
-        file.push_back (static_cast<std::uint8_t> (size >> shift));
-    file.insert (file.end(), track.begin(), track.end());
-    return file;
-}
-
 /** ported: a main-thread MIDI buffer as the rack's event list, which sendPartMidi and
     sendHardwareMidi take now (they took the old framework's buffer). */
 cr::MidiEvents rackEvents (const cm::MidiBuffer& buffer)
@@ -2697,74 +2660,6 @@ bool InstrumentHostService::handleSceneCommands (const std::string& cmd, const c
         savePerformance();
         refreshSetlistPreloads();
         emitState();
-        return true;
-    }
-
-    if (cmd == "exportSectionMarkers")
-    {
-        if (! requireFeature (cl::Feature::scenesAndSetlists)) return true;
-        const auto& performance = rack->getPerformance();
-        const auto& songs = performance.setlist.items;
-        const auto id = textOf (prop (payload, "itemId"));
-        const auto song = std::find_if (songs.begin(), songs.end(), [&] (const auto& item) { return item.itemId == id; });
-        if (song == songs.end() || song->sections.items.empty())
-        {
-            emitError ("Choose a song with sections to export.");
-            return true;
-        }
-        if (! options.pickDocumentFile) { emitError ("Saving MIDI files is unavailable."); return true; }
-
-        Performance stored;
-        const Performance* source = &performance;
-        if (! song->rackRecordId.empty())
-        {
-            ensureLibrary();
-            const auto* record = library->find (song->rackRecordId);
-            if (! record || record->type != "rack"
-                || ! Performance::fromVar (fromJson (record->rackManifestJson), stored))
-            {
-                emitError ("Cannot export markers because the song's saved rack is missing or unreadable.");
-                return true;
-            }
-            source = &stored;
-        }
-        const auto& transport = rack->getEngine().getTransport();
-        const int numerator = source == &stored ? stored.transport.timeSignatureNumerator : transport.getTimeSignatureNumerator();
-        const int denominator = source == &stored ? stored.transport.timeSignatureDenominator : transport.getTimeSignatureDenominator();
-        auto tempo = song->tempo > 0 ? song->tempo : (source == &stored ? stored.transport.tempo : transport.getTempo());
-        if (const auto* scene = source->findScene (song->sceneId); scene && scene->tempo > 0) tempo = scene->tempo;
-        constexpr int ticksPerQuarter = 480;
-        // ported: the track was the old framework's timed sequence; (tick, message) pairs now.
-        std::vector<std::pair<double, cm::MidiMessage>> track;
-        track.emplace_back (0.0, cm::MidiMessage::timeSignatureMetaEvent (numerator, denominator));
-        track.emplace_back (0.0, cm::MidiMessage::textMetaEvent (3, song->name));
-        double tick = 0;
-        for (const auto& section : song->sections.items)
-        {
-            auto name = section.name;
-            const auto* scene = source->findScene (section.sceneId);
-            if (scene && name.empty()) name = scene->name;
-            const double nextTempo = scene && scene->tempo > 0 ? scene->tempo : tempo;
-            if (tick == 0 || nextTempo != tempo)
-                track.emplace_back (tick, cm::MidiMessage::tempoMetaEvent (
-                    roundToInt (60000000.0 / clampTo (20.0, 300.0, nextTempo))));
-            tempo = nextTempo;
-            track.emplace_back (tick, cm::MidiMessage::textMetaEvent (6, name.empty() ? "Section" : name));
-            tick += ticksPerQuarter * (4.0 * numerator / denominator) * std::max (1, section.bars);
-        }
-        track.emplace_back (tick, cm::MidiMessage::endOfTrack());
-        auto bytes = singleTrackMidiFile (std::move (track), ticksPerQuarter);
-        if (bytes.empty()) { emitError ("Could not encode section markers."); return true; }
-        const auto slug = txt::trim (legalFileName (song->name));
-        options.pickDocumentFile (true, "Export song sections as MIDI markers", "*.mid",
-            (slug.empty() ? std::string ("Song") : slug) + " markers.mid",
-            [this, aliveToken = alive, bytes = std::move (bytes)] (const std::string& path)
-            {
-                if (! aliveToken->load() || path.empty()) return;
-                const fs::path target = cb::pathFromUtf8 (path);
-                if (! writeTextAtomically (target, std::string_view (reinterpret_cast<const char*> (bytes.data()), bytes.size())))
-                    emitError ("Could not write section markers to " + path);
-            });
         return true;
     }
 

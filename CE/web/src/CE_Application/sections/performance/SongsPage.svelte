@@ -7,7 +7,7 @@
    * things done to the whole set before the show, so they sit together at the bottom.
    */
   import {
-    hostState, exportSectionMarkers, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
+    hostState, exportSong, makeSongRigFromSound, setSceneOptions, addSong as addNewSong, addSongTrack, setSongTrack, removeSongTrack, removeSetlistItem, moveSetlistItem, setSetlistItem, setSetlistOptions,
     setlistGo, checkSetlistSoundcheck, startSoundcheck, finishSoundcheck,
     copyOfSongSection, removeArrangementItem, setArrangementItem,
   } from '../../stores/instrumentHost.js';
@@ -18,6 +18,7 @@
   import { sectionAt, songOnPage, songPlace } from '../../utils/songTransport.js';
   import TransportButtons from '../TransportButtons.svelte';
   import SavedPiece from '../SavedPiece.svelte';
+  import SongExport from './SongExport.svelte';
   import SongGrid from './SongGrid.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import TrackChords from './TrackChords.svelte';
@@ -81,6 +82,8 @@
     return { index: at.index, progress: beats / (section.bars * barLength), name: section.name, bars: section.bars,
       bar: bar + 1, beat: Math.floor((beats - bar * barLength) / beatLength) + 1 };
   });
+
+  const exporting = $derived(['waiting', 'recording', 'ringing'].includes(performance.songExport.phase));
 
   let assignment = $state(null);
   let hover = $state('');
@@ -261,9 +264,16 @@
             {/if}
             <span class="spacer"></span>
             {#if song.sections.length}
-              <button type="button" onclick={() => exportSectionMarkers(song.itemId)}>Export MIDI markers…</button>
+              <span class="label">Export</span>
+              <button type="button" data-testid="song-export-wav" disabled={exporting} title="Plays the song once and saves what you hear as a WAV file"
+                      onclick={() => exportSong(song.itemId, 'wav')}>WAV…</button>
+              <button type="button" data-testid="song-export-midi" title="Every track's notes, the tempo and the section names, to open in another program"
+                      onclick={() => exportSong(song.itemId, 'midi')}>MIDI…</button>
+              <button type="button" title="Only the tempo and the section names, as a MIDI file"
+                      onclick={() => exportSong(song.itemId, 'markers')}>Markers…</button>
             {/if}
           </div>
+          <SongExport file={performance.songExport} at={exporting && performance.songExport.songId === song.itemId && place ? { bar: totalBars(song.sections.slice(0, place.index)) + place.bar, bars: totalBars(song.sections) } : null} />
           {#if place}
             <div class="song-transport">
               <TransportButtons />

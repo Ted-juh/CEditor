@@ -1363,6 +1363,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
     if (handleRigCommands (cmd, payload)) return;
     if (handleLibraryCommands (cmd, payload)) return;
     if (handleRackCommands (cmd, payload)) return;
+    if (handleExportCommands (cmd, payload)) return;
     if (handleSavedCommands (cmd, payload)) return;
     if (handleModuleCommands (cmd, payload)) return;
 
