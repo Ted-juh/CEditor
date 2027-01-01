@@ -116,6 +116,8 @@ namespace
         return hash;
     }
 
+}
+
     /** Makes a folder and its parents; true when it is there afterwards (was createDirectory). */
     bool makeFolder (const fs::path& folder)
     {
@@ -151,6 +153,8 @@ namespace
         return std::chrono::duration_cast<std::chrono::milliseconds> (system.time_since_epoch()).count();
     }
 
+namespace
+{
     /** Whether `item` is somewhere inside `folder` (was isAChildOf). */
     bool isInsideFolder (const fs::path& item, const fs::path& folder)
     {
@@ -2393,6 +2397,7 @@ void InstrumentHostService::loadShowState()
         if (showChanged && showChangesSaved) showSaveDueMs = cb::nowMs() + 1500;
     }
     refreshShowList();
+    refreshSavedList();
 }
 
 void InstrumentHostService::saveShowState() const

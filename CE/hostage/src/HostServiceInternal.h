@@ -50,7 +50,12 @@ bool withHardwareClaimLock (const fs::path& file, Callback&& callback)
 
 void removeUnusedClipPattern (Performance& rig, const std::string& id);
 void stripShow (Performance& rack);                               // HostService_9.cpp: leaves the rack
+bool makeFolder (const fs::path& folder);                         // HostService_8.cpp
+std::vector<fs::path> filesWithExtension (const fs::path& folder, const std::string& extension);
+std::int64_t modifiedMs (const fs::path& file);
 void carryShow (const Performance& from, Performance& to);        // and this puts the songs over another one
+std::map<std::string, std::string> matchRacks (const Performance& from, const Performance& to, const std::string& carried);
+std::string withIds (std::string text, const std::map<std::string, std::string>& ids);
 bool prewarmWorkerEditorIfIdle (cr::Processor* processor, int quietMs);
 void stripHistoryRuntime (cv::Value& value);
 void applyArpFields (perf::ArpSettings& arp, const cv::Value& payload, const cv::Object& fields);

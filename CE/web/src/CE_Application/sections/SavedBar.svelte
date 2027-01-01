@@ -15,7 +15,7 @@
   import HostConfirmButton from './HostConfirmButton.svelte';
 
   let { kind, name = '', changed = false, items = [], currentId = '', suggested = '', showName = true, testid = 'saved',
-        disabled = '', onnew = null, onopen, onsave, ondelete = null, onlist = null } = $props();
+        disabled = '', nosave = '', onnew = null, onopen, onsave, ondelete = null, onlist = null } = $props();
 
   let open = $state('');        // '' | 'open' | 'as'
   let typed = $state('');
@@ -61,8 +61,8 @@
     <button type="button" class="ghost" title={`New ${lower}`} aria-label={`New ${lower}`} disabled={!!disabled} data-testid={`${testid}-new`} onclick={() => { open = ''; onnew(); }}><FilePlus size={16} /></button>
   {/if}
   <button type="button" class="ghost" title={disabled || `Open ${lower}…`} aria-label={`Open ${lower}`} aria-expanded={open === 'open'} disabled={!!disabled} data-testid={`${testid}-open`} onclick={() => show('open')}><FolderOpen size={16} /></button>
-  <button type="button" class="ghost" title={name ? `Save ${lower} “${name}”` : `Save ${lower}…`} aria-label={`Save ${lower}`} data-testid={`${testid}-save`} onclick={save}><Save size={16} /></button>
-  <button type="button" class="ghost" title={`Save ${lower} as…`} aria-label={`Save ${lower} as`} aria-expanded={open === 'as'} data-testid={`${testid}-save-as`} onclick={() => show('as')}><SaveAll size={16} /></button>
+  <button type="button" class="ghost" title={nosave || (name ? `Save ${lower} “${name}”${changed ? ' (changed since it was saved)' : ''}` : `Save ${lower}…`)} aria-label={`Save ${lower}`} disabled={!!nosave} data-testid={`${testid}-save`} onclick={save}><Save size={16} />{#if changed && !showName}<i class="dot" data-testid={`${testid}-changed`}></i>{/if}</button>
+  <button type="button" class="ghost" title={nosave || `Save ${lower} as…`} disabled={!!nosave} aria-label={`Save ${lower} as`} aria-expanded={open === 'as'} data-testid={`${testid}-save-as`} onclick={() => show('as')}><SaveAll size={16} /></button>
 
   {#if open}
     <div class="popup" role="dialog" aria-label={open === 'as' ? `Save ${lower} as` : `Open ${lower}`} bind:this={popup} data-testid={`${testid}-popup`}
@@ -97,7 +97,9 @@
   .saved-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-right: 6px; font-size: 14px; }
   .saved-name b { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .saved-name.none b { font-weight: 400; color: var(--skin-label, #98a4ae); }
-  .saved-name i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--host-warning, #e0a84c); }
+  .saved-bar > button { position: relative; }
+  .dot { position: absolute; top: 4px; right: 4px; }
+  .saved-name i, .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--host-warning, #e0a84c); }
   :global(.host-workspace.host-workspace.host-workspace) .saved-bar > button { display: inline-grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; }
   :global(.host-workspace.host-workspace.host-workspace) .saved-bar > button[aria-expanded='true'] { background: var(--host-accent-surface, #243746); }
   .popup { position: fixed; z-index: 400; width: 320px; max-height: 420px; overflow: auto; padding: 8px; background: var(--skin-card, #1a2128); color: var(--skin-text, #eef2f5);

@@ -1416,6 +1416,11 @@ cv::Value Performance::toVar() const
     root.set ("rackRecordId", rackRecordId);
     root.set ("rackBaseline", rackBaseline);
     root.set ("rackTouched", rackTouched);
+    {
+        cv::Object saved;
+        for (const auto& [id, as] : savedAs) saved.set (id, cv::Object { { "kind", as.kind }, { "name", as.name }, { "digest", as.digest } });
+        root.set ("savedAs", std::move (saved));
+    }
     root.set ("focusedPartId", focusedPartId);
 
     // A position whose node has gone is dropped: kept, it would land on whatever reuses the id.
@@ -1565,6 +1570,9 @@ bool Performance::fromVar (const cv::Value& stored, Performance& out)
     parsed.rackRecordId = text (stored, "rackRecordId");
     parsed.rackBaseline = text (stored, "rackBaseline");
     if (const auto* touched = read::field (stored, "rackTouched")) parsed.rackTouched = touched->isBool() && touched->asBool();
+    if (const auto* saved = read::field (stored, "savedAs"); saved != nullptr && saved->isObject())
+        for (const auto& [id, as] : saved->asObject())
+            parsed.savedAs[id] = { text (as, "kind"), text (as, "name"), text (as, "digest") };
     parsed.focusedPartId = text (stored, "focusedPartId");
     parsed.schemaVersion = integer (stored, "schemaVersion", 1, 1, currentSchemaVersion);
     if (const auto* levels = read::array (stored, "outputLevels"))

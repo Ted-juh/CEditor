@@ -472,7 +472,7 @@ namespace
             "setClipOptions", "clearGestureLanes", "removeMidiLoop", "removePerformanceTake", "addScene",
             "removeScene", "renameScene", "captureScene", "setSceneOptions", "setSceneClip",
             "importBackingFile", "addSetlistItem", "removeSetlistItem", "moveSetlistItem", "setSetlistItem", "setSetlistOptions",
-            "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock", "setSongBlocks",
+            "openSaved", "addSongTrack", "setSongTrack", "removeSongTrack", "moveSongTrack", "addSongSection", "setSongBlock", "setSongBlocks",
             "addArrangementItem", "removeArrangementItem", "setArrangementItem", "moveArrangementItem", "setArrangementOptions",
             "setPresetAudition", "setPadLayers", "setPadActiveLayer", "setFaderLayers", "setFaderActiveLayer",
             "setPartKey"
@@ -1363,6 +1363,7 @@ void InstrumentHostService::handleCommand (const cv::Value& payload)
     if (handleRigCommands (cmd, payload)) return;
     if (handleLibraryCommands (cmd, payload)) return;
     if (handleRackCommands (cmd, payload)) return;
+    if (handleSavedCommands (cmd, payload)) return;
     if (handleModuleCommands (cmd, payload)) return;
 
     emitError ("Unknown instrument-host command: " + cmd);

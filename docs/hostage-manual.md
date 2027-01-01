@@ -486,6 +486,13 @@ retuned; the MTS device ID and program are set here.
 - its **Controller page**: the control page to show when the song starts, or **Keep**;
 - its **sections** and **tracks** (below).
 
+**Saving a song on its own.** **Saved songs**, over the list, has **Open**, **Save** and **Save as**. Save
+keeps the song in a file of its own: its sections, tracks and blocks, its tempo, notes and cues, and which
+rack it has. Open puts a copy at the end of the set, in any rack and any show; its tracks look for
+instruments with the same names. Changing that copy does not change the saved song until you press **Save**.
+An orange dot on **Save** means: changed since it was saved. Backing files are not copied into it: the song
+remembers which ones it plays.
+
 **Playing a song.** The buttons over the sections are the same ones as in the header:
 
 - **Play** starts where the white line is. The line runs over the song, and over the block you have open.

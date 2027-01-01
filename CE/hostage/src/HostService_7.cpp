@@ -1615,7 +1615,7 @@ bool InstrumentHostService::goToSetlistItem (int index)
         finishSoundcheck();
         if (arrangementPlaying) stopArrangementPlayback (false);
         consumingSetlistPreloadRecordId = item.rackRecordId;
-        applyPerformance (std::move (restored));
+        applyOtherRack (std::move (restored));
         rackSettling = true;
         consumingSetlistPreloadRecordId.clear();
         setlistPreloads.erase (item.rackRecordId);
@@ -4973,6 +4973,7 @@ cv::Value InstrumentHostService::buildStatePayload()
     root.set ("player", isPlayer());
     root.set ("playerInstalled", options.player);
     root.set ("shows", showsPayload());
+    root.set ("saved", savedPayload());
     root.set ("players", playersPayload());
     root.set ("creator", creatorPayload());
     root.set ("product", productPayload());

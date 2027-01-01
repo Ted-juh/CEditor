@@ -29,8 +29,6 @@ void stripShow (Performance& rack)
     rack.transport = {};
 }
 
-namespace
-{
 /** Everything in `text` that names an id of the old rack names the new rack's instead. In two goes,
     so that two parts can trade places. */
 std::string withIds (std::string text, const std::map<std::string, std::string>& ids)
@@ -110,6 +108,8 @@ std::map<std::string, std::string> matchRacks (const Performance& from, const Pe
     return ids;
 }
 
+namespace
+{
 template <typename Item, typename Read>
 std::vector<Item> reread (const std::vector<Item>& items, cv::Value (*write) (const Item&), Read read,
                           const std::map<std::string, std::string>& ids)
@@ -170,6 +170,7 @@ void carryShow (const Performance& from, Performance& to)
     to.arrangement = from.arrangement;
     to.performanceTakes = from.performanceTakes;
     to.transport = from.transport;
+    for (const auto& [id, as] : from.savedAs) to.savedAs[id] = as;
 
     // Grooves and movements are used from both sides, an arpeggiator's and a block's, so both keep theirs.
     for (const auto& groove : from.grooves)
@@ -186,6 +187,7 @@ void InstrumentHostService::refreshRackMark()
 {
     if (! rackMarkDirty && ! rackSettling) return;
     rackMarkDirty = false;
+    refreshSavedMarks (false);
     auto& model = const_cast<Performance&> (rack->getPerformance());
 
     auto only = model;
@@ -196,6 +198,7 @@ void InstrumentHostService::refreshRackMark()
     only.rackRecordId.clear();
     only.rackBaseline.clear();
     only.rackTouched = false;
+    only.savedAs.clear();
     only.canvasPositions.clear();
     only.grooves.clear();
     only.gestureShapes.clear();
@@ -297,7 +300,7 @@ void InstrumentHostService::replaceRack (Performance&& next, const std::string& 
 
     if (arrangementPlaying) stopArrangementPlayback (true);
     carryShow (rack->getPerformance(), next);
-    applyPerformance (std::move (next));
+    applyOtherRack (std::move (next));
     rackSettling = true;
 
     if (undoable)

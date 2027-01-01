@@ -1,4 +1,5 @@
 import { performancePayload, performanceCommands } from '../utils/performanceCommands.js';
+import { SAVED_COMMANDS, savedCommand } from '../utils/savedMock.js';
 import { SONG_COMMANDS, dropUnusedSongScenes, songCommand, songPlayhead } from '../utils/songMock.js';
 import { receivePlayhead } from '../utils/playhead.js';
 import { sectionAt, songPlace } from '../utils/songTransport.js';
@@ -37,6 +38,7 @@ import {
   onInstrumentHostLibraryLoad,
   onInstrumentHostLibrarySaved,
   onInstrumentHostShowSaved,
+  onInstrumentHostSaved,
   onInstrumentHostPlayerCreated,
   onInstrumentHostProductBuilt,
   onInstrumentHostSupportBundle,
@@ -133,6 +135,11 @@ function showProductBuilt(payload) {
   hostSaveNotice.set(`Built${name ? ` “${name}”` : ' the product'}${installer ? `: ${installer}` : folder ? ` in ${folder}` : ''}.`);
   saveNoticeTimer = setTimeout(clearSaveNotice, 8000);
   saveNoticeTimer?.unref?.();
+}
+function showSaved(payload) {
+  clearSaveNotice();
+  hostSaveNotice.set(`Saved “${String(payload?.name ?? '').trim()}”.`);
+  saveNoticeTimer = setTimeout(clearSaveNotice, 5000);
 }
 function showShowSaved(payload) {
   clearSaveNotice();
@@ -2945,6 +2952,16 @@ export function normalizeShows(payload) {
   };
 }
 
+/** What is kept in files of its own (HostService_10.cpp): the names by kind, and by the id of a song
+ *  and the like which file it is, and whether it changed since. */
+export function normalizeSaved(payload) {
+  const lists = {}, marks = {};
+  for (const [kind, rows] of Object.entries(payload?.lists ?? {}))
+    lists[kind] = (Array.isArray(rows) ? rows : []).map((row) => ({ name: String(row?.name ?? ''), savedAtMs: Number(row?.savedAtMs ?? 0) || 0 })).filter((row) => row.name);
+  for (const [id, as] of Object.entries(payload?.marks ?? {})) marks[id] = { name: String(as?.name ?? ''), changed: as?.changed === true };
+  return { lists, marks };
+}
+
 /** Making players (PlayerCreator.h): what this HoSTage can copy, whether a copy is running, and
  *  how the last one ended. */
 export function emptyPlayers() {
@@ -5116,6 +5133,7 @@ export function normalizeHostState(payload) {
     stageLocked: p.stageLocked === true,
     player: p.player === true || p.playerInstalled === true,
     shows: normalizeShows(p.shows),
+    saved: normalizeSaved(p.saved),
     players: normalizePlayers(p.players),
     creator: normalizeCreator(p.creator),
     playerInstalled: p.playerInstalled === true,
@@ -9678,6 +9696,7 @@ export function initInstrumentHostBridge() {
   onInstrumentHostPluginLimit(() => hostProOffer.set(true));
   onInstrumentHostLibrarySaved(showLibrarySaved);
   onInstrumentHostShowSaved(showShowSaved);
+  onInstrumentHostSaved(showSaved);
   onInstrumentHostPlayerCreated(showPlayerCreated);
   onInstrumentHostProductBuilt(showProductBuilt);
   onInstrumentHostLibraryLoad((payload) => hostLibraryLoad.set(normalizeLibraryLoad(payload)));
@@ -10604,6 +10623,16 @@ function send(payload) {
       }
       return;
     }
+    if (SAVED_COMMANDS.includes(payload?.cmd)) {
+      hostState.update((st) => {
+        const next = { ...st, performance: structuredClone(st.performance), rack: structuredClone(st.rack) };
+        next.saved = savedCommand(next, payload, nextMockId);
+        next.performance = normalizePerformance(next.performance);
+        return next;
+      });
+      if (payload.cmd === 'saveAs') showSaved({ name: payload.name || get(hostState).saved.marks[payload.id]?.name });
+      return;
+    }
     if (['saveRack', 'openRack', 'newRack'].includes(payload?.cmd)) {
       mockRackCommand(payload);
       return;
@@ -11510,6 +11539,11 @@ const askShow = (command) => {
   const state = get(hostState);
   askFirst('show', state.shows.current?.name ?? '', showUnsaved(state), command);
 };
+/** A file of its own for a song or a piece of one. Opening gives a copy; `place` says where it goes. */
+export const saveAs = (kind, id, name) => send({ cmd: 'saveAs', kind, id, name });
+export const openSaved = (kind, name, place = {}) => send({ cmd: 'openSaved', kind, name, ...place });
+export const deleteSaved = (kind, name) => send({ cmd: 'deleteSaved', kind, name });
+export const refreshSaved = () => send({ cmd: 'refreshSaved' });
 export const newShow = () => askShow({ cmd: 'newShow' });
 export const requestSurfaceLayout = (profileId) =>
   send(profileId ? { cmd: 'getSurfaceLayout', profileId } : { cmd: 'getSurfaceLayout' });

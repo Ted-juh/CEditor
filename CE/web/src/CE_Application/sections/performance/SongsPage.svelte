@@ -17,6 +17,7 @@
   import { hostPlayhead } from '../../utils/playhead.js';
   import { sectionAt, songOnPage, songPlace } from '../../utils/songTransport.js';
   import TransportButtons from '../TransportButtons.svelte';
+  import SavedPiece from '../SavedPiece.svelte';
   import SongGrid from './SongGrid.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import TrackChords from './TrackChords.svelte';
@@ -56,6 +57,14 @@
   function addSong() {
     addNewSong(freshName(`Song ${songs.length + 1}`, songs.map((s) => s.name)));
   }
+
+  // A song opened from its file comes at the end of the set, and is the one on the page.
+  let openedAt = $state(-1);
+  $effect(() => {
+    if (openedAt < 0 || songs.length <= openedAt) return;
+    pickedSongId = songs[songs.length - 1].itemId;
+    openedAt = -1;
+  });
 
   // The transport, here and in the header, works on the song that is open.
   const playable = $derived(song?.sections.length ? song.itemId : '');
@@ -165,6 +174,9 @@
         <span class="label">The set · {songs.length} {songs.length === 1 ? 'song' : 'songs'}{plannedTotal ? ` · ${clock(plannedTotal)}` : ''}</span>
         <button type="button" class="primary" data-testid="setlist-add-song" title="Add a song to the end of the set" onclick={addSong}>+ Song</button>
       </div>
+      <div class="set-saved"><span class="label">Saved songs</span>
+        <SavedPiece kind="song" label="Song" id={song?.itemId} suggested={song?.name} showName={false} nosave={song ? '' : 'Pick a song first'}
+          onopened={() => (openedAt = songs.length)} /></div>
       {#if songs.length === 0}
         <div class="empty-hint">No songs yet. <strong>+ Song</strong> starts one, with a track for every instrument in your rack.</div>
       {/if}
@@ -410,7 +422,9 @@
   .set, .song, .before-show { border: 1px solid var(--host-line); border-radius: var(--host-radius-panel, 8px); background: var(--host-bg-deep, #12171b); padding: 10px; min-width: 0; }
   .before-show { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; }
   .set-head, .song-head, .timeline-head, .song-foot, .add-row, .section-editor { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .set-head { justify-content: space-between; margin-bottom: 6px; }
+  .set-head { flex-wrap: nowrap; }
+  .set-head .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-head, .set-saved { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .label { font: 600 10px var(--host-font-mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--host-text-dim, #6c7783); }
   .hint { font-size: 11px; color: var(--host-text-dim, #6c7783); }
   .spacer { flex: 1; }

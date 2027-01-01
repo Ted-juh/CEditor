@@ -1180,6 +1180,13 @@ export function onInstrumentHostShowSaved(callback) {
   return () => hostBackend().removeEventListener(token);
 }
 
+/** Emitted after something was saved in a file of its own: { what, name }. */
+export function onInstrumentHostSaved(callback) {
+  if (!isHostAvailable()) return () => {};
+  const token = hostBackend().addEventListener('instrumentHostSaved', callback);
+  return () => hostBackend().removeEventListener(token);
+}
+
 /** Result of loading a library preset, including asynchronous instrument construction. */
 export function onInstrumentHostLibraryLoad(callback) {
   if (!isHostAvailable()) return () => {};

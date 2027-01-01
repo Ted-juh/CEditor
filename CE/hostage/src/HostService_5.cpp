@@ -1438,7 +1438,7 @@ cv::Value InstrumentHostService::captureStateVar()
 std::string InstrumentHostService::historyModel() const
 {
     auto model = rack->getPerformance().toVar();
-    for (const auto* own : { "focusedPartId", "name", "rackRecordId", "rackBaseline", "rackTouched" }) removeProp (model, own);
+    for (const auto* own : { "focusedPartId", "name", "rackRecordId", "rackBaseline", "rackTouched", "savedAs" }) removeProp (model, own);
     stripHistoryRuntime (model);
     cv::Array unloaded;
     for (const auto& part : rack->getPerformance().parts)
@@ -1721,7 +1721,8 @@ void InstrumentHostService::restoreEditHistory (bool redo, int steps)
         current.rackBaseline = savedAs.rackBaseline;
         current.name = savedAs.name;
     }
-    applyPerformance (std::move (current));
+    if (current.rackRecordId == savedAs.rackRecordId) applyPerformance (std::move (current));
+    else applyOtherRack (std::move (current));
     historyRestorationPending = historyPendingLoads > 0;
     editHistory.expectedModel = historyModel();
     savePerformance();

@@ -374,6 +374,7 @@ LibraryRecord InstrumentHostService::rackRecordOf (const Performance& played, co
     captured.rackRecordId.clear();
     captured.rackBaseline.clear();
     captured.rackTouched = false;
+    captured.savedAs.clear();
 
     LibraryRecord record;
     record.type = "rack";
