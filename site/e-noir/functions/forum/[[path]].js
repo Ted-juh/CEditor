@@ -5,6 +5,8 @@
 //   /forum/c/<slug>        one category        /forum/c/<slug>/new   start a thread
 //   /forum/t/<id>          one thread, and the form to reply
 //   /forum/p/<id>/edit     edit a post         /forum/p/<id>/delete  delete it
+//   /forum/u/<name>        a member's page     /forum/messages       your private messages
+//   /forum/messages/<name> the messages between you and one member
 //   /forum/join, /login, /logout, /account     /forum/mod            for moderators
 //
 // Posts are plain text. Nothing a visitor writes is ever put in a page as HTML: it is escaped, then
@@ -14,6 +16,7 @@ const PER_PAGE = 25;
 const SESSION_DAYS = 30;
 const POST_GAP_SECONDS = 20;        // between two posts of one user
 const LINKS_AFTER_POSTS = 3;        // a new user's first posts may not hold links: spam is links
+const NEW_PEOPLE_A_DAY = 10;        // how many people one person may write to for the first time in a day
 const HASH_ROUNDS = 100000;         // PBKDF2; the most Workers allows
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,6 +25,7 @@ const day = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'num
 const when = (iso) => iso ? `${day(iso)}, ${iso.slice(11, 16)} UTC` : '';
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+const member = (name) => `/forum/u/${encodeURIComponent(name)}`;
 const random = (bytes = 32) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
 async function hashPassword(password, salt) {
@@ -46,7 +50,7 @@ function format(body) {
 function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
   const trail = [['/forum', 'Forum'], ...crumbs].map(([href, text]) => href ? `<a href="${href}">${esc(text)}</a>` : `<span>${esc(text)}</span>`).join('<i>/</i>');
   const who = user
-    ? `<span class="me">${esc(user.name)}${user.mod ? ' (moderator)' : ''}</span><a href="/forum/account">Account</a>${user.mod ? '<a href="/forum/mod">Moderate</a>' : ''}<form method="post" action="/forum/logout"><button class="linkish">Log out</button></form>`
+    ? `<a class="me" href="${member(user.name)}">${esc(user.name)}${user.mod ? ' (moderator)' : ''}</a><a href="/forum/messages"${user.unread ? ' class="new"' : ''}>Messages${user.unread ? ` (${user.unread})` : ''}</a><a href="/forum/account">Account</a>${user.mod ? '<a href="/forum/mod">Moderate</a>' : ''}<form method="post" action="/forum/logout"><button class="linkish">Log out</button></form>`
     : `<a href="/forum/login">Log in</a><a href="/forum/join">Join</a>`;
   const html = `<!doctype html>
 <html lang="en">
@@ -89,7 +93,8 @@ async function currentUser(request, env) {
   const row = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?').bind(await sha(token), now()).first();
   if (!row || row.banned) return null;
   const mods = String(env.FORUM_MODS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-  return { ...row, mod: mods.includes(row.name.toLowerCase()) };
+  const unread = (await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND seen = 0').bind(row.id).first()).n;
+  return { ...row, unread, mod: mods.includes(row.name.toLowerCase()) };
 }
 async function startSession(env, userId) {
   const token = random();
@@ -126,7 +131,7 @@ const area = (label, name, value = '', hint = 'Plain text. A blank line starts a
 // -------------------------------------------------------------------------------------------- routes
 export async function onRequest({ request, env, params }) {
   const url = new URL(request.url);
-  const path = [].concat(params.path || []).filter(Boolean);
+  const path = [].concat(params.path || []).filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
   const post = request.method === 'POST';
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
   if (!env.DB) return problem(null, 503, 'The forum is not set up yet', 'The database is not connected.');
@@ -215,7 +220,7 @@ export async function onRequest({ request, env, params }) {
     const list = posts.map((p) => {
       const mine = user && (user.id === p.user_id || user.mod);
       const tools = mine && !p.deleted ? `<span class="ptools"><a href="/forum/p/${p.id}/edit">Edit</a><form method="post" action="/forum/p/${p.id}/delete"><button class="linkish">Delete</button></form></span>` : '';
-      return `<article class="fpost" id="p${p.id}"><header><b>${esc(p.name)}</b><span>${when(p.created)}${p.edited ? `, edited ${day(p.edited)}` : ''}</span>${tools}</header>
+      return `<article class="fpost" id="p${p.id}"><header><a class="by" href="${member(p.name)}">${esc(p.name)}</a><span>${when(p.created)}${p.edited ? `, edited ${day(p.edited)}` : ''}</span>${tools}</header>
         <div class="pbody">${p.deleted ? '<p class="gone">This post was removed.</p>' : format(p.body)}</div></article>`;
     }).join('');
     const box = thread.locked && !user?.mod ? '<p class="fempty">This thread is locked. No new replies.</p>'
@@ -244,8 +249,76 @@ export async function onRequest({ request, env, params }) {
       body: `<h1>Edit your post</h1>${note(error)}<form class="fform" method="post">${area('Your message', 'body', bodyText)}<button class="btn solid">Save</button> <a class="btn" href="/forum/t/${p.thread_id}#p${p.id}">Cancel</a></form>` });
   }
 
+  // ---- a member's page
+  if (a === 'u' && b) {
+    const who = await db.prepare('SELECT id, name, about, created, post_count, banned FROM users WHERE name = ?').bind(b).first();
+    if (!who) return problem(user, 404, 'No such member', 'Nobody has this name.');
+    const started = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, c.title AS cat, u.name FROM threads t JOIN categories c ON c.id = t.category_id
+      JOIN users u ON u.id = t.last_user_id WHERE t.user_id = ? AND t.deleted = 0 ORDER BY t.id DESC LIMIT 10`).bind(who.id).all()).results;
+    const act = !user ? '' : user.id === who.id ? '<a class="btn" href="/forum/account">Change your page</a>' : `<a class="btn solid" href="/forum/messages/${encodeURIComponent(who.name)}">Send a message</a>`;
+    return page({ title: who.name, user, crumbs: [['', who.name]],
+      body: `<div class="fhead"><div><h1 class="ttitle">${esc(who.name)}</h1><p class="tmeta">Member since ${day(who.created)}. ${who.post_count} ${who.post_count === 1 ? 'post' : 'posts'}.${who.banned ? ' Blocked.' : ''}</p></div>${act}</div>
+        ${who.about ? `<div class="pbody">${format(who.about)}</div>` : ''}
+        <h2>Threads started</h2>${started.length ? `<ul class="flist">${started.map(threadRow).join('')}</ul>` : '<p class="fempty">None yet.</p>'}` });
+  }
+
+  // ---- private messages
+  if (a === 'messages') {
+    if (!user) return redirect(`/forum/login?next=${encodeURIComponent('/forum/messages')}`);
+    if (!b) {
+      const talks = (await db.prepare(`SELECT u.name, m.body, m.created, m.from_id, k.unseen FROM (
+          SELECT other, MAX(id) AS last_id, SUM(unseen) AS unseen FROM (
+            SELECT CASE WHEN from_id = ?1 THEN to_id ELSE from_id END AS other, id, CASE WHEN to_id = ?1 AND seen = 0 THEN 1 ELSE 0 END AS unseen
+            FROM messages WHERE from_id = ?1 OR to_id = ?1) GROUP BY other) k
+        JOIN messages m ON m.id = k.last_id JOIN users u ON u.id = k.other ORDER BY k.last_id DESC LIMIT 100`).bind(user.id).all()).results;
+      const short = (t) => t.length > 90 ? `${t.slice(0, 90)}…` : t;
+      return page({ title: 'Messages', user, crumbs: [['', 'Messages']],
+        body: `<h1>Messages</h1><p class="plead">Private messages between you and one other member. Nobody else can read them, moderators included.</p>
+          ${talks.length ? `<ul class="flist">${talks.map((t) => `<li><a class="frow${t.unseen ? ' unseen' : ''}" href="/forum/messages/${encodeURIComponent(t.name)}"><span class="ft"><b>${esc(t.name)}</b><small>${t.from_id === user.id ? 'You: ' : ''}${esc(short(t.body.replace(/\s+/g, ' ')))}</small></span><span class="fm">${t.unseen ? `${t.unseen} new` : ''}</span><span class="fm">${day(t.created)}</span></a></li>`).join('')}</ul>`
+            : '<p class="fempty">No messages yet. To write to someone, open their page from one of their posts and choose "Send a message".</p>'}` });
+    }
+    const other = await db.prepare('SELECT id, name, banned FROM users WHERE name = ?').bind(b).first();
+    if (!other || other.id === user.id) return problem(user, 404, 'No such member', other ? 'You cannot write to yourself.' : 'Nobody has this name.');
+    const here = `/forum/messages/${encodeURIComponent(other.name)}`;
+    const iIgnore = !!(await db.prepare('SELECT 1 FROM ignores WHERE user_id = ? AND ignored_id = ?').bind(user.id, other.id).first());
+    let error = '';
+    const bodyText = text('body', 5000);
+    if (post && form.has('act')) {
+      const act = text('act', 20);
+      if (act === 'ignore') await db.prepare('INSERT OR IGNORE INTO ignores (user_id, ignored_id) VALUES (?, ?)').bind(user.id, other.id).run();
+      if (act === 'hear') await db.prepare('DELETE FROM ignores WHERE user_id = ? AND ignored_id = ?').bind(user.id, other.id).run();
+      return redirect(here);
+    }
+    if (post) {
+      const theyIgnore = await db.prepare('SELECT 1 FROM ignores WHERE user_id = ? AND ignored_id = ?').bind(other.id, user.id).first();
+      const known = await db.prepare('SELECT 1 FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) LIMIT 1').bind(user.id, other.id).first();
+      const fresh = known || user.mod ? 0 : (await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT to_id, MIN(created) AS first FROM messages WHERE from_id = ? GROUP BY to_id) WHERE first > ?`).bind(user.id, new Date(Date.now() - 864e5).toISOString()).first()).n;
+      error = bodyText.length < 1 ? 'Write something first.'
+        : other.banned ? 'This member is blocked and cannot read messages.'
+        : iIgnore ? 'You ignore this member. Stop ignoring them to write to them.'
+        : theyIgnore ? 'This member does not take messages from you.'
+        : fresh >= NEW_PEOPLE_A_DAY ? `You can write to ${NEW_PEOPLE_A_DAY} new people a day. Try again tomorrow.`
+        : refusePost(user, bodyText);
+      if (!error) {
+        const at = now();
+        await db.batch([db.prepare('INSERT INTO messages (from_id, to_id, body, created) VALUES (?, ?, ?, ?)').bind(user.id, other.id, bodyText, at),
+          db.prepare('UPDATE users SET last_post_at = ? WHERE id = ?').bind(at, user.id)]);
+        return redirect(`${here}#end`);
+      }
+    }
+    const total = (await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(user.id, other.id).first()).n;
+    const rows = (await db.prepare(`SELECT * FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT ?3 OFFSET ?4`).bind(user.id, other.id, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results.reverse();
+    await db.prepare('UPDATE messages SET seen = 1 WHERE to_id = ? AND from_id = ? AND seen = 0').bind(user.id, other.id).run();
+    const list = rows.map((m) => `<article class="fpost msg${m.from_id === user.id ? ' mine' : ''}"><header><b>${m.from_id === user.id ? 'You' : esc(other.name)}</b><span>${when(m.created)}</span></header><div class="pbody">${format(m.body)}</div></article>`).join('');
+    return page({ title: `Messages with ${other.name}`, user, crumbs: [['/forum/messages', 'Messages'], ['', other.name]], status: error ? 400 : 200,
+      body: `<div class="fhead"><div><h1 class="ttitle">Messages with <a href="${member(other.name)}">${esc(other.name)}</a></h1><p class="tmeta">Private. Only the two of you can read this.</p></div>
+          <form method="post"><button class="btn small" name="act" value="${iIgnore ? 'hear' : 'ignore'}">${iIgnore ? 'Stop ignoring' : 'Ignore this member'}</button></form></div>
+        ${pager(here, pageNo, total)}${list || '<p class="fempty">No messages between you yet.</p>'}<span id="end"></span>
+        ${iIgnore ? '<p class="fempty">You ignore this member: they cannot write to you.</p>' : `<form class="fform" method="post">${note(error)}${area('Your message', 'body', error ? bodyText : '', 'Plain text. Only this member can read it.')}<button class="btn solid">Send</button></form>`}` });
+  }
+
   // ---- join, log in, log out, account
-  const next = (() => { const n = url.searchParams.get('next') || text('next', 200) || '/forum'; return /^\/forum(\/[\w\-/]*)?$/.test(n) ? n : '/forum'; })();
+  const next = (() => { const n = url.searchParams.get('next') || text('next', 200) || '/forum'; return /^\/forum(\/[\w\-/%.]*)?$/.test(n) && !n.includes('//') ? n : '/forum'; })();
   if (a === 'join') {
     if (user) return redirect('/forum');
     let error = '';
@@ -296,6 +369,10 @@ export async function onRequest({ request, env, params }) {
   if (a === 'account') {
     if (!user) return redirect('/forum/login?next=/forum/account');
     let error = '', done = '';
+    if (post && form.has('about')) {
+      await db.prepare('UPDATE users SET about = ? WHERE id = ?').bind(text('about', 300), user.id).run();
+      return redirect(member(user.name));
+    }
     if (post) {
       const old = String(form.get('old') || ''), fresh = String(form.get('password') || '');
       error = await hashPassword(old.slice(0, 200), user.pass_salt) !== user.pass_hash ? 'The current password is not right.' : fresh.length < 10 || fresh.length > 200 ? 'Use a new password of 10 to 200 characters.' : '';
@@ -306,7 +383,8 @@ export async function onRequest({ request, env, params }) {
       }
     }
     return page({ title: 'Account', user, crumbs: [['', 'Account']], status: error ? 400 : 200,
-      body: `<h1>${esc(user.name)}</h1><p class="plead">Member since ${day(user.created)}. ${user.post_count} ${user.post_count === 1 ? 'post' : 'posts'}.</p><h2>Change your password</h2>${note(error)}${done}
+      body: `<h1>${esc(user.name)}</h1><p class="plead">Member since ${day(user.created)}. ${user.post_count} ${user.post_count === 1 ? 'post' : 'posts'}.</p><h2>About you</h2><form class="fform" method="post"><label class="ff"><span>A line or two, shown on your page</span><textarea name="about" rows="3" maxlength="300">${esc(user.about)}</textarea><small>For example the synths you use. Plain text.</small></label><button class="btn">Save</button></form>
+        <h2>Change your password</h2>${note(error)}${done}
         <form class="fform narrow" method="post">${field('Current password', 'old', { type: 'password', max: 200, auto: 'current-password' })}${field('New password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters. You log in again afterwards.' })}<button class="btn solid">Change it</button></form>` });
   }
 

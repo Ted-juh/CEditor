@@ -273,3 +273,10 @@ a.frow:hover b{color:var(--amber)}
 .pager{display:flex;gap:22px;margin-top:22px;font:13px var(--mono);color:var(--dim)}.pager a{color:var(--text)}
 .cf-turnstile{margin:0 0 18px}
 @media (max-width:980px){.fmain h1{font-size:38px}.fmain h1.ttitle{font-size:26px}.frow{grid-template-columns:minmax(0,1fr) auto}.frow .fm:last-child{display:none}.frow .modbar{grid-column:1/-1;justify-content:flex-start}}
+
+.who a.me{color:var(--amber)}.who a.new{color:var(--amber)}
+.fpost header a.by{font:500 15px var(--sans);color:var(--amber);text-decoration:none}.fpost header a.by:hover{text-decoration:underline}
+.frow.unseen b{color:var(--amber)}
+.fpost.msg{border:1px solid var(--line);background:var(--panel);padding:14px 18px 6px;margin:12px 0 0;max-width:46em}
+.fpost.msg.mine{margin-left:auto;border-color:var(--line2);background:none}
+.fmain h1.ttitle a{color:var(--amber);text-decoration:none}
