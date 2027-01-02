@@ -77,12 +77,12 @@
       <defs>
         <radialGradient id="metal" cx=".38" cy=".3"><stop offset="0" stop-color="#9da3a7"/><stop offset=".55" stop-color="#5d6368"/><stop offset="1" stop-color="#2a2f33"/></radialGradient>
         <linearGradient id="tab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b9195"/><stop offset=".5" stop-color="#5a6065"/><stop offset="1" stop-color="#33383c"/></linearGradient>
-        <radialGradient id="face" cx=".45" cy=".4"><stop offset="0" stop-color="#1d2023"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+        <radialGradient id="faceg" cx=".45" cy=".4"><stop offset="0" stop-color="#1d2023"/><stop offset="1" stop-color="#08090a"/></radialGradient>
       </defs>
       <circle cx="240" cy="280" r="236" fill="url(#metal)"/>
       <circle cx="240" cy="280" r="236" fill="none" stroke="#b5babd" stroke-opacity=".3"/>
       <circle cx="240" cy="280" r="200" fill="#050607"/>
-      <circle cx="240" cy="280" r="196" fill="url(#face)"/>
+      <circle cx="240" cy="280" r="196" fill="url(#faceg)"/>
       <path d="M44 256h36l8 8v32l-8 8H44z" transform="translate(4 5)" fill="#000" opacity=".7"/>
       <path d="M40 254h38l8 8v36l-8 8H40z" fill="url(#tab)"/>
       <path d="M40 254h38l8 8v36l-8 8H40" fill="none" stroke="#c3c8cb" stroke-opacity=".35"/>
@@ -90,6 +90,7 @@
       <circle cx="240" cy="140" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="240" cy="140" r="8" fill="var(--amber)"/><circle cx="339" cy="181" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="339" cy="181" r="8" fill="var(--amber)"/><circle cx="380" cy="280" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="380" cy="280" r="8" fill="var(--amber)"/><circle cx="339" cy="379" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="339" cy="379" r="8" fill="var(--amber)"/><circle cx="240" cy="420" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="240" cy="420" r="8" fill="var(--amber)"/>
       <g class="wires"><path d="M240 140 324 56H600"/><path d="M339 181l13-13H600"/><path d="M380 280H600"/><path d="M339 379l13 13H600"/><path d="M240 420l84 84H600"/></g>
     </svg>
+    <div class="face" id="face" aria-live="polite"></div>
     <ol class="cats"><li><a href="#stakeout"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The stakeout</span><span class="cm">See and learn what a device sends</span><span class="cp">INFOrmant, Interrogator</span></a></li><li><a href="#blueprints"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The blueprints</span><span class="cm">Make controls and panels</span><span class="cp">Forger, CONspire</span></a></li><li><a href="#job"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The job</span><span class="cm">Play live</span><span class="cp">HoSTage</span></a></li><li><a href="#loot"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The loot</span><span class="cm">Instruments</span><span class="cp">Nothing released yet</span></a></li><li><a href="#side"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">Side jobs</span><span class="cm">Other projects</span><span class="cp">HoSTage WDtv</span></a></li></ol>
   </div>
 </section>
@@ -118,11 +119,11 @@
   <div class="group" id="stakeout">
     <div class="ghead"><span class="gno">01</span><h3>The stakeout</h3><p>See and learn what a device sends</p></div>
     <div class="gbody">
-      <article class="file"><span class="no">MO-001</span>
+      <article class="file" id="informant"><span class="no">MO-001</span>
         <div><h4>INFOrmant</h4><p class="what">MIDI monitor</p></div>
         <p class="does">Shows every message a synth or controller sends. Saves captured SysEx as a .syx file and sends it back.</p>
         <span class="price">Free</span><a class="get" href="downloads.html#informant">Download</a></article>
-      <article class="file"><span class="no">MO-002</span>
+      <article class="file" id="interrogator"><span class="no">MO-002</span>
         <div><h4>Interrogator</h4><p class="what">Device profile maker</p></div>
         <p class="does">Writes down what a synth understands: its SysEx, its CCs, its parameters.</p>
         <span class="price">Free</span><a class="get" href="downloads.html#interrogator">Download</a></article>
@@ -132,11 +133,11 @@
   <div class="group" id="blueprints">
     <div class="ghead"><span class="gno">02</span><h3>The blueprints</h3><p>Make controls and panels</p></div>
     <div class="gbody">
-      <article class="file"><span class="no">MO-003</span>
+      <article class="file" id="forger"><span class="no">MO-003</span>
         <div><h4>Forger</h4><p class="what">Control designer</p></div>
         <p class="does">Make knobs, sliders, buttons and whole control sets.</p>
         <span class="price">Free</span><a class="get" href="downloads.html#forger">Download</a></article>
-      <article class="file"><span class="no">MO-004</span>
+      <article class="file" id="conspire"><span class="no">MO-004</span>
         <div><h4>CONspire</h4><p class="what">Panel builder</p></div>
         <p class="does">Build a control panel for a synth, script it, and export it as a plugin (VST3, CLAP, LV2) or a standalone program.</p>
         <span class="price">Free, or Pro €39.99</span><a class="get" href="downloads.html#conspire">Download</a></article>
@@ -146,7 +147,7 @@
   <div class="group" id="job">
     <div class="ghead"><span class="gno">03</span><h3>The job</h3><p>Play live</p></div>
     <div class="gbody">
-      <article class="file"><span class="no">MO-005</span>
+      <article class="file" id="hostage"><span class="no">MO-005</span>
         <div><h4>HoSTage</h4><p class="what">Live host</p></div>
         <p class="does">Plays plugins and hardware synths: a rack of parts, keyboard splits and layers, a mixer.</p>
         <span class="price">Free, or Pro €29.99</span><a class="get" href="downloads.html#hostage">Download</a></article>
@@ -161,7 +162,7 @@
   <div class="group" id="side">
     <div class="ghead"><span class="gno">05</span><h3>Side jobs</h3><p>Other projects</p></div>
     <div class="gbody">
-      <article class="file"><span class="no">MO-S01</span>
+      <article class="file" id="hostage-wdtv"><span class="no">MO-S01</span>
         <div><h4>HoSTage WDtv</h4><p class="what">Synth on a media player</p></div>
         <p class="does">The HoSTage synth for the WD TV Live Streaming box.</p>
         <span class="price">Project</span><span></span></article>
