@@ -201,3 +201,9 @@ h1{margin:0;font:200 48px/1.05 var(--title);text-transform:uppercase;letter-spac
 .zones span{padding:6px 8px;border:1px solid var(--line2)}
 .zones .z1{border-color:var(--amber);color:var(--amber)}.zones .z2{color:var(--white)}
 .zones .z3{grid-column:1/-1;border-style:dashed}
+
+.sets{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:28px;align-items:start}
+.others{margin-top:22px;border:1px solid var(--line2);background:var(--panel);padding:14px 16px}
+.others h4{margin:0 0 10px;font:400 11px var(--title);text-transform:uppercase;letter-spacing:.2em;color:var(--dim)}
+.others ul{list-style:none;margin:0;padding:0;columns:2;column-gap:14px;font:12px/1.75 var(--mono);color:var(--text)}
+@media (max-width:980px){.sets{grid-template-columns:minmax(0,1fr)}}
