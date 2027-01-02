@@ -201,6 +201,7 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
   <footer class="ffoot"><a href="/privacy.html">Privacy</a></footer>
 </main>
 <script type="module" src="/js/forum-pictures.js"></script>
+<script type="module" src="/js/forum-format.js"></script>
 </body>
 </html>`;
   return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'none'; form-action 'self'", ...headers } });
@@ -269,7 +270,7 @@ const field = (label, name, { type = 'text', value = '', hint = '', max = 80, au
 const HELP = '**bold**, *italic*, `code`, &gt; quote, - list, [words](https://link). A blank line starts a new paragraph. Put code between ``` lines.';
 const picker = (left = PICTURES_A_POST) => left < 1 ? '' : `<label class="ff"><span>Pictures (optional)</span><input type="file" name="pictures" accept="image/jpeg,image/png,image/webp,image/gif" multiple><small>Up to ${left}: JPEG, PNG, WebP or GIF, 1 MB each. Large photos are made smaller first.</small></label>`;
 const area = (label, name, value = '', hint = HELP) =>
-  `<label class="ff"><span>${label}</span><textarea name="${name}" rows="9" maxlength="20000" required>${esc(value)}</textarea><small>${hint}</small></label>`;
+  `<label class="ff"><span>${label}</span><textarea name="${name}" rows="9" maxlength="20000" required data-markup>${esc(value)}</textarea><small>${hint}</small></label>`;
 
 // -------------------------------------------------------------------------------------------- routes
 export async function onRequest({ request, env, params }) {

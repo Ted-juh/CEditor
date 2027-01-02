@@ -309,3 +309,8 @@ a.frow:hover b{color:var(--amber)}
 .btn[disabled]{opacity:.5;cursor:wait}
 .frow.hit small{font-size:14.5px;line-height:1.5}
 mark{background:none;color:var(--amber)}
+
+.fbuttons{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line2);border-bottom:0;background:var(--panel)}
+.fbuttons button{background:none;border:0;border-right:1px solid var(--line);color:var(--text);font:400 11px var(--title);text-transform:uppercase;letter-spacing:.16em;padding:10px 14px 9px;cursor:pointer}
+.fbuttons button:hover{color:var(--amber)}.fbuttons button:focus-visible{outline:1px solid var(--amber);outline-offset:-1px}
+.fbuttons button[data-kind=bold]{font-weight:500;color:var(--white)}.fbuttons button[data-kind=italic]{font-style:italic;text-transform:none;letter-spacing:0;font-size:13px;padding-inline:16px}
