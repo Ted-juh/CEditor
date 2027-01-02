@@ -10,6 +10,7 @@
 //   /forum/preview        a text as the forum would show it, for the Preview button
 //   /forum/search         search the posts    /forum/img/<file>     a picture in a post
 //   /forum/report/post/<id>, /forum/report/message/<id>   tell the moderators
+//   /forum/reset           ask for a mail with a link; /forum/reset/<token> sets the new password
 //   /forum/join, /login, /logout, /account     /forum/mod            for moderators
 //
 // Posts are text with a little markup. Nothing a visitor writes is ever put in a page as HTML: it
@@ -28,6 +29,9 @@ const REPORTS_A_DAY = 20;
 const PICTURES_A_POST = 4;
 const PICTURE_BYTES = 1000000;        // D1 holds at most 2 MB in one value
 const PICTURES_A_DAY = 20;            // by one person
+const RESET_MINUTES = 60;             // how long a link in a mail works
+const RESET_GAP_MINUTES = 10;         // between two mails to one member
+const RESETS_AN_HOUR = 5;             // asked from one network address
 const SEARCHES = 20;                  // by one network address in five minutes
 const NEW_PEOPLE_A_DAY = 10;        // how many people one person may write to for the first time in a day
 const HASH_ROUNDS = 100000;         // PBKDF2; the most Workers allows
@@ -205,7 +209,7 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
 <script type="module" src="/js/forum-format.js"></script>
 </body>
 </html>`;
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'", ...headers } });
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'", ...headers } });
 }
 const redirect = (to, headers = {}) => new Response(null, { status: 303, headers: { location: to, ...headers } });
 const note = (text) => text ? `<p class="fnote" role="alert">${esc(text)}</p>` : '';
@@ -234,6 +238,27 @@ async function startSession(env, userId) {
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)').bind(await sha(token), userId, expires).run();
   return { 'set-cookie': `mo_s=${token}; Path=/forum; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` };
 }
+// ---------------------------------------------------------------------------------------------- mail
+// The forum sends one kind of mail: the link to set a new password. It goes out through a mail
+// service's web API, Resend by default, Brevo with MAIL_PROVIDER = "brevo". Without MAIL_API_KEY
+// and MAIL_FROM there is no mail, and a moderator hands out new passwords as before.
+const mailReady = (env) => !!(env.MAIL_API_KEY && env.MAIL_FROM);
+async function sendMail(env, to, subject, body) {
+  const brevo = env.MAIL_PROVIDER === 'brevo';
+  const from = String(env.MAIL_FROM);
+  const named = /^(.*)<([^>]+)>\s*$/.exec(from);
+  const message = brevo
+    ? { sender: { name: named?.[1].trim() || undefined, email: (named?.[2] || from).trim() }, to: [{ email: to }], subject, textContent: body }
+    : { from, to: [to], subject, text: body };
+  try {
+    const sent = await fetch(env.MAIL_API_URL || (brevo ? 'https://api.brevo.com/v3/smtp/email' : 'https://api.resend.com/emails'), {
+      method: 'POST', body: JSON.stringify(message),
+      headers: { 'content-type': 'application/json', ...(brevo ? { 'api-key': env.MAIL_API_KEY } : { authorization: `Bearer ${env.MAIL_API_KEY}` }) } });
+    if (!sent.ok) console.error('forum: the mail was not sent', sent.status, (await sent.text()).slice(0, 300));
+    return sent.ok;
+  } catch (e) { console.error('forum: the mail was not sent', String(e)); return false; }
+}
+
 async function humanCheck(env, form, request) {
   if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET) return true;
   const body = new FormData();
@@ -274,7 +299,7 @@ const area = (label, name, value = '', hint = HELP) =>
   `<label class="ff"><span>${label}</span><textarea name="${name}" rows="9" maxlength="20000" required data-markup>${esc(value)}</textarea><small>${hint}</small></label>`;
 
 // -------------------------------------------------------------------------------------------- routes
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   const url = new URL(request.url);
   const path = [].concat(params.path || []).filter(Boolean).map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
   const post = request.method === 'POST';
@@ -591,7 +616,7 @@ export async function onRequest({ request, env, params }) {
       body: `<h1>Join the forum</h1>${note(error)}<form class="fform narrow" method="post"><input type="hidden" name="next" value="${esc(next)}">
         ${field('Name', 'name', { value: name, max: 24, auto: 'username', hint: 'Shown beside your posts.' })}
         ${field('Password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters.' })}
-        ${field('Email (optional)', 'email', { type: 'email', value: email, max: 120, auto: 'email', required: false, hint: 'Never shown. Only used if you lose your password and ask a moderator for a new one.' })}
+        ${field('Email (optional)', 'email', { type: 'email', value: email, max: 120, auto: 'email', required: false, hint: mailReady(env) ? 'Never shown. Only used to mail you a link when you lose your password.' : 'Never shown. Only used if you lose your password and ask a moderator for a new one.' })}
         <label class="hp" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
         ${turnstile(env)}<p class="fsmall">What the forum stores about you is on the <a href="/privacy.html">privacy page</a>.${approveFirst(env) ? ' A moderator reads your first post before it shows.' : ''}</p><button class="btn solid">Make the account</button></form><p class="fempty">Already have one? <a href="/forum/login">Log in</a>.</p>` });
   }
@@ -623,7 +648,7 @@ export async function onRequest({ request, env, params }) {
     return page({ title: 'Log in', user, crumbs: [['', 'Log in']], status: error ? 400 : 200,
       body: `<h1>Log in</h1>${note(error)}<form class="fform narrow" method="post"><input type="hidden" name="next" value="${esc(next)}">
         ${field('Name', 'name', { value: name, max: 24, auto: 'username' })}${field('Password', 'password', { type: 'password', max: 200, auto: 'current-password' })}
-        <button class="btn solid">Log in</button></form><p class="fempty">No account yet? <a href="/forum/join">Join</a>. Lost your password? Ask a moderator for a new one.</p>` });
+        <button class="btn solid">Log in</button></form><p class="fempty">No account yet? <a href="/forum/join">Join</a>. Lost your password? ${mailReady(env) ? '<a href="/forum/reset">Get a link by mail</a>.' : 'Ask a moderator for a new one.'}</p>` });
   }
   if (a === 'logout' && post) {
     const token = /(?:^|;\s*)mo_s=([0-9a-f]{64})/.exec(request.headers.get('cookie') || '')?.[1];
@@ -641,6 +666,7 @@ export async function onRequest({ request, env, params }) {
           db.prepare('DELETE FROM messages WHERE from_id = ?1 OR to_id = ?1').bind(user.id),
           db.prepare('DELETE FROM ignores WHERE user_id = ?1 OR ignored_id = ?1').bind(user.id),
           db.prepare('DELETE FROM reports WHERE reporter_id = ?').bind(user.id),
+          db.prepare('DELETE FROM resets WHERE user_id = ?').bind(user.id),
           db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
           // "#" cannot be in a name someone chooses, so nobody can take this one.
           db.prepare("UPDATE users SET name = ?, pass_hash = '', pass_salt = ?, email = '', about = '', gone = 1, banned = 1 WHERE id = ?").bind(`former member #${user.id}`, random(16), user.id)]);
@@ -651,6 +677,17 @@ export async function onRequest({ request, env, params }) {
       await db.prepare('UPDATE users SET about = ? WHERE id = ?').bind(text('about', 300), user.id).run();
       return redirect(member(user.name));
     }
+    let mailError = '';
+    if (post && form.has('email')) {
+      const email = text('email', 120);
+      mailError = await hashPassword(String(form.get('confirm') || '').slice(0, 200), user.pass_salt) !== user.pass_hash ? 'The password is not right. The address is not changed.'
+        : email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'That email address does not look right.' : '';
+      if (!mailError) {
+        // A link that was mailed to the old address stops working with it.
+        await db.batch([db.prepare('UPDATE users SET email = ? WHERE id = ?').bind(email, user.id), db.prepare('DELETE FROM resets WHERE user_id = ?').bind(user.id)]);
+        return redirect('/forum/account');
+      }
+    }
     if (post && form.has('old')) {
       const old = String(form.get('old') || ''), fresh = String(form.get('password') || '');
       error = await hashPassword(old.slice(0, 200), user.pass_salt) !== user.pass_hash ? 'The current password is not right.' : fresh.length < 10 || fresh.length > 200 ? 'Use a new password of 10 to 200 characters.' : '';
@@ -660,14 +697,77 @@ export async function onRequest({ request, env, params }) {
         return redirect('/forum/login');
       }
     }
-    return page({ title: 'Account', user, crumbs: [['', 'Account']], status: error || leaveError ? 400 : 200,
+    return page({ title: 'Account', user, crumbs: [['', 'Account']], status: error || leaveError || mailError ? 400 : 200,
       body: `<h1>${esc(user.name)}</h1><p class="plead">Member since ${day(user.created)}. ${user.post_count} ${user.post_count === 1 ? 'post' : 'posts'}.</p><h2>About you</h2><form class="fform" method="post"><label class="ff"><span>A line or two, shown on your page</span><textarea name="about" rows="3" maxlength="300">${esc(user.about)}</textarea><small>For example the synths you use. Plain text.</small></label><button class="btn">Save</button></form>
+        <h2>Email address</h2>${note(mailError)}
+        <form class="fform narrow" method="post">${field('Email (optional)', 'email', { type: 'email', value: post && form.has('email') ? text('email', 120) : user.email, max: 120, auto: 'email', required: false, hint: mailReady(env) ? 'Never shown. A link to set a new password is mailed here when you ask for one.' : 'Never shown. Only moderators see it.' })}${field('Your password, to confirm', 'confirm', { type: 'password', max: 200, auto: 'current-password' })}<button class="btn">Save the address</button></form>
         <h2>Change your password</h2>${note(error)}${done}
         <form class="fform narrow" method="post">${field('Current password', 'old', { type: 'password', max: 200, auto: 'current-password' })}${field('New password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters. You log in again afterwards.' })}<button class="btn solid">Change it</button></form>
         <h2>Delete your account</h2>${note(leaveError)}
         <p class="fempty">This removes your name, your password, your email address, the line about you and all your private messages, for both sides. Your posts stay, under "former member", unless you tick the box. It cannot be undone.</p>
         <form class="fform narrow" method="post"><label class="fcheck"><input type="checkbox" name="posts" value="1"> Also remove my posts and the threads I started</label>
         ${field('Your password, to confirm', 'leave', { type: 'password', max: 200, auto: 'current-password' })}<button class="btn">Delete my account</button></form>` });
+  }
+
+  // ---- a new password by mail
+  if (a === 'reset') {
+    if (!mailReady(env)) return problem(user, 404, 'Not available', 'This forum sends no mail. Ask a moderator for a new password.');
+    const crumbs = [['/forum/login', 'Log in'], ['', 'New password']];
+    if (b) {
+      // The link from the mail. It works once, for an hour.
+      const row = /^[0-9a-f]{64}$/.test(b) && await db.prepare('SELECT u.id, u.name FROM resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ? AND r.expires > ? AND u.gone = 0 AND u.banned = 0').bind(await sha(b), now()).first();
+      if (!row) return problem(user, 404, 'This link no longer works', 'A link works once, for an hour. Ask for a new one from the log in page.');
+      let error = '';
+      if (post) {
+        const fresh = String(form.get('password') || '');
+        error = fresh.length < 10 || fresh.length > 200 ? 'Use a password of 10 to 200 characters.' : '';
+        if (!error) {
+          const salt = random(16);
+          await db.batch([
+            db.prepare("UPDATE users SET pass_hash = ?, pass_salt = ?, fails = 0, locked_until = '' WHERE id = ?").bind(await hashPassword(fresh, salt), salt, row.id),
+            db.prepare('DELETE FROM resets WHERE user_id = ?').bind(row.id),
+            db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.id)]);
+          return redirect('/forum', await startSession(env, row.id));
+        }
+      }
+      return page({ title: 'New password', user, crumbs, status: error ? 400 : 200,
+        body: `<h1>New password</h1><p class="plead">For the account ${esc(row.name)}.</p>${note(error)}<form class="fform narrow" method="post">${field('New password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters.' })}<button class="btn solid">Set the password</button></form>` });
+    }
+    let error = '', done = false;
+    if (post) {
+      const email = text('email', 120);
+      const ip = await ipHash(request, env);
+      error = !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'That email address does not look right.'
+        : await tries(db, ip, 'reset', 36e5) >= RESETS_AN_HOUR ? 'Too many requests from your connection. Try again in an hour.'
+        : !(await humanCheck(env, form, request)) ? 'The check that you are a person did not pass. Try again.' : '';
+      if (!error) {
+        await mark(db, ip, 'reset');
+        // The answer is the same whether the address is known or not, and it does not wait for the mail.
+        const work = (async () => {
+          await db.prepare('DELETE FROM resets WHERE expires < ?').bind(now()).run();
+          const people = (await db.prepare(`SELECT id, name FROM users u WHERE email = ? COLLATE NOCASE AND gone = 0 AND banned = 0
+            AND NOT EXISTS (SELECT 1 FROM resets r WHERE r.user_id = u.id AND r.created > ?) ORDER BY id LIMIT 3`).bind(email, ago(RESET_GAP_MINUTES * 6e4)).all()).results;
+          if (!people.length) return;
+          const links = [];
+          for (const who of people) {
+            const token = random();
+            await db.prepare('INSERT INTO resets (token_hash, user_id, created, expires) VALUES (?, ?, ?, ?)').bind(await sha(token), who.id, now(), new Date(Date.now() + RESET_MINUTES * 6e4).toISOString()).run();
+            links.push(`${people.length > 1 ? `For the account ${who.name}:\n` : ''}${url.origin}/forum/reset/${token}`);
+          }
+          const sent = await sendMail(env, email, 'A new password for the Modus Operandi forum',
+            `Someone asked for a new password for ${people.length > 1 ? 'your accounts' : `the account ${people[0].name}`} on the Modus Operandi forum.\n\nTo set one, open this link within ${RESET_MINUTES} minutes:\n\n${links.join('\n\n')}\n\nIf you did not ask for this, do nothing. Your password stays as it is.\n`);
+          // A mail that did not go out must not keep the member waiting ten minutes for the next one.
+          if (!sent) await db.prepare(`DELETE FROM resets WHERE user_id IN (${people.map(() => '?').join(',')})`).bind(...people.map((w) => w.id)).run();
+        })();
+        if (waitUntil) waitUntil(work); else await work;
+        done = true;
+      }
+    }
+    return page({ title: 'New password', user, crumbs, status: error ? 400 : 200,
+      body: done ? `<h1>Look at your mail</h1><p class="plead">If an account has this address, a mail with a link is on its way. The link works for an hour.</p><p class="fempty">Nothing after a few minutes? Look in the spam folder. If you gave no address when you joined, ask a moderator for a new password.</p><p><a class="btn" href="/forum/login">Back to log in</a></p>`
+        : `<h1>New password</h1><p class="plead">Give the email address of your account. You get a mail with a link to set a new password.</p>${note(error)}
+          <form class="fform narrow" method="post">${field('Email address', 'email', { type: 'email', value: post ? text('email', 120) : '', max: 120, auto: 'email' })}${turnstile(env)}<button class="btn solid">Send the link</button></form>
+          <p class="fempty">No address on your account? Ask a moderator for a new password.</p>` });
   }
 
   // ---- moderators: what waits, what was reported, the newest posts, and people

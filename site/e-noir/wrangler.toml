@@ -23,6 +23,12 @@ FORUM_JOINS_PER_HOUR = "3"
 FORUM_PICTURES_MB = "300"
 # Cloudflare Turnstile site key (free). With it and the secret set, joining asks for the bot check.
 TURNSTILE_SITE_KEY = ""
-# Two secrets go in with `npx wrangler pages secret put <NAME>`, not here:
+# Mail, for "lost my password". The address the forum's mail comes from; it must be on a domain the
+# mail service has verified. Leave empty for no mail: a moderator then hands out new passwords.
+MAIL_FROM = ""
+# "resend" (the default) or "brevo".
+MAIL_PROVIDER = "resend"
+# Three secrets go in with `npx wrangler pages secret put <NAME>`, not here:
 #   TURNSTILE_SECRET   Turnstile's secret key
 #   FORUM_SECRET       any long random text; it scrambles the network addresses the limits count by
+#   MAIL_API_KEY       the mail service's API key

@@ -23,6 +23,24 @@ not published.
    before the forum is announced.
 5. `npx wrangler pages secret put FORUM_SECRET`, and type any long random text.
 
+## Mail for lost passwords (optional)
+
+The forum sends one kind of mail: a link to set a new password, to the address a member gave.
+Without this, a moderator hands out new passwords on the Moderate page.
+
+1. Make a free account at a mail service: Resend (resend.com) or Brevo (brevo.com).
+2. Add your domain there and put the DNS records it shows into Cloudflare's DNS. Without a
+   verified domain the service refuses to send, or the mail lands in spam.
+3. Make an API key there and store it: `npx wrangler pages secret put MAIL_API_KEY`.
+4. In `wrangler.toml`, set `MAIL_FROM`, for example `"Modus Operandi <forum@your-domain>"`, and
+   `MAIL_PROVIDER` to `"brevo"` if you chose Brevo.
+5. Try it once: give your account an address on the Account page, log out, and use "Get a link
+   by mail" on the log in page.
+
+A link works once, for an hour. One member gets a mail at most every ten minutes, one network
+address can ask five times an hour, and the answer on the page is the same whether the address is
+known or not.
+
 ## Moderating
 
 The **Moderate** link in the forum's menu shows a number when something waits. Its page has:
