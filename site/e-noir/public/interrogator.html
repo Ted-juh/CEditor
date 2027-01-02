@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Downloads: Modus Operandi</title>
-<meta name="description" content="Download INFOrmant, Interrogator, Forger, CONspire and HoSTage.">
+<title>Interrogator, device profile maker: Modus Operandi</title>
+<meta name="description" content="Interrogator makes a device profile: a description of what a synth understands.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
@@ -60,58 +60,64 @@
   <nav aria-label="Main">
     <a href="index.html#programs">Programs</a>
     <a href="downloads.html">Downloads</a>
-    <a href="https://github.com/Ted-juh/modus-operandi-downloads/discussions">Forum</a>
+    <a href="/forum">Forum</a>
   </nav>
 </header>
 
 <main class="prog">
-<section class="phead single">
+<section class="phead">
   <div>
-    <p class="kind">Downloads</p>
-    <h1>Downloads</h1>
-    <p class="plead">The newest version of each program. The files are kept on GitHub; this page links to them.</p>
+    <p class="kind"><a href="index.html#stakeout">The stakeout</a></p>
+    <h1>Interrogator</h1>
+    <p class="plead">Interrogator makes a device profile: a description of what a synth understands. Its parameters, the message that changes each one, and how it sends a whole sound. CONspire uses the profile to build a panel.</p>
+    <div class="acts">
+      <a class="btn solid" href="downloads.html#interrogator">Download</a>
+      <a class="btn" href="index.html#programs">All programs</a>
+    </div>
   </div>
-</section>
-
-<p class="dlstate" id="dlstate" role="status">Looking for downloads…</p>
-<section class="dls">
-  <article class="dl" id="conspire" data-program="conspire">
-    <div class="dlhead"><span class="no">MO-001</span><div><h2><a href="conspire.html">CONspire</a></h2><p class="what">Panel builder. Free, or Pro €39.99 once.</p></div>
-      <p class="ver" data-version>Not released yet</p></div>
-    <ul class="dlfiles" data-files></ul>
-  </article>
-  <article class="dl" id="forger" data-program="forger">
-    <div class="dlhead"><span class="no">MO-002</span><div><h2><a href="forger.html">Forger</a></h2><p class="what">Control designer. Free.</p></div>
-      <p class="ver" data-version>Not released yet</p></div>
-    <ul class="dlfiles" data-files></ul>
-  </article>
-  <article class="dl" id="informant" data-program="informant">
-    <div class="dlhead"><span class="no">MO-003</span><div><h2><a href="informant.html">INFOrmant</a></h2><p class="what">MIDI monitor. Free.</p></div>
-      <p class="ver" data-version>Not released yet</p></div>
-    <ul class="dlfiles" data-files></ul>
-  </article>
-  <article class="dl" id="interrogator" data-program="interrogator">
-    <div class="dlhead"><span class="no">MO-004</span><div><h2><a href="interrogator.html">Interrogator</a></h2><p class="what">Device profile maker. Free.</p></div>
-      <p class="ver" data-version>Not released yet</p></div>
-    <ul class="dlfiles" data-files></ul>
-  </article>
-  <article class="dl" id="hostage" data-program="hostage">
-    <div class="dlhead"><span class="no">MO-005</span><div><h2><a href="hostage.html">HoSTage</a></h2><p class="what">Live host. Free, or Pro €29.99 once.</p></div>
-      <p class="ver" data-version>Not released yet</p></div>
-    <ul class="dlfiles" data-files></ul>
-  </article>
+  <dl class="spec"><div><dt>File</dt><dd>MO-004</dd></div><div><dt>Kind</dt><dd>Device profile maker</dd></div><div><dt>Price</dt><dd>Free</dd></div><div><dt>Covers</dt><dd>CC, NRPN and SysEx</dd></div><div><dt>Reads</dt><dd>Cakewalk .ins files, MIDI-CI</dd></div><div><dt>Runs on</dt><dd>Windows</dd></div></dl>
 </section>
 
 <section class="does2">
-  <h2>Good to know</h2>
-  <div class="row"><h3>Free and Pro</h3><div><p>CONspire and HoSTage are one download each. The download is the Free edition. A Pro code, bought once, turns it into Pro.</p></div></div>
-  <div class="row"><h3>Windows warning</h3><div><p>The programs are not signed yet. Windows may show a blue "Windows protected your PC" box when you start the installer. Choose "More info", then "Run anyway".</p></div></div>
-  <div class="row"><h3>Older versions</h3><div><p>Every version stays available on the <a href="https://github.com/Ted-juh/modus-operandi-downloads/releases">releases page on GitHub</a>, with its notes.</p></div></div>
-  <div class="row" id="forum"><h3>Forum</h3><div><p>Questions, bug reports and panels to share go in the <a href="https://github.com/Ted-juh/modus-operandi-downloads/discussions">forum on GitHub</a>. You need a free GitHub account to write there. Reading needs none.</p></div></div>
+  <h2>What it does</h2>
+  <div class="row"><h3>Ask the synth</h3>
+    <div><p>Interrogator asks the synth who it is. Most synths answer with their maker and model.</p><figure class="sheet"><table><thead><tr><th>Who</th><th>Bytes</th><th>Meaning</th></tr></thead><tbody>
+      <tr><td>Interrogator</td><td class="hx">F0 7E 7F 06 01 F7</td><td>Who are you?</td></tr>
+      <tr class="hit"><td>Synth</td><td class="hx">F0 7E 10 06 02 41 … F7</td><td>Maker 41: Roland, then the model</td></tr>
+      </tbody></table><figcaption>The standard MIDI identity request, and the start of a Roland synth's answer.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Describe each parameter</h3>
+    <div><p>Give each parameter a name, its address or controller number, and its range or its choices. The profile then knows which message changes it.</p><figure class="sheet">
+      <table>
+        <thead><tr><th>Parameter</th><th>Address</th><th>Values</th></tr></thead>
+        <tbody>
+        <tr><td>Filter Mode</td><td class="hx">10 00 01 0A</td><td>Bypass, LPF, HPF, BPF, PKG</td></tr>
+        <tr><td>Filter Slope</td><td class="hx">10 00 01 0B</td><td>-12 dB, -24 dB</td></tr>
+        <tr class="hit"><td>Filter Cutoff</td><td class="hx">10 00 01 0C</td><td>0 to 127</td></tr>
+        <tr><td>Filter Resonance</td><td class="hx">10 00 01 0F</td><td>0 to 127</td></tr>
+        <tr><td>Filter Env Attack Time</td><td class="hx">10 00 01 10</td><td>0 to 127</td></tr>
+        </tbody>
+      </table>
+      <p class="msg"><span>Cutoff set to 64 sends</span><code>F0 41 10 00 00 41 12 <b>10 00 01 0C</b> <b>40</b> 23 F7</code></p>
+      <figcaption>Five of the 882 parameters in the Roland GAIA SH-01 profile, and the message one of them sends.</figcaption>
+    </figure></div></div>
+
+  <div class="row"><h3>Start from what exists</h3>
+    <div><p>You do not have to type everything. Interrogator reads a Cakewalk .ins file or a synth's MIDI-CI answer and fills in what it finds. You add the rest.</p><div class="flow"><div class="in outs"><div><b>Cakewalk .ins file</b><span>names and controller numbers</span></div><div><b>MIDI-CI</b><span>what the synth reports itself</span></div><div><b>By hand</b><span>from the synth's MIDI chart</span></div></div><svg class="arr br" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M0 20H30V100H0M0 60H60" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>puts it in one profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><div><b>Device profile</b><span>one file per synth</span></div></div></div></div></div>
+
+  <div class="row"><h3>Whole sounds</h3>
+    <div><p>A profile also says how the synth sends a whole sound at once, a dump. A panel can then read the sound that is in the synth and show it on its controls.</p><figure class="sheet"><table><thead><tr><th>Direction</th><th>What happens</th></tr></thead><tbody><tr><td>Panel to synth</td><td>The panel asks for the current sound</td></tr><tr><td>Synth to panel</td><td>The synth sends the whole sound in one or more messages</td></tr><tr class="hit"><td>Panel</td><td>Every knob moves to the value in the synth</td></tr></tbody></table><figcaption>Reading a sound from the synth.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Works with</h3>
+    <div><p>Interrogator is a module of CONspire. INFOrmant shows the messages while you work.</p><div class="flow"><div class="in outs"><a href="informant.html"><b>INFOrmant</b><span>shows the messages</span></a></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>makes the device profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><a href="conspire.html"><b>CONspire</b><span>builds the panel with it</span></a></div></div></div></div>
+</section>
+<section class="ed" id="editions">
+  <h2>Price</h2>
+  <div class="edgrid one"><div><h3>Free</h3><p class="pr">€0</p><ul><li>Interrogator is free. There is no paid edition.</li></ul></div></div>
+  <div class="acts"><a class="btn solid" href="downloads.html#interrogator">Download Interrogator</a><a class="btn" href="index.html#programs">All programs</a></div>
 </section>
 </main>
 
 <script type="module" src="js/scene.js"></script>
-<script type="module" src="js/downloads.js"></script>
 </body>
 </html>

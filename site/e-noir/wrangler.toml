@@ -1,0 +1,19 @@
+# The Modus Operandi site on Cloudflare Pages. public/ is what is served; functions/ is the forum.
+name = "modus-operandi"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+# The forum's database. Make it once with `npx wrangler d1 create modus-operandi-forum`, put the id
+# it prints here, then `npx wrangler d1 migrations apply modus-operandi-forum --remote`.
+[[d1_databases]]
+binding = "DB"
+database_name = "modus-operandi-forum"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+# User names that are moderators, separated by commas. They can pin, lock and delete, and ban.
+FORUM_MODS = ""
+# Cloudflare Turnstile keys (free). With both set, joining asks for the bot check.
+TURNSTILE_SITE_KEY = ""
+# TURNSTILE_SECRET goes in as a secret, not here: `npx wrangler pages secret put TURNSTILE_SECRET`.

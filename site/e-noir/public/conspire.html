@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interrogator, device profile maker: Modus Operandi</title>
-<meta name="description" content="Interrogator makes a device profile: a description of what a synth understands.">
+<title>CONspire, panel builder: Modus Operandi</title>
+<meta name="description" content="CONspire builds a control panel for a hardware synth and exports it as a plugin or a standalone program.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
@@ -60,34 +60,47 @@
   <nav aria-label="Main">
     <a href="index.html#programs">Programs</a>
     <a href="downloads.html">Downloads</a>
-    <a href="https://github.com/Ted-juh/modus-operandi-downloads/discussions">Forum</a>
+    <a href="/forum">Forum</a>
   </nav>
 </header>
 
 <main class="prog">
 <section class="phead">
   <div>
-    <p class="kind"><a href="index.html#stakeout">The stakeout</a></p>
-    <h1>Interrogator</h1>
-    <p class="plead">Interrogator makes a device profile: a description of what a synth understands. Its parameters, the message that changes each one, and how it sends a whole sound. CONspire uses the profile to build a panel.</p>
+    <p class="kind"><a href="index.html#blueprints">The blueprints</a></p>
+    <h1>CONspire</h1>
+    <p class="plead">CONspire builds a control panel for a hardware synth. Each knob is tied to a real parameter of the synth, with the range and the names from its manual. The finished panel runs as a plugin in a DAW, or as a program of its own.</p>
     <div class="acts">
-      <a class="btn solid" href="downloads.html#interrogator">Download</a>
-      <a class="btn" href="index.html#programs">All programs</a>
+      <a class="btn solid" href="downloads.html#conspire">Download</a>
+      <a class="btn" href="#editions">Free and Pro</a>
     </div>
   </div>
-  <dl class="spec"><div><dt>File</dt><dd>MO-004</dd></div><div><dt>Kind</dt><dd>Device profile maker</dd></div><div><dt>Price</dt><dd>Free</dd></div><div><dt>Covers</dt><dd>CC, NRPN and SysEx</dd></div><div><dt>Reads</dt><dd>Cakewalk .ins files, MIDI-CI</dd></div><div><dt>Runs on</dt><dd>Windows</dd></div></dl>
+  <dl class="spec">
+    <div><dt>File</dt><dd>MO-001</dd></div>
+    <div><dt>Kind</dt><dd>Panel builder</dd></div>
+    <div><dt>Price</dt><dd>Free, or Pro €39.99 once</dd></div>
+    <div><dt>Exports</dt><dd>VST3, CLAP, LV2, standalone</dd></div>
+    <div><dt>Scripting</dt><dd>Lua, JavaScript, TypeScript, Python, C++, C#, Java</dd></div>
+    <div><dt>Runs on</dt><dd>Windows</dd></div>
+  </dl>
 </section>
+
+<figure class="shot">
+  <img src="img/conspire-gaia-panel.webp" width="2880" height="1500" alt="A control panel for the Roland GAIA SH-01: three rows of LFO, oscillator, filter and amp sections, effects on the right, and an arpeggiator pattern along the bottom.">
+  <figcaption>A panel for the Roland GAIA SH-01, made in CONspire.</figcaption>
+</figure>
 
 <section class="does2">
   <h2>What it does</h2>
-  <div class="row"><h3>Ask the synth</h3>
-    <div><p>Interrogator asks the synth who it is. Most synths answer with their maker and model.</p><figure class="sheet"><table><thead><tr><th>Who</th><th>Bytes</th><th>Meaning</th></tr></thead><tbody>
-      <tr><td>Interrogator</td><td class="hx">F0 7E 7F 06 01 F7</td><td>Who are you?</td></tr>
-      <tr class="hit"><td>Synth</td><td class="hx">F0 7E 10 06 02 41 … F7</td><td>Maker 41: Roland, then the model</td></tr>
-      </tbody></table><figcaption>The standard MIDI identity request, and the start of a Roland synth's answer.</figcaption></figure></div></div>
 
-  <div class="row"><h3>Describe each parameter</h3>
-    <div><p>Give each parameter a name, its address or controller number, and its range or its choices. The profile then knows which message changes it.</p><figure class="sheet">
+  <div class="row"><h3>Build the panel</h3>
+    <div><p>Lay out knobs, sliders, buttons and displays on a canvas. Tie each one to a parameter of the synth. Turning it sends the right MIDI message.</p>
+    <figure><a class="zoom" href="img/conspire-editor.webp"><img src="img/conspire-editor.webp" width="1600" height="880" loading="lazy" alt="The CONspire editor: the panel on a canvas at the left, the list of its parts in the middle, the properties of the chosen part at the right."></a>
+    <figcaption>The editor. Left: the panel. Middle: its parts. Right: the properties of the chosen part. Click to enlarge.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Know the synth</h3>
+    <div><p>A device profile describes what a synth understands. CONspire comes with over a hundred, from Roland, Korg, Novation, Sequential and others. Interrogator makes a profile for a synth that has none.</p>
+    <figure class="sheet">
       <table>
         <thead><tr><th>Parameter</th><th>Address</th><th>Values</th></tr></thead>
         <tbody>
@@ -102,19 +115,64 @@
       <figcaption>Five of the 882 parameters in the Roland GAIA SH-01 profile, and the message one of them sends.</figcaption>
     </figure></div></div>
 
-  <div class="row"><h3>Start from what exists</h3>
-    <div><p>You do not have to type everything. Interrogator reads a Cakewalk .ins file or a synth's MIDI-CI answer and fills in what it finds. You add the rest.</p><div class="flow"><div class="in outs"><div><b>Cakewalk .ins file</b><span>names and controller numbers</span></div><div><b>MIDI-CI</b><span>what the synth reports itself</span></div><div><b>By hand</b><span>from the synth's MIDI chart</span></div></div><svg class="arr br" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M0 20H30V100H0M0 60H60" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>puts it in one profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><div><b>Device profile</b><span>one file per synth</span></div></div></div></div></div>
+  <div class="row"><h3>Play from the panel</h3>
+    <div><p>Chord pads, an arpeggiator, a ribbon keyboard, drum pads, a harmoniser and a phrase sequencer send notes. A transport follows MIDI clock or the DAW.</p>
+    <div class="ctl">
+      <figure><img src="img/control-arp.png" width="600" height="342" alt="The arpeggiator control" loading="lazy"><figcaption>Arpeggiator</figcaption></figure>
+      <figure><img src="img/control-envelope.png" width="680" height="382" alt="The envelope control" loading="lazy"><figcaption>Envelope</figcaption></figure>
+      <figure><img src="img/control-matrix.png" width="640" height="482" alt="The modulation matrix control" loading="lazy"><figcaption>Modulation matrix</figcaption></figure>
+      <figure><img src="img/control-drumpads.png" width="520" height="522" alt="The drum pads control" loading="lazy"><figcaption>Drum pads</figcaption></figure>
+    </div></div></div>
 
-  <div class="row"><h3>Whole sounds</h3>
-    <div><p>A profile also says how the synth sends a whole sound at once, a dump. A panel can then read the sound that is in the synth and show it on its controls.</p><figure class="sheet"><table><thead><tr><th>Direction</th><th>What happens</th></tr></thead><tbody><tr><td>Panel to synth</td><td>The panel asks for the current sound</td></tr><tr><td>Synth to panel</td><td>The synth sends the whole sound in one or more messages</td></tr><tr class="hit"><td>Panel</td><td>Every knob moves to the value in the synth</td></tr></tbody></table><figcaption>Reading a sound from the synth.</figcaption></figure></div></div>
+  <div class="row"><h3>Controls that move</h3>
+    <div><p>Controls move when you touch them and when their value changes. A panel can be as lively as the synth it drives.</p>
+    <div class="ctl two-up"><figure><video src="media/drumpads.mp4" poster="media/drumpads.jpg" width="790" height="344" autoplay muted loop playsinline></video><figcaption>Drum pads playing a groove</figcaption></figure><figure><video src="media/stepseq.mp4" poster="media/stepseq.jpg" width="950" height="474" autoplay muted loop playsinline></video><figcaption>Step sequencers walking their pattern</figcaption></figure></div>
+    <figure><video src="media/nightdrive.mp4" poster="media/nightdrive.jpg" width="1000" height="640" autoplay muted loop playsinline></video><figcaption>Night Drive, one of the example panels. Filmed in the program.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Script it</h3>
+    <div><p>Give a panel its own behaviour in Lua, JavaScript, TypeScript, Python, C++, C# or Java. All seven use the same functions.</p>
+    <figure><a class="zoom" href="img/conspire-script.webp"><img src="img/conspire-script.webp" width="1600" height="862" loading="lazy" alt="The script editor: the panel's scripts in a list at the left, the code of one in the middle, the list of functions at the right."></a>
+    <figcaption>The script editor. Left: the panel's scripts. Middle: the code. Right: the functions a script can call. Click to enlarge.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Export it</h3>
+    <div class="two"><div><p>Export the panel as a VST3, CLAP or LV2 plugin, or as a standalone program. The hardware synth then sits in a DAW session like a plugin.</p>
+      <ol class="steps"><li>Name the plugin and its maker</li><li>Choose the formats</li><li>Press Export Plugin</li></ol></div>
+    <figure><img src="img/conspire-export.webp" width="600" height="832" loading="lazy" alt="The export settings: the Export Plugin button, plugin name, version, vendor, and the options below.">
+    <figcaption>The export settings of a panel.</figcaption></figure></div></div>
 
   <div class="row"><h3>Works with</h3>
-    <div><p>Interrogator is a module of CONspire. INFOrmant shows the messages while you work.</p><div class="flow"><div class="in outs"><a href="informant.html"><b>INFOrmant</b><span>shows the messages</span></a></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>makes the device profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><a href="conspire.html"><b>CONspire</b><span>builds the panel with it</span></a></div></div></div></div>
+    <div><p>CONspire holds Forger, Interrogator and INFOrmant as modules. HoSTage plays the finished panel live.</p>
+    <div class="flow">
+      <div class="in">
+        <a href="forger.html"><b>Forger</b><span>makes the controls</span></a>
+        <a href="interrogator.html"><b>Interrogator</b><span>makes the device profile</span></a>
+        <a href="informant.html"><b>INFOrmant</b><span>shows the MIDI</span></a>
+      </div>
+      <svg class="arr br" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H30V100H0M0 60H60" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+      <div class="mid"><b>CONspire</b><span>builds the panel</span></div>
+      <svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <div class="outs">
+        <div><b>Plugin</b><span>VST3, CLAP, LV2, standalone</span></div>
+        <a href="hostage.html"><b>HoSTage</b><span>plays it live</span></a>
+      </div>
+    </div></div></div>
 </section>
+
 <section class="ed" id="editions">
-  <h2>Price</h2>
-  <div class="edgrid one"><div><h3>Free</h3><p class="pr">€0</p><ul><li>Interrogator is free. There is no paid edition.</li></ul></div></div>
-  <div class="acts"><a class="btn solid" href="downloads.html#interrogator">Download Interrogator</a><a class="btn" href="index.html#programs">All programs</a></div>
+  <h2>Free and Pro</h2>
+  <div class="edgrid">
+    <div>
+      <h3>Free</h3>
+      <p class="pr">€0</p>
+      <ul><li>Build and use panels</li><li>All controls, scripting and device profiles</li><li>Exported panels show a "Made with CONspire" screen when they open</li><li>Exported panels are for non-commercial use</li></ul>
+    </div>
+    <div>
+      <h3>Pro</h3>
+      <p class="pr">€39.99 <span>one time</span></p>
+      <ul><li>Everything in Free</li><li>Exported panels open without the "Made with CONspire" screen</li><li>You may sell the panels you export</li></ul>
+    </div>
+  </div>
+  <div class="acts"><a class="btn solid" href="downloads.html#conspire">Download CONspire</a><a class="btn" href="index.html#programs">All programs</a></div>
 </section>
 </main>
 
