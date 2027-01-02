@@ -45,9 +45,9 @@ if (scenes.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches
 document.documentElement.classList.add('js');
 const face = document.getElementById('face');
 const catLinks = [...document.querySelectorAll('.cats a')];
-const big = document.querySelector('svg.plug');
-const wires = [...big.querySelectorAll('.wires path')];
-const pins = [...big.querySelectorAll('.pin')];
+const socks = [...document.querySelectorAll('svg.sock')].map((svg) => ({
+  wires: [...svg.querySelectorAll('.wires path')], pins: [...svg.querySelectorAll('.pin')],
+}));
 let shown = -1, swap = 0;
 const fill = (i) => {
   const group = document.querySelector(catLinks[i].getAttribute('href'));
@@ -70,10 +70,19 @@ const choose = (i) => {
   if (i === shown) return;
   shown = i;
   catLinks.forEach((a, k) => a.classList.toggle('on', k === i));
-  wires.forEach((w, k) => w.classList.toggle('on', k === i));
-  pins.forEach((p, k) => p.classList.toggle('on', k === i));
+  for (const s of socks) {
+    s.wires.forEach((w, k) => w.classList.toggle('on', k === i));
+    s.pins.forEach((p, k) => p.classList.toggle('on', k === i));
+  }
   clearTimeout(swap); face.classList.add('out');
   swap = setTimeout(() => { fill(i); face.classList.remove('out'); }, 160);
 };
-catLinks.forEach((a, i) => { a.addEventListener('pointerenter', () => choose(i)); a.addEventListener('focus', () => choose(i)); });
+// With a mouse, pointing chooses and a click goes to the index. On a touch screen a tap chooses,
+// and the program names in the socket are the way on.
+const touch = matchMedia('(hover: none)');
+catLinks.forEach((a, i) => {
+  a.addEventListener('pointerenter', () => choose(i));
+  a.addEventListener('focus', () => choose(i));
+  a.addEventListener('click', (e) => { if (touch.matches) { e.preventDefault(); choose(i); } });
+});
 if (catLinks.length) { fill(0); shown = -1; choose(0); }
