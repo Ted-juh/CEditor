@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interrogator, device profile maker: Modus Operandi</title>
+<meta name="description" content="Interrogator makes a device profile: a description of what a synth understands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0f12" stop-opacity="0"/><stop offset=".62" stop-color="#3a444c" stop-opacity=".42"/><stop offset="1" stop-color="#0c0f12"/></linearGradient>
+  <radialGradient id="lamp"><stop offset="0" stop-color="#d9c489" stop-opacity=".9"/><stop offset=".25" stop-color="#b8a468" stop-opacity=".25"/><stop offset="1" stop-color="#b8a468" stop-opacity="0"/></radialGradient>
+
+        <radialGradient id="metal" cx=".38" cy=".3"><stop offset="0" stop-color="#9da3a7"/><stop offset=".55" stop-color="#5d6368"/><stop offset="1" stop-color="#2a2f33"/></radialGradient>
+        <linearGradient id="tab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b9195"/><stop offset=".5" stop-color="#5a6065"/><stop offset="1" stop-color="#33383c"/></linearGradient>
+        <radialGradient id="faceg" cx=".45" cy=".4"><stop offset="0" stop-color="#1d2023"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+      </defs><symbol id="mark" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2.5"/>
+  <path d="M26 60.5h12v-7H26z" fill="currentColor"/>
+  <g class="rd"><circle cx="13" cy="30" r="5.2"/><circle cx="51" cy="30" r="5.2"/><circle cx="19" cy="16.5" r="5.2"/><circle cx="45" cy="16.5" r="5.2"/><circle cx="32" cy="11" r="5.2"/></g>
+  <g class="pr"><circle cx="13" cy="30" r="1.7"/><circle cx="51" cy="30" r="1.7"/><circle cx="19" cy="16.5" r="1.7"/><circle cx="45" cy="16.5" r="1.7"/><circle cx="32" cy="11" r="1.7"/></g>
+</symbol></svg>
+<div class="scene" aria-hidden="true">
+<svg class="sc on" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><g stroke="#2b333a" fill="none" stroke-width="1.2">
+<path d="M520 352V120M1080 352V150" stroke-width="5"/>
+<path d="M520 124 250 352M520 150 300 352M520 178 350 352M520 206 400 352M520 236 445 352M520 124 790 352M520 150 740 352M520 178 690 352M520 206 640 352M520 236 595 352"/>
+<path d="M1080 154 850 352M1080 178 900 352M1080 204 950 352M1080 232 1000 352M1080 154 1310 352M1080 178 1260 352M1080 204 1210 352M1080 232 1160 352"/></g>
+<path d="M0 352h1600v10H0z" fill="#20262c"/>
+<g fill="#20262c"><path d="M300 362h8v60h-8zM520 362h12v80h-12zM800 362h8v60h-8zM1080 362h12v80h-12zM1360 362h8v60h-8z"/></g><circle cx="180" cy="338" r="46" fill="url(#lamp)"/><circle cx="660" cy="338" r="46" fill="url(#lamp)"/><circle cx="940" cy="338" r="40" fill="url(#lamp)"/><circle cx="1420" cy="338" r="34" fill="url(#lamp)"/><rect y="120" width="1600" height="400" fill="url(#fog)"/></svg>
+<svg class="sc" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><g stroke="#2b333a" fill="none" stroke-width="1.3">
+<path d="M780 168 1030 92l250 76z"/><path d="M790 168h480v22H790z"/><path d="M812 190v138M830 190v138"/><path d="M873 190v138M891 190v138"/><path d="M934 190v138M952 190v138"/><path d="M995 190v138M1013 190v138"/><path d="M1056 190v138M1074 190v138"/><path d="M1117 190v138M1135 190v138"/><path d="M1178 190v138M1196 190v138"/><path d="M1239 190v138M1257 190v138"/>
+<path d="M780 328h500v12H780zM760 340h540v12H760z"/>
+<path d="M560 216h200v136H560zM1300 216h200v136h-200z"/><path d="M578 236h22v30h-22z"/><path d="M578 290h22v30h-22z"/><path d="M622 236h22v30h-22z"/><path d="M622 290h22v30h-22z"/><path d="M666 236h22v30h-22z"/><path d="M666 290h22v30h-22z"/><path d="M710 236h22v30h-22z"/><path d="M710 290h22v30h-22z"/><path d="M754 236h22v30h-22z"/><path d="M754 290h22v30h-22z"/><path d="M1318 236h22v30h-22z"/><path d="M1318 290h22v30h-22z"/><path d="M1362 236h22v30h-22z"/><path d="M1362 290h22v30h-22z"/><path d="M1406 236h22v30h-22z"/><path d="M1406 290h22v30h-22z"/><path d="M1450 236h22v30h-22z"/><path d="M1450 290h22v30h-22z"/><path d="M1494 236h22v30h-22z"/><path d="M1494 290h22v30h-22z"/></g>
+<path d="M1004 258h52v70h-52z" fill="#171c21" stroke="#2b333a"/>
+<path d="M0 352h1600v8H0z" fill="#20262c"/><circle cx="690" cy="338" r="40" fill="url(#lamp)"/><circle cx="1370" cy="338" r="40" fill="url(#lamp)"/><circle cx="300" cy="338" r="44" fill="url(#lamp)"/><circle cx="1030" cy="250" r="30" fill="url(#lamp)"/><rect y="120" width="1600" height="400" fill="url(#fog)"/></svg>
+<svg class="sc" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><g stroke="#2b333a" fill="none" stroke-width="1.3">
+<path d="M760 352V204M868 352V204M760 260l108 60M868 260l-108 60" stroke-width="3"/>
+<path d="M720 204h330v14H720z"/><path d="M814 204V112M814 112 1050 204M814 112 720 204"/><path d="M930 218v52h26v-52M943 270v38"/>
+<path d="M1060 352V232M1140 352V232" stroke-width="3"/><path d="M1030 232h230v12h-230zM1100 232v-70M1100 162l160 70M1100 162l-70 70"/>
+<path d="M1240 326h84v26h-84z"/><path d="M1240 298h84v26h-84z"/><path d="M1240 270h84v26h-84z"/><path d="M1330 326h84v26h-84z"/><path d="M1330 298h84v26h-84z"/><path d="M1330 270h84v26h-84z"/><path d="M1330 242h84v26h-84z"/><path d="M1420 326h84v26h-84z"/><path d="M1420 298h84v26h-84z"/>
+<path d="M250 352l34-46h330l26 46z"/><path d="M500 306v-52h84v52M520 254v-26h40v26M340 306v-22h120v22"/></g>
+<path d="M0 352h1600v6H0z" fill="#20262c"/><circle cx="814" cy="112" r="26" fill="url(#lamp)"/><circle cx="1100" cy="162" r="24" fill="url(#lamp)"/><circle cx="540" cy="236" r="30" fill="url(#lamp)"/><circle cx="1500" cy="338" r="36" fill="url(#lamp)"/><circle cx="140" cy="338" r="40" fill="url(#lamp)"/><rect y="120" width="1600" height="400" fill="url(#fog)"/></svg>
+<svg class="sc" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"><g stroke="#2b333a" fill="none" stroke-width="1.3">
+<path d="M800 226h480v22H800z"/><path d="M872 248v104M1208 248v104" stroke-width="6"/>
+<path d="M930 306h34v46h-34zM1024 306h34v46h-34zM1118 306h34v46h-34z"/><path d="M936 314h22v12h-22zM1030 314h22v12h-22zM1124 314h22v12h-22z"/>
+<path d="M1320 262h190v90h-190z"/><path d="M1340 284h80v44h-80zM1450 284h40v68h-40z"/>
+<path d="M660 352V150" stroke-width="4"/><path d="M620 150h80v52h-80z"/>
+<path d="M0 352h1600"/></g>
+<path d="M0 352h1600v6H0z" fill="#20262c"/><circle cx="947" cy="262" r="34" fill="url(#lamp)"/><circle cx="1041" cy="262" r="34" fill="url(#lamp)"/><circle cx="1135" cy="262" r="34" fill="url(#lamp)"/><circle cx="1380" cy="304" r="40" fill="url(#lamp)"/><circle cx="660" cy="176" r="30" fill="url(#lamp)"/><circle cx="240" cy="338" r="40" fill="url(#lamp)"/><rect y="120" width="1600" height="400" fill="url(#fog)"/></svg>
+</div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="index.html"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Modus Operandi</a>
+  <nav aria-label="Main">
+    <a href="index.html#programs">Programs</a>
+    <a href="downloads.html">Downloads</a>
+    <a href="index.html#forum">Forum</a>
+  </nav>
+</header>
+
+<main class="prog">
+<section class="phead">
+  <div>
+    <p class="kind"><a href="index.html#stakeout">The stakeout</a></p>
+    <h1>Interrogator</h1>
+    <p class="plead">Interrogator makes a device profile: a description of what a synth understands. Its parameters, the message that changes each one, and how it sends a whole sound. CONspire uses the profile to build a panel.</p>
+    <div class="acts">
+      <a class="btn solid" href="downloads.html#interrogator">Download</a>
+      <a class="btn" href="index.html#programs">All programs</a>
+    </div>
+  </div>
+  <dl class="spec"><div><dt>File</dt><dd>MO-004</dd></div><div><dt>Kind</dt><dd>Device profile maker</dd></div><div><dt>Price</dt><dd>Free</dd></div><div><dt>Covers</dt><dd>CC, NRPN and SysEx</dd></div><div><dt>Reads</dt><dd>Cakewalk .ins files, MIDI-CI</dd></div><div><dt>Runs on</dt><dd>Windows</dd></div></dl>
+</section>
+
+<section class="does2">
+  <h2>What it does</h2>
+  <div class="row"><h3>Ask the synth</h3>
+    <div><p>Interrogator asks the synth who it is. Most synths answer with their maker and model.</p><figure class="sheet"><table><thead><tr><th>Who</th><th>Bytes</th><th>Meaning</th></tr></thead><tbody>
+      <tr><td>Interrogator</td><td class="hx">F0 7E 7F 06 01 F7</td><td>Who are you?</td></tr>
+      <tr class="hit"><td>Synth</td><td class="hx">F0 7E 10 06 02 41 … F7</td><td>Maker 41: Roland, then the model</td></tr>
+      </tbody></table><figcaption>The standard MIDI identity request, and the start of a Roland synth's answer.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Describe each parameter</h3>
+    <div><p>Give each parameter a name, its address or controller number, and its range or its choices. The profile then knows which message changes it.</p><figure class="sheet">
+      <table>
+        <thead><tr><th>Parameter</th><th>Address</th><th>Values</th></tr></thead>
+        <tbody>
+        <tr><td>Filter Mode</td><td class="hx">10 00 01 0A</td><td>Bypass, LPF, HPF, BPF, PKG</td></tr>
+        <tr><td>Filter Slope</td><td class="hx">10 00 01 0B</td><td>-12 dB, -24 dB</td></tr>
+        <tr class="hit"><td>Filter Cutoff</td><td class="hx">10 00 01 0C</td><td>0 to 127</td></tr>
+        <tr><td>Filter Resonance</td><td class="hx">10 00 01 0F</td><td>0 to 127</td></tr>
+        <tr><td>Filter Env Attack Time</td><td class="hx">10 00 01 10</td><td>0 to 127</td></tr>
+        </tbody>
+      </table>
+      <p class="msg"><span>Cutoff set to 64 sends</span><code>F0 41 10 00 00 41 12 <b>10 00 01 0C</b> <b>40</b> 23 F7</code></p>
+      <figcaption>Five of the 882 parameters in the Roland GAIA SH-01 profile, and the message one of them sends.</figcaption>
+    </figure></div></div>
+
+  <div class="row"><h3>Start from what exists</h3>
+    <div><p>You do not have to type everything. Interrogator reads a Cakewalk .ins file or a synth's MIDI-CI answer and fills in what it finds. You add the rest.</p><div class="flow"><div class="in outs"><div><b>Cakewalk .ins file</b><span>names and controller numbers</span></div><div><b>MIDI-CI</b><span>what the synth reports itself</span></div><div><b>By hand</b><span>from the synth's MIDI chart</span></div></div><svg class="arr br" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M0 20H30V100H0M0 60H60" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>puts it in one profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><div><b>Device profile</b><span>one file per synth</span></div></div></div></div></div>
+
+  <div class="row"><h3>Whole sounds</h3>
+    <div><p>A profile also says how the synth sends a whole sound at once, a dump. A panel can then read the sound that is in the synth and show it on its controls.</p><figure class="sheet"><table><thead><tr><th>Direction</th><th>What happens</th></tr></thead><tbody><tr><td>Panel to synth</td><td>The panel asks for the current sound</td></tr><tr><td>Synth to panel</td><td>The synth sends the whole sound in one or more messages</td></tr><tr class="hit"><td>Panel</td><td>Every knob moves to the value in the synth</td></tr></tbody></table><figcaption>Reading a sound from the synth.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Works with</h3>
+    <div><p>Interrogator is a module of CONspire. INFOrmant shows the messages while you work.</p><div class="flow"><div class="in outs"><a href="informant.html"><b>INFOrmant</b><span>shows the messages</span></a></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mid"><b>Interrogator</b><span>makes the device profile</span></div><svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="outs"><a href="conspire.html"><b>CONspire</b><span>builds the panel with it</span></a></div></div></div></div>
+</section>
+<section class="ed" id="editions">
+  <h2>Price</h2>
+  <div class="edgrid one"><div><h3>Free</h3><p class="pr">€0</p><ul><li>Interrogator is free. There is no paid edition.</li></ul></div></div>
+  <div class="acts"><a class="btn solid" href="downloads.html#interrogator">Download Interrogator</a><a class="btn" href="index.html#programs">All programs</a></div>
+</section>
+</main>
+
+<script type="module" src="js/scene.js"></script>
+</body>
+</html>

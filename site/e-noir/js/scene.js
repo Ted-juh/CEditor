@@ -8,3 +8,8 @@ if (scenes.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches
     scenes[at].classList.add('on');
   }, 12000);
 }
+
+// The clips of the program play by themselves; where the system asks for less motion they wait for a click.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  for (const v of document.querySelectorAll('video')) { v.removeAttribute('autoplay'); v.pause(); v.controls = true; }
+}
