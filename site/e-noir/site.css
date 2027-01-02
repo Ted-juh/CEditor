@@ -213,3 +213,19 @@ h1{margin:0;font:200 48px/1.05 var(--title);text-transform:uppercase;letter-spac
 .wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 12px}
 .wall figure{margin:14px 0 0}.wall figcaption{margin-top:6px;font-size:11.5px}
 @media (max-width:980px){.wall{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* downloads */
+.phead.single{grid-template-columns:minmax(0,1fr)}
+.dlstate{border:1px solid var(--line2);background:var(--panel);padding:14px 18px;margin:0 0 8px;font:14px var(--mono);color:var(--amber)}
+.dl{border-top:1px solid var(--line2);padding:26px 0}
+.dlhead{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:0 24px;align-items:baseline}
+.dl .no{font:12px var(--mono);color:var(--faint)}
+.dl h2{margin:0;font:300 30px/1.1 var(--title);letter-spacing:.06em;text-transform:none;color:var(--white)}
+.dl h2 a{text-decoration:none}.dl h2 a:hover{color:var(--amber)}
+.dl .what{margin:6px 0 0;color:var(--dim);font-size:15px}
+.dl .ver{margin:0;font:13px var(--mono);color:var(--faint)}.dl.has .ver{color:var(--text)}
+.dlfiles{list-style:none;margin:0;padding:0 0 0 114px}
+.dlfiles li{display:flex;align-items:center;gap:18px;margin-top:16px;flex-wrap:wrap}
+.dlfiles span{font:13px var(--mono);color:var(--dim)}
+.dl.has .dlfiles .btn{border-color:var(--amber);color:var(--white)}
+@media (max-width:980px){.dlhead{grid-template-columns:minmax(0,1fr)}.dl .ver{margin-top:8px}.dlfiles{padding-left:0}}
