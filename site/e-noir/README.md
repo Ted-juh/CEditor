@@ -51,7 +51,8 @@ Then open http://localhost:8788.
 
 - A password is stored only as a salted PBKDF2 hash. A login is a random token in a cookie that
   scripts cannot read; the database holds only the token's hash.
-- Posts are plain text. What a visitor writes is never put in a page as HTML.
+- Posts are text with a little markup: bold, italic, code, quotes, lists, links. What a visitor
+  writes is never put in a page as HTML: it is escaped first, and the forum writes the tags.
 - A form is accepted only from the site's own pages.
 - Two posts by one person are at least 20 seconds apart. A new member's first post waits for a
   moderator, and so does a post with a link by someone with fewer than three posts. A new member
@@ -61,6 +62,12 @@ Then open http://localhost:8788.
   day.
 - A member can delete their own account on the Account page. `public/privacy.html` says what is
   stored.
+- A post can hold four pictures: JPEG, PNG, WebP or GIF, 1 MB each, kept in the database. The
+  page makes a large photo smaller before it is sent. What a camera writes into a photo (the
+  place, the time, the phone) is taken out, by the page and again by the server. A file is a
+  picture only if its bytes say so, and it is served as a picture and nothing else. A picture by
+  someone with fewer than three posts waits for a moderator, like a link.
+- Search looks through posts and thread titles, 20 searches in five minutes for one address.
 - Private messages are between two members. No page shows them to anyone else, moderators
   included. A member can ignore another, who can then no longer write to them. One person can
   write to ten new people a day.

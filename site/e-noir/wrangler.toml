@@ -19,6 +19,8 @@ FORUM_MODS = ""
 FORUM_APPROVE_FIRST = "1"
 # New accounts one network address can make in an hour.
 FORUM_JOINS_PER_HOUR = "3"
+# How many megabytes all pictures in posts may take together. The free database holds 500.
+FORUM_PICTURES_MB = "300"
 # Cloudflare Turnstile site key (free). With it and the secret set, joining asks for the bot check.
 TURNSTILE_SITE_KEY = ""
 # Two secrets go in with `npx wrangler pages secret put <NAME>`, not here:

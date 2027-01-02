@@ -7,11 +7,13 @@
 //   /forum/p/<id>/edit     edit a post         /forum/p/<id>/delete  delete it
 //   /forum/u/<name>        a member's page     /forum/messages       your private messages
 //   /forum/messages/<name> the messages between you and one member
+//   /forum/search         search the posts    /forum/img/<file>     a picture in a post
 //   /forum/report/post/<id>, /forum/report/message/<id>   tell the moderators
 //   /forum/join, /login, /logout, /account     /forum/mod            for moderators
 //
-// Posts are plain text. Nothing a visitor writes is ever put in a page as HTML: it is escaped, then
-// blank lines become paragraphs, `code` and ``` blocks ``` are marked, and links are made clickable.
+// Posts are text with a little markup. Nothing a visitor writes is ever put in a page as HTML: it
+// is escaped first, and only then are **bold**, *italic*, `code`, ``` blocks ```, > quotes, lists
+// and links turned into the few tags this file writes itself.
 
 const PER_PAGE = 25;
 const SESSION_DAYS = 30;
@@ -22,6 +24,10 @@ const LOGIN_TRIES = 5;                // wrong passwords in a row before a name 
 const LOCK_MINUTES = 15;
 const WRONG_AN_HOUR = 30;             // wrong passwords from one network address
 const REPORTS_A_DAY = 20;
+const PICTURES_A_POST = 4;
+const PICTURE_BYTES = 1000000;        // D1 holds at most 2 MB in one value
+const PICTURES_A_DAY = 20;            // by one person
+const SEARCHES = 20;                  // by one network address in five minutes
 const NEW_PEOPLE_A_DAY = 10;        // how many people one person may write to for the first time in a day
 const HASH_ROUNDS = 100000;         // PBKDF2; the most Workers allows
 
@@ -50,18 +56,122 @@ async function hashPassword(password, salt) {
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: HASH_ROUNDS }, key, 256));
 }
 
+/** One paragraph's text, already escaped, with its inline markup turned into tags. */
+function inline(escaped) {
+  const kept = [];
+  const keep = (html) => `\u0001${kept.push(html) - 1}\u0001`;
+  const link = (u, text) => `<a href="${u}" rel="nofollow ugc noopener">${text}</a>`;
+  let h = escaped.replace(/`([^`\n]+)`/g, (m, code) => keep(`<code>${code}</code>`));
+  h = h.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s<)]+)\)/g, (m, text, u) => keep(link(u, text)));
+  h = h.replace(/\bhttps?:\/\/[^\s<\u0001]+[^\s<\u0001.,;:!?)\]]/g, (u) => keep(link(u, u)));
+  h = h.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\s][^*\n]*)\*(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>');
+  return h.replace(/\u0001(\d+)\u0001/g, (m, i) => kept[i]);
+}
 /** A post's text as safe HTML. */
 function format(body) {
-  const blocks = String(body).replace(/\r\n?/g, '\n').split(/```/);
+  const blocks = String(body).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').split(/```/);
   return blocks.map((part, i) => {
     if (i % 2) return `<pre><code>${esc(part.replace(/^\n|\n$/g, ''))}</code></pre>`;
     return part.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => {
-      let h = esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>');
-      h = h.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, (u) => `<a href="${u}" rel="nofollow ugc noopener">${u}</a>`);
-      return `<p>${h.replace(/\n/g, '<br>')}</p>`;
+      const lines = esc(p).split('\n');
+      const all = (re) => lines.every((l) => re.test(l));
+      if (all(/^&gt; ?/)) return `<blockquote><p>${lines.map((l) => inline(l.replace(/^&gt; ?/, ''))).join('<br>')}</p></blockquote>`;
+      if (all(/^[-*] +\S/)) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^[-*] +/, ''))}</li>`).join('')}</ul>`;
+      if (all(/^\d{1,3}[.)] +\S/)) return `<ol>${lines.map((l) => `<li>${inline(l.replace(/^\d{1,3}[.)] +/, ''))}</li>`).join('')}</ol>`;
+      return `<p>${lines.map(inline).join('<br>')}</p>`;
     }).join('');
   }).join('');
 }
+
+// ------------------------------------------------------------------------------------------ pictures
+const joinBytes = (parts) => { const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of parts) { out.set(x, at); at += x.length; } return out; };
+const ascii = (b, at, n) => String.fromCharCode(...b.subarray(at, at + n));
+/**
+ * What kind of picture these bytes are, and the bytes without what a camera adds: the place, the
+ * time, the phone. Only JPEG, PNG, WebP and GIF are pictures here; null for anything else, or for a
+ * file that does not read as what it starts as.
+ */
+function cleanPicture(b) {
+  if (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    const parts = [b.subarray(0, 2)];
+    for (let at = 2; at < b.length;) {
+      if (b[at] !== 0xff) return null;
+      const marker = b[at + 1];
+      if (marker === 0xff) { at += 1; continue; }
+      if (marker === 0xda) { parts.push(b.subarray(at)); return { type: 'jpeg', bytes: joinBytes(parts) }; }   // the picture itself, to the end
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) { parts.push(b.subarray(at, at + 2)); at += 2; continue; }
+      const end = at + 2 + ((b[at + 2] << 8) | b[at + 3]);
+      if (end > b.length) return null;
+      // Left out: Exif and XMP (APP1), IPTC (APP13), comments.
+      if (marker !== 0xe1 && marker !== 0xed && marker !== 0xfe) parts.push(b.subarray(at, end));
+      at = end;
+    }
+    return null;
+  }
+  if (b.length > 24 && ascii(b, 1, 3) === 'PNG' && b[0] === 0x89) {
+    const parts = [b.subarray(0, 8)];
+    for (let at = 8; at < b.length;) {
+      const end = at + 12 + ((b[at] << 24 >>> 0) + (b[at + 1] << 16) + (b[at + 2] << 8) + b[at + 3]);
+      if (end > b.length) return null;
+      if (!['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME'].includes(ascii(b, at + 4, 4))) parts.push(b.subarray(at, end));
+      at = end;
+    }
+    return { type: 'png', bytes: joinBytes(parts) };
+  }
+  if (b.length > 20 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') {
+    const parts = [];
+    for (let at = 12; at + 8 <= b.length;) {
+      const size = b[at + 4] + (b[at + 5] << 8) + (b[at + 6] << 16) + (b[at + 7] << 24 >>> 0);
+      const end = Math.min(b.length, at + 8 + size + (size & 1));
+      const name = ascii(b, at, 4);
+      if (name === 'VP8X') { const chunk = b.slice(at, end); chunk[8] &= ~0x0c; parts.push(chunk); }   // the "has Exif" and "has XMP" flags, cleared
+      else if (name !== 'EXIF' && name !== 'XMP ') parts.push(b.subarray(at, end));
+      at = end;
+    }
+    const body = joinBytes(parts), head = new Uint8Array(12);
+    head.set(b.subarray(0, 12));
+    new DataView(head.buffer).setUint32(4, body.length + 4, true);
+    return { type: 'webp', bytes: joinBytes([head, body]) };
+  }
+  if (b.length > 12 && /^GIF8[79]a$/.test(ascii(b, 0, 6))) return { type: 'gif', bytes: b };
+  return null;
+}
+/** The pictures sent with a form, cleaned, or why they cannot be taken. */
+async function readPictures(db, env, user, form, already = 0) {
+  const files = form.getAll('pictures').filter((f) => typeof f === 'object' && f.size > 0);
+  if (!files.length) return { pics: [], error: '' };
+  if (files.length + already > PICTURES_A_POST) return { pics: [], error: `A post can hold ${PICTURES_A_POST} pictures.` };
+  const pics = [];
+  for (const file of files) {
+    if (file.size > PICTURE_BYTES * 1.2) return { pics: [], error: `"${file.name}" is too large. A picture can be 1 MB.` };
+    const pic = cleanPicture(new Uint8Array(await file.arrayBuffer()));
+    if (!pic) return { pics: [], error: `"${file.name}" is not a JPEG, PNG, WebP or GIF picture.` };
+    if (pic.bytes.length > PICTURE_BYTES) return { pics: [], error: `"${file.name}" is too large. A picture can be 1 MB.` };
+    pics.push(pic);
+  }
+  if (!user.mod && (await db.prepare('SELECT COUNT(*) AS n FROM images WHERE user_id = ? AND created > ?').bind(user.id, ago(864e5)).first()).n + pics.length > PICTURES_A_DAY) return { pics: [], error: `You can post ${PICTURES_A_DAY} pictures a day.` };
+  const room = (parseInt(env.FORUM_PICTURES_MB || '300', 10) || 300) * 1e6;
+  if ((await db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM images').first()).n + pics.reduce((n, x) => n + x.bytes.length, 0) > room) return { pics: [], error: 'The forum has no room for more pictures. Please tell a moderator.' };
+  return { pics, error: '' };
+}
+const storePictures = (db, postId, user, pics) => pics.flatMap((pic) => [
+  db.prepare('INSERT INTO images (key, post_id, user_id, type, size, created) VALUES (?, ?, ?, ?, ?, ?)').bind(random(8), postId, user.id, pic.type, pic.bytes.length, now()),
+  db.prepare('INSERT INTO image_data (id, data) VALUES (last_insert_rowid(), ?)').bind(pic.bytes.buffer.slice(pic.bytes.byteOffset, pic.bytes.byteOffset + pic.bytes.length))]);
+/** The two statements that take away the pictures of the posts a condition picks. */
+const dropPictures = (db, where, ...values) => [
+  db.prepare(`DELETE FROM image_data WHERE id IN (SELECT id FROM images WHERE ${where})`).bind(...values),
+  db.prepare(`DELETE FROM images WHERE ${where}`).bind(...values)];
+/** The pictures of these posts, by post. */
+async function picturesOf(db, ids) {
+  const by = new Map();
+  for (let i = 0; i < ids.length; i += 80) {
+    const some = ids.slice(i, i + 80);
+    for (const row of (await db.prepare(`SELECT id, key, type, post_id FROM images WHERE post_id IN (${some.map(() => '?').join(',')}) ORDER BY id`).bind(...some).all()).results) by.set(row.post_id, [...(by.get(row.post_id) || []), row]);
+  }
+  return by;
+}
+const src = (i) => `/forum/img/${i.id}-${i.key}.${i.type === 'jpeg' ? 'jpg' : i.type}`;
+const showPictures = (list, name) => list?.length ? `<div class="pics">${list.map((i) => `<a href="${src(i)}"><img src="${src(i)}" alt="Picture posted by ${esc(name)}" loading="lazy"></a>`).join('')}</div>` : '';
 
 // ---------------------------------------------------------------------------------------------- page
 function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
@@ -69,6 +179,7 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
   const who = user
     ? `<a class="me" href="${member(user.name)}">${esc(user.name)}${user.mod ? ' (moderator)' : ''}</a><a href="/forum/messages"${user.unread ? ' class="new"' : ''}>Messages${user.unread ? ` (${user.unread})` : ''}</a><a href="/forum/account">Account</a>${user.mod ? `<a href="/forum/mod"${user.queue ? ' class="new"' : ''}>Moderate${user.queue ? ` (${user.queue})` : ''}</a>` : ''}<form method="post" action="/forum/logout"><button class="linkish">Log out</button></form>`
     : `<a href="/forum/login">Log in</a><a href="/forum/join">Join</a>`;
+  const find = '<a href="/forum/search">Search</a>';
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -85,13 +196,14 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
   <nav><a href="/#programs">Programs</a><a href="/downloads.html">Downloads</a><a href="/forum">Forum</a></nav>
 </header>
 <main class="prog fmain">
-  <div class="fbar"><nav class="crumbs" aria-label="Where you are">${trail}</nav><div class="who">${who}</div></div>
+  <div class="fbar"><nav class="crumbs" aria-label="Where you are">${trail}</nav><div class="who">${find}${who}</div></div>
   ${body}
   <footer class="ffoot"><a href="/privacy.html">Privacy</a></footer>
 </main>
+<script type="module" src="/js/forum-pictures.js"></script>
 </body>
 </html>`;
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'none'; form-action 'self'", ...headers } });
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'none'; form-action 'self'", ...headers } });
 }
 const redirect = (to, headers = {}) => new Response(null, { status: 303, headers: { location: to, ...headers } });
 const note = (text) => text ? `<p class="fnote" role="alert">${esc(text)}</p>` : '';
@@ -141,20 +253,22 @@ function refusePost(user, text) {
 }
 /** Why this user may not post in the forum now, or ''. */
 async function refuse(db, user) {
-  if (tooSoon(user)) return tooSoon(user);
   if (user.mod) return '';
+  if (tooSoon(user)) return tooSoon(user);
   const waiting = (await db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND held = 1 AND deleted = 0').bind(user.id).first()).n;
   return waiting >= HELD_AT_ONCE ? 'Your earlier posts are still waiting for a moderator. Post again once they are approved.' : '';
 }
-/** A post waits for a moderator when its writer is new, or has few posts and put a link in it. */
-const mustHold = (env, user, text) => !user.mod && ((approveFirst(env) && !user.trusted) || (user.post_count < LINKS_AFTER_POSTS && hasLink(text))) ? 1 : 0;
+/** A post waits for a moderator when its writer is new, or has few posts and put a link or a picture in it. */
+const mustHold = (env, user, text, pictures = 0) => !user.mod && ((approveFirst(env) && !user.trusted) || (user.post_count < LINKS_AFTER_POSTS && (pictures || hasLink(text)))) ? 1 : 0;
 const stamp = (env, user, at, held = 0) => env.DB.prepare(held ? 'UPDATE users SET last_post_at = ? WHERE id = ?' : 'UPDATE users SET post_count = post_count + 1, last_post_at = ? WHERE id = ?').bind(at, user.id);
 const waitNote = '<p class="fnote">Waiting for a moderator. Until it is approved, only you and the moderators see this.</p>';
 
 // --------------------------------------------------------------------------------------------- forms
 const field = (label, name, { type = 'text', value = '', hint = '', max = 80, auto = 'off', required = true } = {}) =>
   `<label class="ff"><span>${label}</span><input type="${type}" name="${name}" value="${esc(value)}" maxlength="${max}" autocomplete="${auto}"${required ? ' required' : ''}>${hint ? `<small>${hint}</small>` : ''}</label>`;
-const area = (label, name, value = '', hint = 'Plain text. A blank line starts a new paragraph. Put code between ``` lines.') =>
+const HELP = '**bold**, *italic*, `code`, &gt; quote, - list, [words](https://link). A blank line starts a new paragraph. Put code between ``` lines.';
+const picker = (left = PICTURES_A_POST) => left < 1 ? '' : `<label class="ff"><span>Pictures (optional)</span><input type="file" name="pictures" accept="image/jpeg,image/png,image/webp,image/gif" multiple><small>Up to ${left}: JPEG, PNG, WebP or GIF, 1 MB each. Large photos are made smaller first.</small></label>`;
+const area = (label, name, value = '', hint = HELP) =>
   `<label class="ff"><span>${label}</span><textarea name="${name}" rows="9" maxlength="20000" required>${esc(value)}</textarea><small>${hint}</small></label>`;
 
 // -------------------------------------------------------------------------------------------- routes
@@ -166,6 +280,14 @@ export async function onRequest({ request, env, params }) {
   if (!env.DB) return problem(null, 503, 'The forum is not set up yet', 'The database is not connected.');
   // A form may only be sent from this site's own pages.
   if (post && request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
+
+  // ---- a picture: its address holds a random key, so it cannot be guessed
+  if (path[0] === 'img' && !post) {
+    const m = /^(\d+)-([0-9a-f]{16})\.(jpg|png|webp|gif)$/.exec(path[1] || '');
+    const row = m && await env.DB.prepare('SELECT i.type, d.data FROM images i JOIN image_data d ON d.id = i.id WHERE i.id = ? AND i.key = ?').bind(m[1], m[2]).first();
+    if (!row) return new Response('Not found', { status: 404 });
+    return new Response(new Uint8Array(row.data), { headers: { 'content-type': `image/${row.type}`, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'content-disposition': 'inline' } });
+  }
 
   const user = await currentUser(request, env);
   // A post with no form in it is read as an empty form, not as a crash.
@@ -184,6 +306,7 @@ export async function onRequest({ request, env, params }) {
       JOIN categories c ON c.id = t.category_id JOIN users u ON u.id = t.last_user_id WHERE t.deleted = 0 AND t.held = 0 ORDER BY t.last_post_at DESC LIMIT 8`).all()).results;
     const body = `<h1>Forum</h1>
       <p class="plead">Questions, answers and things to share about the Modus Operandi programs. Reading is open to everyone. To write, make an account: a name and a password are enough.</p>
+      <form class="fsearch" method="get" action="/forum/search">${field('Search the forum', 'q', { required: false })}<button class="btn">Search</button></form>
       <h2>Categories</h2>
       <ul class="flist">${cats.map((k) => `<li><a class="frow" href="/forum/c/${k.slug}"><span class="ft"><b>${esc(k.title)}</b><small>${esc(k.about)}</small></span><span class="fm">${k.threads} ${k.threads === 1 ? 'thread' : 'threads'}</span><span class="fm">${k.last ? day(k.last) : 'Nothing yet'}</span></a></li>`).join('')}</ul>
       <h2>Newest</h2>
@@ -201,18 +324,20 @@ export async function onRequest({ request, env, params }) {
       let error = '';
       const title = text('title', 120), bodyText = text('body', 20000);
       if (post) {
-        error = title.length < 4 ? 'Give the thread a title of at least four letters.' : bodyText.length < 2 ? 'Write something first.' : await refuse(db, user);
+        const sent = await readPictures(db, env, user, form);
+        error = sent.error ? sent.error : title.length < 4 ? 'Give the thread a title of at least four letters.' : bodyText.length < 2 ? 'Write something first.' : await refuse(db, user);
         if (!error) {
           const at = now();
-          const held = mustHold(env, user, `${title} ${bodyText}`);
+          const held = mustHold(env, user, `${title} ${bodyText}`, sent.pics.length);
           const made = await db.prepare('INSERT INTO threads (category_id, user_id, title, created, last_post_at, last_user_id, held) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(cat.id, user.id, title, at, at, user.id, held).run();
           const id = made.meta.last_row_id;
-          await db.batch([db.prepare('INSERT INTO posts (thread_id, user_id, body, created, held) VALUES (?, ?, ?, ?, ?)').bind(id, user.id, bodyText, at, held), stamp(env, user, at, held)]);
+          const first = await db.prepare('INSERT INTO posts (thread_id, user_id, body, created, held) VALUES (?, ?, ?, ?, ?)').bind(id, user.id, bodyText, at, held).run();
+          await db.batch([stamp(env, user, at, held), ...storePictures(db, first.meta.last_row_id, user, sent.pics)]);
           return redirect(`/forum/t/${id}`);
         }
       }
       return page({ title: `New thread in ${cat.title}`, user, crumbs: [...crumbs, ['', 'New thread']], status: error ? 400 : 200,
-        body: `<h1>New thread</h1>${note(error)}<form class="fform" method="post">${field('Title', 'title', { value: title, max: 120 })}${area('Your message', 'body', bodyText)}<button class="btn solid">Post the thread</button></form>` });
+        body: `<h1>New thread</h1>${note(error)}<form class="fform" method="post" enctype="multipart/form-data">${field('Title', 'title', { value: title, max: 120 })}${area('Your message', 'body', bodyText)}${picker()}<button class="btn solid">Post the thread</button></form>` });
     }
     const total = (await db.prepare('SELECT COUNT(*) AS n FROM threads WHERE category_id = ? AND deleted = 0 AND held = 0').bind(cat.id).first()).n;
     const rows = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, t.pinned, t.locked, u.name FROM threads t JOIN users u ON u.id = t.last_user_id
@@ -237,12 +362,13 @@ export async function onRequest({ request, env, params }) {
     const reply = text('body', 20000);
     if (post) {
       if (!user) return loginFirst();
-      error = thread.locked && !user.mod ? 'This thread is locked.' : thread.held && !user.mod ? 'This thread is waiting for a moderator.' : reply.length < 2 ? 'Write something first.' : await refuse(db, user);
+      const sent = await readPictures(db, env, user, form);
+      error = sent.error ? sent.error : thread.locked && !user.mod ? 'This thread is locked.' : thread.held && !user.mod ? 'This thread is waiting for a moderator.' : reply.length < 2 ? 'Write something first.' : await refuse(db, user);
       if (!error) {
         const at = now();
-        const held = mustHold(env, user, reply);
+        const held = mustHold(env, user, reply, sent.pics.length);
         const made = await db.prepare('INSERT INTO posts (thread_id, user_id, body, created, held) VALUES (?, ?, ?, ?, ?)').bind(thread.id, user.id, reply, at, held).run();
-        await db.batch(held ? [stamp(env, user, at, 1)] : [db.prepare('UPDATE threads SET reply_count = reply_count + 1, last_post_at = ?, last_user_id = ? WHERE id = ?').bind(at, user.id, thread.id), stamp(env, user, at)]);
+        await db.batch([...storePictures(db, made.meta.last_row_id, user, sent.pics), ...(held ? [stamp(env, user, at, 1)] : [db.prepare('UPDATE threads SET reply_count = reply_count + 1, last_post_at = ?, last_user_id = ? WHERE id = ?').bind(at, user.id, thread.id), stamp(env, user, at)])]);
         const last = Math.ceil((thread.reply_count + 2) / PER_PAGE);
         return redirect(`/forum/t/${thread.id}${last > 1 ? `?page=${last}` : ''}#p${made.meta.last_row_id}`);
       }
@@ -250,14 +376,15 @@ export async function onRequest({ request, env, params }) {
     const total = thread.reply_count + 1;
     const posts = (await db.prepare('SELECT p.*, u.name, u.post_count FROM posts p JOIN users u ON u.id = p.user_id WHERE p.thread_id = ?1 AND (p.held = 0 OR p.user_id = ?2 OR ?3 = 1) ORDER BY p.id LIMIT ?4 OFFSET ?5').bind(thread.id, user?.id ?? 0, user?.mod ? 1 : 0, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
     const modBar = user?.mod ? `<form class="modbar" method="post" action="/forum/t/${thread.id}/mod">${[[thread.pinned ? 'unpin' : 'pin', thread.pinned ? 'Unpin' : 'Pin'], [thread.locked ? 'unlock' : 'lock', thread.locked ? 'Unlock' : 'Lock'], [thread.deleted ? 'restore' : 'remove', thread.deleted ? 'Restore' : 'Remove thread']].map(([v, t]) => `<button class="btn small" name="act" value="${v}">${t}</button>`).join('')}</form>` : '';
+    const pictures = await picturesOf(db, posts.map((p) => p.id));
     const list = posts.map((p) => {
       const mine = user && (user.id === p.user_id || user.mod);
       const tools = p.deleted ? '' : `<span class="ptools">${p.held && user?.mod ? `<form method="post" action="/forum/p/${p.id}/approve"><button class="linkish ok">Approve</button></form>` : ''}${mine ? `<a href="/forum/p/${p.id}/edit">Edit</a><form method="post" action="/forum/p/${p.id}/delete"><button class="linkish">Delete</button></form>` : ''}${user && user.id !== p.user_id && !p.held ? `<a href="/forum/report/post/${p.id}">Report</a>` : ''}</span>`;
       return `<article class="fpost${p.held ? ' held' : ''}" id="p${p.id}"><header><a class="by" href="${member(p.name)}">${esc(p.name)}</a><span>${when(p.created)}${p.edited ? `, edited ${day(p.edited)}` : ''}</span>${tools}</header>
-        ${p.held && !p.deleted ? waitNote : ''}<div class="pbody">${p.deleted ? '<p class="gone">This post was removed.</p>' : format(p.body)}</div></article>`;
+        ${p.held && !p.deleted ? waitNote : ''}<div class="pbody">${p.deleted ? '<p class="gone">This post was removed.</p>' : format(p.body) + showPictures(pictures.get(p.id), p.name)}</div></article>`;
     }).join('');
     const box = thread.locked && !user?.mod ? '<p class="fempty">This thread is locked. No new replies.</p>'
-      : user ? `<form class="fform" method="post" id="reply">${note(error)}${area('Your reply', 'body', error ? reply : '')}<button class="btn solid">Post the reply</button></form>`
+      : user ? `<form class="fform" method="post" id="reply" enctype="multipart/form-data">${note(error)}${area('Your reply', 'body', error ? reply : '')}${picker()}<button class="btn solid">Post the reply</button></form>`
       : `<p class="fempty"><a href="/forum/login?next=${encodeURIComponent(url.pathname)}">Log in</a> or <a href="/forum/join">join</a> to reply.</p>`;
     return page({ title: thread.title, user, crumbs: [[`/forum/c/${thread.slug}`, thread.cat], ['', thread.title]], status: error ? 400 : 200,
       body: `<h1 class="ttitle">${esc(thread.title)}</h1><p class="tmeta">${[thread.pinned && 'Pinned', thread.locked && 'Locked', thread.deleted && 'Removed', thread.held && 'Waiting for a moderator'].filter(Boolean).join(', ')}</p>${modBar}${list}${pager(`/forum/t/${thread.id}`, pageNo, total)}${box}` });
@@ -282,18 +409,58 @@ export async function onRequest({ request, env, params }) {
     if (c === 'delete') {
       if (post) await db.batch([
         db.prepare('UPDATE posts SET deleted = 1 WHERE id = ?').bind(p.id),
+        ...dropPictures(db, 'post_id = ?', p.id),
         db.prepare("UPDATE reports SET done = 1 WHERE kind = 'post' AND target_id = ?").bind(p.id),
         ...(first && p.thread_held ? [db.prepare('UPDATE threads SET deleted = 1 WHERE id = ?').bind(p.thread_id)] : [])]);
       return redirect(back);
     }
     let error = '';
     const bodyText = post ? text('body', 20000) : p.body;
+    const has = (await picturesOf(db, [p.id])).get(p.id) || [];
     if (post) {
-      error = bodyText.length < 2 ? 'Write something first.' : (user.post_count < LINKS_AFTER_POSTS && !user.mod && /https?:\/\/|www\./i.test(bodyText)) ? `Your first ${LINKS_AFTER_POSTS} posts cannot hold links.` : '';
-      if (!error) { await db.prepare('UPDATE posts SET body = ?, edited = ? WHERE id = ?').bind(bodyText, now(), p.id).run(); return redirect(`/forum/t/${p.thread_id}#p${p.id}`); }
+      const early = user.post_count < LINKS_AFTER_POSTS && !user.mod;
+      const gone = has.filter((i) => form.get(`drop${i.id}`));
+      const sent = await readPictures(db, env, user, form, has.length - gone.length);
+      error = sent.error ? sent.error : bodyText.length < 2 ? 'Write something first.'
+        : early && !p.held && hasLink(bodyText) ? `Your first ${LINKS_AFTER_POSTS} posts cannot hold links.`
+        : early && !p.held && sent.pics.length ? `Your first ${LINKS_AFTER_POSTS} posts cannot get pictures afterwards.` : '';
+      if (!error) {
+        await db.batch([db.prepare('UPDATE posts SET body = ?, edited = ? WHERE id = ?').bind(bodyText, now(), p.id),
+          ...gone.flatMap((i) => dropPictures(db, 'id = ?', i.id)), ...storePictures(db, p.id, user, sent.pics)]);
+        return redirect(`/forum/t/${p.thread_id}#p${p.id}`);
+      }
     }
     return page({ title: 'Edit a post', user, crumbs: [[`/forum/t/${p.thread_id}`, p.title], ['', 'Edit']], status: error ? 400 : 200,
-      body: `<h1>Edit your post</h1>${note(error)}<form class="fform" method="post">${area('Your message', 'body', bodyText)}<button class="btn solid">Save</button> <a class="btn" href="/forum/t/${p.thread_id}#p${p.id}">Cancel</a></form>` });
+      body: `<h1>Edit your post</h1>${note(error)}<form class="fform" method="post" enctype="multipart/form-data">${area('Your message', 'body', bodyText)}
+        ${has.length ? `<div class="pics edit">${has.map((i) => `<label><img src="${src(i)}" alt=""><span><input type="checkbox" name="drop${i.id}" value="1"> Remove</span></label>`).join('')}</div>` : ''}${picker(PICTURES_A_POST - has.length)}
+        <button class="btn solid">Save</button> <a class="btn" href="/forum/t/${p.thread_id}#p${p.id}">Cancel</a></form>` });
+  }
+
+  // ---- search
+  if (a === 'search') {
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
+    const words = [...new Set(q.toLowerCase().split(/\s+/).filter((w) => w.length > 1))].slice(0, 6);
+    let found = [], error = '';
+    if (words.length) {
+      const ip = await ipHash(request, env);
+      if (await tries(db, ip, 'search', 3e5) >= SEARCHES) error = 'Too many searches from your connection. Try again in a few minutes.';
+      else {
+        await mark(db, ip, 'search');
+        // A word counts when it is in the post, or in the thread's title for the thread's first post.
+        const each = words.map((w, i) => `(instr(lower(p.body), ?${i + 1}) > 0 OR (instr(lower(t.title), ?${i + 1}) > 0 AND p.id = (SELECT MIN(id) FROM posts WHERE thread_id = t.id)))`).join(' AND ');
+        found = (await db.prepare(`SELECT p.id, p.body, p.created, p.thread_id, t.title, u.name FROM posts p JOIN threads t ON t.id = p.thread_id JOIN users u ON u.id = p.user_id
+          WHERE p.deleted = 0 AND p.held = 0 AND t.deleted = 0 AND t.held = 0 AND ${each} ORDER BY p.id DESC LIMIT ${PER_PAGE + 1} OFFSET ${(pageNo - 1) * PER_PAGE}`).bind(...words).all()).results;
+      }
+    }
+    const more = found.length > PER_PAGE;
+    const lit = (t) => { let h = esc(t); for (const w of words) h = h.replace(new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `\u0001${m}\u0002`); return h.replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>'); };
+    const piece = (body) => { const flat = body.replace(/\s+/g, ' '); const first = Math.min(...words.map((w) => { const i = flat.toLowerCase().indexOf(w); return i < 0 ? Infinity : i; })); const from = Number.isFinite(first) ? Math.max(0, first - 70) : 0; return `${from ? '…' : ''}${flat.slice(from, from + 220)}${flat.length > from + 220 ? '…' : ''}`; };
+    const link = (n, t) => `<a href="/forum/search?q=${encodeURIComponent(q)}&amp;page=${n}">${t}</a>`;
+    return page({ title: 'Search', user, crumbs: [['', 'Search']], status: error ? 429 : 200, headers: { 'x-robots-tag': 'noindex' },
+      body: `<h1>Search</h1><form class="fsearch" method="get">${field('Words to find', 'q', { value: q, required: false, max: 100 })}<button class="btn solid">Search</button></form>${note(error)}
+        ${!words.length ? (q ? '<p class="fempty">Use words of two letters or more.</p>' : '') : !found.length && !error ? '<p class="fempty">Nothing found. All the words must be in one post.</p>'
+          : `<ul class="flist">${found.slice(0, PER_PAGE).map((x) => `<li><a class="frow hit" href="/forum/t/${x.thread_id}#p${x.id}"><span class="ft"><b>${lit(x.title)}</b><small>${lit(piece(x.body))}</small></span><span class="fm">${esc(x.name)}</span><span class="fm">${day(x.created)}</span></a></li>`).join('')}</ul>`}
+        ${pageNo > 1 || more ? `<nav class="pager">${pageNo > 1 ? link(pageNo - 1, 'Newer') : ''}<span>Page ${pageNo}</span>${more ? link(pageNo + 1, 'Older') : ''}</nav>` : ''}` });
   }
 
   // ---- a member's page
@@ -462,7 +629,7 @@ export async function onRequest({ request, env, params }) {
       if (await hashPassword(String(form.get('leave')).slice(0, 200), user.pass_salt) !== user.pass_hash) leaveError = 'The password is not right. The account is not deleted.';
       else {
         await db.batch([
-          ...(form.get('posts') ? [db.prepare('UPDATE posts SET deleted = 1 WHERE user_id = ?').bind(user.id), db.prepare('UPDATE threads SET deleted = 1 WHERE user_id = ?').bind(user.id)] : []),
+          ...(form.get('posts') ? [...dropPictures(db, 'user_id = ?', user.id), db.prepare('UPDATE posts SET deleted = 1 WHERE user_id = ?').bind(user.id), db.prepare('UPDATE threads SET deleted = 1 WHERE user_id = ?').bind(user.id)] : []),
           db.prepare('DELETE FROM messages WHERE from_id = ?1 OR to_id = ?1').bind(user.id),
           db.prepare('DELETE FROM ignores WHERE user_id = ?1 OR ignored_id = ?1').bind(user.id),
           db.prepare('DELETE FROM reports WHERE reporter_id = ?').bind(user.id),
@@ -509,6 +676,7 @@ export async function onRequest({ request, env, params }) {
           db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
           db.prepare("UPDATE reports SET done = 1 WHERE (kind = 'post' AND target_id IN (SELECT id FROM posts WHERE user_id = ?1)) OR (kind = 'message' AND target_id IN (SELECT id FROM messages WHERE from_id = ?1))").bind(target.id),
           db.prepare('UPDATE posts SET deleted = 1 WHERE user_id = ?').bind(target.id),
+          ...dropPictures(db, 'user_id = ?', target.id),
           db.prepare('UPDATE threads SET deleted = 1 WHERE user_id = ?').bind(target.id),
           db.prepare('DELETE FROM messages WHERE from_id = ?').bind(target.id)]);
         return redirect('/forum/mod');
@@ -546,12 +714,13 @@ export async function onRequest({ request, env, params }) {
       JOIN messages m ON m.id = r.target_id JOIN users u ON u.id = m.from_id WHERE r.done = 0 AND r.kind = 'message' ORDER BY 1 LIMIT 50`).all()).results;
     const newest = (await db.prepare(`SELECT p.id, p.body, p.created, p.thread_id, u.id AS uid, u.name, t.title FROM posts p JOIN users u ON u.id = p.user_id JOIN threads t ON t.id = p.thread_id
       WHERE p.deleted = 0 AND p.held = 0 ORDER BY p.id DESC LIMIT 30`).all()).results;
+    const pictures = await picturesOf(db, [...held, ...newest, ...reported.filter((x) => x.kind === 'post')].map((x) => x.id));
     const find = url.searchParams.get('q') || '';
     const people = (await db.prepare('SELECT id, name, email, banned, post_count, created FROM users WHERE gone = 0 AND name LIKE ? ORDER BY id DESC LIMIT 50').bind(`%${find}%`).all()).results;
     const wipe = (x) => isMod(env, x.name) ? '' : `<a class="btn small" href="/forum/mod/wipe/${x.uid ?? x.id}">Remove everything by ${esc(x.name)}</a>`;
     const where = (x) => x.thread_id ? `in <a href="/forum/t/${x.thread_id}#p${x.id}">${esc(x.title)}</a>` : 'in a private message';
     const item = (x, extra, buttons) => `<li class="mitem"><header><a class="by" href="${member(x.name)}">${esc(x.name)}</a><span>${when(x.created)}, ${where(x)}</span></header>${extra}
-      <div class="pbody">${format(x.body)}</div><form class="modbar" method="post"><input type="hidden" name="back" value="mod">${buttons}${wipe(x)}</form></li>`;
+      <div class="pbody">${format(x.body)}${x.thread_id ? showPictures(pictures.get(x.id), x.name) : ''}</div><form class="modbar" method="post"><input type="hidden" name="back" value="mod">${buttons}${wipe(x)}</form></li>`;
     const del = (x) => `<button class="btn small" formaction="/forum/p/${x.id}/delete">Delete</button>`;
     return page({ title: 'Moderate', user, crumbs: [['', 'Moderate']],
       body: `<h1>Moderate</h1>${told ? `<p class="fnote">${esc(told)}</p>` : ''}

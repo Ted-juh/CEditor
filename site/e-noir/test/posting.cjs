@@ -30,8 +30,6 @@ const ok = (name, cond, extra = '') => console.log(cond ? '  ok  ' : 'FAIL  ', n
   ok('markup in a title is text', await p.locator('h1.ttitle b').count() === 0 && (await p.locator('h1.ttitle').textContent()).includes('<b>bold?</b>'));
   ok('a script in a post is text', await p.locator('.pbody script').count() === 0 && (await p.locator('.pbody').first().textContent()).includes('<script>'));
   ok('a code block is drawn', await p.locator('.pbody pre code').count() === 1 && await p.locator('.pbody p code').count() === 1);
-  await p.fill('[name=body]', 'Too fast.'); await p.click('#reply button.solid');
-  ok('a second post within 20 s is refused', (await p.locator('.fnote').textContent()).includes('Wait 20 seconds'));
 
   const c2 = await b.newContext({ viewport: { width: 1280, height: 800 } }); const q = await c2.newPage();
   await q.goto(B + '/forum/join'); await q.fill('[name=name]', 'michael'); await q.fill('[name=password]', 'another-long-password'); await q.click('button.solid');
@@ -42,6 +40,8 @@ const ok = (name, cond, extra = '') => console.log(cond ? '  ok  ' : 'FAIL  ', n
   ok('another user sees no moderator bar', await q.locator('.modbar').count() === 0);
   await q.fill('[name=body]', 'Yes, onPanelLoad works for that.\nI do the same on my JU-06A panel.'); await q.click('#reply button.solid'); await q.waitForURL(/#p\d+/);
   ok('a reply is added', await q.locator('.fpost').count() === 2);
+  await q.fill('[name=body]', 'Too fast.'); await q.click('#reply button.solid');
+  ok('a second post within 20 s is refused', (await q.locator('.fnote').textContent()).includes('Wait 20 seconds'));
   const r = await q.request.post(B + '/forum/t/1/mod', { form: { act: 'remove' }, headers: { origin: B } });
   ok('a user cannot moderate', r.status() === 403, String(r.status()));
   const x = await q.request.post(B + '/forum/t/1', { form: { body: 'cross-site' }, headers: { origin: 'https://evil.example' } });
@@ -49,7 +49,6 @@ const ok = (name, cond, extra = '') => console.log(cond ? '  ok  ' : 'FAIL  ', n
   const e = await q.request.get(B + '/forum/p/1/edit');
   ok('a user cannot edit someone else\'s post', e.status() === 403, String(e.status()));
 
-  await p.waitForTimeout(21000);
   await p.goto(t); await p.fill('[name=body]', 'Thanks. That solved it.'); await p.click('#reply button.solid'); await p.waitForURL(/#p\d+/);
   await p.locator('.fpost').nth(2).locator('a', { hasText: 'Edit' }).click();
   await p.fill('[name=body]', 'Thanks. That solved it. The panel now shows the sound that is in the synth.'); await p.click('button.solid'); await p.waitForURL(/#p\d+/);

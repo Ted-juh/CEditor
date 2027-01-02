@@ -294,3 +294,18 @@ a.frow:hover b{color:var(--amber)}
 .fcheck{display:flex;gap:10px;align-items:baseline;margin:0 0 18px;font-size:15px}.fcheck input{accent-color:var(--amber)}
 .ffoot{border-top:1px solid var(--line);margin-top:70px;padding:18px 0 0;font-size:13.5px}.ffoot a{color:var(--dim);text-decoration:none}.ffoot a:hover{color:var(--amber)}
 .legal h2{margin:48px 0 0}.legal p,.legal li{max-width:44em;color:var(--text)}.legal ul{padding-left:20px;margin:12px 0 0}.legal li{margin:0 0 8px}.legal a{color:var(--white)}
+
+/* forum: formatting, pictures, search */
+.pbody blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:2px solid var(--line2);color:var(--dim)}.pbody blockquote p{margin:0}
+.pbody ul,.pbody ol{margin:0 0 12px;padding-left:22px}.pbody li{margin:0 0 4px}
+.pbody strong{font-weight:500;color:var(--white)}
+.pics{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 12px}
+.pics a{display:block;border:1px solid var(--line);background:var(--panel);line-height:0}.pics a:hover{border-color:var(--amber)}
+.pics img{display:block;max-width:100%;max-height:420px;width:auto;height:auto}
+.pics a:not(:only-child) img{max-height:220px}
+.pics.edit label{display:block;font-size:13.5px;color:var(--dim)}.pics.edit img{max-height:110px;border:1px solid var(--line);margin-bottom:6px}.pics.edit span{display:flex;gap:6px;align-items:center}
+.ff input[type=file]{padding:8px;font-size:14px;color:var(--dim)}
+.ff input[type=file]::file-selector-button{font:400 11px var(--title);text-transform:uppercase;letter-spacing:.2em;background:none;color:var(--white);border:1px solid var(--line2);padding:8px 12px;margin-right:12px;cursor:pointer}
+.btn[disabled]{opacity:.5;cursor:wait}
+.frow.hit small{font-size:14.5px;line-height:1.5}
+mark{background:none;color:var(--amber)}
