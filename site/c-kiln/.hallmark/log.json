@@ -1,0 +1,35 @@
+[
+ {
+  "shape": "Split Studio",
+  "theme": "kiln",
+  "genre": "atmospheric",
+  "axes": "dark/high-contrast-serif/warm",
+  "hero": "Counter",
+  "nav": "banner over a retracting bar",
+  "footer": "letter close",
+  "imagery": "the product: real screens of HoSTage and Forger, built samples for INFOrmant, Interrogator and CONspire",
+  "photos": [],
+  "entry": "index.html",
+  "fingerprint": "split-studio/counter/banner-bar/letter-close/product/pinned",
+  "sections": [
+   "Hero (Counter, live MIDI monitor)",
+   "Pinned (four programs)",
+   "Showcase (HoSTage rack)",
+   "Rows (the chain, keyed by the ramp)",
+   "Band (before and after, slider)",
+   "Table (prices)",
+   "Band (download beside the mixer)",
+   "Footer (letter close)"
+  ],
+  "signature": "a live MIDI monitor in the hero that lists what a connected device sends",
+  "waived": [
+   "24b",
+   "44c"
+  ],
+  "draw": "28ba8f",
+  "job": "try",
+  "prompt": "Modus Operandi, a family of five MIDI programs with crime names; download a program",
+  "date": "2027-01-02",
+  "mode": "build"
+ }
+]

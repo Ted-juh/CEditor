@@ -1,0 +1,34 @@
+[
+ {
+  "shape": "Narrative Workflow",
+  "theme": "console",
+  "genre": "modern-minimal",
+  "axes": "dark/grotesk-sans/chromatic-amber",
+  "hero": "Index (swapped from Corridor)",
+  "nav": "edge-aligned",
+  "footer": "colophon block",
+  "imagery": "the product: live monitor in the hero, 6 of the owner's pictures, built profile sample",
+  "photos": [],
+  "entry": "index.html",
+  "fingerprint": "narrative-workflow/index/edge-aligned/colophon/console/graphite",
+  "sections": [
+   "Hero (live MIDI monitor)",
+   "Route diagram",
+   "Bytes reading",
+   "Split with before and after",
+   "Picture grid",
+   "Rows",
+   "Showcase",
+   "Split close",
+   "Footer"
+  ],
+  "signature": "a working MIDI monitor as the hero",
+  "waived": [
+   "44c"
+  ],
+  "prompt": "modus operandi console",
+  "draw": "b0c0de",
+  "date": "2027-01-02",
+  "mode": "build"
+ }
+]

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modus Operandi: five MIDI programs for Windows and Linux</title>
+<meta name="description" content="Five MIDI programs: a monitor, a device profile maker, a control designer, a panel builder and a live host. Three are free. For Windows and Linux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,500..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="btn skip" href="#main">Skip to the page</a>
+<div class="banner"><div class="container"><span>MIDI programs for Windows and Linux</span><span>Every name is a crime, every program does a MIDI job</span></div></div>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="index.html">Modus Operandi</a>
+    <nav aria-label="Main">
+      <a href="#programs">Programs</a>
+      <a href="#chain">How they connect</a>
+      <a class="keep" href="https://github.com/OWNER/modus-operandi-downloads/discussions" data-forum>Forum</a>
+      <a class="btn" href="downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="container">
+    <h1><span class="hero-fig">5</span> <span class="hero-words">MIDI programs. Three are free.</span></h1>
+    <div class="hero-foot">
+      <p class="lead">See, map, control and play your synths, on Windows and Linux.</p>
+      <div class="actions">
+        <a class="btn" href="downloads.html">Download a program</a>
+        <a href="https://github.com/OWNER/modus-operandi-downloads/discussions" data-forum>Ask on the forum</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wire" aria-labelledby="wire-h">
+  <div class="container">
+    <div>
+      <h2 id="wire-h">See what your keyboard sends</h2>
+      <p class="lead">Plug in a MIDI device. This page lists its messages, like INFOrmant does.</p>
+    </div>
+    <div>
+      <div class="wire-bar">
+        <div class="actions">
+          <button class="btn btn--quiet" id="connect" type="button">Connect a MIDI device</button>
+          <button class="btn btn--quiet" id="examples" type="button" hidden>Pause examples</button>
+        </div>
+        <p class="status" id="monitor-status" role="status">These are example messages. Connect a device to see your own.</p>
+      </div>
+    <table class="monitor" id="monitor">
+      <caption>Example messages</caption>
+      <colgroup><col class="c-time"><col class="c-ch"><col class="c-type"><col class="c-detail"><col></colgroup>
+      <thead><tr><th scope="col">Time</th><th scope="col">Ch</th><th scope="col">Message</th><th scope="col">Detail</th><th scope="col">Bytes</th></tr></thead>
+      <tbody>
+        <tr><td>00:00.500</td><td></td><td>SysEx</td><td>14 bytes</td><td>F0 41 10 00 00 41 12 10 00 01 0C 40 23 F7</td></tr>
+        <tr><td>00:00.400</td><td>1</td><td>Program change</td><td>program 12</td><td>C0 0B</td></tr>
+        <tr><td>00:00.300</td><td>1</td><td>Note off</td><td>C4</td><td>80 3C 00</td></tr>
+        <tr><td>00:00.200</td><td>1</td><td>Control change</td><td>CC 74 = 52</td><td>B0 4A 34</td></tr>
+        <tr><td>00:00.100</td><td>1</td><td>Control change</td><td>CC 74 = 38</td><td>B0 4A 26</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="section--s" id="programs" aria-labelledby="programs-h">
+  <div class="container">
+    <div class="opens head">
+      <h2 id="programs-h">The five programs</h2>
+    </div>
+    <ul class="entries">
+      <li class="entry">
+        <div><h3>INFOrmant</h3><span class="label">Passes on information.</span></div>
+        <p>A MIDI monitor. It shows every message a device sends.</p>
+        <div class="price">Free</div>
+      </li>
+      <li class="entry">
+        <div><h3>Interrogator</h3><span class="label">Asks until the synth talks.</span></div>
+        <p>Makes a device profile: what a synth understands.</p>
+        <div class="price">Free</div>
+      </li>
+      <li class="entry">
+        <div><h3>Forger</h3><span class="label">To make, and to fake.</span></div>
+        <p>Design knobs, sliders, buttons and whole control sets.</p>
+        <div class="price">Free</div>
+      </li>
+      <li class="entry">
+        <div><h3>CONspire</h3><span class="label">Con as in control.</span></div>
+        <p>Build a control panel for a synth and export it as a plugin or a standalone program.</p>
+        <div class="price">Free, or Pro €39.99 once</div>
+      </li>
+      <li class="entry">
+        <div><h3>HoSTage</h3><span class="label">Host as in plugin host.</span></div>
+        <p>Plays plugins and hardware synths live.</p>
+        <div class="price">Free, or Pro €29.99 once</div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="section--l" aria-labelledby="inside-h">
+  <div class="container">
+    <div class="opens head">
+      <h2 id="inside-h">Inside the programs</h2>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Screens">
+      <button class="tab" role="tab" type="button" id="tab-rack" aria-controls="panel-rack" aria-selected="true">HoSTage rack</button>
+      <button class="tab" role="tab" type="button" id="tab-controls" aria-controls="panel-controls" aria-selected="false">Forger controls</button>
+      <button class="tab" role="tab" type="button" id="tab-profile" aria-controls="panel-profile" aria-selected="false">Interrogator profile</button>
+    </div>
+    <figure class="panel shot" role="tabpanel" id="panel-rack" aria-labelledby="tab-rack">
+      <img src="img/hostage-rack.png" width="2792" height="1584" alt="HoSTage: a keyboard split at C3 above a rack of four parts, with a sound browser on the right" loading="lazy">
+      <figcaption>HoSTage. The keyboard with its splits and layers, the rack of parts and the sound browser.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-controls" aria-labelledby="tab-controls">
+      <div class="controls">
+        <img src="img/forger-arp.png" width="600" height="342" alt="An arpeggiator control" loading="lazy">
+        <img src="img/forger-envelope.png" width="680" height="382" alt="An envelope control" loading="lazy">
+        <img src="img/forger-matrix.png" width="640" height="482" alt="A matrix control" loading="lazy">
+        <img src="img/forger-drumpads.png" width="520" height="522" alt="A set of drum pads" loading="lazy">
+      </div>
+      <figcaption>Forger. An arpeggiator, an envelope, a matrix and drum pads made in the program.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
+      <div class="profile">
+        <p class="standfirst">One line of a device profile.</p>
+        <table class="spec">
+          <tr><th scope="row">Device</th><td>Roland GAIA SH-01</td></tr>
+          <tr><th scope="row">Parameter</th><td>Filter cutoff</td></tr>
+          <tr><th scope="row">Message</th><td>SysEx</td></tr>
+          <tr><th scope="row">Bytes</th><td>F0 41 10 00 00 41 12 10 00 01 0C vv cs F7</td></tr>
+          <tr><th scope="row">Range</th><td>0 to 127</td></tr>
+        </table>
+      </div>
+      <figcaption>Interrogator. In the bytes, vv is the value and cs is the checksum.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="chain" aria-labelledby="chain-h">
+  <div class="container">
+    <div class="opens head">
+      <h2 id="chain-h">From a synth to a live set</h2>
+    </div>
+    <div class="change">
+      <p class="standfirst">Before: a synth sends messages you cannot read.</p>
+      <p class="standfirst">After: you play it from a panel you built.</p>
+    </div>
+    <ol class="steps">
+      <li><h3>INFOrmant</h3><p>Shows the messages the synth sends.</p></li>
+      <li><h3>Interrogator</h3><p>Turns them into a device profile.</p></li>
+      <li><h3>CONspire</h3><p>Builds the panel with Forger’s controls. Exports VST3, CLAP and LV2.</p></li>
+      <li><h3>HoSTage</h3><p>Plays it live.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section--l close" aria-labelledby="close-h">
+  <div class="container">
+    <div class="opens">
+      <div>
+        <h2 id="close-h">Download for Windows or Linux</h2>
+        <p class="lead">The files are on GitHub. Questions go to the forum.</p>
+        <div class="actions">
+          <a class="btn" href="downloads.html">Downloads</a>
+          <a href="https://github.com/OWNER/modus-operandi-downloads/discussions" data-forum>Open the forum</a>
+        </div>
+        <p class="note">Plugins exported with free CONspire show a “Made with CONspire” splash and are for non-commercial use.</p>
+      </div>
+      <figure class="shot">
+        <img src="img/hostage-desk.png" width="1374" height="780" alt="HoSTage's mixer page" loading="lazy">
+        <figcaption>HoSTage. The mixer page.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="container">
+    <p class="standfirst">Five programs with a record. All of it is MIDI.</p>
+    <div class="foot-row">
+      <ul class="foot-links">
+        <li><a href="#programs">Programs</a></li>
+        <li><a href="downloads.html">Downloads</a></li>
+        <li><a href="https://github.com/OWNER/modus-operandi-downloads/discussions" data-forum>Forum</a></li>
+      </ul>
+      <p class="legal">Modus Operandi. Closed licence, the source code is not public.</p>
+    </div>
+  </div>
+</footer>
+<script type="module" src="js/site.js"></script>
+<script type="module" src="js/home.js"></script>
+</body>
+</html>
