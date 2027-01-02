@@ -92,18 +92,65 @@
 
 <section class="does2">
   <h2>What it does</h2>
-  <div class="row"><h3>Build the panel</h3><p>Lay out knobs, sliders, buttons and displays on a canvas. Tie each one to a parameter of the synth. Turning it sends the right MIDI message.</p></div>
-  <div class="row"><h3>Know the synth</h3><p>A device profile describes what a synth understands. CONspire comes with over a hundred, from Roland, Korg, Novation, Sequential and others. Interrogator makes a profile for a synth that has none.</p></div>
-  <div class="row"><h3>Play from the panel</h3><p>Chord pads, an arpeggiator, a ribbon keyboard, drum pads, a harmoniser and a phrase sequencer send notes. A transport follows MIDI clock or the DAW.</p>
+
+  <div class="row"><h3>Build the panel</h3>
+    <div><p>Lay out knobs, sliders, buttons and displays on a canvas. Tie each one to a parameter of the synth. Turning it sends the right MIDI message.</p>
+    <figure><a class="zoom" href="img/conspire-editor.webp"><img src="img/conspire-editor.webp" width="1600" height="880" loading="lazy" alt="The CONspire editor: the panel on a canvas at the left, the list of its parts in the middle, the properties of the chosen part at the right."></a>
+    <figcaption>The editor. Left: the panel. Middle: its parts. Right: the properties of the chosen part. Click to enlarge.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Know the synth</h3>
+    <div><p>A device profile describes what a synth understands. CONspire comes with over a hundred, from Roland, Korg, Novation, Sequential and others. Interrogator makes a profile for a synth that has none.</p>
+    <figure class="sheet">
+      <table>
+        <thead><tr><th>Parameter</th><th>Address</th><th>Values</th></tr></thead>
+        <tbody>
+        <tr><td>Filter Mode</td><td class="hx">10 00 01 0A</td><td>Bypass, LPF, HPF, BPF, PKG</td></tr>
+        <tr><td>Filter Slope</td><td class="hx">10 00 01 0B</td><td>-12 dB, -24 dB</td></tr>
+        <tr class="hit"><td>Filter Cutoff</td><td class="hx">10 00 01 0C</td><td>0 to 127</td></tr>
+        <tr><td>Filter Resonance</td><td class="hx">10 00 01 0F</td><td>0 to 127</td></tr>
+        <tr><td>Filter Env Attack Time</td><td class="hx">10 00 01 10</td><td>0 to 127</td></tr>
+        </tbody>
+      </table>
+      <p class="msg"><span>Cutoff set to 64 sends</span><code>F0 41 10 00 00 41 12 <b>10 00 01 0C</b> <b>40</b> 23 F7</code></p>
+      <figcaption>Five of the 882 parameters in the Roland GAIA SH-01 profile, and the message one of them sends.</figcaption>
+    </figure></div></div>
+
+  <div class="row"><h3>Play from the panel</h3>
+    <div><p>Chord pads, an arpeggiator, a ribbon keyboard, drum pads, a harmoniser and a phrase sequencer send notes. A transport follows MIDI clock or the DAW.</p>
     <div class="ctl">
-      <img src="img/control-arp.png" width="600" height="342" alt="The arpeggiator control" loading="lazy">
-      <img src="img/control-envelope.png" width="680" height="382" alt="The envelope control" loading="lazy">
-      <img src="img/control-matrix.png" width="640" height="482" alt="The modulation matrix control" loading="lazy">
-      <img src="img/control-drumpads.png" width="520" height="522" alt="The drum pads control" loading="lazy">
-    </div></div>
-  <div class="row"><h3>Script it</h3><p>Give a panel its own behaviour in Lua, JavaScript, TypeScript, Python, C++, C# or Java. All seven use the same functions.</p></div>
-  <div class="row"><h3>Export it</h3><p>Export the panel as a VST3, CLAP or LV2 plugin, or as a standalone program. The hardware synth then sits in a DAW session like a plugin.</p></div>
-  <div class="row"><h3>Works with</h3><p><a href="index.html#forger">Forger</a> makes the controls. <a href="index.html#interrogator">Interrogator</a> makes the device profiles. <a href="index.html#informant">INFOrmant</a> shows the MIDI. <a href="index.html#hostage">HoSTage</a> plays the finished panel live. CONspire holds the first three as modules.</p></div>
+      <figure><img src="img/control-arp.png" width="600" height="342" alt="The arpeggiator control" loading="lazy"><figcaption>Arpeggiator</figcaption></figure>
+      <figure><img src="img/control-envelope.png" width="680" height="382" alt="The envelope control" loading="lazy"><figcaption>Envelope</figcaption></figure>
+      <figure><img src="img/control-matrix.png" width="640" height="482" alt="The modulation matrix control" loading="lazy"><figcaption>Modulation matrix</figcaption></figure>
+      <figure><img src="img/control-drumpads.png" width="520" height="522" alt="The drum pads control" loading="lazy"><figcaption>Drum pads</figcaption></figure>
+    </div></div></div>
+
+  <div class="row"><h3>Script it</h3>
+    <div><p>Give a panel its own behaviour in Lua, JavaScript, TypeScript, Python, C++, C# or Java. All seven use the same functions.</p>
+    <figure><a class="zoom" href="img/conspire-script.webp"><img src="img/conspire-script.webp" width="1600" height="862" loading="lazy" alt="The script editor: the panel's scripts in a list at the left, the code of one in the middle, the list of functions at the right."></a>
+    <figcaption>The script editor. Left: the panel's scripts. Middle: the code. Right: the functions a script can call. Click to enlarge.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Export it</h3>
+    <div class="two"><div><p>Export the panel as a VST3, CLAP or LV2 plugin, or as a standalone program. The hardware synth then sits in a DAW session like a plugin.</p>
+      <ol class="steps"><li>Name the plugin and its maker</li><li>Choose the formats</li><li>Press Export Plugin</li></ol></div>
+    <figure><img src="img/conspire-export.webp" width="600" height="832" loading="lazy" alt="The export settings: the Export Plugin button, plugin name, version, vendor, and the options below.">
+    <figcaption>The export settings of a panel.</figcaption></figure></div></div>
+
+  <div class="row"><h3>Works with</h3>
+    <div><p>CONspire holds Forger, Interrogator and INFOrmant as modules. HoSTage plays the finished panel live.</p>
+    <div class="flow">
+      <div class="in">
+        <a href="index.html#forger"><b>Forger</b><span>makes the controls</span></a>
+        <a href="index.html#interrogator"><b>Interrogator</b><span>makes the device profile</span></a>
+        <a href="index.html#informant"><b>INFOrmant</b><span>shows the MIDI</span></a>
+      </div>
+      <svg class="arr br" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H30V100H0M0 60H60" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+      <div class="mid"><b>CONspire</b><span>builds the panel</span></div>
+      <svg class="arr" viewBox="0 0 60 120" aria-hidden="true"><path d="M0 60H54M46 52l8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <div class="outs">
+        <div><b>Plugin</b><span>VST3, CLAP, LV2, standalone</span></div>
+        <a href="index.html#hostage"><b>HoSTage</b><span>plays it live</span></a>
+      </div>
+    </div></div></div>
 </section>
 
 <section class="ed" id="editions">
