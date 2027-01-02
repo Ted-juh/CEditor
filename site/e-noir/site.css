@@ -42,6 +42,7 @@ h1{margin:0;font:200 48px/1.05 var(--title);text-transform:uppercase;letter-spac
 .wires path{fill:none;stroke:var(--amber);stroke-width:1.5;opacity:.3;transition:opacity .25s}
 .wires path.on{opacity:1;stroke-width:2}
 .plug .pin{opacity:.45;transition:opacity .25s}.plug .pin.on{opacity:1}
+.plug-m{display:none}
 .face{position:absolute;left:112px;top:186px;width:196px;height:188px;display:flex;flex-direction:column;justify-content:center;gap:12px;transition:opacity .18s}
 .face.out{opacity:0}
 .face .fc{font:400 11px var(--title);text-transform:uppercase;letter-spacing:.24em;color:var(--amber);margin:0 0 2px}
@@ -96,11 +97,16 @@ h1{margin:0;font:200 48px/1.05 var(--title);text-transform:uppercase;letter-spac
 
 @media (max-width:980px){
   .top,.hero,.index{padding-left:22px;padding-right:22px}
-  .top nav{gap:18px}.top nav a:first-child{display:none}
+  .top nav{gap:16px}.top nav a:first-child{display:none}.brand{letter-spacing:.18em;gap:10px}.top nav a{letter-spacing:.16em}
   h1{font-size:30px;letter-spacing:.08em}
   .title,.side{display:block}.sum{margin:14px 0 18px}
   .board{display:block;height:auto;margin-left:0}.plug,.face{display:none}.js .cats a:not(.on) .cn{color:var(--white)}
-  .cats a{padding:18px 0 18px 40px}.cats a::before{display:none}.cats .mark{display:block;position:absolute;left:0;top:22px}.cp{text-align:left;grid-column:1/-1}
+  .plug-m{display:block;position:absolute;left:0;top:0;width:300px;height:780px;pointer-events:none}
+  .plug-m .wires path{opacity:1;stroke-width:1.5}.plug-m .pin{opacity:1}
+  .cats{display:block;padding-top:340px}
+  .cats a{display:flex;flex-direction:column;justify-content:center;height:88px;padding:0 0 0 64px}
+  .cats a::before{display:none}.cats li+li a{border-top:0}
+  .cn{font-size:19px;letter-spacing:.16em}.cm{font-size:14px;line-height:1.35}.cp{text-align:left;font-size:12px;align-self:auto}
   .tap{grid-template-columns:minmax(0,1fr);gap:24px;padding:56px 22px 0}
   .group{grid-template-columns:minmax(0,1fr);gap:18px}
   .file{grid-template-columns:minmax(0,1fr) auto;gap:6px 16px}
@@ -111,6 +117,6 @@ h1{margin:0;font:200 48px/1.05 var(--title);text-transform:uppercase;letter-spac
 
 .mark{width:22px;height:22px;color:var(--dim);flex:none}
 .rd{fill:var(--amber)}.pr{fill:#0b0d10}
-.brand{display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:14px;white-space:nowrap}
 .gno{display:flex;align-items:center;gap:12px}
 .gno .mark{width:26px;height:26px}

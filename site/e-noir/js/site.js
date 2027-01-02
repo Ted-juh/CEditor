@@ -45,9 +45,9 @@ if (scenes.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches
 document.documentElement.classList.add('js');
 const face = document.getElementById('face');
 const catLinks = [...document.querySelectorAll('.cats a')];
-const wires = [...document.querySelectorAll('.wires path')];
-const pins = [...document.querySelectorAll('.plug circle[r="8"]')];
-pins.forEach((p) => p.classList.add('pin'));
+const big = document.querySelector('svg.plug');
+const wires = [...big.querySelectorAll('.wires path')];
+const pins = [...big.querySelectorAll('.pin')];
 let shown = -1, swap = 0;
 const fill = (i) => {
   const group = document.querySelector(catLinks[i].getAttribute('href'));
