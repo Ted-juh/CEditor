@@ -58,7 +58,7 @@ const fill = (i) => {
   face.append(el('p', 'fc', catLinks[i].querySelector('.cn').textContent));
   if (!files.length) face.append(el('p', 'fn', 'Nothing released yet.'));
   for (const f of files) {
-    const a = el('a'); a.href = '#' + f.id;
+    const a = el('a'); const page = f.querySelector('h4 a'); a.href = page ? page.getAttribute('href') : '#' + f.id;
     a.append(el('b', '', f.querySelector('h4').textContent));
     const line = el('span');
     line.append(el('em', '', f.querySelector('.what').textContent), el('i', '', f.querySelector('.price').textContent.replace(/, or .*/, ' / Pro')));
