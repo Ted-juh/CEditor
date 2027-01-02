@@ -13,12 +13,28 @@ not published.
    Put the id it prints in `wrangler.toml` (`database_id`), then:
    `npx wrangler d1 migrations apply modus-operandi-forum --remote`
    Run that last command again after an update that adds a file to `migrations/`.
-3. In `wrangler.toml`, set `FORUM_MODS` to your forum name, for example `FORUM_MODS = "Michael"`.
-   Then join the forum under that name. A moderator can pin, lock and remove threads, delete any
-   post, block a person, and give a person a new password.
-4. Against spam robots, optional and free: make a Turnstile widget in the dashboard, put its site
-   key in `wrangler.toml` (`TURNSTILE_SITE_KEY`), and store its secret with
-   `npx wrangler pages secret put TURNSTILE_SECRET`. Joining then asks for the check.
+3. Join the forum under the name you want. Then set `FORUM_MODS` in `wrangler.toml` to that name,
+   for example `FORUM_MODS = "Michael"`. Do it in this order: whoever holds a name on that list is
+   a moderator, so the name must be yours before it is listed. If a moderator ever deletes their
+   account, take the name off the list.
+4. Against robots, free: make a Turnstile widget in the dashboard, put its site key in
+   `wrangler.toml` (`TURNSTILE_SITE_KEY`), and store its secret with
+   `npx wrangler pages secret put TURNSTILE_SECRET`. Joining then asks for the check. Do this
+   before the forum is announced.
+5. `npx wrangler pages secret put FORUM_SECRET`, and type any long random text.
+
+## Moderating
+
+The **Moderate** link in the forum's menu shows a number when something waits. Its page has:
+
+- **Waiting for approval.** A new member's first post, and a post with a link by someone with
+  fewer than three posts, show to nobody else until you approve them. Approving one post makes the
+  member trusted: their next posts show at once.
+- **Reported.** Every post and every received private message has a Report link. A reported
+  message is the only private message a moderator ever sees.
+- **Newest posts**, to read along.
+- **People**: block, give a new password, or **remove everything by** a person, which blocks
+  them and removes all their posts, threads and sent messages after one confirmation.
 
 ## Try it on your own computer
 
@@ -26,6 +42,8 @@ not published.
 npx wrangler d1 migrations apply modus-operandi-forum --local
 npx wrangler pages dev --binding FORUM_MODS=Michael
 ```
+
+`test/` holds the browser tests; its first lines say how to run them.
 
 Then open http://localhost:8788.
 
@@ -35,8 +53,14 @@ Then open http://localhost:8788.
   scripts cannot read; the database holds only the token's hash.
 - Posts are plain text. What a visitor writes is never put in a page as HTML.
 - A form is accepted only from the site's own pages.
-- Two posts by one person are at least 20 seconds apart, and a person's first three posts cannot
-  hold links.
+- Two posts by one person are at least 20 seconds apart. A new member's first post waits for a
+  moderator, and so does a post with a link by someone with fewer than three posts. A new member
+  cannot start a private conversation before that first approval.
+- Five wrong passwords lock a name for 15 minutes, and one network address gets 30 wrong tries an
+  hour. One address can make three accounts an hour. The address is stored only as a hash, for a
+  day.
+- A member can delete their own account on the Account page. `public/privacy.html` says what is
+  stored.
 - Private messages are between two members. No page shows them to anyone else, moderators
   included. A member can ignore another, who can then no longer write to them. One person can
   write to ten new people a day.

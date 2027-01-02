@@ -7,6 +7,7 @@
 //   /forum/p/<id>/edit     edit a post         /forum/p/<id>/delete  delete it
 //   /forum/u/<name>        a member's page     /forum/messages       your private messages
 //   /forum/messages/<name> the messages between you and one member
+//   /forum/report/post/<id>, /forum/report/message/<id>   tell the moderators
 //   /forum/join, /login, /logout, /account     /forum/mod            for moderators
 //
 // Posts are plain text. Nothing a visitor writes is ever put in a page as HTML: it is escaped, then
@@ -16,6 +17,11 @@ const PER_PAGE = 25;
 const SESSION_DAYS = 30;
 const POST_GAP_SECONDS = 20;        // between two posts of one user
 const LINKS_AFTER_POSTS = 3;        // a new user's first posts may not hold links: spam is links
+const HELD_AT_ONCE = 3;               // posts of one person that may wait for a moderator
+const LOGIN_TRIES = 5;                // wrong passwords in a row before a name is locked
+const LOCK_MINUTES = 15;
+const WRONG_AN_HOUR = 30;             // wrong passwords from one network address
+const REPORTS_A_DAY = 20;
 const NEW_PEOPLE_A_DAY = 10;        // how many people one person may write to for the first time in a day
 const HASH_ROUNDS = 100000;         // PBKDF2; the most Workers allows
 
@@ -26,6 +32,17 @@ const when = (iso) => iso ? `${day(iso)}, ${iso.slice(11, 16)} UTC` : '';
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 const member = (name) => `/forum/u/${encodeURIComponent(name)}`;
+const modNames = (env) => String(env.FORUM_MODS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+const isMod = (env, name) => modNames(env).includes(String(name).toLowerCase());
+// A new member's first post waits for a moderator, unless FORUM_APPROVE_FIRST is "0".
+const approveFirst = (env) => String(env.FORUM_APPROVE_FIRST ?? '1') !== '0';
+const joinsAnHour = (env) => parseInt(env.FORUM_JOINS_PER_HOUR || '3', 10) || 3;
+const hasLink = (t) => /https?:\/\/|www\./i.test(t);
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+// The visitor's network address, hashed: enough to count by, not the address itself.
+const ipHash = (request, env) => sha(`${request.headers.get('cf-connecting-ip') || 'local'}|${env.FORUM_SECRET || ''}`);
+const tries = async (db, ip, kind, ms) => (await db.prepare('SELECT COUNT(*) AS n FROM attempts WHERE ip_hash = ? AND kind = ? AND at > ?').bind(ip, kind, ago(ms)).first()).n;
+const mark = (db, ip, kind) => db.prepare('INSERT INTO attempts (ip_hash, kind, at) VALUES (?, ?, ?)').bind(ip, kind, now()).run();
 const random = (bytes = 32) => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 
 async function hashPassword(password, salt) {
@@ -50,7 +67,7 @@ function format(body) {
 function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
   const trail = [['/forum', 'Forum'], ...crumbs].map(([href, text]) => href ? `<a href="${href}">${esc(text)}</a>` : `<span>${esc(text)}</span>`).join('<i>/</i>');
   const who = user
-    ? `<a class="me" href="${member(user.name)}">${esc(user.name)}${user.mod ? ' (moderator)' : ''}</a><a href="/forum/messages"${user.unread ? ' class="new"' : ''}>Messages${user.unread ? ` (${user.unread})` : ''}</a><a href="/forum/account">Account</a>${user.mod ? '<a href="/forum/mod">Moderate</a>' : ''}<form method="post" action="/forum/logout"><button class="linkish">Log out</button></form>`
+    ? `<a class="me" href="${member(user.name)}">${esc(user.name)}${user.mod ? ' (moderator)' : ''}</a><a href="/forum/messages"${user.unread ? ' class="new"' : ''}>Messages${user.unread ? ` (${user.unread})` : ''}</a><a href="/forum/account">Account</a>${user.mod ? `<a href="/forum/mod"${user.queue ? ' class="new"' : ''}>Moderate${user.queue ? ` (${user.queue})` : ''}</a>` : ''}<form method="post" action="/forum/logout"><button class="linkish">Log out</button></form>`
     : `<a href="/forum/login">Log in</a><a href="/forum/join">Join</a>`;
   const html = `<!doctype html>
 <html lang="en">
@@ -71,6 +88,7 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
 <main class="prog fmain">
   <div class="fbar"><nav class="crumbs" aria-label="Where you are">${trail}</nav><div class="who">${who}</div></div>
   ${body}
+  <footer class="ffoot"><a href="/privacy.html">Privacy</a></footer>
 </main>
 </body>
 </html>`;
@@ -92,9 +110,10 @@ async function currentUser(request, env) {
   if (!token) return null;
   const row = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?').bind(await sha(token), now()).first();
   if (!row || row.banned) return null;
-  const mods = String(env.FORUM_MODS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+  const mod = isMod(env, row.name);
   const unread = (await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE to_id = ? AND seen = 0').bind(row.id).first()).n;
-  return { ...row, unread, mod: mods.includes(row.name.toLowerCase()) };
+  const queue = !mod ? 0 : (await env.DB.prepare('SELECT (SELECT COUNT(*) FROM posts WHERE held = 1 AND deleted = 0) + (SELECT COUNT(*) FROM reports WHERE done = 0) AS n').first()).n;
+  return { ...row, unread, queue, mod, trusted: !!row.trusted || mod };
 }
 async function startSession(env, userId) {
   const token = random();
@@ -114,13 +133,24 @@ async function humanCheck(env, form, request) {
 const turnstile = (env) => env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET
   ? `<div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITE_KEY)}" data-theme="dark"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : '';
 
-/** Why this user may not post this text now, or ''. */
+const tooSoon = (user) => user.last_post_at && Date.now() - Date.parse(user.last_post_at) < POST_GAP_SECONDS * 1000 ? `Wait ${POST_GAP_SECONDS} seconds between two posts.` : '';
+/** Why this user may not send this private message now, or ''. */
 function refusePost(user, text) {
-  if (user.last_post_at && Date.now() - Date.parse(user.last_post_at) < POST_GAP_SECONDS * 1000) return `Wait ${POST_GAP_SECONDS} seconds between two posts.`;
-  if (user.post_count < LINKS_AFTER_POSTS && !user.mod && /https?:\/\/|www\./i.test(text)) return `Your first ${LINKS_AFTER_POSTS} posts cannot hold links. This keeps spam out.`;
+  if (tooSoon(user)) return tooSoon(user);
+  if (user.post_count < LINKS_AFTER_POSTS && !user.mod && hasLink(text)) return `Your first ${LINKS_AFTER_POSTS} posts cannot hold links. This keeps spam out.`;
   return '';
 }
-const stamp = (env, user, at) => env.DB.prepare('UPDATE users SET post_count = post_count + 1, last_post_at = ? WHERE id = ?').bind(at, user.id);
+/** Why this user may not post in the forum now, or ''. */
+async function refuse(db, user) {
+  if (tooSoon(user)) return tooSoon(user);
+  if (user.mod) return '';
+  const waiting = (await db.prepare('SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND held = 1 AND deleted = 0').bind(user.id).first()).n;
+  return waiting >= HELD_AT_ONCE ? 'Your earlier posts are still waiting for a moderator. Post again once they are approved.' : '';
+}
+/** A post waits for a moderator when its writer is new, or has few posts and put a link in it. */
+const mustHold = (env, user, text) => !user.mod && ((approveFirst(env) && !user.trusted) || (user.post_count < LINKS_AFTER_POSTS && hasLink(text))) ? 1 : 0;
+const stamp = (env, user, at, held = 0) => env.DB.prepare(held ? 'UPDATE users SET last_post_at = ? WHERE id = ?' : 'UPDATE users SET post_count = post_count + 1, last_post_at = ? WHERE id = ?').bind(at, user.id);
+const waitNote = '<p class="fnote">Waiting for a moderator. Until it is approved, only you and the moderators see this.</p>';
 
 // --------------------------------------------------------------------------------------------- forms
 const field = (label, name, { type = 'text', value = '', hint = '', max = 80, auto = 'off', required = true } = {}) =>
@@ -139,18 +169,20 @@ export async function onRequest({ request, env, params }) {
   if (post && request.headers.get('origin') !== url.origin) return new Response('Forbidden', { status: 403 });
 
   const user = await currentUser(request, env);
-  const form = post ? await request.formData() : null;
+  // A post with no form in it is read as an empty form, not as a crash.
+  const form = post ? await request.formData().catch(() => new FormData()) : null;
   const text = (name, max) => String(form?.get(name) ?? '').trim().slice(0, max);
   const pageNo = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
   const db = env.DB;
   const [a, b, c] = path;
+  const loginFirst = () => redirect(`/forum/login?next=${encodeURIComponent(url.pathname)}`);
 
   // ---- front page
   if (!a) {
-    const cats = (await db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM threads t WHERE t.category_id = c.id AND t.deleted = 0) AS threads,
-      (SELECT MAX(t.last_post_at) FROM threads t WHERE t.category_id = c.id AND t.deleted = 0) AS last FROM categories c ORDER BY c.position`).all()).results;
+    const cats = (await db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM threads t WHERE t.category_id = c.id AND t.deleted = 0 AND t.held = 0) AS threads,
+      (SELECT MAX(t.last_post_at) FROM threads t WHERE t.category_id = c.id AND t.deleted = 0 AND t.held = 0) AS last FROM categories c ORDER BY c.position`).all()).results;
     const recent = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, c.title AS cat, u.name FROM threads t
-      JOIN categories c ON c.id = t.category_id JOIN users u ON u.id = t.last_user_id WHERE t.deleted = 0 ORDER BY t.last_post_at DESC LIMIT 8`).all()).results;
+      JOIN categories c ON c.id = t.category_id JOIN users u ON u.id = t.last_user_id WHERE t.deleted = 0 AND t.held = 0 ORDER BY t.last_post_at DESC LIMIT 8`).all()).results;
     const body = `<h1>Forum</h1>
       <p class="plead">Questions, answers and things to share about the Modus Operandi programs. Reading is open to everyone. To write, make an account: a name and a password are enough.</p>
       <h2>Categories</h2>
@@ -166,25 +198,26 @@ export async function onRequest({ request, env, params }) {
     if (!cat) return problem(user, 404, 'No such category', 'This category does not exist.');
     const crumbs = [[`/forum/c/${cat.slug}`, cat.title]];
     if (c === 'new') {
-      if (!user) return redirect(`/forum/login?next=${encodeURIComponent(url.pathname)}`);
+      if (!user) return loginFirst();
       let error = '';
       const title = text('title', 120), bodyText = text('body', 20000);
       if (post) {
-        error = title.length < 4 ? 'Give the thread a title of at least four letters.' : bodyText.length < 2 ? 'Write something first.' : refusePost(user, `${title} ${bodyText}`);
+        error = title.length < 4 ? 'Give the thread a title of at least four letters.' : bodyText.length < 2 ? 'Write something first.' : await refuse(db, user);
         if (!error) {
           const at = now();
-          const made = await db.prepare('INSERT INTO threads (category_id, user_id, title, created, last_post_at, last_user_id) VALUES (?, ?, ?, ?, ?, ?)').bind(cat.id, user.id, title, at, at, user.id).run();
+          const held = mustHold(env, user, `${title} ${bodyText}`);
+          const made = await db.prepare('INSERT INTO threads (category_id, user_id, title, created, last_post_at, last_user_id, held) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(cat.id, user.id, title, at, at, user.id, held).run();
           const id = made.meta.last_row_id;
-          await db.batch([db.prepare('INSERT INTO posts (thread_id, user_id, body, created) VALUES (?, ?, ?, ?)').bind(id, user.id, bodyText, at), stamp(env, user, at)]);
+          await db.batch([db.prepare('INSERT INTO posts (thread_id, user_id, body, created, held) VALUES (?, ?, ?, ?, ?)').bind(id, user.id, bodyText, at, held), stamp(env, user, at, held)]);
           return redirect(`/forum/t/${id}`);
         }
       }
       return page({ title: `New thread in ${cat.title}`, user, crumbs: [...crumbs, ['', 'New thread']], status: error ? 400 : 200,
         body: `<h1>New thread</h1>${note(error)}<form class="fform" method="post">${field('Title', 'title', { value: title, max: 120 })}${area('Your message', 'body', bodyText)}<button class="btn solid">Post the thread</button></form>` });
     }
-    const total = (await db.prepare('SELECT COUNT(*) AS n FROM threads WHERE category_id = ? AND deleted = 0').bind(cat.id).first()).n;
+    const total = (await db.prepare('SELECT COUNT(*) AS n FROM threads WHERE category_id = ? AND deleted = 0 AND held = 0').bind(cat.id).first()).n;
     const rows = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, t.pinned, t.locked, u.name FROM threads t JOIN users u ON u.id = t.last_user_id
-      WHERE t.category_id = ? AND t.deleted = 0 ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?`).bind(cat.id, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
+      WHERE t.category_id = ? AND t.deleted = 0 AND t.held = 0 ORDER BY t.pinned DESC, t.last_post_at DESC LIMIT ? OFFSET ?`).bind(cat.id, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
     return page({ title: cat.title, user, crumbs: [['', cat.title]],
       body: `<div class="fhead"><div><h1>${esc(cat.title)}</h1><p class="plead">${esc(cat.about)}</p></div><a class="btn solid" href="/forum/c/${cat.slug}/new">New thread</a></div>
         ${rows.length ? `<ul class="flist">${rows.map(threadRow).join('')}</ul>` : '<p class="fempty">No threads here yet. Start the first one.</p>'}${pager(`/forum/c/${cat.slug}`, pageNo, total)}` });
@@ -193,7 +226,7 @@ export async function onRequest({ request, env, params }) {
   // ---- a thread: read it, reply, moderate
   if (a === 't' && /^\d+$/.test(b || '')) {
     const thread = await db.prepare('SELECT t.*, c.slug, c.title AS cat FROM threads t JOIN categories c ON c.id = t.category_id WHERE t.id = ?').bind(b).first();
-    if (!thread || (thread.deleted && !user?.mod)) return problem(user, 404, 'No such thread', 'This thread does not exist, or was removed.');
+    if (!thread || (thread.deleted && !user?.mod) || (thread.held && !user?.mod && user?.id !== thread.user_id)) return problem(user, 404, 'No such thread', 'This thread does not exist, or was removed.');
     if (post && c === 'mod') {
       if (!user?.mod) return problem(user, 403, 'Not allowed', 'Only a moderator can do this.');
       const act = text('act', 20);
@@ -204,40 +237,55 @@ export async function onRequest({ request, env, params }) {
     let error = '';
     const reply = text('body', 20000);
     if (post) {
-      if (!user) return redirect(`/forum/login?next=${encodeURIComponent(url.pathname)}`);
-      error = thread.locked && !user.mod ? 'This thread is locked.' : reply.length < 2 ? 'Write something first.' : refusePost(user, reply);
+      if (!user) return loginFirst();
+      error = thread.locked && !user.mod ? 'This thread is locked.' : thread.held && !user.mod ? 'This thread is waiting for a moderator.' : reply.length < 2 ? 'Write something first.' : await refuse(db, user);
       if (!error) {
         const at = now();
-        const made = await db.prepare('INSERT INTO posts (thread_id, user_id, body, created) VALUES (?, ?, ?, ?)').bind(thread.id, user.id, reply, at).run();
-        await db.batch([db.prepare('UPDATE threads SET reply_count = reply_count + 1, last_post_at = ?, last_user_id = ? WHERE id = ?').bind(at, user.id, thread.id), stamp(env, user, at)]);
+        const held = mustHold(env, user, reply);
+        const made = await db.prepare('INSERT INTO posts (thread_id, user_id, body, created, held) VALUES (?, ?, ?, ?, ?)').bind(thread.id, user.id, reply, at, held).run();
+        await db.batch(held ? [stamp(env, user, at, 1)] : [db.prepare('UPDATE threads SET reply_count = reply_count + 1, last_post_at = ?, last_user_id = ? WHERE id = ?').bind(at, user.id, thread.id), stamp(env, user, at)]);
         const last = Math.ceil((thread.reply_count + 2) / PER_PAGE);
         return redirect(`/forum/t/${thread.id}${last > 1 ? `?page=${last}` : ''}#p${made.meta.last_row_id}`);
       }
     }
     const total = thread.reply_count + 1;
-    const posts = (await db.prepare('SELECT p.*, u.name, u.post_count FROM posts p JOIN users u ON u.id = p.user_id WHERE p.thread_id = ? ORDER BY p.id LIMIT ? OFFSET ?').bind(thread.id, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
+    const posts = (await db.prepare('SELECT p.*, u.name, u.post_count FROM posts p JOIN users u ON u.id = p.user_id WHERE p.thread_id = ?1 AND (p.held = 0 OR p.user_id = ?2 OR ?3 = 1) ORDER BY p.id LIMIT ?4 OFFSET ?5').bind(thread.id, user?.id ?? 0, user?.mod ? 1 : 0, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results;
     const modBar = user?.mod ? `<form class="modbar" method="post" action="/forum/t/${thread.id}/mod">${[[thread.pinned ? 'unpin' : 'pin', thread.pinned ? 'Unpin' : 'Pin'], [thread.locked ? 'unlock' : 'lock', thread.locked ? 'Unlock' : 'Lock'], [thread.deleted ? 'restore' : 'remove', thread.deleted ? 'Restore' : 'Remove thread']].map(([v, t]) => `<button class="btn small" name="act" value="${v}">${t}</button>`).join('')}</form>` : '';
     const list = posts.map((p) => {
       const mine = user && (user.id === p.user_id || user.mod);
-      const tools = mine && !p.deleted ? `<span class="ptools"><a href="/forum/p/${p.id}/edit">Edit</a><form method="post" action="/forum/p/${p.id}/delete"><button class="linkish">Delete</button></form></span>` : '';
-      return `<article class="fpost" id="p${p.id}"><header><a class="by" href="${member(p.name)}">${esc(p.name)}</a><span>${when(p.created)}${p.edited ? `, edited ${day(p.edited)}` : ''}</span>${tools}</header>
-        <div class="pbody">${p.deleted ? '<p class="gone">This post was removed.</p>' : format(p.body)}</div></article>`;
+      const tools = p.deleted ? '' : `<span class="ptools">${p.held && user?.mod ? `<form method="post" action="/forum/p/${p.id}/approve"><button class="linkish ok">Approve</button></form>` : ''}${mine ? `<a href="/forum/p/${p.id}/edit">Edit</a><form method="post" action="/forum/p/${p.id}/delete"><button class="linkish">Delete</button></form>` : ''}${user && user.id !== p.user_id && !p.held ? `<a href="/forum/report/post/${p.id}">Report</a>` : ''}</span>`;
+      return `<article class="fpost${p.held ? ' held' : ''}" id="p${p.id}"><header><a class="by" href="${member(p.name)}">${esc(p.name)}</a><span>${when(p.created)}${p.edited ? `, edited ${day(p.edited)}` : ''}</span>${tools}</header>
+        ${p.held && !p.deleted ? waitNote : ''}<div class="pbody">${p.deleted ? '<p class="gone">This post was removed.</p>' : format(p.body)}</div></article>`;
     }).join('');
     const box = thread.locked && !user?.mod ? '<p class="fempty">This thread is locked. No new replies.</p>'
       : user ? `<form class="fform" method="post" id="reply">${note(error)}${area('Your reply', 'body', error ? reply : '')}<button class="btn solid">Post the reply</button></form>`
       : `<p class="fempty"><a href="/forum/login?next=${encodeURIComponent(url.pathname)}">Log in</a> or <a href="/forum/join">join</a> to reply.</p>`;
     return page({ title: thread.title, user, crumbs: [[`/forum/c/${thread.slug}`, thread.cat], ['', thread.title]], status: error ? 400 : 200,
-      body: `<h1 class="ttitle">${esc(thread.title)}</h1><p class="tmeta">${[thread.pinned && 'Pinned', thread.locked && 'Locked', thread.deleted && 'Removed'].filter(Boolean).join(', ')}</p>${modBar}${list}${pager(`/forum/t/${thread.id}`, pageNo, total)}${box}` });
+      body: `<h1 class="ttitle">${esc(thread.title)}</h1><p class="tmeta">${[thread.pinned && 'Pinned', thread.locked && 'Locked', thread.deleted && 'Removed', thread.held && 'Waiting for a moderator'].filter(Boolean).join(', ')}</p>${modBar}${list}${pager(`/forum/t/${thread.id}`, pageNo, total)}${box}` });
   }
 
   // ---- a post: edit, delete
-  if (a === 'p' && /^\d+$/.test(b || '') && (c === 'edit' || c === 'delete')) {
-    const p = await db.prepare('SELECT p.*, t.title, t.locked FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.id = ?').bind(b).first();
+  if (a === 'p' && /^\d+$/.test(b || '') && (c === 'edit' || c === 'delete' || c === 'approve')) {
+    const p = await db.prepare('SELECT p.*, t.title, t.locked, t.held AS thread_held, (SELECT MIN(id) FROM posts WHERE thread_id = p.thread_id) AS first_id FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.id = ?').bind(b).first();
     if (!p || p.deleted) return problem(user, 404, 'No such post', 'This post does not exist, or was removed.');
     if (!user || (user.id !== p.user_id && !user.mod)) return problem(user, 403, 'Not allowed', 'You can only change your own posts.');
+    const back = form?.get('back') === 'mod' ? '/forum/mod' : `/forum/t/${p.thread_id}#p${p.id}`;
+    const first = p.id === p.first_id;
+    if (c === 'approve') {
+      if (!user.mod) return problem(user, 403, 'Not allowed', 'Only a moderator can do this.');
+      if (post && p.held) await db.batch([
+        db.prepare('UPDATE posts SET held = 0 WHERE id = ?').bind(p.id),
+        first ? db.prepare('UPDATE threads SET held = 0 WHERE id = ?').bind(p.thread_id)
+          : db.prepare('UPDATE threads SET reply_count = reply_count + 1, last_post_at = MAX(last_post_at, ?1), last_user_id = CASE WHEN ?1 > last_post_at THEN ?2 ELSE last_user_id END WHERE id = ?3').bind(p.created, p.user_id, p.thread_id),
+        db.prepare('UPDATE users SET trusted = 1, post_count = post_count + 1 WHERE id = ?').bind(p.user_id)]);
+      return redirect(back);
+    }
     if (c === 'delete') {
-      if (post) await db.prepare('UPDATE posts SET deleted = 1 WHERE id = ?').bind(p.id).run();
-      return redirect(`/forum/t/${p.thread_id}#p${p.id}`);
+      if (post) await db.batch([
+        db.prepare('UPDATE posts SET deleted = 1 WHERE id = ?').bind(p.id),
+        db.prepare("UPDATE reports SET done = 1 WHERE kind = 'post' AND target_id = ?").bind(p.id),
+        ...(first && p.thread_held ? [db.prepare('UPDATE threads SET deleted = 1 WHERE id = ?').bind(p.thread_id)] : [])]);
+      return redirect(back);
     }
     let error = '';
     const bodyText = post ? text('body', 20000) : p.body;
@@ -251,13 +299,13 @@ export async function onRequest({ request, env, params }) {
 
   // ---- a member's page
   if (a === 'u' && b) {
-    const who = await db.prepare('SELECT id, name, about, created, post_count, banned FROM users WHERE name = ?').bind(b).first();
+    const who = await db.prepare('SELECT id, name, about, created, post_count, banned, gone FROM users WHERE name = ?').bind(b).first();
     if (!who) return problem(user, 404, 'No such member', 'Nobody has this name.');
-    const started = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, c.title AS cat, u.name FROM threads t JOIN categories c ON c.id = t.category_id
-      JOIN users u ON u.id = t.last_user_id WHERE t.user_id = ? AND t.deleted = 0 ORDER BY t.id DESC LIMIT 10`).bind(who.id).all()).results;
-    const act = !user ? '' : user.id === who.id ? '<a class="btn" href="/forum/account">Change your page</a>' : `<a class="btn solid" href="/forum/messages/${encodeURIComponent(who.name)}">Send a message</a>`;
+    const started = (await db.prepare(`SELECT t.id, t.title, t.last_post_at, t.reply_count, t.held, c.title AS cat, u.name FROM threads t JOIN categories c ON c.id = t.category_id
+      JOIN users u ON u.id = t.last_user_id WHERE t.user_id = ?1 AND t.deleted = 0 AND (t.held = 0 OR ?2 = 1) ORDER BY t.id DESC LIMIT 10`).bind(who.id, user && (user.mod || user.id === who.id) ? 1 : 0).all()).results;
+    const act = !user || who.gone ? '' : user.id === who.id ? '<a class="btn" href="/forum/account">Change your page</a>' : `<a class="btn solid" href="/forum/messages/${encodeURIComponent(who.name)}">Send a message</a>`;
     return page({ title: who.name, user, crumbs: [['', who.name]],
-      body: `<div class="fhead"><div><h1 class="ttitle">${esc(who.name)}</h1><p class="tmeta">Member since ${day(who.created)}. ${who.post_count} ${who.post_count === 1 ? 'post' : 'posts'}.${who.banned ? ' Blocked.' : ''}</p></div>${act}</div>
+      body: `<div class="fhead"><div><h1 class="ttitle">${esc(who.name)}</h1><p class="tmeta">Member since ${day(who.created)}. ${who.post_count} ${who.post_count === 1 ? 'post' : 'posts'}.${who.gone ? ' This member left.' : who.banned ? ' Blocked.' : ''}</p></div>${act}</div>
         ${who.about ? `<div class="pbody">${format(who.about)}</div>` : ''}
         <h2>Threads started</h2>${started.length ? `<ul class="flist">${started.map(threadRow).join('')}</ul>` : '<p class="fempty">None yet.</p>'}` });
   }
@@ -273,7 +321,7 @@ export async function onRequest({ request, env, params }) {
         JOIN messages m ON m.id = k.last_id JOIN users u ON u.id = k.other ORDER BY k.last_id DESC LIMIT 100`).bind(user.id).all()).results;
       const short = (t) => t.length > 90 ? `${t.slice(0, 90)}…` : t;
       return page({ title: 'Messages', user, crumbs: [['', 'Messages']],
-        body: `<h1>Messages</h1><p class="plead">Private messages between you and one other member. Nobody else can read them, moderators included.</p>
+        body: `<h1>Messages</h1><p class="plead">Private messages between you and one other member. No page shows them to anyone else. If you report a message, the moderators see that one message.</p>
           ${talks.length ? `<ul class="flist">${talks.map((t) => `<li><a class="frow${t.unseen ? ' unseen' : ''}" href="/forum/messages/${encodeURIComponent(t.name)}"><span class="ft"><b>${esc(t.name)}</b><small>${t.from_id === user.id ? 'You: ' : ''}${esc(short(t.body.replace(/\s+/g, ' ')))}</small></span><span class="fm">${t.unseen ? `${t.unseen} new` : ''}</span><span class="fm">${day(t.created)}</span></a></li>`).join('')}</ul>`
             : '<p class="fempty">No messages yet. To write to someone, open their page from one of their posts and choose "Send a message".</p>'}` });
     }
@@ -294,7 +342,8 @@ export async function onRequest({ request, env, params }) {
       const known = await db.prepare('SELECT 1 FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) LIMIT 1').bind(user.id, other.id).first();
       const fresh = known || user.mod ? 0 : (await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT to_id, MIN(created) AS first FROM messages WHERE from_id = ? GROUP BY to_id) WHERE first > ?`).bind(user.id, new Date(Date.now() - 864e5).toISOString()).first()).n;
       error = bodyText.length < 1 ? 'Write something first.'
-        : other.banned ? 'This member is blocked and cannot read messages.'
+        : other.banned ? 'This member cannot read messages.'
+        : approveFirst(env) && !user.trusted && !known ? 'You can start a private conversation once a moderator has approved your first post.'
         : iIgnore ? 'You ignore this member. Stop ignoring them to write to them.'
         : theyIgnore ? 'This member does not take messages from you.'
         : fresh >= NEW_PEOPLE_A_DAY ? `You can write to ${NEW_PEOPLE_A_DAY} new people a day. Try again tomorrow.`
@@ -309,12 +358,35 @@ export async function onRequest({ request, env, params }) {
     const total = (await db.prepare('SELECT COUNT(*) AS n FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(user.id, other.id).first()).n;
     const rows = (await db.prepare(`SELECT * FROM messages WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1) ORDER BY id DESC LIMIT ?3 OFFSET ?4`).bind(user.id, other.id, PER_PAGE, (pageNo - 1) * PER_PAGE).all()).results.reverse();
     await db.prepare('UPDATE messages SET seen = 1 WHERE to_id = ? AND from_id = ? AND seen = 0').bind(user.id, other.id).run();
-    const list = rows.map((m) => `<article class="fpost msg${m.from_id === user.id ? ' mine' : ''}"><header><b>${m.from_id === user.id ? 'You' : esc(other.name)}</b><span>${when(m.created)}</span></header><div class="pbody">${format(m.body)}</div></article>`).join('');
+    const list = rows.map((m) => `<article class="fpost msg${m.from_id === user.id ? ' mine' : ''}"><header><b>${m.from_id === user.id ? 'You' : esc(other.name)}</b><span>${when(m.created)}</span>${m.from_id === user.id ? '' : `<span class="ptools"><a href="/forum/report/message/${m.id}">Report</a></span>`}</header><div class="pbody">${format(m.body)}</div></article>`).join('');
     return page({ title: `Messages with ${other.name}`, user, crumbs: [['/forum/messages', 'Messages'], ['', other.name]], status: error ? 400 : 200,
       body: `<div class="fhead"><div><h1 class="ttitle">Messages with <a href="${member(other.name)}">${esc(other.name)}</a></h1><p class="tmeta">Private. Only the two of you can read this.</p></div>
           <form method="post"><button class="btn small" name="act" value="${iIgnore ? 'hear' : 'ignore'}">${iIgnore ? 'Stop ignoring' : 'Ignore this member'}</button></form></div>
         ${pager(here, pageNo, total)}${list || '<p class="fempty">No messages between you yet.</p>'}<span id="end"></span>
         ${iIgnore ? '<p class="fempty">You ignore this member: they cannot write to you.</p>' : `<form class="fform" method="post">${note(error)}${area('Your message', 'body', error ? bodyText : '', 'Plain text. Only this member can read it.')}<button class="btn solid">Send</button></form>`}` });
+  }
+
+  // ---- report a post or a private message to the moderators
+  if (a === 'report' && (b === 'post' || b === 'message') && /^\d+$/.test(c || '')) {
+    if (!user) return loginFirst();
+    const it = b === 'post'
+      ? await db.prepare('SELECT p.id, p.body, p.thread_id, u.name FROM posts p JOIN users u ON u.id = p.user_id JOIN threads t ON t.id = p.thread_id WHERE p.id = ? AND p.deleted = 0 AND p.held = 0 AND t.deleted = 0 AND t.held = 0').bind(c).first()
+      : await db.prepare('SELECT m.id, m.body, u.name FROM messages m JOIN users u ON u.id = m.from_id WHERE m.id = ? AND m.to_id = ?').bind(c, user.id).first();
+    if (!it) return problem(user, 404, 'Nothing to report', 'This does not exist, or was removed.');
+    const back = b === 'post' ? `/forum/t/${it.thread_id}#p${it.id}` : `/forum/messages/${encodeURIComponent(it.name)}`;
+    let error = '';
+    if (post) {
+      const today = (await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE reporter_id = ? AND created > ?').bind(user.id, ago(864e5)).first()).n;
+      if (today >= REPORTS_A_DAY) error = `You can report ${REPORTS_A_DAY} things a day.`;
+      else {
+        await db.prepare('INSERT OR IGNORE INTO reports (reporter_id, kind, target_id, reason, created) VALUES (?, ?, ?, ?, ?)').bind(user.id, b, it.id, text('reason', 500), now()).run();
+        return page({ title: 'Reported', user, crumbs: [['', 'Reported']], body: `<h1>Reported</h1><p class="plead">The moderators will look at it. Thank you.</p><p><a class="btn" href="${back}">Back</a></p>` });
+      }
+    }
+    return page({ title: 'Report', user, crumbs: [['', 'Report']], status: error ? 400 : 200,
+      body: `<h1>Report this ${b === 'post' ? 'post' : 'message'}</h1><p class="plead">${b === 'post' ? 'For spam, abuse, or anything that should not be here.' : 'The moderators will see this one message, and nothing else of your conversation.'}</p>${note(error)}
+        <article class="fpost held"><header><b>${esc(it.name)}</b></header><div class="pbody">${format(it.body)}</div></article>
+        <form class="fform" method="post"><label class="ff"><span>What is wrong with it (optional)</span><textarea name="reason" rows="3" maxlength="500"></textarea></label><button class="btn solid">Report to the moderators</button> <a class="btn" href="${back}">Cancel</a></form>` });
   }
 
   // ---- join, log in, log out, account
@@ -325,16 +397,19 @@ export async function onRequest({ request, env, params }) {
     const name = text('name', 24), email = text('email', 120);
     if (post) {
       const password = String(form.get('password') || '');
+      const ip = await ipHash(request, env);
       error = form.get('website') ? 'Could not make the account.'
         : !/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,22}[A-Za-z0-9]$/.test(name) ? 'A name is 3 to 24 letters, digits, spaces, dots, dashes or underscores.'
         : password.length < 10 ? 'Use a password of at least 10 characters.'
         : password.length > 200 ? 'That password is too long.'
         : email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? 'That email address does not look right. You can also leave it empty.'
+        : await tries(db, ip, 'join', 36e5) >= joinsAnHour(env) ? 'Too many new accounts from your connection. Try again in an hour.'
         : !(await humanCheck(env, form, request)) ? 'The check that you are a person did not pass. Try again.' : '';
       if (!error && await db.prepare('SELECT 1 FROM users WHERE name = ?').bind(name).first()) error = 'That name is taken.';
       if (!error) {
         const salt = random(16);
         const made = await db.prepare('INSERT INTO users (name, pass_hash, pass_salt, email, created) VALUES (?, ?, ?, ?, ?)').bind(name, await hashPassword(password, salt), salt, email, now()).run();
+        await mark(db, ip, 'join');
         return redirect(next, await startSession(env, made.meta.last_row_id));
       }
     }
@@ -344,17 +419,32 @@ export async function onRequest({ request, env, params }) {
         ${field('Password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters.' })}
         ${field('Email (optional)', 'email', { type: 'email', value: email, max: 120, auto: 'email', required: false, hint: 'Never shown. Only used if you lose your password and ask a moderator for a new one.' })}
         <label class="hp" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
-        ${turnstile(env)}<button class="btn solid">Make the account</button></form><p class="fempty">Already have one? <a href="/forum/login">Log in</a>.</p>` });
+        ${turnstile(env)}<p class="fsmall">What the forum stores about you is on the <a href="/privacy.html">privacy page</a>.${approveFirst(env) ? ' A moderator reads your first post before it shows.' : ''}</p><button class="btn solid">Make the account</button></form><p class="fempty">Already have one? <a href="/forum/login">Log in</a>.</p>` });
   }
   if (a === 'login') {
     if (user) return redirect(next);
     let error = '';
     const name = text('name', 24);
     if (post) {
+      const ip = await ipHash(request, env);
+      await db.prepare('DELETE FROM attempts WHERE at < ?').bind(ago(864e5)).run();
       const row = await db.prepare('SELECT * FROM users WHERE name = ?').bind(name).first();
-      const good = row && await hashPassword(String(form.get('password') || '').slice(0, 200), row.pass_salt) === row.pass_hash;
-      if (good && !row.banned) return redirect(next, await startSession(env, row.id));
-      error = good ? 'This account is blocked.' : 'The name or the password is not right.';
+      if (await tries(db, ip, 'login', 36e5) >= WRONG_AN_HOUR) error = 'Too many wrong tries from your connection. Try again in an hour.';
+      else if (row && row.locked_until > now()) error = `Too many wrong passwords. This name is locked until ${row.locked_until.slice(11, 16)} UTC.`;
+      else {
+        const good = row && row.pass_hash && await hashPassword(String(form.get('password') || '').slice(0, 200), row.pass_salt) === row.pass_hash;
+        if (good && !row.banned) {
+          await db.prepare('UPDATE users SET fails = 0 WHERE id = ?').bind(row.id).run();
+          return redirect(next, await startSession(env, row.id));
+        }
+        if (good) error = 'This account is blocked.';
+        else {
+          await mark(db, ip, 'login');
+          const locks = row && row.fails + 1 >= LOGIN_TRIES;
+          if (row) await db.prepare('UPDATE users SET fails = ?, locked_until = ? WHERE id = ?').bind(locks ? 0 : row.fails + 1, locks ? new Date(Date.now() + LOCK_MINUTES * 6e4).toISOString() : '', row.id).run();
+          error = locks ? `Too many wrong passwords. This name is locked for ${LOCK_MINUTES} minutes.` : 'The name or the password is not right.';
+        }
+      }
     }
     return page({ title: 'Log in', user, crumbs: [['', 'Log in']], status: error ? 400 : 200,
       body: `<h1>Log in</h1>${note(error)}<form class="fform narrow" method="post"><input type="hidden" name="next" value="${esc(next)}">
@@ -368,12 +458,26 @@ export async function onRequest({ request, env, params }) {
   }
   if (a === 'account') {
     if (!user) return redirect('/forum/login?next=/forum/account');
-    let error = '', done = '';
+    let error = '', done = '', leaveError = '';
+    if (post && form.has('leave')) {
+      if (await hashPassword(String(form.get('leave')).slice(0, 200), user.pass_salt) !== user.pass_hash) leaveError = 'The password is not right. The account is not deleted.';
+      else {
+        await db.batch([
+          ...(form.get('posts') ? [db.prepare('UPDATE posts SET deleted = 1 WHERE user_id = ?').bind(user.id), db.prepare('UPDATE threads SET deleted = 1 WHERE user_id = ?').bind(user.id)] : []),
+          db.prepare('DELETE FROM messages WHERE from_id = ?1 OR to_id = ?1').bind(user.id),
+          db.prepare('DELETE FROM ignores WHERE user_id = ?1 OR ignored_id = ?1').bind(user.id),
+          db.prepare('DELETE FROM reports WHERE reporter_id = ?').bind(user.id),
+          db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+          // "#" cannot be in a name someone chooses, so nobody can take this one.
+          db.prepare("UPDATE users SET name = ?, pass_hash = '', pass_salt = ?, email = '', about = '', gone = 1, banned = 1 WHERE id = ?").bind(`former member #${user.id}`, random(16), user.id)]);
+        return redirect('/forum', { 'set-cookie': 'mo_s=; Path=/forum; Max-Age=0; HttpOnly; Secure; SameSite=Lax' });
+      }
+    }
     if (post && form.has('about')) {
       await db.prepare('UPDATE users SET about = ? WHERE id = ?').bind(text('about', 300), user.id).run();
       return redirect(member(user.name));
     }
-    if (post) {
+    if (post && form.has('old')) {
       const old = String(form.get('old') || ''), fresh = String(form.get('password') || '');
       error = await hashPassword(old.slice(0, 200), user.pass_salt) !== user.pass_hash ? 'The current password is not right.' : fresh.length < 10 || fresh.length > 200 ? 'Use a new password of 10 to 200 characters.' : '';
       if (!error) {
@@ -382,41 +486,89 @@ export async function onRequest({ request, env, params }) {
         return redirect('/forum/login');
       }
     }
-    return page({ title: 'Account', user, crumbs: [['', 'Account']], status: error ? 400 : 200,
+    return page({ title: 'Account', user, crumbs: [['', 'Account']], status: error || leaveError ? 400 : 200,
       body: `<h1>${esc(user.name)}</h1><p class="plead">Member since ${day(user.created)}. ${user.post_count} ${user.post_count === 1 ? 'post' : 'posts'}.</p><h2>About you</h2><form class="fform" method="post"><label class="ff"><span>A line or two, shown on your page</span><textarea name="about" rows="3" maxlength="300">${esc(user.about)}</textarea><small>For example the synths you use. Plain text.</small></label><button class="btn">Save</button></form>
         <h2>Change your password</h2>${note(error)}${done}
-        <form class="fform narrow" method="post">${field('Current password', 'old', { type: 'password', max: 200, auto: 'current-password' })}${field('New password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters. You log in again afterwards.' })}<button class="btn solid">Change it</button></form>` });
+        <form class="fform narrow" method="post">${field('Current password', 'old', { type: 'password', max: 200, auto: 'current-password' })}${field('New password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'At least 10 characters. You log in again afterwards.' })}<button class="btn solid">Change it</button></form>
+        <h2>Delete your account</h2>${note(leaveError)}
+        <p class="fempty">This removes your name, your password, your email address, the line about you and all your private messages, for both sides. Your posts stay, under "former member", unless you tick the box. It cannot be undone.</p>
+        <form class="fform narrow" method="post"><label class="fcheck"><input type="checkbox" name="posts" value="1"> Also remove my posts and the threads I started</label>
+        ${field('Your password, to confirm', 'leave', { type: 'password', max: 200, auto: 'current-password' })}<button class="btn">Delete my account</button></form>` });
   }
 
-  // ---- moderators: people
+  // ---- moderators: what waits, what was reported, the newest posts, and people
   if (a === 'mod') {
     if (!user?.mod) return problem(user, 403, 'Not allowed', 'This page is for moderators.');
+    const crumbs = [['/forum/mod', 'Moderate']];
+    // Everything by one person, gone in one step: asked for on a page of its own, since it cannot be undone by a click.
+    if (b === 'wipe' && /^\d+$/.test(c || '')) {
+      const target = await db.prepare('SELECT * FROM users WHERE id = ? AND gone = 0').bind(c).first();
+      if (!target || isMod(env, target.name)) return problem(user, 404, 'Not possible', 'There is no such member, or they are a moderator.');
+      if (post) {
+        await db.batch([
+          db.prepare('UPDATE users SET banned = 1 WHERE id = ?').bind(target.id),
+          db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
+          db.prepare("UPDATE reports SET done = 1 WHERE (kind = 'post' AND target_id IN (SELECT id FROM posts WHERE user_id = ?1)) OR (kind = 'message' AND target_id IN (SELECT id FROM messages WHERE from_id = ?1))").bind(target.id),
+          db.prepare('UPDATE posts SET deleted = 1 WHERE user_id = ?').bind(target.id),
+          db.prepare('UPDATE threads SET deleted = 1 WHERE user_id = ?').bind(target.id),
+          db.prepare('DELETE FROM messages WHERE from_id = ?').bind(target.id)]);
+        return redirect('/forum/mod');
+      }
+      const n = await db.prepare('SELECT (SELECT COUNT(*) FROM posts WHERE user_id = ?1 AND deleted = 0) AS posts, (SELECT COUNT(*) FROM threads WHERE user_id = ?1 AND deleted = 0) AS threads, (SELECT COUNT(*) FROM messages WHERE from_id = ?1) AS messages').bind(target.id).first();
+      return page({ title: 'Remove everything', user, crumbs: [...crumbs, ['', target.name]],
+        body: `<h1 class="ttitle">Remove everything by ${esc(target.name)}?</h1><p class="plead">This blocks ${esc(target.name)} and removes ${n.posts} ${n.posts === 1 ? 'post' : 'posts'}, ${n.threads} ${n.threads === 1 ? 'thread' : 'threads'} with all their replies, and ${n.messages} private ${n.messages === 1 ? 'message' : 'messages'} they sent. The posts cannot be brought back from here.</p>
+          <form class="modbar" method="post"><button class="btn solid">Block and remove everything</button><a class="btn" href="/forum/mod">Cancel</a></form>` });
+    }
     let told = '';
     if (post) {
-      const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(text('user', 12)).first();
       const act = text('act', 20);
-      if (target && (act === 'block' || act === 'unblock')) {
+      const target = await db.prepare('SELECT * FROM users WHERE id = ? AND gone = 0').bind(text('user', 12)).first();
+      const free = target && !isMod(env, target.name);
+      if (act === 'done') await db.prepare('UPDATE reports SET done = 1 WHERE id = ?').bind(text('report', 12)).run();
+      else if (act === 'delmsg') {
+        // Only a message someone reported can be reached here.
+        const r = await db.prepare("SELECT target_id FROM reports WHERE id = ? AND kind = 'message'").bind(text('report', 12)).first();
+        if (r) await db.batch([db.prepare('DELETE FROM messages WHERE id = ?').bind(r.target_id), db.prepare("UPDATE reports SET done = 1 WHERE kind = 'message' AND target_id = ?").bind(r.target_id)]);
+      } else if (free && (act === 'block' || act === 'unblock')) {
         await db.batch([db.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(act === 'block' ? 1 : 0, target.id), db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id)]);
         told = `${target.name} is ${act === 'block' ? 'blocked' : 'no longer blocked'}.`;
-      } else if (target && act === 'password') {
+      } else if (free && act === 'password') {
         const temp = random(6), salt = random(16);
-        await db.batch([db.prepare('UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?').bind(await hashPassword(temp, salt), salt, target.id), db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id)]);
+        await db.batch([db.prepare("UPDATE users SET pass_hash = ?, pass_salt = ?, fails = 0, locked_until = '' WHERE id = ?").bind(await hashPassword(temp, salt), salt, target.id), db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id)]);
         told = `${target.name} has a new password: ${temp}. Give it to them; they should change it after logging in.`;
-      }
+      } else if (target && !free) told = 'A moderator cannot be blocked or changed here.';
+      if (!told) return redirect('/forum/mod');
     }
+    const held = (await db.prepare(`SELECT p.id, p.body, p.created, p.thread_id, u.id AS uid, u.name, t.title FROM posts p JOIN users u ON u.id = p.user_id JOIN threads t ON t.id = p.thread_id
+      WHERE p.held = 1 AND p.deleted = 0 ORDER BY p.id LIMIT 50`).all()).results;
+    const reported = (await db.prepare(`SELECT r.id AS rid, r.kind, r.reason, ru.name AS reporter, p.id, p.body, p.created, p.thread_id, u.id AS uid, u.name, t.title FROM reports r JOIN users ru ON ru.id = r.reporter_id
+      JOIN posts p ON p.id = r.target_id JOIN users u ON u.id = p.user_id JOIN threads t ON t.id = p.thread_id WHERE r.done = 0 AND r.kind = 'post'
+      UNION ALL SELECT r.id, r.kind, r.reason, ru.name, m.id, m.body, m.created, 0, u.id, u.name, '' FROM reports r JOIN users ru ON ru.id = r.reporter_id
+      JOIN messages m ON m.id = r.target_id JOIN users u ON u.id = m.from_id WHERE r.done = 0 AND r.kind = 'message' ORDER BY 1 LIMIT 50`).all()).results;
+    const newest = (await db.prepare(`SELECT p.id, p.body, p.created, p.thread_id, u.id AS uid, u.name, t.title FROM posts p JOIN users u ON u.id = p.user_id JOIN threads t ON t.id = p.thread_id
+      WHERE p.deleted = 0 AND p.held = 0 ORDER BY p.id DESC LIMIT 30`).all()).results;
     const find = url.searchParams.get('q') || '';
-    const people = (await db.prepare('SELECT id, name, email, banned, post_count, created FROM users WHERE name LIKE ? ORDER BY id DESC LIMIT 50').bind(`%${find}%`).all()).results;
+    const people = (await db.prepare('SELECT id, name, email, banned, post_count, created FROM users WHERE gone = 0 AND name LIKE ? ORDER BY id DESC LIMIT 50').bind(`%${find}%`).all()).results;
+    const wipe = (x) => isMod(env, x.name) ? '' : `<a class="btn small" href="/forum/mod/wipe/${x.uid ?? x.id}">Remove everything by ${esc(x.name)}</a>`;
+    const where = (x) => x.thread_id ? `in <a href="/forum/t/${x.thread_id}#p${x.id}">${esc(x.title)}</a>` : 'in a private message';
+    const item = (x, extra, buttons) => `<li class="mitem"><header><a class="by" href="${member(x.name)}">${esc(x.name)}</a><span>${when(x.created)}, ${where(x)}</span></header>${extra}
+      <div class="pbody">${format(x.body)}</div><form class="modbar" method="post"><input type="hidden" name="back" value="mod">${buttons}${wipe(x)}</form></li>`;
+    const del = (x) => `<button class="btn small" formaction="/forum/p/${x.id}/delete">Delete</button>`;
     return page({ title: 'Moderate', user, crumbs: [['', 'Moderate']],
-      body: `<h1>People</h1>${told ? `<p class="fnote">${esc(told)}</p>` : ''}<form class="fsearch" method="get">${field('Find a name', 'q', { value: find, required: false })}<button class="btn">Find</button></form>
-        <ul class="flist">${people.map((p) => `<li><div class="frow"><span class="ft"><b>${esc(p.name)}</b><small>${esc(p.email || 'no email')}, joined ${day(p.created)}, ${p.post_count} posts${p.banned ? ', blocked' : ''}</small></span>
-          <form method="post" class="modbar"><input type="hidden" name="user" value="${p.id}"><button class="btn small" name="act" value="${p.banned ? 'unblock' : 'block'}">${p.banned ? 'Unblock' : 'Block'}</button><button class="btn small" name="act" value="password">New password</button></form></div></li>`).join('')}</ul>
-        <p class="fempty">Threads are pinned, locked and removed on the thread's own page. Any post can be deleted there too.</p>` });
+      body: `<h1>Moderate</h1>${told ? `<p class="fnote">${esc(told)}</p>` : ''}
+        <h2>Waiting for approval</h2>${held.length ? `<ul class="flist" id="held">${held.map((x) => item(x, '', `<button class="btn small solid" formaction="/forum/p/${x.id}/approve">Approve</button>${del(x)}`)).join('')}</ul>` : '<p class="fempty">Nothing waits.</p>'}
+        <h2>Reported</h2>${reported.length ? `<ul class="flist" id="reported">${reported.map((x) => item(x, `<p class="why">Reported by ${esc(x.reporter)}${x.reason ? `: ${esc(x.reason)}` : ''}</p>`,
+          `<input type="hidden" name="report" value="${x.rid}">${x.kind === 'post' ? del(x) : '<button class="btn small" name="act" value="delmsg" formaction="/forum/mod">Delete this message</button>'}<button class="btn small" name="act" value="done" formaction="/forum/mod">Nothing wrong</button>`)).join('')}</ul>` : '<p class="fempty">No reports.</p>'}
+        <h2>Newest posts</h2>${newest.length ? `<ul class="flist" id="newest">${newest.map((x) => item(x, '', del(x))).join('')}</ul>` : '<p class="fempty">No posts yet.</p>'}
+        <h2>People</h2><form class="fsearch" method="get">${field('Find a name', 'q', { value: find, required: false })}<button class="btn">Find</button></form>
+        <ul class="flist" id="people">${people.map((p) => `<li><div class="frow"><span class="ft"><b>${esc(p.name)}</b><small>${esc(p.email || 'no email')}, joined ${day(p.created)}, ${p.post_count} posts${p.banned ? ', blocked' : ''}</small></span>
+          <form method="post" class="modbar"><input type="hidden" name="user" value="${p.id}"><button class="btn small" name="act" value="${p.banned ? 'unblock' : 'block'}">${p.banned ? 'Unblock' : 'Block'}</button><button class="btn small" name="act" value="password">New password</button>${wipe(p)}</form></div></li>`).join('')}</ul>` });
   }
 
   return problem(user, 404, 'Page not found', 'There is nothing at this address.');
 }
 
 function threadRow(t) {
-  const marks = [t.pinned && 'Pinned', t.locked && 'Locked'].filter(Boolean).join(', ');
+  const marks = [t.held && 'Waiting for a moderator', t.pinned && 'Pinned', t.locked && 'Locked'].filter(Boolean).join(', ');
   return `<li><a class="frow" href="/forum/t/${t.id}"><span class="ft"><b>${esc(t.title)}</b><small>${marks ? `${marks}. ` : ''}${t.cat ? `${esc(t.cat)}. ` : ''}Last post by ${esc(t.name)}</small></span><span class="fm">${t.reply_count} ${t.reply_count === 1 ? 'reply' : 'replies'}</span><span class="fm">${day(t.last_post_at)}</span></a></li>`;
 }

@@ -12,8 +12,15 @@ database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 [vars]
-# User names that are moderators, separated by commas. They can pin, lock and delete, and ban.
+# User names that are moderators, separated by commas. Join the forum under the name FIRST, then
+# put it here: whoever holds a name on this list is a moderator.
 FORUM_MODS = ""
-# Cloudflare Turnstile keys (free). With both set, joining asks for the bot check.
+# "1": a new member's first post waits until a moderator approves it. "0": it shows at once.
+FORUM_APPROVE_FIRST = "1"
+# New accounts one network address can make in an hour.
+FORUM_JOINS_PER_HOUR = "3"
+# Cloudflare Turnstile site key (free). With it and the secret set, joining asks for the bot check.
 TURNSTILE_SITE_KEY = ""
-# TURNSTILE_SECRET goes in as a secret, not here: `npx wrangler pages secret put TURNSTILE_SECRET`.
+# Two secrets go in with `npx wrangler pages secret put <NAME>`, not here:
+#   TURNSTILE_SECRET   Turnstile's secret key
+#   FORUM_SECRET       any long random text; it scrambles the network addresses the limits count by

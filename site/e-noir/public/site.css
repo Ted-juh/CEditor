@@ -280,3 +280,17 @@ a.frow:hover b{color:var(--amber)}
 .fpost.msg{border:1px solid var(--line);background:var(--panel);padding:14px 18px 6px;margin:12px 0 0;max-width:46em}
 .fpost.msg.mine{margin-left:auto;border-color:var(--line2);background:none}
 .fmain h1.ttitle a{color:var(--amber);text-decoration:none}
+
+.fpost.held{border:1px dashed var(--line2);padding:16px 18px 6px;margin-top:20px}
+.fpost.held .fnote{margin:10px 0 0;font-size:14px;padding:8px 12px}
+.ptools .ok{color:var(--amber)}
+.mitem{border-bottom:1px solid var(--line);padding:18px 0 20px}
+.mitem header{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;font:12.5px var(--mono);color:var(--dim)}
+.mitem header a.by{font:500 15px var(--sans);color:var(--amber);text-decoration:none}.mitem header span a{color:var(--text)}
+.mitem .why{margin:10px 0 0;color:var(--amber);font-size:14.5px;overflow-wrap:anywhere}
+.mitem .pbody{max-height:15em;overflow:auto}
+.btn.small.solid{background:var(--white);color:#0b0d10}
+.fsmall{font-size:13.5px;color:var(--dim);margin:0 0 18px}.fsmall a{color:var(--text)}
+.fcheck{display:flex;gap:10px;align-items:baseline;margin:0 0 18px;font-size:15px}.fcheck input{accent-color:var(--amber)}
+.ffoot{border-top:1px solid var(--line);margin-top:70px;padding:18px 0 0;font-size:13.5px}.ffoot a{color:var(--dim);text-decoration:none}.ffoot a:hover{color:var(--amber)}
+.legal h2{margin:48px 0 0}.legal p,.legal li{max-width:44em;color:var(--text)}.legal ul{padding-left:20px;margin:12px 0 0}.legal li{margin:0 0 8px}.legal a{color:var(--white)}
