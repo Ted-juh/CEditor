@@ -314,3 +314,8 @@ mark{background:none;color:var(--amber)}
 .fbuttons button{background:none;border:0;border-right:1px solid var(--line);color:var(--text);font:400 11px var(--title);text-transform:uppercase;letter-spacing:.16em;padding:10px 14px 9px;cursor:pointer}
 .fbuttons button:hover{color:var(--amber)}.fbuttons button:focus-visible{outline:1px solid var(--amber);outline-offset:-1px}
 .fbuttons button[data-kind=bold]{font-weight:500;color:var(--white)}.fbuttons button[data-kind=italic]{font-style:italic;text-transform:none;letter-spacing:0;font-size:13px;padding-inline:16px}
+
+.fbuttons .preview{margin-left:auto;border-right:0;border-left:1px solid var(--line);color:var(--amber)}
+.fbuttons button[disabled]{opacity:.35;cursor:default}.fbuttons button[disabled]:hover{color:var(--text)}
+.fpreview{border:1px solid var(--line2);background:var(--panel);padding:14px 16px 4px;max-width:none;margin-top:0;color:var(--text);font:16px/1.6 var(--sans)}
+.fpreview[hidden],textarea[hidden]{display:none}

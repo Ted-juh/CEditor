@@ -17,7 +17,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; console.log(cond ? ' 
   const press = (kind) => p.click(`.fbuttons button[data-kind=${kind}]`);
   const select = (from, to) => box.evaluate((t, [a, z]) => { t.focus(); t.setSelectionRange(t.value.indexOf(a), t.value.indexOf(z) + z.length); }, [from, to ?? from]);
   const picked = () => box.evaluate((t) => t.value.slice(t.selectionStart, t.selectionEnd));
-  ok('eight buttons above the text box', await p.locator('.fbuttons button').count() === 8);
+  ok('eight buttons above the text box, and Preview', await p.locator('.fbuttons button[data-kind]').count() === 8 && await p.locator('.fbuttons .preview').count() === 1);
 
   await box.fill('The cutoff knob jumps.'); await select('cutoff'); await press('bold');
   ok('Bold wraps the selection, and keeps it selected', await box.inputValue() === 'The **cutoff** knob jumps.' && await picked() === 'cutoff');
@@ -46,6 +46,22 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; console.log(cond ? ' 
   await select('shortcut'); await p.keyboard.press('Control+i');
   ok('Ctrl+I is Italic', await box.inputValue() === '***shortcut***');
 
+  // preview
+  await box.fill('The **cutoff** jumps.\n\n- one\n- two\n\n<script>alert(1)</script>');
+  await p.click('.fbuttons .preview'); await p.waitForSelector('.fpreview strong');
+  ok('Preview shows the post as it will look', await p.locator('.fpreview strong').textContent() === 'cutoff' && await p.locator('.fpreview ul li').count() === 2 && await box.isHidden());
+  ok('a script in the text stays text in the preview', await p.locator('.fpreview script').count() === 0 && (await p.locator('.fpreview').textContent()).includes('<script>'));
+  ok('the formatting buttons rest meanwhile', await p.locator('.fbuttons button[data-kind=bold]').isDisabled());
+  await p.screenshot({ path: 'shots/forum-preview.png' });
+  await p.click('.fbuttons .preview');
+  ok('Write brings the text back unchanged', await box.isVisible() && (await box.inputValue()).startsWith('The **cutoff** jumps.') && await p.locator('.fpreview').isHidden());
+  await box.fill(''); await p.click('.fbuttons .preview'); await p.waitForSelector('.fpreview .gone');
+  ok('an empty box says so', (await p.locator('.fpreview').textContent()).includes('Nothing to preview'));
+  await p.click('.fbuttons .preview');
+  const anon = await b.newContext();
+  ok('a preview needs a login', (await anon.request.post(B + '/forum/preview', { headers: { origin: B }, form: { body: 'x' } })).status() === 403);
+  ok('and comes only from the site\'s own pages', (await p.request.post(B + '/forum/preview', { headers: { origin: 'https://evil.example' }, form: { body: 'x' } })).status() === 403);
+
   // what the buttons type is what the forum shows
   await box.fill('');
   await p.keyboard.type('The '); await press('bold'); await p.keyboard.type('cutoff'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.type(' jumps.\n\nsteps\nmore steps');
@@ -53,7 +69,7 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; console.log(cond ? ' 
   await p.screenshot({ path: 'shots/forum-buttons.png' });
   await p.fill('[name=title]', 'Buttons'); await p.click('.fform button.solid'); await p.waitForURL(/\/forum\/t\/1/);
   ok('the post shows bold and a numbered list', await p.locator('#p1 .pbody strong').textContent() === 'cutoff' && await p.locator('#p1 .pbody ol li').count() === 2);
-  ok('the reply box has the buttons too', await p.locator('#reply .fbuttons button').count() === 8);
+  ok('the reply box has the buttons too', await p.locator('#reply .fbuttons button[data-kind]').count() === 8);
   const m = await (await b.newContext({ ...devices['iPhone 13'], storageState: await c.storageState() })).newPage();
   await m.goto(B + '/forum/t/1'); await m.waitForSelector('.fbuttons');
   ok('no sideways scrolling on a phone', await m.evaluate(() => document.documentElement.scrollWidth) === 390);

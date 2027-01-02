@@ -1,6 +1,7 @@
 // The row of formatting buttons above a text box. Each one types the signs the forum reads:
 // **bold**, *italic*, `code`, > quote, - list, 1. list, [words](link), ``` code block ```.
-// Without this script there are no buttons, and the signs can still be typed by hand.
+// Preview shows the text as the forum will show it: the server makes it, with the code that makes
+// the post itself. Without this script there are no buttons, and the signs can still be typed by hand.
 const BUTTONS = [
   ['B', 'Bold (Ctrl+B)', 'bold'], ['I', 'Italic (Ctrl+I)', 'italic'], ['Link', 'Link', 'link'], ['Quote', 'Quote', 'quote'],
   ['List', 'List', 'list'], ['1. List', 'Numbered list', 'numbers'], ['Code', 'Code in a line', 'code'], ['Code block', 'Code block', 'block'],
@@ -62,7 +63,46 @@ for (const box of document.querySelectorAll('textarea[data-markup]')) {
     button.addEventListener('click', () => act(kind));
     bar.append(button);
   }
+  // Preview: the text box gives way to the post as it will look, until Write is pressed.
+  const view = document.createElement('div');
+  view.className = 'fpreview pbody';
+  view.hidden = true;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'preview';
+  toggle.textContent = 'Preview';
+  toggle.addEventListener('click', async () => {
+    if (!view.hidden) {
+      view.hidden = true; box.hidden = false; toggle.textContent = 'Preview';
+      for (const b of bar.querySelectorAll('button[data-kind]')) b.disabled = false;
+      box.focus();
+      return;
+    }
+    view.style.minHeight = `${box.offsetHeight}px`;
+    view.textContent = 'One moment.';
+    box.hidden = true; view.hidden = false; toggle.textContent = 'Write';
+    for (const b of bar.querySelectorAll('button[data-kind]')) b.disabled = true;
+    try {
+      const sent = new FormData();
+      sent.set('body', box.value);
+      const answer = await fetch('/forum/preview', { method: 'POST', body: sent });
+      if (!answer.ok) throw new Error(String(answer.status));
+      // What comes back is made by the forum: the text escaped, and only the forum's own tags.
+      view.innerHTML = await answer.text() || '<p class="gone">Nothing to preview yet.</p>';
+      const files = [...(box.form.querySelector('input[name=pictures]')?.files || [])];
+      if (files.length) {
+        const row = document.createElement('div');
+        row.className = 'pics';
+        for (const file of files) { const img = document.createElement('img'); img.src = URL.createObjectURL(file); img.alt = ''; const frame = document.createElement('a'); frame.append(img); row.append(frame); }
+        view.append(row);
+      }
+    } catch {
+      view.textContent = 'The preview could not be made. Your text is still here: press Write.';
+    }
+  });
+  bar.append(toggle);
   box.before(bar);
+  box.after(view);
   box.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
     const kind = { b: 'bold', i: 'italic' }[e.key.toLowerCase()];

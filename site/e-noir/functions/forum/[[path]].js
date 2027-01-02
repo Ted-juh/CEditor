@@ -7,6 +7,7 @@
 //   /forum/p/<id>/edit     edit a post         /forum/p/<id>/delete  delete it
 //   /forum/u/<name>        a member's page     /forum/messages       your private messages
 //   /forum/messages/<name> the messages between you and one member
+//   /forum/preview        a text as the forum would show it, for the Preview button
 //   /forum/search         search the posts    /forum/img/<file>     a picture in a post
 //   /forum/report/post/<id>, /forum/report/message/<id>   tell the moderators
 //   /forum/join, /login, /logout, /account     /forum/mod            for moderators
@@ -204,7 +205,7 @@ function page({ title, user, body, crumbs = [], status = 200, headers = {} }) {
 <script type="module" src="/js/forum-format.js"></script>
 </body>
 </html>`;
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data:; base-uri 'none'; form-action 'self'", ...headers } });
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'self'", ...headers } });
 }
 const redirect = (to, headers = {}) => new Response(null, { status: 303, headers: { location: to, ...headers } });
 const note = (text) => text ? `<p class="fnote" role="alert">${esc(text)}</p>` : '';
@@ -298,6 +299,12 @@ export async function onRequest({ request, env, params }) {
   const db = env.DB;
   const [a, b, c] = path;
   const loginFirst = () => redirect(`/forum/login?next=${encodeURIComponent(url.pathname)}`);
+
+  // ---- how a text will look: the Preview button sends it here, so the page and a post are made by the same code
+  if (a === 'preview') {
+    if (!post || !user) return new Response('Forbidden', { status: 403 });
+    return new Response(format(text('body', 20000)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  }
 
   // ---- front page
   if (!a) {
