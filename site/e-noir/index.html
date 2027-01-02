@@ -12,6 +12,12 @@
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2.5"/>
+  <path d="M26 60.5h12v-7H26z" fill="currentColor"/>
+  <g class="rd"><circle cx="13" cy="30" r="5.2"/><circle cx="51" cy="30" r="5.2"/><circle cx="19" cy="16.5" r="5.2"/><circle cx="45" cy="16.5" r="5.2"/><circle cx="32" cy="11" r="5.2"/></g>
+  <g class="pr"><circle cx="13" cy="30" r="1.7"/><circle cx="51" cy="30" r="1.7"/><circle cx="19" cy="16.5" r="1.7"/><circle cx="45" cy="16.5" r="1.7"/><circle cx="32" cy="11" r="1.7"/></g>
+</symbol></svg>
 <div class="scene" aria-hidden="true">
   <svg viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice">
     <defs>
@@ -32,7 +38,7 @@
 <div class="grain" aria-hidden="true"></div>
 
 <header class="top">
-  <a class="brand" href="index.html">Modus Operandi</a>
+  <a class="brand" href="index.html"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Modus Operandi</a>
   <nav aria-label="Main">
     <a href="#programs">Programs</a>
     <a href="downloads.html">Downloads</a>
@@ -43,48 +49,48 @@
 <main>
 <section class="hero">
   <div class="title">
-    <p class="kind">MIDI programs</p>
-    <h1>Modus<br>Operandi</h1>
-    <p class="sum">Programs for synths, controllers and plugins. See what a device sends, build a panel for it, play it live.</p>
-    <div class="acts">
+    <div>
+      <p class="kind">MIDI programs</p>
+      <h1>Modus Operandi</h1>
+    </div>
+    <div class="side">
+      <p class="sum">Programs for synths, controllers and plugins. See what a device sends, build a panel for it, play it live.</p>
       <a class="btn solid" href="downloads.html">Downloads</a>
-      <a class="btn" href="#programs">The programs</a>
     </div>
   </div>
 
-  <div class="evidence">
-    <figure class="photo">
-      <svg viewBox="0 0 420 250" role="img" aria-label="A 5-pin MIDI socket, photographed beside a ruler">
-        <defs>
-          <radialGradient id="metal" cx=".4" cy=".35"><stop offset="0" stop-color="#9aa0a4"/><stop offset=".6" stop-color="#5a6065"/><stop offset="1" stop-color="#2a2e31"/></radialGradient>
-          <radialGradient id="face" cx=".45" cy=".4"><stop offset="0" stop-color="#1c1f21"/><stop offset="1" stop-color="#090a0b"/></radialGradient>
-          <radialGradient id="spot" cx=".42" cy=".4"><stop offset="0" stop-color="#3b4146"/><stop offset="1" stop-color="#111416"/></radialGradient>
-        </defs>
-        <rect width="420" height="250" fill="url(#spot)"/>
-        <rect x="70" y="26" width="280" height="168" rx="3" fill="#1a1d20" stroke="#2c3135"/>
-        <circle cx="96" cy="48" r="5" fill="#0b0c0d" stroke="#3b4146"/><circle cx="324" cy="172" r="5" fill="#0b0c0d" stroke="#3b4146"/>
-        <circle cx="210" cy="110" r="66" fill="url(#metal)"/>
-        <circle cx="210" cy="110" r="54" fill="url(#face)"/>
-        <path d="M198 163h24v-14h-24z" fill="url(#metal)"/>
-        <g fill="#000" stroke="#4b5257" stroke-width="1.5"><circle cx="171" cy="104" r="7"/><circle cx="249" cy="104" r="7"/><circle cx="183" cy="78" r="7"/><circle cx="237" cy="78" r="7"/><circle cx="210" cy="67" r="7"/></g>
-        <text x="84" y="186" class="silk">MIDI IN</text>
-        <g transform="translate(0 210)"><rect width="420" height="40" fill="#d5d3cc"/>
-          <g stroke="#1a1a1a" stroke-width="1"><path d="M20 0v16M60 0v10M100 0v16M140 0v10M180 0v16M220 0v10M260 0v16M300 0v10M340 0v16M380 0v10"/><path d="M28 0v6M36 0v6M44 0v6M52 0v6M68 0v6M76 0v6M84 0v6M92 0v6M108 0v6M116 0v6M124 0v6M132 0v6M148 0v6M156 0v6M164 0v6M172 0v6M188 0v6M196 0v6M204 0v6M212 0v6M228 0v6M236 0v6M244 0v6M252 0v6M268 0v6M276 0v6M284 0v6M292 0v6M308 0v6M316 0v6M324 0v6M332 0v6M348 0v6M356 0v6M364 0v6M372 0v6"/></g>
-          <g class="rule"><text x="17" y="30">0</text><text x="97" y="30">1</text><text x="177" y="30">2</text><text x="257" y="30">3</text><text x="337" y="30">4</text><text x="392" y="30">cm</text></g>
-        </g>
-      </svg>
-    </figure>
+  <div class="board">
+    <svg class="plug" viewBox="0 0 600 560" role="img" aria-label="A 5-pin MIDI socket on its side. A line runs from each pin to one kind of program.">
+      <defs>
+        <radialGradient id="metal" cx=".38" cy=".3"><stop offset="0" stop-color="#9da3a7"/><stop offset=".55" stop-color="#5d6368"/><stop offset="1" stop-color="#2a2f33"/></radialGradient>
+        <radialGradient id="face" cx=".45" cy=".4"><stop offset="0" stop-color="#1d2023"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+      </defs>
+      <circle cx="240" cy="280" r="236" fill="url(#metal)"/>
+      <circle cx="240" cy="280" r="236" fill="none" stroke="#b5babd" stroke-opacity=".3"/>
+      <circle cx="240" cy="280" r="200" fill="#050607"/>
+      <circle cx="240" cy="280" r="196" fill="url(#face)"/>
+      <path d="M42 250h40v60H42z" fill="#3a4045"/>
+      <circle cx="240" cy="140" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="240" cy="140" r="8" fill="var(--amber)"/><circle cx="339" cy="181" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="339" cy="181" r="8" fill="var(--amber)"/><circle cx="380" cy="280" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="380" cy="280" r="8" fill="var(--amber)"/><circle cx="339" cy="379" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="339" cy="379" r="8" fill="var(--amber)"/><circle cx="240" cy="420" r="21" fill="#050607" stroke="#3a4248" stroke-width="2"/><circle cx="240" cy="420" r="8" fill="var(--amber)"/>
+      <g class="wires"><path d="M240 140 324 56H600"/><path d="M339 181l13-13H600"/><path d="M380 280H600"/><path d="M339 379l13 13H600"/><path d="M240 420l84 84H600"/></g>
+    </svg>
+    <ol class="cats"><li><a href="#stakeout"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The stakeout</span><span class="cm">See and learn what a device sends</span><span class="cp">INFOrmant, Interrogator</span></a></li><li><a href="#blueprints"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The blueprints</span><span class="cm">Make controls and panels</span><span class="cp">Forger, CONspire</span></a></li><li><a href="#job"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The job</span><span class="cm">Play live</span><span class="cp">HoSTage</span></a></li><li><a href="#loot"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">The loot</span><span class="cm">Instruments</span><span class="cp">Nothing released yet</span></a></li><li><a href="#side"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span class="cn">Side jobs</span><span class="cm">Other projects</span><span class="cp">HoSTage WDtv</span></a></li></ol>
+  </div>
+</section>
 
-    <div class="log" id="monitor">
-      <div class="loghead">
-        <span class="logname">MIDI monitor</span>
-        <span class="logstate" id="mstate">Example messages</span>
-      </div>
-      <ol class="rows" id="rows" aria-live="polite"></ol>
-      <div class="logfoot">
-        <button class="btn small" id="connect" type="button">Connect a MIDI device</button>
-        <button class="btn small quiet" id="pause" type="button">Pause</button>
-      </div>
+<section class="tap">
+  <div>
+    <h2>MIDI monitor</h2>
+    <p>Connect a MIDI device and this page lists what it sends. INFOrmant does the same, and saves what it hears.</p>
+  </div>
+  <div class="log" id="monitor">
+    <div class="loghead">
+      <span class="logname">Incoming</span>
+      <span class="logstate" id="mstate">Example messages</span>
+    </div>
+    <ol class="rows" id="rows" aria-live="polite"></ol>
+    <div class="logfoot">
+      <button class="btn small" id="connect" type="button">Connect a MIDI device</button>
+      <button class="btn small quiet" id="pause" type="button">Pause</button>
     </div>
   </div>
 </section>
@@ -92,7 +98,7 @@
 <section class="index" id="programs">
   <h2>The programs</h2>
 
-  <div class="group">
+  <div class="group" id="stakeout">
     <div class="ghead"><span class="gno">01</span><h3>The stakeout</h3><p>See and learn what a device sends</p></div>
     <div class="gbody">
       <article class="file"><span class="no">MO-001</span>
@@ -106,7 +112,7 @@
     </div>
   </div>
 
-  <div class="group">
+  <div class="group" id="blueprints">
     <div class="ghead"><span class="gno">02</span><h3>The blueprints</h3><p>Make controls and panels</p></div>
     <div class="gbody">
       <article class="file"><span class="no">MO-003</span>
@@ -120,7 +126,7 @@
     </div>
   </div>
 
-  <div class="group">
+  <div class="group" id="job">
     <div class="ghead"><span class="gno">03</span><h3>The job</h3><p>Play live</p></div>
     <div class="gbody">
       <article class="file"><span class="no">MO-005</span>
@@ -130,12 +136,12 @@
     </div>
   </div>
 
-  <div class="group">
+  <div class="group" id="loot">
     <div class="ghead"><span class="gno">04</span><h3>The loot</h3><p>Instruments</p></div>
     <div class="gbody"><p class="none">Nothing released yet. A VST3 synth is planned.</p></div>
   </div>
 
-  <div class="group">
+  <div class="group" id="side">
     <div class="ghead"><span class="gno">05</span><h3>Side jobs</h3><p>Other projects</p></div>
     <div class="gbody">
       <article class="file"><span class="no">MO-S01</span>
